@@ -12,7 +12,7 @@ pub(crate) fn settings_tool_definitions() -> Vec<Value> {
         json!({
             "name": "settings_set",
             "rpcMethod": "settings.set",
-            "description": "Set the text scale of the player. It changes no file, so call settings.save to keep it. A script gets the value in the next step of the game. render.set_display, render.set_graphics and render.level change the other settings. Gives the fields of settings.state.",
+            "description": "Set the text scale of the player. It changes no file, so call settings.save to keep it. The scripts and the picture get the value in the next step of the game. render.set_display, render.set_graphics and render.level change the other settings. Gives the fields of settings.state.",
             "inputSchema": {
                 "type": "object",
                 "required": ["text_scale"],
@@ -30,13 +30,13 @@ pub(crate) fn settings_tool_definitions() -> Vec<Value> {
         json!({
             "name": "settings_save",
             "rpcMethod": "settings.save",
-            "description": "Save all settings of the player, as Settings.save() of a script does. The next start of the game uses them. A game with a window writes the settings file of the player. With --saves, a game writes settings.toml in that folder. A game with no window and no --saves keeps the settings only in memory. Gives the fields of settings.state. With a file, save_state is saving until the file is on the disk.",
+            "description": "Save all settings of the player, as Settings.save() of a script does. The next start of the game uses them. A game with a window writes the settings file of the player. With --saves, a game writes settings.toml in that folder. A game with no window and no --saves keeps the settings only in memory. Gives the fields of settings.state. With a file, save_state is first saving. Call settings.state until it is saved, or failed with the reason. The answer of settings.save can also have failed.",
             "inputSchema": no_arguments()
         }),
         json!({
             "name": "settings_reset",
             "rpcMethod": "settings.reset",
-            "description": "Give each setting the value that the game has with no saved settings, as Settings.reset() of a script does. It changes no file, so call settings.save to keep the values. A change of the window mode, the window size or the monitor waits for render.confirm_display, and the old window comes back if nobody confirms in time. Until then, settings has the old window values. Gives the fields of settings.state.",
+            "description": "Give each setting the value that the game has with no saved settings, as Settings.reset() of a script does. It changes no file. A change of the window mode, the window size or the monitor waits for a confirm. The answer then has display, with the change, the seconds that are left, the next call and the current values, as render.set_display gives them. Until the confirm, settings has the old window values. To keep all values, call render.confirm_display first and then settings.save. With no change that waits, call only settings.save. Gives the fields of settings.state.",
             "inputSchema": no_arguments()
         }),
     ]
