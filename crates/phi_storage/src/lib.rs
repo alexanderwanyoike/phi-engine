@@ -63,6 +63,8 @@ mod settings_job;
 mod settings_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod settings_write;
+#[cfg(not(target_arch = "wasm32"))]
+mod side_file;
 mod slot_id;
 mod slot_state;
 mod storage;
@@ -92,6 +94,8 @@ pub use settings_error::SettingsError;
 pub use settings_fault::SettingsFault;
 pub use settings_job::SettingsCheck;
 pub use settings_state::SettingsState;
+#[cfg(not(target_arch = "wasm32"))]
+pub use side_file::SideFile;
 pub use slot_id::SlotId;
 pub use slot_state::SlotState;
 pub use storage::Storage;
