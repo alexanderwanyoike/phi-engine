@@ -29,7 +29,8 @@ impl ScriptSaves {
     pub(crate) fn changes<'a>(&self, world: &'a World) -> Option<WireSaves<'a>> {
         let storage = world.get_resource::<Storage>()?;
         // The scripts look at the data of an older game one time, so only their first data has
-        // the backups.
+        // the backups. After a reload of the scripts during a write, this is the backup from
+        // before the write. Only a developer gets that case.
         let with_backup = self.accepted == 0;
         (storage.revision() != self.accepted).then(|| WireSaves {
             files: storage.files().map(SaveName::as_str).collect(),
