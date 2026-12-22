@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetPlugin, AssetServer, Handle, MemoryReader};
-use phi_audio::{AudioPlugin, PlaySound, Sound};
+use phi_audio::{is_sound_active, AudioMixer, AudioPlugin, AudioStats, Sound, SoundId, SoundIds};
 use phi_core::{App, Stage};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource, SoundPaths};
@@ -32,6 +32,13 @@ fn app_with_sound(entry: PathBuf) -> (App, Handle<Sound>) {
     (app, handle)
 }
 
+/// `SoundIds` gives 1 to the first play.
+const FIRST: SoundId = SoundId::new(1);
+
+fn played(app: &App) -> u64 {
+    app.world.get_resource::<AudioStats>().unwrap().total_played
+}
+
 fn attach(app: &mut App, component: &str) {
     let entity = app.world.spawn();
     app.world.insert_component(
@@ -46,12 +53,8 @@ fn attach(app: &mut App, component: &str) {
 #[test]
 fn a_script_plays_the_handle_of_a_sound_file() {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_player/index.ts");
-    let (mut app, handle) = app_with_sound(entry);
+    let (mut app, _) = app_with_sound(entry);
     attach(&mut app, "SoundPlayer");
-    app.add_system(Stage::Update, |world| {
-        let sounds = world.drain_events::<PlaySound>();
-        world.insert_resource(sounds);
-    });
     app.tick(1.0 / 60.0);
     assert_eq!(
         app.world
@@ -60,32 +63,26 @@ fn a_script_plays_the_handle_of_a_sound_file() {
             .last_error(),
         None
     );
-    let sounds = app.world.get_resource::<Vec<PlaySound>>().unwrap();
-    assert_eq!(sounds.len(), 1);
-    assert_eq!(sounds[0].sound, handle);
-    assert_eq!(sounds[0].volume, 1.0);
-    assert!(!sounds[0].looped);
+    let stats = app.world.get_resource::<AudioStats>().unwrap();
+    assert_eq!(stats.total_played, 1);
+    assert_eq!(stats.last_sound.as_deref(), Some(JUMP));
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    assert_eq!(mixer.output_volume(FIRST), Some(1.0));
+    // jump.wav lasts 0.14 s, so a sound that is not a loop ends in 20 frames.
+    for _ in 0..20 {
+        app.tick(1.0 / 60.0);
+    }
+    assert!(!is_sound_active(&app.world, FIRST));
 }
 
 #[test]
 fn scripts_check_volume_and_stop_the_sound_by_its_id() {
-    use phi_audio::{AudioOutput, AudioStats, StopSound};
+    use phi_audio::AudioOutput;
 
     let entry =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_controls/index.ts");
     let (mut app, _) = app_with_sound(entry);
     attach(&mut app, "SoundControls");
-    app.add_system(Stage::Update, |world| {
-        let plays = world.drain_events::<PlaySound>();
-        let stops = world.drain_events::<StopSound>();
-        for event in &plays {
-            world.send_event(*event);
-        }
-        for event in &stops {
-            world.send_event(*event);
-        }
-        world.insert_resource((plays, stops));
-    });
     app.tick(1.0 / 60.0);
     assert_eq!(
         app.world
@@ -94,23 +91,17 @@ fn scripts_check_volume_and_stop_the_sound_by_its_id() {
             .last_error(),
         None
     );
-    let (plays, stops) = app
-        .world
-        .get_resource::<(Vec<PlaySound>, Vec<StopSound>)>()
-        .unwrap();
-    assert_eq!(plays.len(), 1);
-    assert_eq!(plays[0].volume, 0.25);
-    assert!(plays[0].looped);
-    assert_eq!(stops.len(), 1);
-    assert_eq!(stops[0].id, plays[0].id);
+    assert!(!is_sound_active(&app.world, FIRST));
     assert!(!app
         .world
         .get_resource::<AudioOutput>()
         .unwrap()
-        .is_playing(plays[0].id));
+        .is_playing(FIRST));
+    assert_eq!(played(&app), 0);
+    // Only the valid play got an ID, so the bad plays did not reach the mixer.
     assert_eq!(
-        app.world.get_resource::<AudioStats>().unwrap().total_played,
-        0
+        app.world.resource_or_default::<SoundIds>().allocate(),
+        Some(SoundId::new(2))
     );
 }
 
@@ -119,7 +110,7 @@ fn a_scene_change_keeps_a_sound_and_a_script_reload_stops_it() {
     use std::collections::BTreeMap;
     use std::fs;
 
-    use phi_audio::{AudioOutput, SoundId};
+    use phi_audio::AudioOutput;
     use phi_core::Name;
     use phi_scene::{SceneDocument, SceneLibrary};
 
@@ -148,13 +139,6 @@ globalThis.__phiStep = () => {
         "scenes/title.scn".to_owned(),
         scene,
     )])));
-    app.add_system(Stage::Update, |world| {
-        for event in world.drain_events::<PlaySound>() {
-            world.insert_resource(event.id);
-            world.send_event(event);
-        }
-    });
-
     app.step_frames(3, 1.0 / 60.0);
     assert_eq!(
         app.world
@@ -167,10 +151,7 @@ globalThis.__phiStep = () => {
         .world
         .get_component::<Name>(entity)
         .is_some_and(|name| name.0 == "Title")));
-    let id = *app
-        .world
-        .get_resource::<SoundId>()
-        .expect("an issued sound ID");
+    let id = FIRST;
     assert!(app
         .world
         .get_resource::<AudioOutput>()
@@ -218,11 +199,8 @@ globalThis.__phiStep = () => {
     .unwrap();
     let mut app = App::new();
     app.insert_resource(SoundPaths::new([JUMP.to_owned()]))
+        .add_plugin(AudioPlugin { headless: true })
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
-    app.add_system(Stage::Update, |world| {
-        let sounds = world.drain_events::<PlaySound>();
-        world.insert_resource(sounds);
-    });
     app.tick(1.0 / 60.0);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert!(runtime
@@ -230,11 +208,8 @@ globalThis.__phiStep = () => {
         .unwrap()
         .contains("assets/images/hero.png"));
     assert!(runtime.last_error().unwrap().contains("volume"));
-    assert!(app
-        .world
-        .get_resource::<Vec<PlaySound>>()
-        .unwrap()
-        .is_empty());
+    assert!(!is_sound_active(&app.world, FIRST));
+    assert_eq!(played(&app), 0);
     assert!(app.world.entities().iter().any(|&entity| app
         .world
         .get_component::<Name>(entity)
@@ -251,23 +226,15 @@ fn a_changed_sound_inventory_reaches_the_next_script_step() {
         .unwrap()
         .replace([]);
     attach(&mut app, "SoundInventory");
-    app.add_system(Stage::Update, |world| {
-        let sounds = world.drain_events::<PlaySound>();
-        world.insert_resource(sounds);
-    });
 
     app.tick(1.0 / 60.0);
-    assert!(app
-        .world
-        .get_resource::<Vec<PlaySound>>()
-        .unwrap()
-        .is_empty());
+    assert_eq!(played(&app), 0);
     app.world
         .get_resource_mut::<SoundPaths>()
         .unwrap()
         .replace([JUMP.to_owned()]);
     app.tick(1.0 / 60.0);
-    assert_eq!(app.world.get_resource::<Vec<PlaySound>>().unwrap().len(), 1);
+    assert_eq!(played(&app), 1);
     assert_eq!(
         app.world
             .get_resource::<ScriptRuntime>()
@@ -275,4 +242,44 @@ fn a_changed_sound_inventory_reaches_the_next_script_step() {
             .last_error(),
         None
     );
+}
+
+/// The output volume of the first sound in the `Update` of the script step.
+struct SeenInTheStep(Option<f32>);
+
+#[test]
+fn a_script_play_is_in_the_mixer_in_the_frame_of_its_step() {
+    use std::fs;
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sound_in_the_step");
+    fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    fs::write(
+        &entry,
+        r#"globalThis.__phiProtocolVersion = 40;
+let started = false;
+globalThis.__phiStep = () => {
+  if (started) return '[]';
+  started = true;
+  return JSON.stringify([
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.25, loop: true }
+  ]);
+};"#,
+    )
+    .unwrap();
+    let (mut app, _) = app_with_sound(entry);
+    app.add_system(Stage::Update, |world| {
+        let volume = world
+            .get_resource::<AudioMixer>()
+            .unwrap()
+            .output_volume(FIRST);
+        world.insert_resource(SeenInTheStep(volume));
+    });
+    app.tick(1.0 / 60.0);
+    assert_eq!(
+        app.world.get_resource::<SeenInTheStep>().unwrap().0,
+        Some(0.25)
+    );
+    app.step_frames(120, 1.0 / 60.0);
+    assert!(is_sound_active(&app.world, FIRST));
 }

@@ -238,7 +238,6 @@ pub use particle_action::ParticleAction;
 pub use particle_draws::{
     ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace, ParticleQuadKind,
 };
-pub use particle_effect::nearest_name::nearest_name;
 pub use particle_effect::{
     EmissionShape, EmitterDesc, EmitterPatch, LifeValue, ParticleBlend, ParticleBurst,
     ParticleCurve, ParticleDrawKind, ParticleEffect, ParticleFlipbook, ParticleGradient,
@@ -252,6 +251,7 @@ pub use particles_state::ParticlesState;
 pub use passed_marker::{passed_markers, PassedMarker};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use phi_json::{parse as parse_json_file, JsonError as JsonFileError};
+pub use phi_names::nearest_name;
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
     has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,

@@ -177,8 +177,8 @@ pub mod prelude {
     pub use crate::runner::{run_project, RunMode};
     pub use crate::window::WindowConfig;
     pub use phi_audio::{
-        AudioOutput, AudioPlugin, AudioStats, PlaySound, Sound, SoundFormat, SoundId, SoundIds,
-        StopSound,
+        apply_audio_command, AudioCommand, AudioOutput, AudioPlugin, AudioStats, FadeSeconds,
+        PlaySoundArgs, Sound, SoundFormat, SoundId, SoundIds, Volume,
     };
     pub use phi_core::{
         App, Color, Entity, Mat4, Name, Plugin, Quat, Stage, Tag, Time, Transform2D, Transform3D,
@@ -220,6 +220,21 @@ mod tests {
     use phi_audio::{AudioStats, Sound};
     use phi_core::{Tag, Transform2D, Transform3D};
     use phi_input::InputState;
+
+    #[test]
+    fn the_prelude_sends_an_audio_command_to_the_mixer() {
+        use crate::prelude::*;
+
+        let mut app = App::new();
+        app.add_plugin(AudioPlugin { headless: true });
+        let bus = phi_audio::BusName::new("music").unwrap();
+        let command = AudioCommand::StopBus {
+            bus,
+            fade: FadeSeconds::ZERO,
+        };
+        let error = apply_audio_command(&mut app.world, command).unwrap_err();
+        assert!(matches!(error, phi_audio::AudioError::UnknownBus { .. }));
+    }
 
     fn ready_sound(app: &mut phi_core::App, path: &str) {
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();

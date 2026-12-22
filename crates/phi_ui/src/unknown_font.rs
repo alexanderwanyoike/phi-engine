@@ -16,13 +16,6 @@ pub struct UnknownFont {
 }
 
 fn hint(path: &FontPath, known: &[FontPath]) -> String {
-    if known.is_empty() {
-        return "Its [ui] fonts list is empty.".to_owned();
-    }
     let known: Vec<&str> = known.iter().map(FontPath::as_str).collect();
-    let list = format!("It has {}.", known.join(", "));
-    match phi_scene::nearest_name(path.as_str(), &known) {
-        Some(nearest) => format!("{list} Did you mean {nearest}?"),
-        None => list,
-    }
+    phi_names::known_names_hint(path.as_str(), &known, "Its [ui] fonts list is empty.")
 }
