@@ -4,7 +4,7 @@ import type { FadeOptions } from '../audio/FadeOptions';
 import type { StopOptions } from '../audio/StopOptions';
 import type { AudioBusWire } from './AudioWire';
 import type { AudioCommands } from './AudioCommands';
-import { checkFade, checkStop, checkVolume } from './checkAudioValues';
+import { checkFade, checkStop, checkVolume, describe } from './checkAudioValues';
 
 export class RuntimeAudioBus implements AudioBus {
   #volume: number;
@@ -40,7 +40,7 @@ export class RuntimeAudioBus implements AudioBus {
 
   set muted(muted: boolean) {
     if (typeof muted !== 'boolean') {
-      throw new TypeError(`AudioBus.muted needs true or false. It got ${String(muted)}.`);
+      throw new TypeError(`AudioBus.muted needs true or false. It got ${describe(muted)}.`);
     }
     this.commands.setBus({ bus: this.name, muted, seconds: 0 });
     this.#muted = muted;

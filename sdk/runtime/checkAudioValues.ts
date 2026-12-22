@@ -1,7 +1,7 @@
 import { isFiniteF32 } from './isFiniteF32';
 
 /** Quotes a string, so that '0.5' does not look like the number 0.5. */
-function describe(value: unknown): string {
+export function describe(value: unknown): string {
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
 }
 

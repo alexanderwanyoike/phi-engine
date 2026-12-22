@@ -256,7 +256,7 @@ fn bad_volumes_times_and_values_give_the_errors_of_the_api_review_at_the_call() 
              It got -1.",
             "RangeError: AudioBus.volume needs a volume that fits in a 32-bit float, such as 0.5. \
              It got 1e+100.",
-            "TypeError: AudioBus.muted needs true or false. It got yes.",
+            "TypeError: AudioBus.muted needs true or false. It got \"yes\".",
         ])
     );
     let mixer = app.world.get_resource::<AudioMixer>().unwrap();
