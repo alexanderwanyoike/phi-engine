@@ -132,6 +132,8 @@ fn a_player_goes_to_a_small_mode_and_back_and_keeps_all_modes() {
     let window = Window::open("modes_small_and_back");
     let all = json!([
         { "width": 2560, "height": 1440, "refresh_rate": 60 },
+        // The mode that Xvfb starts with has no refresh rate, and Xvfb always keeps it.
+        { "width": 2560, "height": 1440, "refresh_rate": 0 },
         { "width": 1920, "height": 1080, "refresh_rate": 60 },
         { "width": 1280, "height": 720, "refresh_rate": 60 },
     ]);
