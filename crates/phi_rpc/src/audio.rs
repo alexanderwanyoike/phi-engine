@@ -188,8 +188,12 @@ fn wait_for_sound(world: &mut World, path: &SoundPath) -> Result<(), String> {
 }
 
 fn command(world: &mut World, command: AudioCommand) -> Result<(), RpcErrorObject> {
-    apply_audio_command(world, command).map_err(|error| match error {
+    apply_audio_command(world, command).map_err(audio_error)
+}
+
+fn audio_error(error: AudioError) -> RpcErrorObject {
+    match error {
         // The bus is a name in the params, as an unknown emitter is for particles.
         AudioError::UnknownBus { .. } => RpcErrorObject::invalid_params(error),
-    })
+    }
 }
