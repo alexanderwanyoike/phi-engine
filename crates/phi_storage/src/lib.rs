@@ -15,6 +15,8 @@ mod fake_page;
 #[cfg(not(target_arch = "wasm32"))]
 mod file_saves;
 #[cfg(not(target_arch = "wasm32"))]
+mod file_text;
+#[cfg(not(target_arch = "wasm32"))]
 mod folder_sync;
 mod game_folder;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -23,6 +25,8 @@ mod loaded_save;
 #[cfg(not(target_arch = "wasm32"))]
 mod locked_file_retry;
 mod memory_saves;
+#[cfg(not(target_arch = "wasm32"))]
+mod new_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod no_folder_saves;
 #[cfg(not(target_arch = "wasm32"))]
