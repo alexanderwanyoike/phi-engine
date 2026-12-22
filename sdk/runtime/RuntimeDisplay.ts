@@ -55,7 +55,8 @@ export class RuntimeDisplay implements DisplayService {
     checkOptions('Display.apply', options, ['confirmSeconds'], '{ confirmSeconds: 20 }');
     this.send('apply()', {
       op: 'apply_display',
-      patch,
+      // Without a toJSON of the class of the patch, which can give values that nobody checked.
+      patch: { ...patch },
       confirm_seconds: options?.confirmSeconds,
     });
   }
