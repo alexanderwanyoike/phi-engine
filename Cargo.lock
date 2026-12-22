@@ -2997,6 +2997,7 @@ dependencies = [
  "libc",
  "phi_animation",
  "phi_asset",
+ "phi_audio",
  "phi_core",
  "phi_input",
  "phi_json",
