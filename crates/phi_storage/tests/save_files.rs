@@ -275,26 +275,6 @@ fn two_games_with_the_same_slot_names_do_not_share_data() {
     }
 }
 
-#[cfg(unix)]
-#[test]
-fn the_error_of_a_write_gives_no_folder_of_the_user() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let folder = tempfile::tempdir().unwrap();
-    let saves = main_file(folder.path()).parent().unwrap().to_owned();
-    fs::create_dir_all(&saves).unwrap();
-    fs::set_permissions(&saves, fs::Permissions::from_mode(0o555)).unwrap();
-
-    let error = open(folder.path(), GAME)
-        .write(slot("progress", "main"), data(1, "{}"))
-        .expect_err("the store wrote the file");
-
-    assert_eq!(
-        error.to_string(),
-        "cannot write saves/progress/main.json: permission denied"
-    );
-}
-
 #[test]
 fn a_delete_removes_the_save_and_makes_the_slot_free() {
     let main = slot("progress", "main");

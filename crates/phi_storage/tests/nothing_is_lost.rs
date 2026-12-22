@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use phi_storage::{LoadedSave, SlotId, Storage};
+use phi_storage::{LoadedSave, SlotId, Storage, WriteState};
 
 mod support;
 use support::{data, main_file, open, slot, GAME};
@@ -227,4 +227,67 @@ fn a_delete_removes_the_backup_first() {
     assert!(result.is_err());
     let names: Vec<String> = files(folder.path()).into_keys().collect();
     assert_eq!(names, ["main.json"]);
+}
+
+#[test]
+fn a_file_that_becomes_newer_or_locked_while_the_store_is_open_stays() {
+    let newer_version = save_text(3, "[9]");
+    for text in [NEWER, &newer_version] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut storage = open(folder.path(), GAME);
+        save(&mut storage, "[1]");
+        fs::write(main_file(folder.path()), text).unwrap();
+        let before = files(folder.path());
+
+        save(&mut storage, "[2]");
+
+        assert_eq!(write_state(&storage), WriteState::Newer);
+        assert_eq!(files(folder.path()), before);
+    }
+
+    let folder = tempfile::tempdir().unwrap();
+    let mut storage = open(folder.path(), GAME);
+    fs::create_dir_all(main_file(folder.path())).unwrap();
+
+    save(&mut storage, "[2]");
+
+    let WriteState::Failed { reason } = write_state(&storage) else {
+        panic!("the store wrote over a file that it cannot read");
+    };
+    assert!(
+        reason.starts_with("cannot save saves/progress/main.json: Phi cannot read the files"),
+        "{reason}"
+    );
+    assert_eq!(files(folder.path()).len(), 1);
+}
+
+fn write_state(storage: &Storage) -> WriteState {
+    let main = main_slot();
+    let (_, slot) = storage.slots().find(|(id, _)| **id == main).unwrap();
+    slot.write.clone()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_save_in_a_read_only_folder_fails_and_the_new_data_stays_in_memory() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let old = save_text(2, "[1]");
+    let folder = folder_with(&[("main.json", &old)]);
+    let saves = beside(folder.path(), "");
+    let set_mode = |mode| fs::set_permissions(&saves, fs::Permissions::from_mode(mode)).unwrap();
+    let mut storage = open(folder.path(), GAME);
+
+    set_mode(0o555);
+    save(&mut storage, "[2]");
+    set_mode(0o755);
+
+    let reason = "cannot write saves/progress/main.json: permission denied".to_owned();
+    assert_eq!(write_state(&storage), WriteState::Failed { reason });
+    assert_eq!(loaded(&storage), "2 [2]");
+    assert_eq!(loaded(&open(folder.path(), GAME)), "2 [1]");
+
+    // The game can save again.
+    save(&mut storage, "[3]");
+    assert_eq!(write_state(&storage), WriteState::Saved);
 }
