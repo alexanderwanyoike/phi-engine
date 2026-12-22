@@ -98,6 +98,8 @@ mod window_metrics;
 mod window_mode_now;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_modes;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_start;
 mod windowed_host;
 
 pub use phi_animation as animation;

@@ -9,8 +9,6 @@ use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-#[cfg(not(target_arch = "wasm32"))]
-use phi_render::WindowMode;
 use phi_render::{with_frame, DisplayControl, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render::{RenderLevel, RenderSettings};
@@ -39,8 +37,6 @@ use winit::event_loop::EventLoopProxy;
 use winit::keyboard::PhysicalKey;
 #[cfg(all(target_arch = "wasm32", feature = "basic"))]
 use winit::platform::web::WindowExtWebSys;
-#[cfg(not(target_arch = "wasm32"))]
-use winit::window::Fullscreen;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::active_renderer::ActiveRenderer;
@@ -78,6 +74,8 @@ use crate::window::WindowConfig;
 use crate::window_metrics::WindowMetrics;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_modes::{WindowModes, WinitDisplay};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::window_start::{start_attributes, start_window_mode};
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost<L: HostListener> {
@@ -229,9 +227,19 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let window_mode = self.start_window_mode();
+        let values = self
+            .app
+            .world
+            .resource_or_default::<DisplayControl>()
+            .current()
+            .clone();
         #[cfg(not(target_arch = "wasm32"))]
-        let attributes = self.start_attributes(window_mode);
+        let attributes = start_attributes(
+            self.attributes.clone(),
+            &values,
+            self.default_size,
+            event_loop.available_monitors(),
+        );
         #[cfg(not(target_arch = "wasm32"))]
         self.app
             .world
@@ -250,7 +258,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let window = WinitDisplay::new(Arc::clone(&window), self.default_size);
-            self.window_modes = Some(WindowModes::new(window, window_mode, display));
+            self.window_modes = Some(WindowModes::new(
+                window,
+                start_window_mode(&values),
+                display,
+            ));
         }
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
@@ -360,6 +372,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.with_window_modes(|modes, display| {
                     modes.follow_window(display, Instant::now());
+                    modes.window_changed(display);
                 });
                 if let Err(err) = self.resize(new_size) {
                     self.handle_graphics_failure(event_loop, err);
@@ -759,22 +772,6 @@ impl<L: HostListener> WindowedHost<L> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
-    /// The window mode of the new window. docs/RENDERING.md (Window mode at start) gives the
-    /// reason that a fullscreen window opens as borderless.
-    fn start_window_mode(&mut self) -> WindowMode {
-        let display = self.app.world.resource_or_default::<DisplayControl>();
-        match display.current().settings.window_mode {
-            WindowMode::Windowed => WindowMode::Windowed,
-            WindowMode::Borderless | WindowMode::Fullscreen => WindowMode::Borderless,
-        }
-    }
-
-    fn start_attributes(&self, window_mode: WindowMode) -> WindowAttributes {
-        let fullscreen =
-            (window_mode == WindowMode::Borderless).then_some(Fullscreen::Borderless(None));
-        self.attributes.clone().with_fullscreen(fullscreen)
-    }
-
     fn with_window_modes(
         &mut self,
         change: impl FnOnce(&mut WindowModes<WinitDisplay>, &mut DisplayControl),

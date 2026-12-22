@@ -1,4 +1,4 @@
-use phi_render::{DisplayMode, DisplayMonitor};
+use phi_render::{DisplayMode, DisplayMonitor, WindowSize};
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 
 use crate::video_mode::display_mode;
@@ -28,4 +28,20 @@ impl From<&MonitorNow> for DisplayMonitor {
             primary: monitor.primary,
         }
     }
+}
+
+/// The position of a window in the middle of a monitor. A window that is larger starts at the
+/// corner of the monitor, so the player can get its title bar.
+pub(crate) fn middle(
+    monitor: PhysicalPosition<i32>,
+    room: PhysicalSize<u32>,
+    window: WindowSize,
+) -> PhysicalPosition<i32> {
+    let start = |start: i32, room: u32, size: u32| {
+        start.saturating_add_unsigned(room.saturating_sub(size) / 2)
+    };
+    PhysicalPosition::new(
+        start(monitor.x, room.width, window.width),
+        start(monitor.y, room.height, window.height),
+    )
 }

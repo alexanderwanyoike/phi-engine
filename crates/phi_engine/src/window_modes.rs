@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+mod applied_window;
 mod display_window;
 mod mode_check;
 mod mode_list;
@@ -11,6 +12,7 @@ mod shown_window;
 #[cfg(test)]
 mod tests;
 mod window_place;
+mod window_watch;
 #[cfg(windows)]
 mod windows_mode_test;
 mod winit_display;
@@ -18,29 +20,33 @@ mod winit_display;
 mod x11_monitor_events;
 
 use phi_render::{
-    DisplayChange, DisplayControl, DisplayMode, DisplayMonitor, DisplayValues, MonitorLists,
-    WindowMode,
+    DisplayChange, DisplayControl, DisplayMode, DisplayMonitor, MonitorLists, WindowMode,
+    WindowSize,
 };
 use web_time::Instant;
 use winit::dpi::PhysicalSize;
 
+use applied_window::AppliedWindow;
 use display_window::DisplayWindow;
 use mode_check::{CheckReason, ModeCheck};
 use mode_list::{find_mode, mode_list};
+pub(crate) use monitor_now::middle;
 use monitor_now::MonitorNow;
 use screen_area::ScreenArea;
 use shown_window::ShownWindow;
-pub(crate) use winit_display::WinitDisplay;
+use window_watch::WindowWatch;
+pub(crate) use winit_display::{find_monitor, window_size, WinitDisplay};
 
 use crate::desktop_display::desktop_display;
 use crate::video_mode::{current_video_mode, display_mode, VideoMode};
 use crate::window_mode_now::window_mode_now;
 
-/// Puts the window in the window mode and the video mode of the display control. It gives the
+/// Gives the window the mode, the size and the monitor of the display control, and gives the
+/// control the size and the monitor that the player selects with the window itself. It gives the
 /// desktop its video mode back at the end, also when the game panics.
 pub(crate) struct WindowModes<W: DisplayWindow> {
     window: W,
-    applied: AppliedMode,
+    applied: AppliedWindow,
     exclusive: bool,
     /// The monitor of exclusive fullscreen with the mode of the desktop. It stays until the
     /// desktop has this mode again.
@@ -50,26 +56,12 @@ pub(crate) struct WindowModes<W: DisplayWindow> {
     /// measurement would remove the large modes, and then nobody could go back to them.
     area: ScreenArea,
     check: Option<ModeCheck>,
-}
-
-/// The values of the display control that the window uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct AppliedMode {
-    window_mode: WindowMode,
-    /// Only for fullscreen. `None` is the mode of the desktop.
-    fullscreen_mode: Option<DisplayMode>,
-}
-
-impl From<&DisplayValues> for AppliedMode {
-    fn from(values: &DisplayValues) -> Self {
-        let window_mode = values.settings.window_mode;
-        Self {
-            window_mode,
-            fullscreen_mode: values
-                .fullscreen_mode
-                .filter(|_| window_mode == WindowMode::Fullscreen),
-        }
-    }
+    watch: WindowWatch,
+    /// The monitor that the system selected, for the time after a monitor of the player.
+    system_monitor: Option<String>,
+    /// The monitor of the last time that the window was not fullscreen. The system puts it there
+    /// when it leaves fullscreen.
+    windowed_monitor: Option<String>,
 }
 
 impl<W: DisplayWindow> WindowModes<W> {
@@ -78,63 +70,104 @@ impl<W: DisplayWindow> WindowModes<W> {
     pub(crate) fn new(window: W, window_mode: WindowMode, display: &mut DisplayControl) -> Self {
         let mut modes = Self {
             window,
-            applied: AppliedMode {
+            applied: AppliedWindow {
                 window_mode,
                 fullscreen_mode: None,
+                window_size: None,
+                monitor: None,
             },
             exclusive: false,
             desktop: None,
             area: ScreenArea::default(),
             check: None,
+            watch: WindowWatch::default(),
+            system_monitor: None,
+            windowed_monitor: None,
         };
         display.use_window_host(desktop_display(modes.window.has_exclusive_fullscreen()));
-        modes.read_monitors(display);
+        let lists = modes.lists(display.current().monitor.as_deref());
+        display.show_start_monitors(lists.unwrap_or_default());
+        modes.applied = AppliedWindow {
+            window_mode,
+            fullscreen_mode: None,
+            ..AppliedWindow::from(display.current())
+        };
+        modes.watch = WindowWatch::new(modes.window.place());
         modes
     }
 
     /// Gives the display control the monitors and the modes that the system has now.
     pub(crate) fn read_monitors(&mut self, display: &mut DisplayControl) {
+        if let Some(lists) = self.lists(None) {
+            display.show_monitors(lists);
+        }
+    }
+
+    /// The monitors, and the modes of the wanted monitor if it is there. If not, it gives the
+    /// modes of the monitor of the window.
+    fn lists(&mut self, wanted: Option<&str>) -> Option<MonitorLists> {
         if !self.window.has_exclusive_fullscreen() {
-            return;
+            return None;
         }
         let monitors = self.window.monitors();
         if self.desktop.is_none() {
             self.area = ScreenArea::of(&monitors);
         }
         let window_monitor = self.window.monitor_id();
-        let modes = monitors
-            .iter()
-            .find(|monitor| Some(&monitor.id) == window_monitor.as_ref())
+        let find = |id: Option<&str>| monitors.iter().find(|monitor| Some(&*monitor.id) == id);
+        let modes = find(wanted)
+            .or_else(|| find(window_monitor.as_deref()))
             .map(|monitor| self.selectable_modes(monitor))
             .unwrap_or_default();
-        display.show_monitors(MonitorLists {
+        Some(MonitorLists {
             monitors: monitors.iter().map(DisplayMonitor::from).collect(),
             window_monitor,
             modes,
-        });
+        })
     }
 
     /// The window has a new size or a new position. Reads the monitors again if it is on another
     /// monitor.
     pub(crate) fn window_changed(&mut self, display: &mut DisplayControl) {
+        self.watch.window_changed();
         if self.window.monitor_id().as_deref() != display.window_monitor() {
             self.read_monitors(display);
         }
     }
 
-    /// Applies a change of the display control, and checks the last change of the video mode.
+    /// Applies a change of the display control, checks the last change of the video mode, and
+    /// follows the player.
     pub(crate) fn update(&mut self, display: &mut DisplayControl, clock: impl Fn() -> Instant) {
         self.check_mode(display, clock());
         loop {
-            let wanted = AppliedMode::from(display.current());
+            let wanted = AppliedWindow::from(display.current());
             if wanted == self.applied {
                 break;
             }
             self.read_monitors(display);
-            if self.apply(wanted, &clock) {
+            if self.apply(&wanted, &clock) {
                 self.applied = wanted;
+                self.watch.host_changed();
             } else {
                 display.mode_refused();
+            }
+        }
+        self.follow_player(display, clock());
+    }
+
+    /// Puts a size or a monitor that the player gave the window in the display control.
+    fn follow_player(&mut self, display: &mut DisplayControl, now: Instant) {
+        let Some((old, place)) = self.watch.player_change(&self.window, now) else {
+            return;
+        };
+        if place.size != old.size && self.applied.window_mode == WindowMode::Windowed {
+            self.applied.window_size = Some(place.size);
+            display.follow_window_size(place.size);
+        }
+        if place.monitor != old.monitor && display.support().monitors {
+            if let Some(id) = place.monitor {
+                display.follow_monitor(&id);
+                self.applied.monitor = Some(id);
             }
         }
     }
@@ -144,10 +177,14 @@ impl<W: DisplayWindow> WindowModes<W> {
     pub(crate) fn follow_window(&mut self, display: &mut DisplayControl, now: Instant) {
         let window_mode = window_mode_now(self.applied.window_mode, self.window.is_fullscreen());
         if window_mode != self.applied.window_mode {
-            self.applied = AppliedMode {
+            // With no window size, the next update gives the window the size of the player.
+            self.applied = AppliedWindow {
                 window_mode,
                 fullscreen_mode: None,
+                window_size: None,
+                monitor: self.applied.monitor.take(),
             };
+            self.watch.host_changed();
             self.leave(now);
             display.follow_window_mode(window_mode);
         }
@@ -189,11 +226,21 @@ impl<W: DisplayWindow> WindowModes<W> {
     }
 
     /// Changes the window. Gives `false` and changes nothing if the monitor cannot use the mode.
-    fn apply(&mut self, wanted: AppliedMode, clock: &impl Fn() -> Instant) -> bool {
+    fn apply(&mut self, wanted: &AppliedWindow, clock: &impl Fn() -> Instant) -> bool {
+        let window_monitor = self.window.monitor_id();
+        if self.applied.monitor.is_none() {
+            self.system_monitor.clone_from(&window_monitor);
+        }
+        if self.applied.window_mode == WindowMode::Windowed {
+            self.windowed_monitor.clone_from(&window_monitor);
+        }
+        let target = self.target(wanted.monitor.as_ref());
+        let target_id = target.as_ref().map(|monitor| monitor.id.clone());
         let shown = match wanted.window_mode {
             WindowMode::Windowed => ShownWindow::Windowed,
             WindowMode::Borderless => ShownWindow::Borderless,
-            WindowMode::Fullscreen => match self.video_mode(wanted.fullscreen_mode) {
+            WindowMode::Fullscreen => match self.video_mode(target.clone(), wanted.fullscreen_mode)
+            {
                 Some((monitor, mode)) => {
                     self.enter(monitor, mode, clock);
                     return true;
@@ -205,29 +252,61 @@ impl<W: DisplayWindow> WindowModes<W> {
                 }
             },
         };
-        self.window.show(shown, None);
+        self.window.show(shown, target_id.as_deref());
         self.leave(clock());
+        if wanted.window_mode == WindowMode::Windowed {
+            self.place_window(wanted.window_size, target);
+        }
         true
     }
 
-    /// The monitor of the window, and its video mode for exclusive fullscreen.
-    fn video_mode(&self, wanted: Option<DisplayMode>) -> Option<(MonitorNow, W::Mode)> {
+    /// The monitor for the window, if the host knows the monitors. It is the wanted one if it is
+    /// there, or else the one that the system selected, or else the one that the window is on.
+    fn target(&self, wanted: Option<&String>) -> Option<MonitorNow> {
         if !self.window.has_exclusive_fullscreen() {
             return None;
         }
-        let id = self.window.monitor_id()?;
-        let mut monitors = self.window.monitors().into_iter();
-        let monitor = monitors.find(|monitor| monitor.id == id)?;
-        let modes = self.window.video_modes(&id);
+        let monitors = self.window.monitors();
+        let window_monitor = self.window.monitor_id();
+        let find = |id: Option<&String>| {
+            let mut monitors = monitors.iter();
+            monitors.find(|monitor| Some(&monitor.id) == id).cloned()
+        };
+        find(wanted)
+            .or_else(|| find(self.system_monitor.as_ref()))
+            .or_else(|| find(window_monitor.as_ref()))
+    }
+
+    /// Gives a window its size, and moves it if the system does not put it on the monitor.
+    fn place_window(&self, size: Option<WindowSize>, target: Option<MonitorNow>) {
+        let size = size.unwrap_or_else(|| self.window.default_size());
+        self.window.set_size(size);
+        if let Some(monitor) =
+            target.filter(|target| Some(&target.id) != self.windowed_monitor.as_ref())
+        {
+            self.window
+                .set_position(middle(monitor.position, monitor.size, size));
+        }
+    }
+
+    /// The monitor, and its video mode for exclusive fullscreen.
+    fn video_mode(
+        &self,
+        monitor: Option<MonitorNow>,
+        wanted: Option<DisplayMode>,
+    ) -> Option<(MonitorNow, W::Mode)> {
+        let monitor = monitor?;
+        let id = &monitor.id;
+        let modes = self.window.video_modes(id);
         let mode = if let Some(wanted) = wanted {
             let has_room = |mode: &W::Mode| self.has_room(&monitor, mode.size());
             find_mode(modes.into_iter().filter(has_room), wanted)
         } else {
-            let desktop = self.desktop.as_ref().filter(|desktop| desktop.id == id);
+            let desktop = self.desktop.as_ref().filter(|desktop| desktop.id == *id);
             let desktop = desktop.unwrap_or(&monitor);
             current_video_mode(modes, desktop.size, desktop.refresh_rate_millihertz)
         }?;
-        self.window.accepts(&id, &mode).then_some((monitor, mode))
+        self.window.accepts(id, &mode).then_some((monitor, mode))
     }
 
     fn enter(&mut self, monitor: MonitorNow, mode: W::Mode, clock: &impl Fn() -> Instant) {

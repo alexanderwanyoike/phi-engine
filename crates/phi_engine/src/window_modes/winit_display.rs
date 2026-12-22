@@ -39,9 +39,7 @@ impl WinitDisplay {
     }
 
     fn monitor(&self, monitor_id: &str) -> Option<MonitorHandle> {
-        self.window
-            .available_monitors()
-            .find(|monitor| id(monitor).as_deref() == Some(monitor_id))
+        find_monitor(self.window.available_monitors(), monitor_id)
     }
 
     fn raw_handle(&self) -> Option<RawWindowHandle> {
@@ -130,11 +128,7 @@ impl DisplayWindow for WinitDisplay {
     }
 
     fn default_size(&self) -> WindowSize {
-        let size: PhysicalSize<u32> = self.default_size.to_physical(self.window.scale_factor());
-        WindowSize {
-            width: size.width,
-            height: size.height,
-        }
+        window_size(self.default_size.to_physical(self.window.scale_factor()))
     }
 
     fn set_size(&self, size: WindowSize) {
@@ -150,6 +144,20 @@ impl DisplayWindow for WinitDisplay {
 
     fn is_fullscreen(&self) -> bool {
         self.window.fullscreen().is_some()
+    }
+}
+
+pub(crate) fn find_monitor(
+    mut monitors: impl Iterator<Item = MonitorHandle>,
+    monitor_id: &str,
+) -> Option<MonitorHandle> {
+    monitors.find(|monitor| id(monitor).as_deref() == Some(monitor_id))
+}
+
+pub(crate) fn window_size(size: PhysicalSize<u32>) -> WindowSize {
+    WindowSize {
+        width: size.width,
+        height: size.height,
     }
 }
 
