@@ -3104,12 +3104,12 @@ dependencies = [
  "phi_input",
  "phi_names",
  "phi_scene",
+ "phi_test_log",
  "serde",
  "serde_json",
  "taffy",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "unicode-script",
 ]
 
