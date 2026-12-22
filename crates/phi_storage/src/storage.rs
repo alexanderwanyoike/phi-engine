@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::back_end::BackEnd;
 use crate::envelope::{read_envelope, write_envelope};
+use crate::loaded_save::LoadedSave;
 use crate::save_data::SaveData;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
@@ -20,10 +21,15 @@ impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
         let back_end = BackEnd::new(target, game);
-        Self {
-            slots: back_end.read_slots(),
-            back_end,
+        let slots = back_end.read_slots();
+        for (id, slot) in &slots {
+            let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
+                && matches!(slot.load(), LoadedSave::Good(_));
+            if uses_backup {
+                tracing::warn!(file = %id, "The game uses the backup of this save");
+            }
         }
+        Self { back_end, slots }
     }
 
     /// The slots that have data, in the order of their names.
@@ -48,8 +54,7 @@ impl Storage {
         if let Err(reason) = self.back_end.write(&id, &text) {
             return Err(StorageError::Write { id, reason });
         }
-        let main = StoredCopy::Good(data);
-        self.slots.insert(id, SaveSlot { main });
+        self.slots.entry(id).or_default().main = StoredCopy::Good(data);
         Ok(())
     }
 
@@ -95,7 +100,7 @@ impl Storage {
                     stored: stored.version,
                 })
             }
-            None | Some(StoredCopy::Good(_)) => Ok(()),
+            None | Some(StoredCopy::Good(_) | StoredCopy::Absent) => Ok(()),
             Some(StoredCopy::Damaged) => Err(StorageError::Damaged(id)),
             Some(StoredCopy::NewerEnvelope) => Err(StorageError::NewerEnvelope(id)),
             Some(StoredCopy::Unreadable { reason }) => Err(StorageError::Unreadable {

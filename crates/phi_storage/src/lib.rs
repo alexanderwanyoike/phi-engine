@@ -4,6 +4,7 @@ mod back_end;
 mod device_name;
 mod envelope;
 mod game_folder;
+mod loaded_save;
 mod save_data;
 mod save_folder;
 mod save_name;
@@ -16,6 +17,7 @@ mod storage_target;
 mod stored_copy;
 
 pub use game_folder::game_folder;
+pub use loaded_save::LoadedSave;
 pub use save_data::SaveData;
 pub use save_name::SaveName;
 pub use save_name_error::SaveNameError;

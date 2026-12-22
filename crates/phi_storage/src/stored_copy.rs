@@ -1,8 +1,10 @@
 use crate::save_data::SaveData;
 
-/// What a copy of a save was at the start of the game.
-#[derive(Debug, Clone)]
+/// What a copy of a save on the disk was at the start of the game.
+#[derive(Debug, Clone, Default)]
 pub enum StoredCopy {
+    #[default]
+    Absent,
     Good(SaveData),
     /// The text is not a save.
     Damaged,

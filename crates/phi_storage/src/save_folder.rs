@@ -32,17 +32,24 @@ impl SaveFolder {
             let Ok(file) = name.parse::<SaveName>() else {
                 continue;
             };
-            for (name, path) in entries(&folder) {
-                // A backup or a damaged copy has a dot in this part, so it is not a slot.
-                let Some(Ok(slot)) = name.strip_suffix(".json").map(str::parse) else {
-                    continue;
-                };
+            for slot in entries(&folder)
+                .iter()
+                .filter_map(|(name, _)| slot_name(name))
+            {
                 let file = file.clone();
-                let main = read_copy(&path);
-                slots.insert(SlotId { file, slot }, SaveSlot { main });
+                slots
+                    .entry(SlotId { file, slot })
+                    .or_insert_with_key(|id| self.read_slot(id));
             }
         }
         slots
+    }
+
+    fn read_slot(&self, id: &SlotId) -> SaveSlot {
+        SaveSlot {
+            main: read_copy(&self.main_file(id)),
+            backup: read_copy(&self.backup_file(id)),
+        }
     }
 
     pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
@@ -72,6 +79,17 @@ impl SaveFolder {
     fn main_file(&self, id: &SlotId) -> PathBuf {
         self.folder(id).join(format!("{}.json", id.slot))
     }
+
+    fn backup_file(&self, id: &SlotId) -> PathBuf {
+        self.folder(id).join(format!("{}.bak.json", id.slot))
+    }
+}
+
+/// The slot of the name of a save file or of its backup. A slot name has no dot, so a damaged
+/// copy or a temporary file is not a slot.
+fn slot_name(file: &str) -> Option<SaveName> {
+    let name = file.strip_suffix(".json")?;
+    name.strip_suffix(".bak").unwrap_or(name).parse().ok()
 }
 
 /// Writes a new file and puts it in the place of the old one, so that a write that stops
@@ -90,6 +108,7 @@ const MAX_FILE_BYTES: usize = SaveData::MAX_BYTES + 4096;
 fn read_copy(path: &Path) -> StoredCopy {
     let text = match read_text(path) {
         Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return StoredCopy::Absent,
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "Cannot read the save file");
             let reason = error.kind().to_string();
