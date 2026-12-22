@@ -169,6 +169,10 @@ fn start(world: &mut World, command: &PlaySoundCommand) -> Result<SoundId, Sound
     }
     let bus = command.bus.as_deref().map(BusName::new).transpose()?;
     let fade_in = FadeSeconds::new(command.fade_in_seconds)?;
+    // Before the file load and the ID, so a play that fails changes nothing.
+    if let (Some(bus), Some(mixer)) = (&bus, world.get_resource::<AudioMixer>()) {
+        mixer.check_bus(bus)?;
+    }
     let sound = world
         .resource_or_default::<AssetServer>()
         .load::<Sound>(path)?;
