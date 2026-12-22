@@ -36,6 +36,6 @@ impl Plugin for RenderPlugin {
 fn advance_display_timer(world: &mut World) {
     let step = Duration::from_secs_f32(world.resource_or_default::<Time>().delta);
     if let Some(display) = world.get_resource_mut::<DisplayControl>() {
-        display.advance(step);
+        display.advance_headless(step);
     }
 }

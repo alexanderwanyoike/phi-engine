@@ -1,5 +1,7 @@
 use crate::display_mode::DisplayMode;
 use crate::display_monitor::DisplayMonitor;
+use crate::display_support::DisplaySupport;
+use crate::window_mode::WindowMode;
 
 /// The display of a game with no window. It has fixed lists, so a test gets the same display
 /// on each computer.
@@ -9,6 +11,21 @@ pub(crate) struct HeadlessDisplay {
 }
 
 impl HeadlessDisplay {
+    pub(crate) fn support() -> DisplaySupport {
+        DisplaySupport {
+            window_modes: vec![
+                WindowMode::Windowed,
+                WindowMode::Borderless,
+                WindowMode::Fullscreen,
+            ],
+            modes: true,
+            sizes: true,
+            monitors: true,
+            vsync: true,
+            frame_limit: true,
+        }
+    }
+
     pub(crate) fn monitors() -> Vec<DisplayMonitor> {
         ["headless-1", "headless-2"]
             .into_iter()

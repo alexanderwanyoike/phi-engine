@@ -7,17 +7,22 @@ use crate::display_mode::DisplayMode;
 use crate::display_monitor::DisplayMonitor;
 use crate::display_patch::DisplayPatch;
 use crate::display_settings::DisplaySettings;
+use crate::display_support::DisplaySupport;
 use crate::display_values::DisplayValues;
 use crate::headless_display::HeadlessDisplay;
 use crate::window_mode::WindowMode;
 
-/// The display of the game: the live values, the kept values and the change that waits.
+/// The display of the game: what the host supports, the live values and the kept values.
 ///
 /// A change of the window waits for a confirm, and the old values come back if nobody gives
 /// one. docs/RENDERING.md (Confirm or revert) gives the rules.
+///
+/// The control is headless until a window host takes it.
 #[derive(Debug, Clone)]
 pub struct DisplayControl {
-    headless: HeadlessDisplay,
+    /// `None` when a window host has the display.
+    headless: Option<HeadlessDisplay>,
+    support: DisplaySupport,
     monitors: Vec<DisplayMonitor>,
     modes: Vec<DisplayMode>,
     current: DisplayValues,
@@ -43,7 +48,8 @@ impl DisplayControl {
             ..DisplayValues::default()
         };
         Self {
-            headless: HeadlessDisplay::default(),
+            headless: Some(HeadlessDisplay::default()),
+            support: HeadlessDisplay::support(),
             monitors: HeadlessDisplay::monitors(),
             modes: HeadlessDisplay::modes(),
             current: values.clone(),
@@ -51,6 +57,10 @@ impl DisplayControl {
             time_left: None,
             result: DisplayChange::None,
         }
+    }
+
+    pub fn support(&self) -> &DisplaySupport {
+        &self.support
     }
 
     pub fn monitors(&self) -> &[DisplayMonitor] {
@@ -81,7 +91,7 @@ impl DisplayControl {
 
     /// Changes the values of the patch. An error changes no value.
     pub fn apply(&mut self, patch: &DisplayPatch, confirm: Confirm) -> Result<(), DisplayError> {
-        let wait = confirm.wait();
+        let wait = confirm.wait()?;
         self.check(patch)?;
         self.current.apply_frame_values(patch);
         self.kept.apply_frame_values(patch);
@@ -120,7 +130,8 @@ impl DisplayControl {
         self.end_wait(RevertReason::WindowLost);
     }
 
-    /// Advances the timer of a change that waits.
+    /// Advances the timer of a change that waits. A window host gives the real time, so that
+    /// a pause or a slow frame does not make the wait longer.
     pub fn advance(&mut self, time: Duration) {
         let Some(left) = self.time_left else {
             return;
@@ -133,16 +144,56 @@ impl DisplayControl {
         }
     }
 
-    /// Makes the headless display refuse a mode, as a driver can.
+    /// Advances the timer by the time of a step in a game with no window.
+    pub(crate) fn advance_headless(&mut self, step: Duration) {
+        if self.headless.is_some() {
+            self.advance(step);
+        }
+    }
+
+    /// Gives the display to a window host, which tells what its target supports.
+    pub fn use_window_host(&mut self, support: DisplaySupport) {
+        self.headless = None;
+        self.support = support;
+        self.monitors.clear();
+        self.modes.clear();
+    }
+
+    /// Follows a window mode that the system or the player changed outside the game. It is
+    /// also a kept value, unless a change waits.
+    pub fn follow_window_mode(&mut self, window_mode: WindowMode) {
+        self.current.settings.window_mode = window_mode;
+        if self.time_left.is_none() {
+            self.kept.settings.window_mode = window_mode;
+        }
+    }
+
+    /// Makes the headless display refuse a mode, as a driver can. It changes nothing for a
+    /// window host.
     pub fn refuse_mode(&mut self, mode: DisplayMode) {
-        self.headless.refuse(mode);
+        if let Some(headless) = &mut self.headless {
+            headless.refuse(mode);
+        }
+    }
+
+    /// Makes the headless display a target with no exclusive fullscreen, such as Wayland. It
+    /// changes nothing for a window host.
+    pub fn remove_fullscreen(&mut self) {
+        if self.headless.is_some() {
+            self.support
+                .window_modes
+                .retain(|mode| *mode != WindowMode::Fullscreen);
+            self.support.modes = false;
+            self.modes.clear();
+        }
     }
 
     fn is_refused(&self, values: &DisplayValues) -> bool {
         values.settings.window_mode == WindowMode::Fullscreen
             && values
                 .fullscreen_mode
-                .is_some_and(|mode| self.headless.refuses(mode))
+                .zip(self.headless.as_ref())
+                .is_some_and(|(mode, headless)| headless.refuses(mode))
     }
 
     fn keep(&mut self) {
@@ -164,11 +215,19 @@ impl DisplayControl {
     }
 
     fn check(&self, patch: &DisplayPatch) -> Result<(), DisplayError> {
+        self.check_support(patch)?;
+        check_window_mode(patch)?;
         if let Some(mode) = patch.mode {
             if !self.modes.contains(&mode) {
                 let first_modes = self.modes.iter().take(3).copied().collect();
                 return Err(DisplayError::Mode { mode, first_modes });
             }
+        }
+        if patch
+            .size
+            .is_some_and(|size| size.width == 0 || size.height == 0)
+        {
+            return Err(DisplayError::EmptySize);
         }
         if let Some(id) = &patch.monitor {
             if !self.monitors.iter().any(|monitor| monitor.id == *id) {
@@ -179,5 +238,51 @@ impl DisplayControl {
             }
         }
         Ok(())
+    }
+
+    fn check_support(&self, patch: &DisplayPatch) -> Result<(), DisplayError> {
+        let support = &self.support;
+        for (value, used, supported) in [
+            ("mode", patch.mode.is_some(), support.modes),
+            ("size", patch.size.is_some(), support.sizes),
+            ("monitor", patch.monitor.is_some(), support.monitors),
+            ("vsync", patch.vsync.is_some(), support.vsync),
+            (
+                "frame_limit",
+                patch.frame_limit.is_some(),
+                support.frame_limit,
+            ),
+        ] {
+            if used && !supported {
+                return Err(DisplayError::Unsupported(value));
+            }
+        }
+        match patch.window_mode {
+            Some(window_mode) if !support.window_modes.contains(&window_mode) => {
+                Err(DisplayError::WindowMode {
+                    window_mode,
+                    supported: support.window_modes.clone(),
+                })
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// A mode is only for fullscreen, and a size is only for a window.
+fn check_window_mode(patch: &DisplayPatch) -> Result<(), DisplayError> {
+    let (value, needs) = match (patch.mode, patch.size) {
+        (Some(_), Some(_)) => return Err(DisplayError::ModeAndSize),
+        (Some(_), None) => ("mode", WindowMode::Fullscreen),
+        (None, Some(_)) => ("size", WindowMode::Windowed),
+        (None, None) => return Ok(()),
+    };
+    match patch.window_mode {
+        Some(window_mode) if window_mode != needs => Err(DisplayError::OtherWindowMode {
+            value,
+            needs,
+            window_mode,
+        }),
+        _ => Ok(()),
     }
 }

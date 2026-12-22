@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 /// How the desktop window covers the display.
@@ -12,4 +14,15 @@ pub enum WindowMode {
     /// The game has the display, at the video mode with the size and refresh rate of the
     /// display. Where the system has no such mode, it is the same as `Borderless`.
     Fullscreen,
+}
+
+impl fmt::Display for WindowMode {
+    /// The name in `phi.toml`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Windowed => "windowed",
+            Self::Borderless => "borderless",
+            Self::Fullscreen => "fullscreen",
+        })
+    }
 }

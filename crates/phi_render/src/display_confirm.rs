@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::display_error::DisplayError;
+
 /// How a display change becomes a kept value.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Confirm {
@@ -12,12 +14,19 @@ pub enum Confirm {
 
 impl Confirm {
     pub const DEFAULT_SECONDS: f32 = 15.0;
+    pub const MIN_SECONDS: f32 = 5.0;
+    pub const MAX_SECONDS: f32 = 60.0;
 
     /// The time of the wait, or `None` for no wait.
-    pub(crate) fn wait(self) -> Option<Duration> {
+    pub(crate) fn wait(self) -> Result<Option<Duration>, DisplayError> {
         match self {
-            Self::NotNeeded => None,
-            Self::Within { seconds } => Some(Duration::from_secs_f32(seconds)),
+            Self::NotNeeded => Ok(None),
+            Self::Within { seconds }
+                if (Self::MIN_SECONDS..=Self::MAX_SECONDS).contains(&seconds) =>
+            {
+                Ok(Some(Duration::from_secs_f32(seconds)))
+            }
+            Self::Within { seconds } => Err(DisplayError::ConfirmSeconds(seconds)),
         }
     }
 }
