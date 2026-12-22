@@ -19,6 +19,7 @@ pub(super) struct Game<'a> {
     folder: &'a Path,
     tables: &'a str,
     level: Option<RenderPreference>,
+    script: Value,
 }
 
 impl<'a> Game<'a> {
@@ -27,6 +28,7 @@ impl<'a> Game<'a> {
             folder,
             tables: "",
             level: None,
+            script: json!({ "component": "ReadTextScale" }),
         }
     }
 
@@ -41,6 +43,12 @@ impl<'a> Game<'a> {
         Self { level, ..self }
     }
 
+    /// Uses this component in place of the one that reads the text scale.
+    pub(super) fn script(self, component: &str, props: &Value) -> Self {
+        let script = json!({ "component": component, "props": props });
+        Self { script, ..self }
+    }
+
     /// The game before its first frame.
     pub(super) fn start(self) -> App {
         let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -50,7 +58,7 @@ impl<'a> Game<'a> {
             "entities": [{
                 "name": "Reader",
                 "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
-                "scripts": [{ "component": "ReadTextScale" }],
+                "scripts": [self.script],
             }],
         });
         let options = RunOptions {
