@@ -162,7 +162,7 @@ fn an_mcp_run_with_a_saves_folder_keeps_its_saves_for_the_next_run() {
     let save = json!({ "file": "score", "version": 1, "data": { "best": 12 } });
 
     let reply = call_tool(&mut start(), "saves_write", &save);
-    assert!(!reply.contains("rror"), "{reply}");
+    assert!(reply.contains("\"isError\":false"), "{reply}");
     let reply = call_tool(&mut start(), "saves_read", &json!({ "file": "score" }));
 
     assert!(reply.contains("best"), "{reply}");
