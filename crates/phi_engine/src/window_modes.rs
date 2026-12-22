@@ -203,6 +203,8 @@ impl<W: DisplayWindow> WindowModes<W> {
                 }
             },
         };
+        // winit can panic here, and `drop` must not ask it again then.
+        self.exclusive = false;
         self.window.show(shown);
         self.leave(clock());
         true
