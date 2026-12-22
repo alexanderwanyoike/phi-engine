@@ -1,0 +1,28 @@
+# CI runs the workspace tests with cargo-nextest, in shards. `cargo test` stays the command for
+# a developer, so this file has only what CI needs.
+
+[profile.default]
+# A test that fails at random must stay visible, so a failed test does not run again.
+retries = 0
+
+[profile.ci]
+fail-fast = false
+failure-output = "immediate-final"
+
+[profile.ci.junit]
+path = "junit.xml"
+
+[test-groups]
+# Each test of build_web can compile the engine for the web and run wasm-opt, which need much
+# memory. One at a time in each shard keeps the runner in its memory.
+web-build = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "binary(build_web)"
+test-group = "web-build"
+
+# These tests compare the times of two scenes on the same computer. Other tests at the same time
+# would change one time more than the other, so each runs alone.
+[[profile.default.overrides]]
+filter = "binary(scriptless_entities) | binary(unreached_entities)"
+threads-required = "num-test-threads"
