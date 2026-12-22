@@ -39,7 +39,10 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_light_intensity`, `sky_light_rotation` (radians about world X), `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. `sky` is `"gradient"` or `{ "material": "<path.mat>", "params": { ... } }`. A new sky material makes the call wait until the material file and the images of its params load. `sky_light_file` is `{ "diffuse": "<path.ktx2>", "specular": "<path.ktx2>" }` or `null`. The two prefiltered cubes light the meshes in place of the cubes of the sky, and `null` removes the file. A new file makes the call wait until both cubes load. A load error, a material that is not a sky material or a cube that is not valid gives the error, and the environment does not change. A missing value keeps its setting, and an unknown name is an error. The result gives the flat environment, `sky` and `sky_light_file`, as `engine.state` gives them. `sky_light_file` is `null` when the scene has no file. The gradient is `"gradient"`. CLI: `phi rpc sky gradient`, `phi rpc sky <path.mat> [--params '<json>']`, `phi rpc sky-light <diffuse.ktx2> <specular.ktx2>` or `phi rpc sky-light none`. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |
 | `render_level` | Gives the active rendering level, adapter name and requested maximum (RPC method `render.level`). An optional `level` of `auto`, `full`, `standard` or `basic` requests a maximum. Another query gives the active level after the device starts. Basic uses the CPU renderer on the desktop and in headless MCP. |
 | `render_stats` | Gives the active `FrameStats`: `fps`, `cpu_frame_ms`, `level`, `adapter`, `msaa4_available`, `ambient_occlusion_available` and `pipelines_made_during_play` (RPC method `render.stats`). It takes no parameters. F3 in the game window or browser canvas shows or hides the same stats. The headless MCP mode has no window frame loop, so it returns zero for fps and CPU time. |
-| `render_set_display` | Changes the display settings of the game window while the game runs (RPC method `render.set_display`). `vsync` is `true` or `false`. `frame_limit` is the largest number of frames in each second, 20 or more, and `0` removes the limit. `window_mode` is `windowed`, `borderless` or `fullscreen`. A missing value keeps its setting, and an unknown name is an error. A window mode that the target does not have, such as `fullscreen` on Wayland, is an error that gives the window modes of the target. The result gives all the display settings. The settings are not part of the scene, so this tool uses no `SceneCommand`. A game of `phi run --mcp` has no window, so the settings have no effect there. |
+| `render_display` | Reads the display of the game (RPC method `render.display`). `supports` gives what the target can change, `monitors` and `modes` give the lists, `current` gives the values of now, and `change` gives the state of the last change. Takes no parameters. CLI: `phi rpc display`. See [Change the display](#change-the-display). |
+| `render_set_display` | Changes the display while the game runs (RPC method `render.set_display`). `vsync` is `true` or `false`. `frame_limit` is the largest number of frames in each second, 20 or more, and `0` removes the limit. These two apply at once. `window_mode` is `windowed`, `borderless` or `fullscreen`. `mode` is an item of the `modes` of `render_display`, `size` is `{"width", "height"}` in pixels, and `monitor` is the `id` of a monitor. These four wait for a confirm, and the old values come back if nobody confirms in time. `confirm_seconds` (5 to 60, default 15) sets the time of the wait, and `keep: true` skips the wait. A missing value keeps its setting, and an unknown name is an error. A value that the target does not have, such as `fullscreen` on Wayland, is an error. The result gives the change and the current values. The display is not part of the scene, so this tool uses no `SceneCommand`. CLI: `phi rpc vsync`, `frame-limit`, `window-mode`, `display-mode`, `window-size` and `monitor`. |
+| `render_confirm_display` | Keeps the display change that waits (RPC method `render.confirm_display`). The result gives the change and the current values. Takes no parameters. CLI: `phi rpc confirm-display`. |
+| `render_revert_display` | Puts the old display values back now, if a change waits (RPC method `render.revert_display`). The result gives the change and the current values. Takes no parameters. CLI: `phi rpc revert-display`. |
 | `render_graphics` | Reads the requested graphics settings (RPC method `render.graphics`). Gives `msaa4_available`, `effective_msaa`, `effective_fxaa`, `ambient_occlusion_available` and `effective_ambient_occlusion` for the active renderer. These values are null before a renderer starts. Takes no parameters. CLI: `phi rpc graphics`. |
 | `render_set_graphics` | Changes the graphics settings (RPC method `render.set_graphics`). Accepts the fields of the [graphics table](RENDERING.md#graphics-settings). A missing field keeps its value. Invalid values leave all settings unchanged. Returns the requested and effective settings, as `render.graphics` does. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. MSAA, FXAA, shadow quality and atlas size take effect on Full and Standard. Screen-space ambient occlusion takes effect on Full with at least five storage textures per shader stage. |
 | `render_textures` | Lists project render textures (RPC method `render.textures`). It gives their pixel sizes, all cameras in draw order with each camera state and whether they draw at the current level. Takes no parameters. |
@@ -172,6 +175,53 @@ phi rpc capture hit-burst-frame-6.png
 `particles-set` also takes `--play`, `--stop`, `--tint r,g,b,a`, `--despawn-when-done` and `--reset`. This example does not use `--despawn-when-done`, because in a windowed game the burst usually ends and despawns the entity before the next command, and then `particles-state` gives an error. `phi rpc particles-emitter 12 sparks --set '{"rate":20}' --reset` changes one emitter, `phi rpc particles-burst 12 sparks 24` spawns a burst, `phi rpc particles-clear 12` removes the live particles, and `phi rpc effects` lists the effect files. `phi rpc list` shows the `particles` field of each entity.
 
 A particles call on an entity with no `Particles` gives `The entity 12 has no Particles. Give an effect with particles.set.` When the effect is loaded, an unknown emitter name gives the nearest name, such as `Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?` The emitter values and the names of an effect that is not loaded get their checks when it loads, and `particles_get_state` gives the first error.
+
+## Change the display
+
+A bad display mode can give a black screen. Thus a change of `window_mode`, `mode`, `size` or `monitor` waits for a confirm, also when an agent makes it. The old values come back after 15 seconds if nobody confirms. Call `render_set_display`:
+
+```json
+{ "window_mode": "borderless" }
+```
+
+The answer tells the agent what to do next:
+
+```json
+{
+  "change": "waiting",
+  "seconds_left": 15.0,
+  "next": "Call render.confirm_display (in MCP render_confirm_display) to keep this change, or it goes back. To skip the wait, send the change again with keep: true.",
+  "current": { "window_mode": "borderless", "vsync": true, "frame_limit": 0 }
+}
+```
+
+`change` is one of these values:
+
+- `none`: the window has the values from the start of the game, or the last change asked for the values of now.
+- `waiting`: the change waits, and `seconds_left` gives the time.
+- `kept`: the new values are the kept values.
+- `reverted`: the old values came back. `reason` is `player` after a revert, `timeout`, `refused` if the system refused the mode, or `window_lost` if the window closed.
+
+`change` is about the last change of the window. So a call with only `vsync` or `frame_limit` gives the state from before it.
+
+`current` has `window_size`, `fullscreen_mode` and `monitor` only after a change gave them a value.
+
+- **No wait**: `{ "window_mode": "borderless", "keep": true }` gives `kept` at once. If a different change waits, its values go away, because nobody confirmed them. `keep: true` or `confirm_seconds` with no `window_mode`, `mode`, `size` or `monitor` is an error and changes nothing. To keep a change that waits, call `render_confirm_display`.
+- **Two values that cannot go together** give an error and change nothing. These are `keep: true` with `confirm_seconds`, and `mode` with `size`.
+- **A late confirm** changes nothing. The answer then has `reverted` with the reason `timeout`.
+- **A game with no window**, such as `phi run --mcp`, has a test display with two monitors and three modes. The steps of `playtest_step_frames` advance its wait. In a game with a window, the wait uses the real time.
+- **A game with a window** can change only the window mode, vsync and the frame limit now. `supports` tells this, and the lists are empty.
+
+From the CLI, `--keep` skips the wait. `display-mode`, `window-size` and `monitor` are for a target that supports them:
+
+```sh
+phi rpc display
+phi rpc window-mode borderless
+phi rpc confirm-display
+phi rpc window-mode windowed --keep
+phi rpc display-mode 1920x1080@60 --keep
+phi rpc window-size 1280x720 --keep
+```
 
 ## Capture a render texture
 

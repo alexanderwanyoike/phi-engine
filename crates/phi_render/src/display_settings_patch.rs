@@ -4,8 +4,8 @@ use crate::display_settings::DisplaySettings;
 use crate::frame_limit::FrameLimit;
 use crate::window_mode::WindowMode;
 
-/// A change to some of the `DisplaySettings`. The settings file of the player and
-/// `render.set_display` of RPC give one. A missing value keeps its setting.
+/// A change to some of the `DisplaySettings`, from the settings file of the player. A missing
+/// value keeps its setting.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DisplaySettingsPatch {
