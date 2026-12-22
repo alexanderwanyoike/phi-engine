@@ -5,7 +5,6 @@ use crate::back_end::BackEnd;
 #[cfg(target_arch = "wasm32")]
 use crate::browser_saves::BrowserSaves;
 use crate::envelope::{read_envelope, write_envelope};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::file_end::FileEnd;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::file_saves::FileSaves;

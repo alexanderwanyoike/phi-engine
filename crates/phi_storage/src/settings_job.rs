@@ -6,6 +6,10 @@ pub type SettingsCheck = fn(&[u8]) -> Result<(), SettingsFault>;
 
 /// Settings for the file.
 #[derive(Debug)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(dead_code, reason = "a page does not keep settings yet")
+)]
 pub(crate) struct SettingsJob {
     pub(crate) text: String,
     pub(crate) check: SettingsCheck,

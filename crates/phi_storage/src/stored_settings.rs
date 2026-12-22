@@ -2,6 +2,10 @@ use std::io::ErrorKind;
 
 /// What the settings file was at the start of the game.
 #[derive(Debug, Default)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(dead_code, reason = "a page does not keep settings yet")
+)]
 pub(crate) enum StoredSettings {
     #[default]
     Absent,
