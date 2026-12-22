@@ -1381,7 +1381,7 @@ export class DisplayMenu extends Component {
     this.window = new Choice("Window", supports.windowModes, (i) =>
       Display.apply({ windowMode: supports.windowModes[i] }),
     );
-    const column = new Column({ gap: 12 }, [this.window]);
+    const column = new Column({ gap: 12, align: "stretch" }, [this.window]);
     if (supports.modes) {
       const labels = modes.map(label);
       const now = current.mode ? labels.indexOf(label(current.mode)) : 0;
