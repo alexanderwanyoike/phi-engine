@@ -69,6 +69,7 @@ impl AudioMixer {
         self.buses.get(bus).map(|bus| bus.level.value())
     }
 
+    /// True when the bus is muted. A mute keeps the volume of the bus.
     pub fn bus_muted(&self, bus: &BusName) -> Option<bool> {
         self.buses.get(bus).map(|bus| bus.muted)
     }
