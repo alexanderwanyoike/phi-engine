@@ -1,4 +1,5 @@
 mod game;
+mod reset;
 
 use std::fs;
 
