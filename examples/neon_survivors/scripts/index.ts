@@ -6,6 +6,7 @@ import { OrbitalShield } from './OrbitalShield';
 import { PlayerController } from './PlayerController';
 import { PlayerHud } from './PlayerHud';
 import { Projectile } from './Projectile';
+import { Soundtrack } from './Soundtrack';
 import { WaveSpawner } from './WaveSpawner';
 import { XpCrystal } from './XpCrystal';
 
@@ -17,6 +18,7 @@ registerComponents({
   OrbitalShield,
   EnemyChaser,
   Projectile,
+  Soundtrack,
   XpCrystal,
   WaveSpawner,
 });
