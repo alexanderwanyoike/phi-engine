@@ -309,6 +309,15 @@ export class LogPosition extends Component {
 }
 ```
 
+The engine gives a meaning to only these keys. A game gets all other keys, such as `=` (`Key.Plus`) and `-` (`Key.Minus`), as normal keys.
+
+- F3 turns the stats overlay on or off (see [Frame Statistics](RENDERING.md#frame-statistics)). The game does not get F3.
+- Escape is a default key of `pause` and `ui_back`. On the desktop, it also releases a locked cursor, and the game still gets Escape. In a browser, the browser releases a locked cursor, and the game gets one Escape tap for it.
+- The arrow keys, Enter and Space are default keys of the UI actions (see [Buttons and Focus](#buttons-and-focus)). A game that binds these actions in `phi.toml` replaces the defaults. The game still gets each of these keys.
+- Tab is not a default key of a UI action, and the page never captures Tab, so that the player can move the focus out of a page canvas.
+
+In a browser, a press of any key also starts the audio. A press of a key other than Escape also starts a cursor lock that waits.
+
 ### Pause
 
 The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
