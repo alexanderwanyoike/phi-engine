@@ -5,8 +5,9 @@ import { Component } from 'phi-engine/scene';
 import { Button, Column, Layer, Slider, Text, Theme } from 'phi-engine/ui';
 import { Soundtrack } from './Soundtrack';
 
-/** The volume of the music track while the menu is open, and while it is closed. */
+/** The volume of the music track while the menu is open. */
 const PAUSED_MUSIC = 0.3;
+/** The volume of the music track while the menu is closed. */
 const FULL_MUSIC = 1;
 const MUSIC_FADE_SECONDS = 0.4;
 

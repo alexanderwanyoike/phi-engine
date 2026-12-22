@@ -7,7 +7,7 @@ const FADE_IN_SECONDS = 2;
 
 /** Plays the music loop of the game on the music bus. */
 export class Soundtrack extends Component {
-  private music?: PlayingSound;
+  private music!: PlayingSound;
 
   override onStart(): void {
     this.music = Audio.play(MUSIC, { bus: 'music', loop: true, fadeInSeconds: FADE_IN_SECONDS });
@@ -18,6 +18,6 @@ export class Soundtrack extends Component {
    * the track.
    */
   fadeTo(volume: number, seconds: number): void {
-    this.music?.fadeTo(volume, { seconds });
+    this.music.fadeTo(volume, { seconds });
   }
 }
