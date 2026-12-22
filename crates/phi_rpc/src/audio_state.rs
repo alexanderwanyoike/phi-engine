@@ -3,7 +3,6 @@ use phi_audio::{AudioMixer, AudioOutput, BusFade, SoundEntry, SoundState, Volume
 use phi_core::World;
 use serde::Serialize;
 
-/// The `audio.state` result: the output, the master volume, the buses and the sounds.
 #[derive(Serialize)]
 pub(crate) struct AudioState {
     output: Output,

@@ -66,8 +66,7 @@ pub(crate) fn state(world: &World) -> Result<Value, RpcErrorObject> {
     serde_json::to_value(AudioState::read(world)).map_err(RpcErrorObject::server_error)
 }
 
-/// Gives the ID of the new sound. The call waits for the file on the desktop, so the next frame
-/// plays it.
+/// The call waits for the file on the desktop, so the next frame plays it.
 pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let params: PlayParams = parse(params)?;
     let path = SoundPath::new(&params.path).map_err(RpcErrorObject::invalid_params)?;
@@ -181,7 +180,6 @@ fn bus_name(bus: &str) -> Result<BusName, RpcErrorObject> {
     BusName::new(bus).map_err(RpcErrorObject::invalid_params)
 }
 
-/// A file that never loaded gives its load error.
 #[cfg(not(target_arch = "wasm32"))]
 fn wait_for_sound(world: &mut World, path: &SoundPath) -> Result<(), String> {
     use phi_asset::LoadState;

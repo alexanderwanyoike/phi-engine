@@ -48,7 +48,6 @@ impl AudioRpc {
             .unwrap_or_else(|error| panic!("{method} failed: {error}"))
     }
 
-    /// Plays a sound and gives its ID.
     fn play(&mut self, params: Value) -> Value {
         self.call("audio.play", params)["id"].clone()
     }
