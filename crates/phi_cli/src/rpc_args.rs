@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::flags::{Flags, Word};
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc,
-    rpc_request_error::RpcRequestError, saves_rpc,
+    rpc_request_error::RpcRequestError, saves_rpc, settings_rpc,
 };
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
@@ -113,6 +113,10 @@ fn rpc_flags(cmd: &str) -> Flags {
         },
         "saves-write" => Flags {
             values: &["--version", "--data", "--slot"],
+            switches: &[],
+        },
+        "settings-set" => Flags {
+            values: &["--text-scale"],
             switches: &[],
         },
         _ => Flags::NONE,
@@ -238,6 +242,10 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "saves-read",
     "saves-write",
     "saves-delete",
+    "settings-state",
+    "settings-set",
+    "settings-save",
+    "settings-reset",
     "fonts",
     "capture",
     "mcp-bridge",
@@ -257,6 +265,9 @@ pub(crate) fn rpc_command(
         | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
         "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
             saves_rpc::request(command, args)
+        }
+        "settings-state" | "settings-set" | "settings-save" | "settings-reset" => {
+            settings_rpc::request(command, args)
         }
         "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
         | "confirm-display" | "revert-display" => display_rpc::request(command, args),
