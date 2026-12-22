@@ -55,7 +55,7 @@ export class RuntimeDisplay implements DisplayService {
     checkOptions('Display.apply', options, ['confirmSeconds'], '{ confirmSeconds: 20 }');
     this.send('apply()', {
       op: 'apply_display',
-      patch: { ...patch },
+      patch,
       confirm_seconds: options?.confirmSeconds,
     });
   }
@@ -75,13 +75,15 @@ export class RuntimeDisplay implements DisplayService {
 
   /**
    * Rust checks the command now and gives the new state. It changes the window at the end of the
-   * step, in the order of the commands, so that a save after a confirm has the new values.
+   * step, in the order of the commands, so that a save after a confirm has the new values. The
+   * command is a copy, because a script can change its objects after the call.
    */
   private send(call: string, command: DisplayCommandWire): void {
     const output = stepBus.outputFor(`Display.${call}`);
-    const state = callDisplay(command);
+    const copy = JSON.parse(JSON.stringify(command)) as DisplayCommandWire;
+    const state = callDisplay(copy);
     if (this.display) this.display = { ...this.display, ...state };
-    output.changeDisplay(command);
+    output.changeDisplay(copy);
   }
 }
 
