@@ -101,6 +101,10 @@ const stepAll = (page: Page, inputs: ReplayInput[]): Promise<void> =>
     }, Promise.resolve());
   }, inputs);
 
+/** The texts of the visible interface layers. */
+const texts = (page: Page): Promise<string[]> =>
+  page.evaluate(async () => (await window.audioTestGame.state()).texts);
+
 const audioState = (page: Page): Promise<AudioState> =>
   page.evaluate(() => window.audioTestGame.audioState());
 
@@ -123,13 +127,14 @@ test('the pause menu of Lampwarden fades the music loop before the first press, 
     window.audioTestGame = await window.phi.steppedLampwarden();
   });
   try {
-    // Start opens the courtyard, and a pause opens the pause menu, which fades the music track.
+    // The title menu gets its focus in the first script step, so Start needs a step before it.
+    await stepAll(page, [...idle(1), ...press('ui_accept'), ...idle(6)]);
+    expect(await texts(page), 'Start opens the courtyard').toContain('Night 1 of 3');
+    // The pause menu fades the music track.
+    await stepAll(page, [...press('pause'), ...idle(2)]);
+    expect(await texts(page), 'a pause opens the pause menu').toContain('Paused');
     // In the settings of the pause menu, the music slider goes from 100 to 20.
     await stepAll(page, [
-      ...press('ui_accept'),
-      ...idle(6),
-      ...press('pause'),
-      ...idle(2),
       ...press('ui_down'),
       ...press('ui_accept'),
       ...idle(2),
