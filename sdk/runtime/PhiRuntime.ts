@@ -41,7 +41,7 @@ import { RuntimeWorld } from './RuntimeWorld';
  * The commands that Rust also applies after a step that failed. A save of the settings writes the
  * values that Rust has, so the changes of the settings are also here.
  */
-const SAVE_COMMANDS: readonly unknown[] = [
+const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'write_save',
   'delete_save',
   'mark_save_damaged',
@@ -338,11 +338,13 @@ export class PhiRuntime {
     }
   }
 
-  /** Called by phi_script after a step that failed. Gives its save commands one time. */
+  /** Called by phi_script after a step that failed. Gives the commands that Rust applies, one time. */
   takeSaves(): string {
-    const saves = this.output.pendingCommands.filter(({ op }) => SAVE_COMMANDS.includes(op));
+    const commands = this.output.pendingCommands.filter(({ op }) =>
+      COMMANDS_OF_A_FAILED_STEP.includes(op),
+    );
     this.output.pendingCommands = [];
-    return JSON.stringify(saves);
+    return JSON.stringify(commands);
   }
 
   private applyAnimatorUpdates(updates: readonly AnimatorUpdateWire[]): void {
