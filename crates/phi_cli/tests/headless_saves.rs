@@ -1,5 +1,6 @@
-//! A run with no window keeps its saves in memory, or in the folder of `--saves`. Each test gives phi a user folder of its own
-//! that already has a save, so a run that used the files would change them.
+//! A run with no window keeps its saves in memory, or in the folder of `--saves`. Each test gives
+//! phi a user folder of its own that already has a save, so a run that used the files would
+//! change them.
 
 use std::fs;
 use std::io::Write;
@@ -173,12 +174,20 @@ fn an_mcp_run_with_a_saves_folder_keeps_its_saves_for_the_next_run() {
 #[test]
 fn the_saves_option_needs_one_folder() {
     let run = Run::new("headless_saves_no_folder");
+    let file = run.project.join("phi.toml").display().to_string();
+    let file_error = format!("--saves needs a folder, and {file} is not a folder");
     for (options, text) in [
         (vec!["--saves"], "--saves needs a folder"),
         (vec!["--saves="], "flag \"--saves\" needs a value"),
         (
             vec!["--saves", "a", "--saves", "b"],
             "give --saves only one time",
+        ),
+        (vec!["--saves", &file], &file_error),
+        #[cfg(unix)]
+        (
+            vec!["--saves", "/dev/null"],
+            "--saves needs a folder, and /dev/null is not a folder",
         ),
     ] {
         let output = run

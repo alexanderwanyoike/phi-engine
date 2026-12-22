@@ -5,7 +5,7 @@ pub(crate) fn save_tool_definitions() -> Vec<Value> {
         json!({
             "name": "saves_list",
             "rpcMethod": "saves.list",
-            "description": "List the saves of the player. Each save has file, slot, version (null with no data that the game can use), size (the bytes of its JSON) and state: new, loaded, recovered (only damaged data), newer (a newer Phi wrote it), saving, saved or failed with a reason. unlisted has each save folder that Phi could not list, with the reason. file is null there for all saves.",
+            "description": "List the saves of the player. Each save has file, slot, version (null with no data that the game can use), size (the bytes of its JSON) and state: new, loaded, recovered (only damaged data), newer (a newer version of the game or of Phi wrote the file), saving, saved or failed with a reason. unlisted has each save folder that Phi could not list, with the reason. file is null there for all saves.",
             "inputSchema": { "type": "object", "properties": {} }
         }),
         json!({

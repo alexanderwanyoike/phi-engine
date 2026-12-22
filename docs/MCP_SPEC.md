@@ -225,7 +225,15 @@ phi run <project> --mcp --saves /tmp/test-saves
 2. Call `playtest_step_frames`. The scripts get the new data in this step, and an old version goes through the upgrade steps of the game.
 3. Call `saves_read` with `{"file":"progress"}`. After the game saves, it gives the new form of the data.
 
-`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. The settings of the player are in `<dir>/settings.toml`. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
+If an upgrade step throws, the game first gets the defaults and the state `recovered`. With files, it gets the backup of the save one or more steps later, if there is a good backup. With the saves in memory there is no backup, so the state stays `recovered`. At the start of a game, the scripts get the backup at once. To test that, make a save and its backup, because one write gives only a save:
+
+1. Call `saves_write` with old data that the step accepts.
+2. Call `saves_write` with old data that makes the step throw. Do not step the game between the two writes, because the game can also save in a step.
+3. Stop the game and start it again with the same folder. The scripts get the data of the first write, after its upgrade steps.
+
+The tool does not know the version of the game. If you write data of a higher version than the game has, the answer of the tool is `saving` or `saved`, but the game gets the state `newer`.
+
+`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. The settings of the player are in `<dir>/settings.toml`. Use one folder for each game, because the path does not have the name of the game. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
 
 With files, the answer of `saves_write` has the state `saving`. A later `saves_read` gives `saved`, or `failed` with the reason.
 
@@ -237,7 +245,15 @@ phi rpc saves-read progress
 phi rpc saves-list
 ```
 
-A name that a save cannot have gives `-32602`, such as `'nul' is the name of a device on Windows, so a save cannot have this name`. A write that the store refuses gives `-32000` and changes nothing. This is a version lower than the version in the slot, data of more than 1 MiB, a slot whose data Phi cannot read, or a name that differs from an existing name only in upper and lower case. A key that an object has two times and half of an emoji make the JSON incorrect, so the call gives an error before the write.
+A name that a save cannot have gives `-32602`, such as `'nul' is the name of a device on Windows, so a save cannot have this name`. A write that the store refuses gives `-32000` and changes nothing. The store refuses:
+
+- a version lower than the version in the slot
+- data of more than 1 MiB
+- a slot that a newer version of Phi wrote, or whose data Phi cannot read
+- a slot in a folder that Phi could not list, which `saves_list` gives in `unlisted`
+- a name that differs from an existing name only in upper and lower case
+
+A key that an object has two times and half of an emoji make the JSON incorrect, so the call gives an error before the write.
 
 ## Change the display
 
@@ -329,7 +345,7 @@ These codes come from the port of `phi run --rpc`. The stdio MCP server gives th
 | `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request, or an object outside `params` has a key two times. The message gives the JSON path, such as `method: the object has the key "method" two times`. The server closes the connection. |
 | `-32001` | The first line is not `session.authenticate` with the token of the session, or it has a key two times. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
-| `-32602` | An argument does not satisfy the method schema, an object in `params` has a key two times, an animation parameter is outside its valid range, a layer, bone or layer clip is wrong, or an audio bus, volume or time is wrong. The message of a repeated key gives its JSON path, such as `params.name: the object has the key "name" two times`. The request does not change the scene, and the connection stays open. |
+| `-32602` | An argument does not satisfy the method schema, an object in `params` has a key two times, an animation parameter is outside its valid range, a layer, bone or layer clip is wrong, an audio bus, volume or time is wrong, or a save cannot have the name. The message of a repeated key gives its JSON path, such as `params.name: the object has the key "name" two times`. The request does not change the scene, and the connection stays open. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport

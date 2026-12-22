@@ -208,7 +208,7 @@ impl Storage {
     }
 
     /// Why the slot takes no save, because it has data that this version of Phi cannot use now.
-    pub fn refusal(&self, id: &SlotId) -> Option<StorageError> {
+    pub(crate) fn refusal(&self, id: &SlotId) -> Option<StorageError> {
         let slot = self.slots.get(id)?;
         match slot.load() {
             LoadedSave::Newer => Some(StorageError::NewerEnvelope(id.clone())),
