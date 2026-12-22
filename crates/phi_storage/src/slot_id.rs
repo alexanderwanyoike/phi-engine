@@ -9,6 +9,13 @@ pub struct SlotId {
     pub slot: SaveName,
 }
 
+impl SlotId {
+    /// The backup file inside the folder of the game, for an error text.
+    pub(crate) fn backup_file(&self) -> String {
+        format!("saves/{}/{}.bak.json", self.file, self.slot)
+    }
+}
+
 /// The file inside the folder of the game. An error text for a script uses it, because the
 /// full path has the name of the user.
 impl fmt::Display for SlotId {

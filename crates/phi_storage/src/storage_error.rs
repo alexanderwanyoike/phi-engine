@@ -36,8 +36,13 @@ pub enum StorageError {
     },
     #[error("cannot save {0}: a newer version of Phi wrote the file there. Delete the slot first")]
     NewerEnvelope(SlotId),
-    #[error("cannot save {id}: Phi cannot read the file there ({reason}). {}", file_advice(*reason))]
-    Unreadable { id: SlotId, reason: ErrorKind },
+    #[error("cannot save {id}: Phi cannot read {file} ({reason}). {}", file_advice(*reason))]
+    Unreadable {
+        id: SlotId,
+        /// The file or its backup, inside the folder of the game.
+        file: String,
+        reason: ErrorKind,
+    },
     #[error(
         "cannot change {id}: Phi cannot list the folder {folder} ({reason}). {}, then start the \
          game again",
