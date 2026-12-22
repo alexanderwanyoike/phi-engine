@@ -35,7 +35,7 @@ The scene changes at the start of the next frame:
 2. Phi removes all entities and all interface elements.
 3. Phi loads the new scene. Its components start in the same frame, so the first frame shows the new menu or HUD.
 
-The text scale of the player and the input map stay. The state of the components goes, so keep the state that must stay in a scene file or in the settings. A pause of the game ends.
+The text scale of the player, the input map and the sounds stay, so a music track can play on in the new scene. See [Add music and sound effects](./audio). The state of the components goes, so keep the state that must stay in a scene file or in the settings. A pause of the game ends.
 
 The scenes of a project are the `.scn` files in the folder of the entry scene. `phi build --web` puts all of them in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
 

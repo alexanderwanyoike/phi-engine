@@ -34,6 +34,7 @@ A modal layer keeps the focus in its buttons. While it is visible, the scripts d
 - The press that pauses the game must not also close the menu. Thus a press of `ui_back` or `pause` goes back only while the menu is already on the screen.
 - `Game.resume()` ends the pause. `Game.paused` changes on the next step.
 - Title changes the scene. See [Make a menu scene](./menu-scene).
+- `show()` and `hide()` make the music quieter while the menu is open. See [Add music and sound effects](./audio#lower-the-music-in-the-pause-menu).
 
 The player moves the focus with the arrow keys, the D-pad or the left stick, and presses a button with Enter, Space or A. A click also presses a button.
 
@@ -45,6 +46,7 @@ The Settings button opens a second menu in the place of the pause menu:
 
 - A `Choice` selects one option of a list. Left and right change the option.
 - `Settings.textScale` is the text size of the player, from 1 to 2. All text grows by this scale. It stays when the scene changes.
+- A `Slider` sets the volume of the music bus and of the effects bus. See [Add music and sound effects](./audio#give-the-player-a-slider-for-each-bus).
 - `Back` and Escape close the settings and show the pause menu again.
 
 ## Do it in your project

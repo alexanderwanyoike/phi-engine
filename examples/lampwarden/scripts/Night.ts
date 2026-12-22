@@ -4,6 +4,7 @@ import { findComponent } from './findComponent';
 import { GloomGates } from './GloomGates';
 import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
+import { playMusic, THEME } from './music';
 import { PlayState } from './PlayState';
 import { Warden } from './Warden';
 
@@ -56,6 +57,7 @@ export class Night extends Component {
   }
 
   override onStart(): void {
+    playMusic(THEME);
     this.playState = findComponent(this.scene, PlayState);
     this.gates = findComponent(this.scene, GloomGates);
     this.warden = findComponent(this.scene, Warden);
@@ -95,11 +97,11 @@ export class Night extends Component {
   private checkResult(): void {
     if (this.lantern.level === 0) {
       this.enter('lost');
-      Audio.play('assets/sounds/explosion.wav');
+      Audio.play('assets/sounds/explosion.wav', { bus: 'effects' });
     } else if (this.lamps.every((lamp) => lamp.isBurning)) {
       this.enter(this.currentNight === this.nights ? 'won' : 'dawn');
       this.gates.removeAll();
-      Audio.play('assets/sounds/level_up.wav');
+      Audio.play('assets/sounds/level_up.wav', { bus: 'effects' });
     }
   }
 
