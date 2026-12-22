@@ -3,7 +3,6 @@ mod reset;
 
 use std::fs;
 
-use phi_core::Name;
 use phi_render::{
     AmbientOcclusion, Confirm, DisplayControl, DisplayPatch, DisplaySettings, FrameLimit,
     GraphicsSettings, Msaa, RenderPreference, RenderSettings, ShadowQuality, WindowMode,
@@ -12,8 +11,8 @@ use phi_storage::SettingsActions;
 use serde_json::json;
 
 use game::{
-    display, level, save, set_text_scale, settings_file, text_scale, try_save, write_settings_file,
-    Game,
+    display, level, report, save, set_text_scale, settings_file, text_scale, try_save,
+    write_settings_file, Game, DT,
 };
 
 #[test]
@@ -26,12 +25,10 @@ fn a_saved_text_scale_is_there_in_the_next_start_before_the_first_script_step() 
     let mut app = Game::new(folder.path()).start();
 
     assert_eq!(text_scale(&app), 1.5);
-    app.tick(1.0 / 60.0);
-    let mut names = app.world.entities().into_iter();
-    let is_report = |name: &Name| name.0 == "text scale 1.5";
-    assert!(
-        names.any(|entity| app.world.get_component(entity).is_some_and(is_report)),
-        "the script got a different text scale"
+    app.tick(DT);
+    assert_eq!(
+        report(&app, "text scale"),
+        json!({ "settings": 1.5, "ui": 1.5 })
     );
 }
 

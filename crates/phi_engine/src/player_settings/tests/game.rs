@@ -2,15 +2,16 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use phi_core::App;
+use phi_core::{App, Name};
 use phi_render::{DisplayControl, DisplaySettings, RenderPreference, RenderSettings};
-use phi_script::ScriptSource;
+use phi_script::{ScriptRuntime, ScriptSource};
 use phi_storage::{SettingsActions, SettingsError, SettingsState, Storage};
 use phi_ui::UiViewport;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::{LoadedProject, RunOptions};
 
+pub(super) const DT: f32 = 1.0 / 60.0;
 const MANIFEST: &str = "[project]\nname = 'Test'\nentry_scene = 'scenes/main.scn'\n";
 
 /// A game with no window. Its settings file is in the folder.
@@ -106,4 +107,19 @@ pub(super) fn settings_file(folder: &Path) -> String {
 
 pub(super) fn write_settings_file(folder: &Path, text: &str) {
     fs::write(folder.join("settings.toml"), text).unwrap();
+}
+
+/// The values that a script reported in the name of an entity, after the label.
+pub(super) fn report(app: &App, label: &str) -> Value {
+    let prefix = format!("{label} ");
+    let entities = app.world.entities().into_iter();
+    let mut names = entities.filter_map(|entity| app.world.get_component::<Name>(entity));
+    let text = names.find_map(|name| name.0.strip_prefix(&prefix));
+    let error = script_error(app);
+    serde_json::from_str(text.unwrap_or_else(|| panic!("no report '{label}': {error:?}"))).unwrap()
+}
+
+pub(super) fn script_error(app: &App) -> Option<String> {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    runtime.first_error().map(str::to_owned)
 }
