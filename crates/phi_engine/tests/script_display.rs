@@ -543,6 +543,21 @@ fn a_read_before_the_first_step_gives_an_error() {
     );
 }
 
+/// The call checks the values, so a later change of the object must not reach the window.
+#[test]
+fn a_change_of_the_patch_after_the_call_does_nothing() {
+    let mut app = build("ChangePatchAfterCall", &json!({}));
+
+    app.tick(DT);
+
+    assert_eq!(script_error(&app), None);
+    let size = WindowSize {
+        width: 640,
+        height: 360,
+    };
+    assert_eq!(current(&mut app).window_size, Some(size));
+}
+
 #[test]
 fn a_2d_game_sets_its_window_to_a_multiple_of_its_picture() {
     let mut app = build("WindowScale", &json!({ "scale": 3 }));
