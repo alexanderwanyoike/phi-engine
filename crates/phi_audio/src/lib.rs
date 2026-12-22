@@ -28,6 +28,7 @@ mod sound_event;
 mod sound_file;
 mod sound_handle;
 mod sound_id;
+mod sound_path;
 mod sound_state;
 mod sound_warnings;
 #[cfg(test)]
@@ -48,6 +49,7 @@ pub use playback_system::{apply_audio_command, is_sound_active};
 pub use sound::{Sound, SoundFormat};
 pub use sound_entry::SoundEntry;
 pub use sound_id::{SoundId, SoundIds};
+pub use sound_path::{SoundPath, SoundPathError};
 pub use sound_state::SoundState;
 pub use volume::{Volume, VolumeError};
 
