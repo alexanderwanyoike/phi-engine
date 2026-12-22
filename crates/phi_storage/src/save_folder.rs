@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
-use std::io::{self, Write};
+use std::fs::File;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use tempfile::NamedTempFile;
 
-use crate::envelope::read_envelope;
+use crate::envelope::{is_newer_form, read_envelope};
 use crate::game_folder::game_folder;
+use crate::save_data::SaveData;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
@@ -61,14 +63,22 @@ impl SaveFolder {
     }
 }
 
+/// The largest file that Phi reads. A person can add some spaces to the file.
+const MAX_FILE_BYTES: usize = SaveData::MAX_BYTES + 4096;
+
 fn read_copy(path: &Path) -> StoredCopy {
-    let text = match std::fs::read(path) {
+    let text = match read_text(path) {
         Ok(text) => text,
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "Cannot read the save file");
-            return StoredCopy::Damaged;
+            let reason = error.kind().to_string();
+            return StoredCopy::Unreadable { reason };
         }
     };
+    if is_newer_form(&text) {
+        tracing::warn!(path = %path.display(), "A newer version of Phi wrote the save file");
+        return StoredCopy::NewerEnvelope;
+    }
     match read_envelope(&text) {
         Ok(save) => StoredCopy::Good(save),
         Err(error) => {
@@ -76,6 +86,17 @@ fn read_copy(path: &Path) -> StoredCopy {
             StoredCopy::Damaged
         }
     }
+}
+
+fn read_text(path: &Path) -> io::Result<Vec<u8>> {
+    let mut text = Vec::new();
+    // The limit also holds for a file that grows during the read.
+    let limit = MAX_FILE_BYTES as u64 + 1;
+    File::open(path)?.take(limit).read_to_end(&mut text)?;
+    if text.len() > MAX_FILE_BYTES {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    Ok(text)
 }
 
 /// The names and the paths of the entries of a folder. A name that is not Unicode cannot be a

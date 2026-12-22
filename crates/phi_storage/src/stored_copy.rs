@@ -6,4 +6,10 @@ pub enum StoredCopy {
     Good(SaveData),
     /// The text is not a save.
     Damaged,
+    /// A newer Phi wrote the file in a form that this Phi does not know.
+    NewerEnvelope,
+    /// Nobody saw the data, because the system did not let Phi read it or it is too large.
+    Unreadable {
+        reason: String,
+    },
 }

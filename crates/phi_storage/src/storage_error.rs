@@ -1,4 +1,5 @@
 use std::io;
+use std::num::NonZeroU32;
 
 use phi_json::JsonError;
 use thiserror::Error;
@@ -17,6 +18,21 @@ pub enum StorageError {
     /// Phi could not read this data at the next start.
     #[error("cannot save {id}: {source}")]
     Json { id: SlotId, source: JsonError },
+    #[error(
+        "cannot save {id} with version {version}: the slot has data of version {stored}. Delete \
+         the slot first"
+    )]
+    OlderVersion {
+        id: SlotId,
+        version: NonZeroU32,
+        stored: NonZeroU32,
+    },
+    #[error("cannot save {0}: the file there is damaged. Delete the slot first")]
+    Damaged(SlotId),
+    #[error("cannot save {0}: a newer version of Phi wrote the file there. Delete the slot first")]
+    NewerEnvelope(SlotId),
+    #[error("cannot save {id}: Phi cannot read the file there ({reason}). Delete the slot first")]
+    Unreadable { id: SlotId, reason: String },
     #[error("cannot write {id}: {source}")]
     Write { id: SlotId, source: io::Error },
 }
