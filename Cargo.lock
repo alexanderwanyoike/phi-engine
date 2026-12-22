@@ -3088,6 +3088,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "phi_test_log"
+version = "0.13.0"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "phi_ui"
 version = "0.13.0"
 dependencies = [
