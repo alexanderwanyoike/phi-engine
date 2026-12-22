@@ -421,17 +421,17 @@ A sync to the disk can take longer than a frame, so a thread writes the files (`
 
 The thread does these steps in this order (`safe_write.rs`):
 
-1. It writes a temporary file in the folder of the slot, and syncs it.
+1. It writes a temporary file in the folder of the slot, and syncs it. If the folder is new, it also syncs the parent of each folder that it makes.
 2. It reads the files of the slot again, because a different copy of the game can write them. If they are newer, if it cannot read them, or if the store never read them, it writes nothing. The state is then `Newer` or `Failed`.
 3. It renames `main.json` to `main.bak.json`. If `main.json` is damaged, it copies the file to the first free `.bad` name, and the backup stays. If the copy fails, the damaged file stays and the state is `Failed`. Each later save tries the copy again first.
-4. It renames the temporary file to `main.json`.
+4. It renames the temporary file to `main.json`. If this fails, it removes the `.bad` copy of step 3, because the damaged file is still in its place. A copy from an earlier write stays.
 5. On Unix, it syncs the folder.
 
-Thus a crash at any point leaves the last good save in `main.json` or in `main.bak.json`. A very short time between step 2 and step 4 stays open. Two copies of the game must save in that time to lose a save. On Windows, a virus scanner can lock a new file, so each rename tries again for about 1 second.
+Thus a crash at any point leaves the last good save in `main.json` or in `main.bak.json`. A very short time between step 2 and step 4 stays open. Two copies of the game must save in that time to lose a save. On Windows, a virus scanner can lock a new file, so each rename and each remove tries again for about 1 second.
 
 A crash can leave a temporary file (`.tmp` and random letters). The store ignores it.
 
-`delete` waits for the write of the slot that is in progress. Then it removes the backup first and `main.json` last, so a crash between the two does not bring the old backup back. The `.bad` files stay.
+`delete` waits for the write of the slot that is in progress. Then it removes the backup first and `main.json` last, so a crash between the two does not bring the old backup back. On Unix, it also syncs the folder. The `.bad` files stay. If the delete fails, the store writes the save that waited. `delete` runs in the thread of the game, and its description in `storage.rs` gives the longest time.
 
 ### The copy that a game gets
 
@@ -448,9 +448,11 @@ A crash can leave a temporary file (`.tmp` and random letters). The store ignore
 | Damaged | Damaged or absent | `Recovered` | Yes |
 | Absent | Damaged | `Recovered` | Yes |
 
-If Phi could not list the folder of the save, the result is `Failed` with the reason. A name that differs from an existing name only in case is an error. So a game does not take such a save as new. `Storage::slots` does not show the saves in a folder that Phi could not list.
+If Phi could not list the folder of the save, the result is `Failed` with the reason. A name that differs from an existing name only in case is an error. So a game does not take such a save as new. `Storage::slots` does not show the saves in a folder that Phi could not list. A link to a place that is not there counts as a folder that Phi could not list, also for the folder `saves` and its parents.
 
 A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The file stays as `main.json` until the first save, so a corrected game can load it again.
+
+A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write.
 
 ## Window Host
 
