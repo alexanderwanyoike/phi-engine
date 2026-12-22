@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use phi_storage::{LoadedSave, SlotId, Storage, WriteState};
+use phi_storage::{LoadedSave, SlotId, Storage, StorageTarget, WriteState};
 
 mod support;
 use support::{data, main_file, open, slot, GAME};
@@ -459,4 +459,53 @@ fn a_delete_ends_the_save_that_waits_and_keeps_the_damaged_copies() {
     storage.write(main_slot(), data(1, "[5]")).unwrap();
     storage.finish();
     assert_eq!(loaded(&open(folder.path(), GAME)), "1 [5]");
+}
+
+#[test]
+fn a_save_that_the_game_cannot_use_is_a_damaged_save() {
+    let [main, backup] = ["[2]", "[1]"].map(|json| save_text(1, json));
+    let folder = folder_with(&[("main.json", &main), ("main.bak.json", &backup)]);
+    let mut storage = open(folder.path(), GAME);
+
+    storage.mark_damaged(&main_slot());
+
+    // A corrected game can load the file again, so it stays until the first save.
+    assert_eq!(loaded(&storage), "1 [1]");
+    assert_eq!(loaded(&open(folder.path(), GAME)), "1 [2]");
+
+    for json in ["[3]", "[4]"] {
+        save(&mut storage, json);
+    }
+    let files = files(folder.path());
+    assert_eq!(files["main.bad.json"], main);
+    assert_eq!(files.len(), 3);
+    assert_eq!(loaded(&open(folder.path(), GAME)), "2 [4]");
+}
+
+#[test]
+fn a_save_that_the_game_cannot_use_in_memory_is_a_damaged_save() {
+    let mut storage = Storage::open(StorageTarget::Memory, GAME);
+    save(&mut storage, "[1]");
+
+    storage.mark_damaged(&main_slot());
+    assert_eq!(loaded(&storage), "recovered");
+
+    save(&mut storage, "[2]");
+    assert_eq!(loaded(&storage), "2 [2]");
+}
+
+#[test]
+fn a_backup_that_the_game_cannot_use_stays_until_a_later_save() {
+    let [main, backup] = ["[2]", "[1]"].map(|json| save_text(1, json));
+    let folder = folder_with(&[("main.json", &main), ("main.bak.json", &backup)]);
+    let mut storage = open(folder.path(), GAME);
+
+    storage.mark_damaged(&main_slot());
+    storage.mark_damaged(&main_slot());
+    assert_eq!(loaded(&storage), "recovered");
+
+    save(&mut storage, "[3]");
+    let files = files(folder.path());
+    assert_eq!(files["main.bad.json"], main);
+    assert_eq!(files["main.bak.json"], backup);
 }
