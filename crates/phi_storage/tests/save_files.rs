@@ -232,3 +232,49 @@ fn a_save_with_a_lower_version_than_the_slot_is_an_error() {
          Delete the slot first"
     );
 }
+
+#[test]
+fn two_names_that_differ_only_in_case_are_an_error() {
+    // Windows and macOS would use one file for the two names.
+    let folder = tempfile::tempdir().unwrap();
+    let mut storage = open(folder.path(), GAME);
+    storage
+        .write(slot("progress", "pip"), data(1, "{}"))
+        .unwrap();
+
+    for (id, name, existing) in [
+        (slot("progress", "Pip"), "Pip", "pip"),
+        (slot("Progress", "pip"), "Progress", "progress"),
+        (slot("PROGRESS", "main"), "PROGRESS", "progress"),
+    ] {
+        let error = storage
+            .write(id, data(1, "{}"))
+            .expect_err("the store accepted the name");
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "the save name '{name}' differs from '{existing}' only in upper and lower case. \
+                 Use '{existing}' or a different name"
+            )
+        );
+    }
+
+    // The slots of two saves can have names that differ only in case.
+    storage.write(slot("score", "PIP"), data(1, "{}")).unwrap();
+}
+
+#[test]
+fn two_games_with_the_same_slot_names_do_not_share_data() {
+    let folder = tempfile::tempdir().unwrap();
+    let main = slot("progress", "main");
+    for (game, json) in [(GAME, "1"), ("Lampwarden", "2")] {
+        open(folder.path(), game)
+            .write(main.clone(), data(1, json))
+            .unwrap();
+    }
+
+    for (game, json) in [(GAME, "1"), ("Lampwarden", "2")] {
+        let storage = open(folder.path(), game);
+        assert_eq!(saved(&storage, &main), Some((1, json.to_owned())));
+    }
+}
