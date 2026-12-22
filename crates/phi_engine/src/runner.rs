@@ -8,6 +8,7 @@ use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
 use crate::desktop_start::run_windowed;
+use crate::last_saves::finish_last_saves;
 #[cfg(feature = "live_tools")]
 use crate::live_tools;
 use crate::project::{LoadedProject, ProjectError};
@@ -81,8 +82,9 @@ pub fn run_project_with_options(
                 .resource_or_default::<UiViewport>()
                 .resize(width, height, 1.0);
             app.startup();
-            phi_asset::step_frames_after_held_loads(&mut app, frames, 1.0 / 60.0)
-                .map_err(ProjectError::FrameLoadWait)?;
+            let stepped = phi_asset::step_frames_after_held_loads(&mut app, frames, 1.0 / 60.0);
+            finish_last_saves(&mut app.world);
+            stepped.map_err(ProjectError::FrameLoadWait)?;
             if let Some(error) = app
                 .world
                 .get_resource::<ScriptRuntime>()

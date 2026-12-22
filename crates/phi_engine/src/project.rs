@@ -676,7 +676,10 @@ impl LoadedProject {
         let mut app = self.build_app(false)?;
         let name = &self.manifest.project.name;
         crate::player_settings::apply_player_settings(&mut app.world, name)?;
-        crate::player_saves::open_player_saves(&mut app.world, name);
+        match &options.saves {
+            Some(folder) => crate::player_saves::open_saves_in(&mut app.world, folder, name),
+            None => crate::player_saves::open_player_saves(&mut app.world, name),
+        }
         override_render_level(&mut app, options.level);
         Ok(app)
     }
@@ -688,6 +691,10 @@ impl LoadedProject {
         options: &crate::RunOptions,
     ) -> Result<App, ProjectError> {
         let mut app = self.build_app(true)?;
+        if let Some(folder) = &options.saves {
+            let name = &self.manifest.project.name;
+            crate::player_saves::open_saves_in(&mut app.world, folder, name);
+        }
         override_render_level(&mut app, options.level);
         Ok(app)
     }
@@ -829,6 +836,7 @@ mod tests {
         let app = project
             .build_headless_app(&crate::RunOptions {
                 level: Some(RenderPreference::Basic),
+                saves: None,
             })
             .expect("Basic is a desktop rendering level");
         assert_eq!(
