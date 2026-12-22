@@ -100,3 +100,32 @@ fn a_reset_of_an_agent_gives_the_values_of_phi_toml_and_changes_no_file() {
     assert_eq!(state["settings"]["render"]["level"], "standard");
     assert_eq!(settings_file(folder.path()), player);
 }
+
+/// A save before the confirm writes the old window, so the answer must tell the agent to confirm.
+#[test]
+fn a_reset_that_changes_the_window_tells_an_agent_to_confirm_before_the_save() {
+    let folder = tempfile::tempdir().unwrap();
+    write_settings_file(folder.path(), "[display]\nwindow_mode = 'borderless'\n");
+    let mut app = Game::new(folder.path()).start();
+
+    let reset = call(&mut app, "settings.reset", json!({}));
+
+    assert_eq!(reset["settings"]["display"]["window_mode"], "borderless");
+    let wait = &reset["display"];
+    assert_eq!(wait["change"], "waiting");
+    assert_eq!(wait["seconds_left"], 15.0);
+    assert_eq!(wait["current"]["window_mode"], "windowed");
+    let next = wait["next"].as_str().unwrap();
+    assert!(next.contains("render.confirm_display"), "{next}");
+
+    call(&mut app, "render.confirm_display", json!({}));
+    let saved = call(&mut app, "settings.save", json!({}));
+    finish(&mut app);
+
+    assert_eq!(saved["settings"]["display"]["window_mode"], "windowed");
+    let file = settings_file(folder.path());
+    assert!(file.contains("window_mode = \"windowed\""), "{file}");
+    // With no wait, the answer has only the settings and the state of the save.
+    let reset = call(&mut app, "settings.reset", json!({}));
+    assert_eq!(reset.get("display"), None);
+}
