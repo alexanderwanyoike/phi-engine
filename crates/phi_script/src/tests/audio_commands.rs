@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use phi_audio::{AudioMixer, AudioSettings, BusName};
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_audio::{AudioMixer, AudioSettings, BusName, SoundId, SoundIds};
 use phi_core::{EntityHashMap, World};
 use serde_json::{json, Value};
 
@@ -124,4 +125,24 @@ fn rust_refuses_a_bad_sound_volume_a_bad_sound_fade_time_and_a_bad_fade_in_from_
             "seconds needs a finite value of 0 or more, such as 0.5. It got -3.",
         ]
     );
+}
+
+#[test]
+fn a_script_play_on_an_unknown_bus_loads_no_file_and_takes_no_sound_id() {
+    let mut world = world();
+    world.insert_resource(AssetServer::new(MemoryReader::default()));
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "play_sound", "id": 1, "path": "assets/sounds/jump.wav", "volume": 1,
+              "loop": true, "bus": "musik", "fade_in_seconds": 0 },
+        ]),
+    );
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].contains("Did you mean music?"), "{}", errors[0]);
+    let server = world.get_resource::<AssetServer>().unwrap();
+    let path = AssetPath::new("assets/sounds/jump.wav").unwrap();
+    assert_eq!(server.state(&path), None);
+    let next = world.resource_or_default::<SoundIds>().allocate();
+    assert_eq!(next, Some(SoundId::new(1)));
 }
