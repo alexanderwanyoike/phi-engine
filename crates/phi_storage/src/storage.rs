@@ -8,21 +8,25 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::unlisted_folders::UnlistedFolders;
 
 /// The save slots of one game.
 #[derive(Debug)]
 pub struct Storage {
     back_end: BackEnd,
     slots: BTreeMap<SlotId, SaveSlot>,
+    unlisted: UnlistedFolders,
 }
 
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
         let back_end = BackEnd::new(target, game);
+        let (slots, unlisted) = back_end.read_slots();
         Self {
-            slots: back_end.read_slots(),
             back_end,
+            slots,
+            unlisted,
         }
     }
 
@@ -33,6 +37,7 @@ impl Storage {
 
     /// Replaces the data of a slot. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
+        self.unlisted.check(&id)?;
         self.check_name_case(&id)?;
         self.check_stored_copy(&id, &data)?;
         let size = data.data.get().len();
@@ -56,6 +61,7 @@ impl Storage {
     /// Removes the data of a slot, also data that this game cannot use. An error changes
     /// nothing.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
+        self.unlisted.check(id)?;
         if let Err(reason) = self.back_end.delete(id) {
             let id = id.clone();
             return Err(StorageError::Delete { id, reason });

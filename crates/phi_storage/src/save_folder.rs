@@ -12,6 +12,7 @@ use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
+use crate::unlisted_folders::UnlistedFolders;
 
 /// The save files of one game, as `<save>/<slot>.json` in its `saves` folder.
 #[derive(Debug)]
@@ -26,13 +27,25 @@ impl SaveFolder {
         }
     }
 
-    pub(crate) fn read_slots(&self) -> BTreeMap<SlotId, SaveSlot> {
+    pub(crate) fn read_slots(&self) -> (BTreeMap<SlotId, SaveSlot>, UnlistedFolders) {
         let mut slots = BTreeMap::new();
-        for (name, folder) in entries(&self.path) {
+        let mut unlisted = UnlistedFolders::default();
+        let folders = entries(&self.path).unwrap_or_else(|reason| {
+            unlisted.all_saves = Some(reason);
+            Vec::new()
+        });
+        for (name, folder) in folders {
             let Ok(file) = name.parse::<SaveName>() else {
                 continue;
             };
-            for (name, path) in entries(&folder) {
+            let files = match entries(&folder) {
+                Ok(files) => files,
+                Err(reason) => {
+                    unlisted.saves.insert(file, reason);
+                    continue;
+                }
+            };
+            for (name, path) in files {
                 // A backup or a damaged copy has a dot in this part, so it is not a slot.
                 let Some(Ok(slot)) = name.strip_suffix(".json").map(str::parse) else {
                     continue;
@@ -42,7 +55,7 @@ impl SaveFolder {
                 slots.insert(SlotId { file, slot }, SaveSlot { main });
             }
         }
-        slots
+        (slots, unlisted)
     }
 
     pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
@@ -120,24 +133,23 @@ fn read_text(path: &Path) -> io::Result<Vec<u8>> {
     Ok(text)
 }
 
-/// The names and the paths of the entries of a folder. A name that is not Unicode cannot be a
-/// save.
-fn entries(folder: &Path) -> Vec<(String, PathBuf)> {
+/// The names and the paths of the entries of a folder. A folder that does not exist has none. A
+/// name that is not Unicode cannot be a save.
+fn entries(folder: &Path) -> Result<Vec<(String, PathBuf)>, io::ErrorKind> {
     let entries = std::fs::read_dir(folder).and_then(|entries| {
         entries
             .map(|entry| entry.map(|entry| (entry.file_name(), entry.path())))
             .collect::<io::Result<Vec<_>>>()
     });
     match entries {
-        Ok(entries) => entries
+        Ok(entries) => Ok(entries
             .into_iter()
             .filter_map(|(name, path)| Some((name.into_string().ok()?, path)))
-            .collect(),
+            .collect()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => {
-            if error.kind() != io::ErrorKind::NotFound {
-                tracing::warn!(path = %folder.display(), %error, "Cannot read the save folder");
-            }
-            Vec::new()
+            tracing::error!(path = %folder.display(), %error, "Cannot list the save folder");
+            Err(error.kind())
         }
     }
 }

@@ -40,6 +40,15 @@ pub enum StorageError {
     NewerEnvelope(SlotId),
     #[error("cannot save {id}: Phi cannot read the file there ({reason}). Delete the slot first")]
     Unreadable { id: SlotId, reason: String },
+    #[error(
+        "cannot change {id}: Phi cannot list the folder {folder} ({reason}). Close other programs \
+         that use the folder or correct its permissions, then start the game again"
+    )]
+    Unlisted {
+        id: SlotId,
+        folder: String,
+        reason: ErrorKind,
+    },
     /// The log has the full error with the path, which can have the name of the user.
     #[error("cannot write {id}: {reason}")]
     Write { id: SlotId, reason: ErrorKind },
