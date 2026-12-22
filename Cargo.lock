@@ -3061,6 +3061,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "phi_storage"
+version = "0.13.0"
+dependencies = [
+ "phi_json",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "phi_ui"
 version = "0.13.0"
 dependencies = [
