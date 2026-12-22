@@ -5,7 +5,8 @@
 //! `cargo test --workspace --test window_modes -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -42,6 +43,10 @@ struct Window {
 
 impl Window {
     fn open(test: &str) -> Self {
+        Self::open_with(test, &[])
+    }
+
+    fn open_with(test: &str, variables: &[(&str, &Path)]) -> Self {
         let project = fresh_copy(GAME, test);
         let screen = VirtualScreen::start(test, &format!("{DESKTOP}x24"));
         for (size, timing) in MODES {
@@ -54,7 +59,7 @@ impl Window {
         let desktop = mode_name(DESKTOP);
         xrandr(&screen, &["--output", "screen", "--mode", &desktop]);
 
-        let game = screen.start_game(&project, &["--rpc", "--render-level", "basic"], &[]);
+        let game = screen.start_game(&project, &["--rpc", "--render-level", "basic"], variables);
         let window = Self {
             project,
             game,
@@ -143,6 +148,46 @@ fn a_player_goes_to_a_small_mode_and_back_and_keeps_all_modes() {
         window.go_to(size);
         assert_eq!(window.modes(), all, "after {size}");
     }
+}
+
+/// The guard for `x11_monitor_events.rs` of `phi_engine`.
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_mode_change_from_outside_is_in_the_list_of_monitors() {
+    let window = Window::open("modes_outside");
+    let mode = mode_name("1920x1080");
+    let same_screen = ["--fb", DESKTOP, "--output", "screen", "--mode", &mode];
+    xrandr(&window.screen, &same_screen);
+
+    // The host reads the monitors before each change of the window.
+    window.change(&["window-mode", "borderless", "--keep"]);
+
+    let state = window.display().expect("the state of the display");
+    let monitor = &state["monitors"][0];
+    assert_eq!(
+        (&monitor["width"], &monitor["height"]),
+        (&json!(1920), &json!(1080))
+    );
+}
+
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_game_that_cannot_open_libxrandr_offers_no_exclusive_fullscreen() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("modes_no_libxrandr_folder");
+    fs::create_dir_all(&folder).expect("the library folder");
+    for name in ["libXrandr.so.2", "libXrandr.so"] {
+        fs::write(folder.join(name), "not a library").expect("the damaged library");
+    }
+
+    let variables = [("LD_LIBRARY_PATH", folder.as_path())];
+    let window = Window::open_with("modes_no_libxrandr", &variables);
+
+    let state = window.display().expect("the state of the display");
+    let supports = &state["supports"];
+    assert_eq!(supports["modes"], false);
+    assert_eq!(supports["window_modes"], json!(["windowed", "borderless"]));
+    let output = window.screen.game_output();
+    assert_eq!(output.matches("libXrandr").count(), 1, "{output}");
 }
 
 #[test]
