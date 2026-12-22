@@ -114,8 +114,13 @@ impl Window {
 
     fn wait_for_saves(&mut self) {
         let start = Instant::now();
-        while self.saved_frames().contains(&None) {
-            assert!(!self.has_ended(), "the game ended before it saved");
+        loop {
+            // A game can save and then end between the two checks.
+            let ended = self.has_ended();
+            if !self.saved_frames().contains(&None) {
+                return;
+            }
+            assert!(!ended, "the game ended before it saved");
             assert!(start.elapsed() < TIME_LIMIT, "the game saved nothing");
             sleep(Duration::from_millis(50));
         }
