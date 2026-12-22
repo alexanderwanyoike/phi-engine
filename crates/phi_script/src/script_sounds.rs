@@ -50,6 +50,17 @@ struct ScriptSound {
     volume: f32,
 }
 
+impl ScriptSound {
+    /// Keeps the volume of the sound in the mixer, and gives it. `None` when the sound ended.
+    fn keep_volume(&mut self, mixer: Option<&AudioMixer>) -> Option<f32> {
+        let volume = self.id.and_then(|id| mixer?.sound_volume(id));
+        if let Some(volume) = volume {
+            self.volume = volume;
+        }
+        volume
+    }
+}
+
 impl ScriptSounds {
     /// Keeps the last mixer volume of each sound, so that an ended sound reports it. Gives the
     /// audio data for the next step: in the first step, after a change, and again after a failed
@@ -108,6 +119,7 @@ impl ScriptSounds {
             volume: 0.0,
         };
         self.sounds.insert(command.id, sound);
+        self.keep_volume(world, command.id);
         started.map(|_| ())
     }
 
@@ -127,7 +139,7 @@ impl ScriptSounds {
 
     /// A volume change of a sound that ended does nothing.
     pub fn set_volume(
-        &self,
+        &mut self,
         world: &mut World,
         local_id: u64,
         volume: f32,
@@ -142,6 +154,7 @@ impl ScriptSounds {
                 seconds,
             };
             apply_audio_command(world, command)?;
+            self.keep_volume(world, local_id);
         }
         Ok(())
     }
@@ -149,6 +162,13 @@ impl ScriptSounds {
     pub fn stop_all(self, world: &mut World) {
         for id in self.sounds.into_values().filter_map(|sound| sound.id) {
             stop(world, id, FadeSeconds::ZERO);
+        }
+    }
+
+    /// A tool can stop the sound before the next step, and then the scripts read this volume.
+    fn keep_volume(&mut self, world: &World, local_id: u64) {
+        if let Some(sound) = self.sounds.get_mut(&local_id) {
+            sound.keep_volume(world.get_resource::<AudioMixer>());
         }
     }
 
