@@ -146,6 +146,19 @@ pub(crate) fn set_bus(world: &mut World, params: Value) -> Result<Value, RpcErro
         muted: params.muted,
         seconds: seconds(params.seconds)?,
     };
+    // An Ok for a call that changes nothing would let an agent think that a fade started.
+    if args.volume.is_none() {
+        if args.seconds != FadeSeconds::ZERO {
+            return Err(RpcErrorObject::invalid_params(
+                "audio.set_bus: seconds is the fade time of volume, so it needs volume.",
+            ));
+        }
+        if args.muted.is_none() {
+            return Err(RpcErrorObject::invalid_params(
+                "audio.set_bus needs volume or muted, such as {\"bus\": \"music\", \"volume\": 0.5}.",
+            ));
+        }
+    }
     command(world, AudioCommand::SetBus(args))?;
     state(world)
 }
