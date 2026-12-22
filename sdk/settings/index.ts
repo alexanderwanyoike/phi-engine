@@ -1,3 +1,13 @@
+export { Display } from './Display';
+export type { DisplayChange } from './DisplayChange';
+export type { DisplayMode } from './DisplayMode';
+export type { DisplayMonitor } from './DisplayMonitor';
+export type { DisplayPatch } from './DisplayPatch';
+export type { DisplayService } from './DisplayService';
+export type { DisplaySize } from './DisplaySize';
+export type { DisplayState } from './DisplayState';
+export type { DisplaySupport } from './DisplaySupport';
 export { Settings } from './Settings';
 export type { SettingsSaveState } from './SettingsSaveState';
 export type { SettingsService } from './SettingsService';
+export type { WindowMode } from './WindowMode';
