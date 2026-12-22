@@ -75,6 +75,7 @@ fn folder_advice(reason: ErrorKind) -> &'static str {
     match reason {
         // The folder is a link, because its name is in the list.
         ErrorKind::NotFound => "Connect the drive that has the folder",
+        ErrorKind::NotADirectory => "Move the file with this name to a different folder",
         _ => "Close other programs that use the folder or correct its permissions",
     }
 }
