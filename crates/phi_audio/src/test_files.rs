@@ -2,10 +2,13 @@ use std::io::Cursor;
 use std::sync::Arc;
 use std::time::Duration;
 
-use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_core::App;
+use phi_asset::{AssetPath, AssetServer, Handle, MemoryReader};
+use phi_core::{App, World};
 
-use crate::{AudioPlugin, Sound};
+use crate::{
+    apply_audio_command, AudioCommand, AudioPlugin, FadeSeconds, PlaySoundArgs, Sound, SoundId,
+    Volume,
+};
 
 pub(crate) fn wav(sample: i16) -> Vec<u8> {
     wav_samples(1, &[sample; 16])
@@ -42,6 +45,27 @@ pub(crate) fn load(path: &str, bytes: Vec<u8>) -> Arc<Sound> {
         .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
         .unwrap();
     server.assets::<Sound>().get(handle).unwrap().clone()
+}
+
+/// A play at full volume with no bus.
+pub(crate) fn play(world: &mut World, id: SoundId, sound: Handle<Sound>, looped: bool) {
+    let command = AudioCommand::Play(PlaySoundArgs {
+        id,
+        sound,
+        bus: None,
+        volume: Volume::FULL,
+        looped,
+        fade_in: FadeSeconds::ZERO,
+    });
+    apply_audio_command(world, command).unwrap();
+}
+
+pub(crate) fn stop(world: &mut World, id: SoundId) {
+    let command = AudioCommand::Stop {
+        id,
+        fade: FadeSeconds::ZERO,
+    };
+    apply_audio_command(world, command).unwrap();
 }
 
 /// The `path` fields of the warnings that `run` logs.

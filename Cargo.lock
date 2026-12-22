@@ -2748,6 +2748,7 @@ dependencies = [
  "lewton",
  "phi_asset",
  "phi_core",
+ "phi_names",
  "serde",
  "thiserror 2.0.21",
  "toml 0.8.23",
@@ -2862,6 +2863,13 @@ dependencies = [
  "phi_ui",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "phi_names"
+version = "0.13.0"
+dependencies = [
+ "strsim",
 ]
 
 [[package]]
@@ -3024,10 +3032,10 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_json",
+ "phi_names",
  "serde",
  "serde_json",
  "serde_path_to_error",
- "strsim",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
@@ -3080,6 +3088,7 @@ dependencies = [
  "cosmic-text",
  "phi_core",
  "phi_input",
+ "phi_names",
  "phi_scene",
  "serde",
  "serde_json",

@@ -8,12 +8,10 @@ use crate::mixer_sound::MixerSound;
 use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_file::SoundFile;
 use crate::volume_change::Target;
-use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
+use crate::{AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
-/// getters and the tests read. The changes are crate private, because only the play and stop
-/// events and then `apply_audio_command` may change it. It has no `Default`, so the master
-/// volume cannot start at 0.
+/// getters and the tests read. It has no `Default`, so the master volume cannot start at 0.
 #[derive(Debug)]
 pub struct AudioMixer {
     volume: f32,
@@ -67,12 +65,31 @@ impl AudioMixer {
         self.sounds.get(&id).map(|sound| sound.state)
     }
 
+    /// The files of the sounds that wait to start.
+    pub(crate) fn waiting_sounds(&self) -> impl Iterator<Item = Handle<Sound>> + '_ {
+        self.sounds
+            .values()
+            .filter(|sound| sound.state == SoundState::Waiting)
+            .map(|sound| sound.sound)
+    }
+
     /// True while the sound waits, plays or stops with a fade.
     pub fn is_active(&self, id: SoundId) -> bool {
         self.sounds.contains_key(&id)
     }
 
-    /// Returns false for a bus that `phi.toml` does not name.
+    /// `play`, `set_bus_volume` and `set_bus_muted` need a bus that this check accepts. They do not
+    /// check it again.
+    pub(crate) fn check_bus(&self, bus: &BusName) -> Result<(), AudioError> {
+        if self.buses.contains_key(bus) {
+            return Ok(());
+        }
+        Err(AudioError::UnknownBus {
+            bus: bus.clone(),
+            known: self.buses.keys().cloned().collect(),
+        })
+    }
+
     pub(crate) fn play(
         &mut self,
         id: SoundId,
@@ -81,13 +98,7 @@ impl AudioMixer {
         volume: Volume,
         looped: bool,
         fade_in: FadeSeconds,
-    ) -> bool {
-        if bus
-            .as_ref()
-            .is_some_and(|name| !self.buses.contains_key(name))
-        {
-            return false;
-        }
+    ) {
         let mut level = Level::new(0.0);
         level.fade_to(volume.get(), fade_in);
         let sound = MixerSound {
@@ -102,7 +113,6 @@ impl AudioMixer {
         if let Some(old) = self.sounds.insert(id, sound) {
             self.end(id, &old, EndReason::Stopped);
         }
-        true
     }
 
     /// A stop of a sound that waits, or a stop with no fade, ends the sound at once, also during
@@ -121,11 +131,20 @@ impl AudioMixer {
         }
     }
 
+    /// Stops each sound of the bus, as `stop` does.
+    pub(crate) fn stop_bus(&mut self, bus: &BusName, fade: FadeSeconds) {
+        let ids: Vec<SoundId> = self
+            .sounds
+            .iter()
+            .filter(|(_, sound)| sound.bus.as_ref() == Some(bus))
+            .map(|(&id, _)| id)
+            .collect();
+        for id in ids {
+            self.stop(id, fade);
+        }
+    }
+
     /// The stop fade of a stopping sound has priority over a volume change.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
     pub(crate) fn set_sound_volume(&mut self, id: SoundId, volume: Volume, seconds: FadeSeconds) {
         if let Some(sound) = self.sounds.get_mut(&id) {
             if sound.state != SoundState::Stopping {
@@ -134,42 +153,20 @@ impl AudioMixer {
         }
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
     pub(crate) fn set_volume(&mut self, volume: Volume) {
         self.volume = volume.get();
     }
 
-    /// Returns false for a bus that `phi.toml` does not name.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
-    pub(crate) fn set_bus_volume(
-        &mut self,
-        bus: &BusName,
-        volume: Volume,
-        seconds: FadeSeconds,
-    ) -> bool {
-        self.buses
-            .get_mut(bus)
-            .map(|bus| bus.level.fade_to(volume.get(), seconds))
-            .is_some()
+    pub(crate) fn set_bus_volume(&mut self, bus: &BusName, volume: Volume, seconds: FadeSeconds) {
+        if let Some(bus) = self.buses.get_mut(bus) {
+            bus.level.fade_to(volume.get(), seconds);
+        }
     }
 
-    /// Returns false for a bus that `phi.toml` does not name.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
-    pub(crate) fn set_bus_muted(&mut self, bus: &BusName, muted: bool) -> bool {
-        let Some(bus) = self.buses.get_mut(bus) else {
-            return false;
-        };
-        bus.muted = muted;
-        true
+    pub(crate) fn set_bus_muted(&mut self, bus: &BusName, muted: bool) {
+        if let Some(bus) = self.buses.get_mut(bus) {
+            bus.muted = muted;
+        }
     }
 
     /// The volume of each kira target: the master volume on the master track, the volume of each
@@ -295,9 +292,9 @@ mod tests {
         let id = SoundId::new(1);
         let bus = music().unwrap();
         mixer.play(id, sound(), music(), volume(0.8), true, FadeSeconds::ZERO);
-        assert!(mixer.set_bus_muted(&bus, true));
+        mixer.set_bus_muted(&bus, true);
         assert_near(mixer.output_volume(id), 0.0);
-        assert!(mixer.set_bus_muted(&bus, false));
+        mixer.set_bus_muted(&bus, false);
         assert_near(mixer.output_volume(id), 0.4);
     }
 
@@ -551,11 +548,11 @@ mod tests {
         let bus = music().unwrap();
         let id = SoundId::new(1);
         mixer.play(id, sound(), music(), volume(1.0), true, FadeSeconds::ZERO);
-        assert!(mixer.set_bus_volume(&bus, volume(1.0), seconds(1.0)));
+        mixer.set_bus_volume(&bus, volume(1.0), seconds(1.0));
         step(&mut mixer, 30);
         let middle = (0.5_f32.powi(2) * 0.5 + 0.5).sqrt();
         assert_near(mixer.output_volume(id), middle);
-        assert!(mixer.set_bus_volume(&bus, volume(0.0), seconds(1.0)));
+        mixer.set_bus_volume(&bus, volume(0.0), seconds(1.0));
         assert_near(mixer.output_volume(id), middle);
         step(&mut mixer, 60);
         assert_near(mixer.output_volume(id), 0.0);
@@ -569,8 +566,10 @@ mod tests {
         mixer.set_volume(volume(0.5));
         assert_near(mixer.output_volume(id), 0.4);
         let unknown = BusName::new("voice").unwrap();
-        assert!(!mixer.set_bus_muted(&unknown, true));
-        assert!(!mixer.set_bus_volume(&unknown, volume(0.1), FadeSeconds::ZERO));
+        assert!(matches!(
+            mixer.check_bus(&unknown),
+            Err(AudioError::UnknownBus { .. })
+        ));
     }
 
     #[test]

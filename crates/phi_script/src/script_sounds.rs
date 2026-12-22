@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
 use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer};
-use phi_audio::{is_sound_active, PlaySound, Sound, SoundId, SoundIds, StopSound};
+use phi_audio::{
+    apply_audio_command, is_sound_active, AudioCommand, AudioError, FadeSeconds, PlaySoundArgs,
+    Sound, SoundId, SoundIds, Volume,
+};
 use phi_core::World;
 use thiserror::Error;
 
@@ -21,6 +24,8 @@ pub enum SoundCommandError {
     DuplicateId(u64),
     #[error("there are no free sound IDs")]
     NoFreeId,
+    #[error(transparent)]
+    Audio(#[from] AudioError),
 }
 
 #[derive(Default)]
@@ -45,9 +50,7 @@ impl ScriptSounds {
         volume: f32,
         looped: bool,
     ) -> Result<(), SoundCommandError> {
-        if !volume.is_finite() || volume < 0.0 {
-            return Err(SoundCommandError::Volume(volume));
-        }
+        let volume = Volume::new(volume).map_err(|_| SoundCommandError::Volume(volume))?;
         let asset = AssetPath::new(path)?;
         if asset.kind()? != AssetKind::Sound || asset.label().is_some() {
             return Err(SoundCommandError::Path(path.to_owned()));
@@ -68,25 +71,38 @@ impl ScriptSounds {
             .resource_or_default::<SoundIds>()
             .allocate()
             .ok_or(SoundCommandError::NoFreeId)?;
+        apply_audio_command(
+            world,
+            AudioCommand::Play(PlaySoundArgs {
+                id,
+                sound,
+                bus: None,
+                volume,
+                looped,
+                fade_in: FadeSeconds::ZERO,
+            }),
+        )?;
         self.ids.insert(local_id, id);
-        world.send_event(PlaySound {
-            id,
-            sound,
-            volume,
-            looped,
-        });
         Ok(())
     }
 
     pub fn stop(&mut self, world: &mut World, local_id: u64) {
         if let Some(id) = self.ids.remove(&local_id) {
-            world.send_event(StopSound { id });
+            stop(world, id);
         }
     }
 
     pub fn stop_all(self, world: &mut World) {
         for id in self.ids.into_values() {
-            world.send_event(StopSound { id });
+            stop(world, id);
         }
     }
+}
+
+fn stop(world: &mut World, id: SoundId) {
+    let command = AudioCommand::Stop {
+        id,
+        fade: FadeSeconds::ZERO,
+    };
+    apply_audio_command(world, command).expect("a stop has no bus, so it cannot fail");
 }

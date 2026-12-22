@@ -30,6 +30,9 @@ pub(crate) fn sync_output(world: &mut World) {
                 warn_failed(&mut warnings, server, sound);
             }
         }
+        for sound in mixer.waiting_sounds() {
+            warn_late(&mut warnings, server, sound);
+        }
     }
     world.insert_resource(stats);
     world.insert_resource(warnings);
@@ -43,6 +46,20 @@ fn count_play(stats: &mut AudioStats, server: &AssetServer, sound: Handle<Sound>
     stats.last_sound_seconds = server
         .get(sound)
         .map(|sound| sound.duration().as_secs_f64());
+}
+
+/// The check runs at the end of the frame, so a play that a stop cancels in its step gives no
+/// warning.
+fn warn_late(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<Sound>) {
+    if server.handle_state(sound) != Some(LoadState::Loading) {
+        return;
+    }
+    let Some(path) = server.path(sound).map(ToString::to_string) else {
+        return;
+    };
+    if warnings.first_late(&path) {
+        tracing::warn!(%path, "Sound is not ready. Call Assets.preload() before play.");
+    }
 }
 
 fn warn_failed(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<Sound>) {
@@ -66,8 +83,8 @@ mod tests {
     use phi_core::App;
 
     use super::*;
-    use crate::test_files::warning_paths;
-    use crate::{AudioPlugin, PlaySound, SoundId};
+    use crate::test_files::{play, stop, warning_paths, wav};
+    use crate::{AudioPlugin, SoundId};
 
     #[test]
     fn a_load_error_logs_one_warning_for_each_path() {
@@ -84,16 +101,48 @@ mod tests {
 
         let warnings = warning_paths(|| {
             for id in 1..=3 {
-                app.world.send_event(PlaySound {
-                    id: SoundId::new(id),
-                    sound,
-                    volume: 1.0,
-                    looped: true,
-                });
+                play(&mut app.world, SoundId::new(id), sound, true);
                 app.tick(1.0 / 60.0);
             }
         });
         assert_eq!(warnings, [path]);
         assert!(!crate::is_sound_active(&app.world, SoundId::new(3)));
+    }
+
+    /// The app has no `AssetPlugin`, so no system polls the reader and the file stays loading.
+    fn loading_sound(path: &str) -> (App, Handle<Sound>) {
+        let reader = MemoryReader::default();
+        reader.insert(path, wav(1)).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(AudioPlugin { headless: true });
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let sound = server.load::<Sound>(path).unwrap();
+        (app, sound)
+    }
+
+    #[test]
+    fn a_play_of_a_file_that_still_loads_warns_once_for_its_path() {
+        let path = "assets/sounds/jump.wav";
+        let (mut app, sound) = loading_sound(path);
+        let warnings = warning_paths(|| {
+            for id in 1..=2 {
+                play(&mut app.world, SoundId::new(id), sound, false);
+                app.tick(1.0 / 60.0);
+            }
+        });
+        assert_eq!(warnings, [path]);
+    }
+
+    #[test]
+    fn a_play_that_is_stopped_in_its_step_gives_no_warning() {
+        let path = "assets/sounds/jump.wav";
+        let (mut app, sound) = loading_sound(path);
+        let warnings = warning_paths(|| {
+            play(&mut app.world, SoundId::new(1), sound, false);
+            stop(&mut app.world, SoundId::new(1));
+            app.tick(1.0 / 60.0);
+        });
+        assert_eq!(warnings, Vec::<String>::new());
     }
 }

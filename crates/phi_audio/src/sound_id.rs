@@ -1,8 +1,4 @@
-use phi_asset::Handle;
-
-use crate::Sound;
-
-/// Assign a new ID to each playback. A stop for that ID in the same frame cancels it.
+/// Each playback gets a new ID from `SoundIds`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SoundId(u64);
 
@@ -28,17 +24,4 @@ impl SoundIds {
         self.last = self.last.checked_add(1)?;
         Some(SoundId::new(self.last))
     }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct PlaySound {
-    pub id: SoundId,
-    pub sound: Handle<Sound>,
-    pub volume: f32,
-    pub looped: bool,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct StopSound {
-    pub id: SoundId,
 }
