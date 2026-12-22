@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use tempfile::{NamedTempFile, TempPath};
 
+use crate::folder_sync::{make_folder, sync_folder};
 use crate::loaded_save::LoadedSave;
 use crate::locked_file_retry::LockedFileRetry;
 use crate::old_save::OldSave;
@@ -50,7 +51,7 @@ pub(crate) fn write_save(folder: &SaveFolder, job: WriteJob, is_known: bool) -> 
 fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<TempPath, WriteError> {
     let slot_folder = folder.of_slot(&job.id);
     let write = || {
-        std::fs::create_dir_all(&slot_folder)?;
+        make_folder(&slot_folder)?;
         let mut file = NamedTempFile::new_in(&slot_folder)?;
         file.write_all(job.text.as_bytes())?;
         file.as_file().sync_all()?;
@@ -158,17 +159,6 @@ fn put_in_place(folder: &SaveFolder, id: &SlotId, new_file: TempPath) -> Result<
         new_file = error.path;
     }
     Ok(())
-}
-
-/// Makes the renames safe against a loss of power. The save is in its place before this, so a
-/// file system that cannot do it does not make the save fail.
-fn sync_folder(folder: &Path) {
-    #[cfg(unix)]
-    if let Err(error) = File::open(folder).and_then(|folder| folder.sync_all()) {
-        tracing::warn!(path = %folder.display(), %error, "Cannot sync the save folder");
-    }
-    #[cfg(not(unix))]
-    let _ = folder;
 }
 
 fn write_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteError {

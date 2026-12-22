@@ -3,6 +3,7 @@
 mod back_end;
 mod device_name;
 mod envelope;
+mod folder_sync;
 mod game_folder;
 mod loaded_save;
 mod locked_file_retry;

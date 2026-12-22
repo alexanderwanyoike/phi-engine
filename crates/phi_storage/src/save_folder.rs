@@ -4,6 +4,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::envelope::{is_newer_form, read_envelope};
+use crate::folder_sync::sync_folder;
 use crate::game_folder::game_folder;
 use crate::locked_file_retry::LockedFileRetry;
 use crate::save_data::SaveData;
@@ -75,14 +76,20 @@ impl SaveFolder {
     /// Removes the backup and then the save. In the other order, the next start would load the
     /// old backup if the process ended between the two.
     pub(crate) fn delete(&self, id: &SlotId) -> Result<(), io::ErrorKind> {
+        let mut is_changed = false;
         for path in [self.backup_file(id), self.main_file(id)] {
             match LockedFileRetry::run(|| std::fs::remove_file(&path)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                Ok(()) => is_changed = true,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => {
                     tracing::error!(path = %path.display(), %error, "Cannot delete the save file");
                     return Err(error.kind());
                 }
-                _ => {}
             }
+        }
+        if is_changed {
+            // Without this, a deleted save can come back after a loss of power.
+            sync_folder(&self.of_slot(id));
         }
         Ok(())
     }
