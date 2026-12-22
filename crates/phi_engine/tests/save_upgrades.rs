@@ -48,9 +48,11 @@ impl Player {
         files
     }
 
-    /// A start of the new version of the game, after one frame and the end of its writes.
+    /// A start of the new version of the game, after three frames and the end of its writes.
     fn start(&self, props: &Value) -> App {
         let mut app = start_in(self.user_folder.path(), "ReadJourney", props);
+        app.tick(DT);
+        app.tick(DT);
         finish(&mut app);
         app
     }
@@ -79,11 +81,9 @@ fn owned(files: &[(&str, &str)]) -> Vec<(String, String)> {
 fn data_of_version_1_goes_through_the_steps_2_and_3_in_order() {
     let player = Player::with_files(&[("main.json", &save(1, "1"))]);
 
-    let mut app = player.start(&json!({}));
+    let app = player.start(&json!({}));
 
     assert_eq!(report(&app, "journey"), journey("upgraded", "1 2 3", 9));
-    app.tick(DT);
-    app.tick(DT);
     assert_eq!(report(&app, "later"), journey("upgraded", "1 2 3", 9));
     assert_eq!(
         report(&app, "steps"),

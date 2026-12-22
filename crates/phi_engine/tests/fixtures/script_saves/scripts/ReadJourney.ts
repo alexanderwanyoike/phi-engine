@@ -11,6 +11,8 @@ export class ReadJourney extends Component {
 
   fail = false;
 
+  private frames = 0;
+
   override onStart(): void {
     steps.faulty = this.faulty;
     report(this, 'journey', { state: JourneyFile.state, data: JourneyFile.load() });
@@ -19,6 +21,8 @@ export class ReadJourney extends Component {
   }
 
   override onUpdate(): void {
+    this.frames += 1;
+    if (this.frames < 3) return;
     report(this, 'later', { state: JourneyFile.state, data: JourneyFile.load() });
     report(this, 'steps', steps.ran);
   }
