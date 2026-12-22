@@ -51,7 +51,7 @@ SaveFile.define<Progress>('upgraded', {
   version: 2,
   defaults: { level: 1, names: [] },
   // @ts-expect-error The type of an old field is unknown.
-  upgrades: { 2: (old) => ({ ...old, level: old.stage.number }) },
+  upgrades: { 2: (old) => ({ ...old, level: old.stage * 2 }) },
 });
 SaveFile.define<Progress>('upgraded', {
   version: 2,
