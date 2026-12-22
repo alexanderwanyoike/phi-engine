@@ -269,3 +269,81 @@ fn an_agent_can_change_the_time_of_the_wait() {
         "keep skips the wait and confirm_seconds sets its time. Use one of them"
     );
 }
+
+#[test]
+fn an_agent_confirms_or_reverts_a_change() {
+    for (method, change, window_mode) in [
+        (
+            "render.confirm_display",
+            json!({ "change": "kept" }),
+            "borderless",
+        ),
+        (
+            "render.revert_display",
+            json!({ "change": "reverted", "reason": "player" }),
+            "windowed",
+        ),
+    ] {
+        let mut game = Game::new();
+        game.call("render.set_display", json!({ "window_mode": "borderless" }));
+
+        let result = game.call(method, json!({}));
+
+        let mut expected = change;
+        expected["current"] =
+            json!({ "window_mode": window_mode, "vsync": true, "frame_limit": 0 });
+        assert_eq!(result, expected);
+        game.step(16);
+        assert_eq!(game.call("render.set_display", json!({})), expected);
+    }
+}
+
+#[test]
+fn a_confirm_after_the_wait_tells_the_agent_that_the_change_went_back() {
+    let mut game = Game::new();
+    game.call("render.set_display", json!({ "window_mode": "borderless" }));
+    game.step(16);
+
+    let result = game.call("render.confirm_display", json!({}));
+
+    assert_eq!(result["change"], "reverted");
+    assert_eq!(result["reason"], "timeout");
+    assert_eq!(result["current"]["window_mode"], "windowed");
+}
+
+#[test]
+fn an_agent_reads_the_display() {
+    let mut game = Game::new();
+    let params = json!({ "mode": { "width": 1280, "height": 720, "refresh_rate": 60 } });
+    game.call("render.set_display", params);
+    game.step(5);
+
+    let state = game.call("render.display", json!({}));
+
+    assert_eq!(
+        state["supports"],
+        json!({
+            "window_modes": ["windowed", "borderless", "fullscreen"],
+            "modes": true, "sizes": true, "monitors": true, "vsync": true, "frame_limit": true
+        })
+    );
+    assert_eq!(
+        state["monitors"],
+        json!([
+            { "id": "headless-1", "width": 1920, "height": 1080, "primary": true },
+            { "id": "headless-2", "width": 1920, "height": 1080, "primary": false }
+        ])
+    );
+    assert_eq!(
+        state["modes"],
+        json!([
+            { "width": 1920, "height": 1080, "refresh_rate": 144 },
+            { "width": 1920, "height": 1080, "refresh_rate": 60 },
+            { "width": 1280, "height": 720, "refresh_rate": 60 }
+        ])
+    );
+    assert_eq!(state["change"], "waiting");
+    let seconds_left = state["seconds_left"].as_f64().unwrap();
+    assert!((9.9..10.1).contains(&seconds_left), "{seconds_left}");
+    assert_eq!(state["current"]["fullscreen_mode"], state["modes"][2]);
+}
