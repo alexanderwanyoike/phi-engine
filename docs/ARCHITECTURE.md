@@ -452,7 +452,7 @@ If Phi could not list the folder of the save, the result is `Failed` with the re
 
 A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The file stays as `main.json` until the first save, so a corrected game can load it again.
 
-A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write.
+A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write. If a write fails before it changes a file, `main.json` still has the save from before it. After a mark on the new save, `load` uses the backup and not that file, although the file is newer. No file is lost, because the next save makes that file the backup.
 
 ## Window Host
 
