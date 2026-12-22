@@ -382,6 +382,24 @@ fn bad_names_and_versions_give_an_error_at_the_call() {
 }
 
 #[test]
+fn bad_options_give_an_error_at_the_call() {
+    let app = start("SaveMessages");
+
+    let define = "TypeError: SaveFile.define";
+    let example = "{ version: 1, defaults: { level: 1 } }";
+    assert_eq!(
+        report(&app, "options"),
+        json!([
+            format!("{define} needs options, such as {example}. It got undefined."),
+            format!("{define} does not know the option 'default'. Did you mean 'defaults'?"),
+            format!("{define} does not know the option 'slots'. Use an option such as {example}."),
+            "TypeError: SaveFile 'one' cannot have the default undefined. It needs an object, \
+             such as { level: 1 }.",
+        ])
+    );
+}
+
+#[test]
 fn a_value_that_json_cannot_keep_gives_an_error_at_the_save() {
     let app = start("SaveMessages");
 

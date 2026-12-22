@@ -1,4 +1,4 @@
-import { SaveFile } from 'phi-engine/save';
+import { SaveFile, type SaveFileOptions } from 'phi-engine/save';
 import { Component } from 'phi-engine/scene';
 import { errorOf } from './errorOf';
 import { ProgressFile } from './progress';
@@ -33,6 +33,15 @@ export class SaveMessages extends Component {
       errorOf(() => SaveFile.define('any', { version: 1, defaults: { level: 2 } })),
       errorOf(() => SaveFile.define('any', { version: 1, defaults: { level: 1 } })),
       errorOf(() => ProgressFile.slot('pip/2')),
+    ]);
+    // A game in JavaScript has no type check of these calls.
+    const define = (name: string, options?: unknown): unknown =>
+      SaveFile.define(name, options as SaveFileOptions<object>);
+    report(this, 'options', [
+      errorOf(() => define('one')),
+      errorOf(() => define('one', { version: 1, default: defaults })),
+      errorOf(() => define('one', { version: 1, defaults, slots: 3 })),
+      errorOf(() => define('one', { version: 1 })),
     ]);
     report(this, 'versions', [
       errorOf(() => SaveFile.define('one', { version: 0, defaults })),
