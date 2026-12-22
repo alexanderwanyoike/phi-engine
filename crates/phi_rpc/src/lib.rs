@@ -11,6 +11,7 @@ mod client;
 mod data_folder;
 mod dispatch;
 mod display_answer;
+mod display_state;
 mod display_tool_schemas;
 mod environment_state;
 mod game_lock;

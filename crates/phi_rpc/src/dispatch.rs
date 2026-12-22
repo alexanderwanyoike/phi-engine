@@ -425,7 +425,10 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
+            "render.display" => display::display(&mut app.world),
             "render.set_display" => display::set_display(&mut app.world, params),
+            "render.confirm_display" => display::confirm_display(&mut app.world),
+            "render.revert_display" => display::revert_display(&mut app.world),
             "render.set_graphics" => {
                 let patch: GraphicsPatch = parse_settings_patch(params, "graphics")?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
