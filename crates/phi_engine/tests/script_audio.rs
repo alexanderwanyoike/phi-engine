@@ -357,3 +357,19 @@ fn audio_calls_before_the_first_step_give_an_error_and_change_nothing() {
     assert_eq!(report(&app, "early"), json!([error, error, error, error]));
     assert_eq!(report(&app, "volume"), json!(1));
 }
+
+#[test]
+fn a_stop_that_rust_drops_with_a_failed_step_does_not_block_later_volume_changes() {
+    let mut app = start("StopDropped");
+    for _ in 0..7 {
+        app.tick(DT);
+    }
+    let error = script_error(&app).expect("the step of the stop fails");
+    assert!(error.contains("This step fails"), "{error}");
+    assert_eq!(
+        report(&app, "after a dropped stop"),
+        json!({ "volume": 0.3, "playing": true })
+    );
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    assert_eq!(mixer.sound_volume(FIRST), Some(0.3));
+}
