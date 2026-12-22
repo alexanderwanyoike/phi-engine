@@ -1404,6 +1404,18 @@ A save of version 1 goes through step 2 and then through step 3. A save of versi
 
 - Keep each old step, because a player can start the new game with a very old save. `SaveFile.define()` gives an error for a missing step, such as `` SaveFile 'progress' has no upgrade step 2. Add `2: (old) => ({ ...old })`. ``
 - The fields of `old` have the type `unknown`, because TypeScript cannot know the data of an older game. Check a field before you use it, as step 3 does.
+- The last step can have the type of the data as its return type. TypeScript then finds an error in the name of a field. Such a step gives each field, so it checks each old field and does not use `...old`:
+
+  ```ts
+  import type { SavedFields } from "phi-engine/save";
+
+  const toVersion3 = ({ highestLevel, best }: SavedFields): Progress => ({
+    highestLevel: typeof highestLevel === "number" ? highestLevel : 1,
+    bestSeconds: typeof best === "number" ? [best] : [],
+    hints: true,
+  });
+  ```
+
 - The steps run at the first `load()`, `save()` or `state` of the slot. The state is then `upgraded`. The file on the disk changes only with the next save.
 - A step can run again, for example after a script error. So a step uses only `old`, and has no other effect. A step cannot use a `SaveFile`.
 
