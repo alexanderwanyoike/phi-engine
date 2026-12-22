@@ -51,6 +51,8 @@ mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
+mod player_saves;
+#[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pointer_lock_change;
