@@ -79,10 +79,11 @@ impl Writer {
         self.wait_while(|writer| !writer.in_progress.is_empty())
     }
 
-    /// Waits until the slot has no write, and forgets a save that waits.
-    pub(crate) fn stop_slot(&mut self, id: &SlotId) -> Vec<Progress> {
-        self.waiting.remove(id);
-        self.wait_while(|writer| writer.in_progress.contains(id))
+    /// Waits until the slot has no write. It does not start the save that waits, but returns it.
+    pub(crate) fn stop_slot(&mut self, id: &SlotId) -> (Vec<Progress>, Option<WriteJob>) {
+        let waiting = self.waiting.remove(id);
+        let progress = self.wait_while(|writer| writer.in_progress.contains(id));
+        (progress, waiting)
     }
 
     fn wait_while(&mut self, is_busy: impl Fn(&Self) -> bool) -> Vec<Progress> {

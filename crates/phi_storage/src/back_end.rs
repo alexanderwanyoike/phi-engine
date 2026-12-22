@@ -74,9 +74,12 @@ impl BackEnd {
         }
     }
 
-    pub(crate) fn stop_slot(&mut self, id: &SlotId) -> Vec<(SlotId, WriteState)> {
+    pub(crate) fn stop_slot(
+        &mut self,
+        id: &SlotId,
+    ) -> (Vec<(SlotId, WriteState)>, Option<WriteJob>) {
         match self {
-            Self::Memory => Vec::new(),
+            Self::Memory => (Vec::new(), None),
             Self::Files { writer, .. } => writer.stop_slot(id),
         }
     }

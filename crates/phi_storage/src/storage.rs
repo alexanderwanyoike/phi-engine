@@ -91,13 +91,19 @@ impl Storage {
 
     /// Removes the data of a slot, also data that this game cannot use. The damaged copies
     /// stay. It waits for a write of this slot that is in progress. After an error the slot has
-    /// its data, but the backup file can be gone.
+    /// its data, but the backup file can be gone. A save that waited is then saved.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         self.folders.check(id)?;
         self.check_name_case(id)?;
-        let progress = self.back_end.stop_slot(id);
+        let (progress, waiting) = self.back_end.stop_slot(id);
         self.show(progress);
-        self.back_end.delete(id)?;
+        if let Err(error) = self.back_end.delete(id) {
+            if let Some(job) = waiting {
+                let state = self.back_end.write(job);
+                self.show(vec![(id.clone(), state)]);
+            }
+            return Err(error);
+        }
         self.slots.remove(id);
         self.refused.remove(id);
         Ok(())
