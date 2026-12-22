@@ -491,6 +491,24 @@ If Phi cannot read the file at the start, each save in this run is an error, als
 
 [RENDERING.md](RENDERING.md#the-settings-file) gives the names of the file and what the player sees.
 
+### The settings of a page
+
+A web build keeps the settings as one value of `localStorage`, with the same TOML text as the file. `<game>` is the folder name of the game, as for the saves.
+
+| Key | Meaning |
+| :--- | :--- |
+| `phi/<game>/settings` | The settings of the player |
+| `phi/<game>/settings.bad`, `settings.bad-2` and so on | Damaged settings that a save replaced |
+| `phi/<game>/settings.newer`, `settings.newer-2` and so on | Settings of a newer version that a save replaced |
+
+`LoadedProject::use_page_storage` opens the storage of the page and applies the settings. The page calls it before it starts the window host, so the first script step and the first frame have them.
+
+`browser_settings.rs` has the rules of the settings file, and `value_replace.rs` writes the settings and the saves of a page. A save ends at once, so the state is never `Saving`. A full or a blocked storage gives `Failed` with the reason, and the old value stays. Two tabs of one game each read the settings at their start, and the last save wins, as for two copies of a game on the desktop.
+
+`PlayerSettings::for_page` removes the tables `[render]` and `[display]` before a page applies or saves the settings. A player of a page cannot select a render level, and a page ignores the display settings. With these values in the storage, the player could not get a new value of `phi.toml`.
+
+`tests/web/scriptSettings.spec.ts` checks these rules in Chrome. The rules with a storage in memory are in `browser_settings/tests.rs`.
+
 ### The saves of a page
 
 A web build keeps each slot as one value of `localStorage`, with the same text as the file of a slot. `<game>` in the key is the folder name of the game, because all games on one web origin share the storage.

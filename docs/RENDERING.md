@@ -1272,7 +1272,9 @@ A bad file does not stop the game:
 
 A person can correct a bad file while the game runs. The game does not have the new values, so the first save also keeps the corrected file, with the same name as in the table. The log has the path of each kept file.
 
-If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). The tools `settings_state`, `settings_set`, `settings_save` and `settings_reset` do the same for an agent (see [MCP_SPEC.md](MCP_SPEC.md#test-the-settings-of-the-player)). A page does not save settings yet.
+If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). The tools `settings_state`, `settings_set`, `settings_save` and `settings_reset` do the same for an agent (see [MCP_SPEC.md](MCP_SPEC.md#test-the-settings-of-the-player)).
+
+A web build keeps the same text in the storage of the page, under a key of the game (`phi/<game>/settings`). The rules for a bad and a newer text are those of the table, and the kept text gets the key `phi/<game>/settings.bad` or `phi/<game>/settings.newer`. A page saves only `[graphics]` and `[ui]`. It does not write `[render]` and `[display]`, and it ignores them in the storage. If two tabs of one game save, the last save wins. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-of-a-page) gives the details.
 
 ### Confirm or revert
 

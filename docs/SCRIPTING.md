@@ -1341,14 +1341,15 @@ export class TextSizeMenu extends Component {
 | :--- | :--- |
 | `none` | The game saved no settings in this run. |
 | `saving` | The game saved, and the write did not end yet. |
-| `saved` | The settings are on the disk. |
+| `saved` | The settings are in the settings file, or in the storage of the page. |
 | `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
 
 - **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. No script can confirm yet, but the tools can.
 - **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
 - `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
 - If a step fails, Phi keeps the changes of the text size, the resets and the saves that the scripts made in it before the error.
-- A page does not save settings yet, so the state is `failed` there. A run with no window keeps them only in memory, unless `--saves` gives a folder.
+- **In a browser**: a page saves the text size and the graphics in its storage, and uses them again after a reload. It does not save the display and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
+- A run with no window keeps the settings only in memory, unless `--saves` gives a folder.
 - `phi-engine/ui` also exports `Settings` for older games. It is the same object. This export is deprecated. The next minor release after the one that adds `phi-engine/settings` removes it, so change the import.
 
 [RENDERING.md](RENDERING.md#the-settings-file) describes the file.
