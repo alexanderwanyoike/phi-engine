@@ -13,6 +13,8 @@ pub(crate) struct SettingsFolder {
 }
 
 impl SettingsFolder {
+    pub(crate) const FILE: &'static str = "settings.toml";
+
     pub(crate) fn new(path: PathBuf) -> Self {
         Self { path }
     }
@@ -22,7 +24,7 @@ impl SettingsFolder {
     }
 
     pub(crate) fn file(&self) -> PathBuf {
-        self.path.join("settings.toml")
+        self.path.join(Self::FILE)
     }
 
     /// The names for a file that the game cannot use are `settings.bad.toml`,

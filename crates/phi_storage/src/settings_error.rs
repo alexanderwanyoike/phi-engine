@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 use thiserror::Error;
 
 use crate::file_advice::file_advice;
+use crate::page_reason;
 
 /// Why the store did not save the settings. The text has no full path, because the path can have
 /// the name of the user. The log has it.
@@ -16,15 +17,18 @@ pub enum SettingsError {
     /// The game could not use this text at its next start.
     #[error("cannot save the settings: {0}")]
     Text(String),
-    #[error("cannot save the settings: Phi cannot copy the old settings.toml ({0})")]
-    KeepOld(ErrorKind),
-    #[error("cannot save the settings: Phi cannot write settings.toml ({0})")]
-    Write(ErrorKind),
+    /// The place is the name of the file or the key in a page.
+    #[error("cannot save the settings: Phi cannot copy the old {place} ({reason})")]
+    KeepOld { place: String, reason: ErrorKind },
+    #[error("cannot save the settings: Phi cannot write {place} ({reason})")]
+    Write { place: String, reason: ErrorKind },
     #[error(
         "cannot save the settings: Phi cannot find the home folder of the user, so the settings \
          go away when the game closes"
     )]
     NoUserFolder,
-    #[error("cannot save the settings: this version of Phi does not save settings in a browser")]
-    Browser,
+    #[error("cannot save the settings: {}", page_reason::blocked(*reason))]
+    Blocked { reason: ErrorKind },
+    #[error("cannot save the settings: the browser cannot read {key} ({reason})")]
+    UnreadableValue { key: String, reason: ErrorKind },
 }

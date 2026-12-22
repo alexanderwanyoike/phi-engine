@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 
 use crate::back_end::BackEnd;
 use crate::blocked_saves::BlockedSaves;
+use crate::browser_settings::BrowserSettings;
 use crate::key_store::KeyStore;
 use crate::loaded_save::LoadedSave;
 use crate::opened_saves::OpenedSaves;
@@ -14,19 +15,19 @@ use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::stored_copy::StoredCopy;
-use crate::stored_settings::StoredSettings;
 use crate::value_replace::{replace_value, ReplaceError, UnusedText};
 use crate::write_end::WriteEnd;
 use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 
-/// The saves of one game in the storage of a page. A page replaces a value at once, and
-/// completely or not at all. So a save needs no backup and no writer thread.
+/// The saves and the settings of one game in the storage of a page. A page replaces a value at
+/// once, and completely or not at all. So a save needs no backup and no writer thread.
 #[derive(Debug)]
 pub(crate) struct BrowserSaves {
     store: Box<dyn KeyStore>,
     keys: SaveKeys,
+    settings: BrowserSettings,
     /// The slots that the store read or wrote. A different tab can write a different slot, and
     /// nothing must replace that save.
     known: BTreeSet<SlotId>,
@@ -43,7 +44,14 @@ impl BrowserSaves {
             }
         };
         let known = all_keys.iter().filter_map(|key| keys.slot(key)).collect();
-        let saves = Self { store, keys, known };
+        let settings = BrowserSettings::new(game);
+        let stored_settings = settings.load(&*store);
+        let saves = Self {
+            store,
+            keys,
+            settings,
+            known,
+        };
         let slots = saves.known.iter();
         let slots: BTreeMap<_, _> = slots.map(|id| (id.clone(), saves.read_slot(id))).collect();
         let mut folders = SaveFolders::default();
@@ -53,7 +61,7 @@ impl BrowserSaves {
             back_end: Box::new(saves),
             slots,
             folders,
-            settings: StoredSettings::Absent,
+            settings: stored_settings,
         }
     }
 
@@ -98,8 +106,11 @@ impl BackEnd for BrowserSaves {
         }
     }
 
-    fn write_settings(&mut self, _job: SettingsJob) -> WriteState {
-        SettingsError::Browser.into()
+    fn write_settings(&mut self, job: SettingsJob) -> WriteState {
+        match self.settings.save(&*self.store, &job) {
+            Ok(()) => WriteState::Saved,
+            Err(error) => error.into(),
+        }
     }
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
@@ -123,6 +134,10 @@ impl BackEnd for BrowserSaves {
             ErrorKind::PermissionDenied => StorageError::Blocked { id, reason },
             _ => StorageError::UnreadableValue { id, reason },
         }
+    }
+
+    fn unreadable_settings(&self, reason: ErrorKind) -> SettingsError {
+        self.settings.unreadable(reason)
     }
 }
 
