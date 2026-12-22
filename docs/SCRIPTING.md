@@ -1370,8 +1370,6 @@ export class DisplayMenu extends Component {
 
   private window!: Choice;
 
-  private resolution: Choice | null = null;
-
   private menu!: Layer;
 
   private prompt!: Layer;
@@ -1379,15 +1377,22 @@ export class DisplayMenu extends Component {
   private countdown!: Text;
 
   override onStart(): void {
-    const { supports, modes } = Display;
+    const { supports, modes, current } = Display;
     this.window = new Choice("Window", supports.windowModes, (i) =>
       Display.apply({ windowMode: supports.windowModes[i] }),
     );
     const column = new Column({ gap: 12 }, [this.window]);
     if (supports.modes) {
-      this.resolution = column.add(
-        new Choice("Fullscreen resolution", modes.map(label), (i) =>
-          Display.apply({ mode: modes[i] }),
+      const labels = modes.map(label);
+      const now = current.mode ? labels.indexOf(label(current.mode)) : 0;
+      // The choice only selects, so a player can go past a mode that the system refuses.
+      const resolution = new Choice("Fullscreen resolution", labels, () => {}, {
+        selected: Math.max(0, now),
+      });
+      column.add(resolution);
+      column.add(
+        new Button("Use this resolution", () =>
+          Display.apply({ mode: modes[resolution.selected] }),
         ),
       );
     }
@@ -1408,13 +1413,8 @@ export class DisplayMenu extends Component {
 
   override onUpdate(): void {
     const { change, current, supports } = Display;
-    // The display can also change after a revert, or from the system.
+    // The window can also change after a revert, or from the system.
     this.window.selected = Math.max(0, supports.windowModes.indexOf(current.windowMode));
-    if (this.resolution) {
-      const { options } = this.resolution;
-      const selected = current.mode ? options.indexOf(label(current.mode)) : 0;
-      this.resolution.selected = Math.max(0, selected);
-    }
     this.menu.visible = change.state !== "waiting";
     this.prompt.visible = change.state === "waiting";
     if (change.state === "waiting") {
