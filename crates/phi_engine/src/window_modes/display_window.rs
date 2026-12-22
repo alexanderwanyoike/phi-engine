@@ -1,5 +1,9 @@
+use phi_render::WindowSize;
+use winit::dpi::PhysicalPosition;
+
 use super::monitor_now::MonitorNow;
 use super::shown_window::ShownWindow;
+use super::window_place::WindowPlace;
 use crate::video_mode::VideoMode;
 
 /// What the window host needs from the window system to change the video mode. A test uses a
@@ -24,7 +28,20 @@ pub(crate) trait DisplayWindow {
     /// Asks the system if it can use the mode, where the system can answer. It changes nothing.
     fn accepts(&self, monitor_id: &str, mode: &Self::Mode) -> bool;
 
-    fn show(&self, window: ShownWindow<Self::Mode>);
+    /// Shows the window on this monitor. `None` is the monitor that the window is on. A monitor
+    /// has no effect for a window that is not fullscreen.
+    fn show(&self, window: ShownWindow<Self::Mode>, monitor_id: Option<&str>);
+
+    /// The place that the window has now. `None` for a minimized window.
+    fn place(&self) -> Option<WindowPlace>;
+
+    /// The size of `[window]` in `phi.toml`, in physical pixels.
+    fn default_size(&self) -> WindowSize;
+
+    fn set_size(&self, size: WindowSize);
+
+    /// Moves a window that is not fullscreen.
+    fn set_position(&self, position: PhysicalPosition<i32>);
 
     fn is_fullscreen(&self) -> bool;
 }

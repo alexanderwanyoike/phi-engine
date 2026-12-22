@@ -27,6 +27,8 @@ use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::dpi::LogicalSize;
 use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
@@ -104,6 +106,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     #[cfg(not(target_arch = "wasm32"))]
     window_modes: Option<WindowModes<WinitDisplay>>,
     #[cfg(not(target_arch = "wasm32"))]
+    default_size: LogicalSize<u32>,
+    #[cfg(not(target_arch = "wasm32"))]
     display_clock: DisplayClock,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
@@ -159,6 +163,8 @@ impl<L: HostListener> WindowedHost<L> {
             cursor_grab: CursorGrab::default(),
             #[cfg(not(target_arch = "wasm32"))]
             window_modes: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            default_size: LogicalSize::new(config.width, config.height),
             #[cfg(not(target_arch = "wasm32"))]
             display_clock: DisplayClock::new(Instant::now()),
             #[cfg(feature = "live_tools")]
@@ -243,7 +249,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         display.use_window_host(page_display());
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let window = WinitDisplay::new(Arc::clone(&window));
+            let window = WinitDisplay::new(Arc::clone(&window), self.default_size);
             self.window_modes = Some(WindowModes::new(window, window_mode, display));
         }
         self.metrics.scale = window.scale_factor();

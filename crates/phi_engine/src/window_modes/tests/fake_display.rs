@@ -2,6 +2,7 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
 use std::time::Duration;
 
+use phi_render::WindowSize;
 use web_time::Instant;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 
@@ -10,11 +11,17 @@ use crate::video_mode::VideoMode;
 use crate::window_modes::display_window::DisplayWindow;
 use crate::window_modes::monitor_now::MonitorNow;
 use crate::window_modes::shown_window::ShownWindow;
+use crate::window_modes::window_place::WindowPlace;
 
 pub(super) const UHD: Mode = mode(3840, 2160, 60_000, 32);
 pub(super) const QHD: Mode = mode(2560, 1440, 144_000, 32);
 pub(super) const HD: Mode = mode(1280, 720, 60_000, 32);
 pub(super) const VGA: Mode = mode(640, 480, 60_000, 32);
+
+pub(super) const DEFAULT_SIZE: WindowSize = WindowSize {
+    width: 1280,
+    height: 800,
+};
 
 /// A window system with two monitors, side by side. The window is on the first one.
 #[derive(Clone)]
@@ -34,6 +41,11 @@ pub(super) struct System {
     /// The monitor whose mode comes back after exclusive fullscreen, and this mode. As winit on
     /// X11, the system keeps it only when the window enters exclusive fullscreen.
     desktop: Option<(usize, Mode)>,
+    /// The size while the window is not fullscreen.
+    pub(super) window_size: WindowSize,
+    /// The last position that the host gave the window.
+    pub(super) position: Option<PhysicalPosition<i32>>,
+    pub(super) is_minimized: bool,
     pub(super) now: Instant,
     /// The time that the system needs to show a window.
     pub(super) show_time: Duration,
@@ -52,6 +64,9 @@ impl FakeDisplay {
             ignores_changes: false,
             unusable: None,
             desktop: None,
+            window_size: DEFAULT_SIZE,
+            position: None,
+            is_minimized: false,
             now: Instant::now(),
             show_time: Duration::ZERO,
         })))
@@ -139,8 +154,12 @@ impl DisplayWindow for FakeDisplay {
         self.read().unusable != Some(*mode)
     }
 
-    fn show(&self, window: ShownWindow<Mode>) {
+    fn show(&self, window: ShownWindow<Mode>, monitor_id: Option<&str>) {
         let mut system = self.system();
+        if let Some(id) = monitor_id.filter(|_| window != ShownWindow::Windowed) {
+            let position = system.monitors.iter().position(|monitor| monitor.id == id);
+            system.window_monitor = position.expect("the monitor is there");
+        }
         let was_exclusive = matches!(system.shown.last(), Some(ShownWindow::Exclusive(_)));
         system.shown.push(window);
         let show_time = system.show_time;
@@ -158,6 +177,39 @@ impl DisplayWindow for FakeDisplay {
         if let Some((monitor, mode)) = change.filter(|_| !system.ignores_changes) {
             system.set_mode(monitor, mode);
         }
+    }
+
+    fn place(&self) -> Option<WindowPlace> {
+        let system = self.read();
+        let monitor = &system.monitors[system.window_monitor];
+        let fullscreen = WindowSize {
+            width: monitor.size.width,
+            height: monitor.size.height,
+        };
+        Some(WindowPlace {
+            size: if self.is_fullscreen() {
+                fullscreen
+            } else {
+                system.window_size
+            },
+            monitor: Some(monitor.id.clone()),
+        })
+        .filter(|_| !system.is_minimized)
+    }
+
+    fn default_size(&self) -> WindowSize {
+        DEFAULT_SIZE
+    }
+
+    fn set_size(&self, size: WindowSize) {
+        self.system().window_size = size;
+    }
+
+    fn set_position(&self, position: PhysicalPosition<i32>) {
+        let mut system = self.system();
+        let is_right = position.x >= system.monitors[1].position.x;
+        system.window_monitor = usize::from(is_right);
+        system.position = Some(position);
     }
 
     fn is_fullscreen(&self) -> bool {

@@ -10,6 +10,7 @@ mod screen_area;
 mod shown_window;
 #[cfg(test)]
 mod tests;
+mod window_place;
 #[cfg(windows)]
 mod windows_mode_test;
 mod winit_display;
@@ -166,7 +167,7 @@ impl<W: DisplayWindow> WindowModes<W> {
     /// Gives the desktop its video mode back. X11 does not do this when a program ends.
     pub(crate) fn leave_exclusive_fullscreen(&mut self) {
         if std::mem::take(&mut self.exclusive) {
-            self.window.show(ShownWindow::Borderless);
+            self.window.show(ShownWindow::Borderless, None);
         }
     }
 
@@ -203,7 +204,7 @@ impl<W: DisplayWindow> WindowModes<W> {
                 }
             },
         };
-        self.window.show(shown);
+        self.window.show(shown, None);
         self.leave(clock());
         true
     }
@@ -243,7 +244,8 @@ impl<W: DisplayWindow> WindowModes<W> {
         }
         self.desktop.get_or_insert(monitor);
         self.exclusive = true;
-        self.window.show(ShownWindow::Exclusive(mode));
+        self.window
+            .show(ShownWindow::Exclusive(mode), Some(&monitor_id));
         self.check = Some(ModeCheck {
             monitor_id,
             mode: wanted,
