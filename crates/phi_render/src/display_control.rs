@@ -10,6 +10,7 @@ use crate::display_settings::DisplaySettings;
 use crate::display_support::DisplaySupport;
 use crate::display_values::DisplayValues;
 use crate::headless_display::HeadlessDisplay;
+use crate::missing_values::MissingValues;
 use crate::monitor_lists::MonitorLists;
 use crate::window_mode::WindowMode;
 
@@ -31,6 +32,7 @@ pub struct DisplayControl {
     /// system with no exclusive fullscreen uses borderless for `fullscreen`.
     current: DisplayValues,
     kept: DisplayValues,
+    missing: MissingValues,
     /// The values from before the last change that was kept, for a system that refuses it later.
     older: Option<DisplayValues>,
     /// The time until the kept values come back, while a change waits.
@@ -46,23 +48,23 @@ impl Default for DisplayControl {
 }
 
 impl DisplayControl {
-    /// The display of a game that starts with these settings.
-    pub fn new(settings: DisplaySettings) -> Self {
-        let values = DisplayValues {
-            settings,
-            ..DisplayValues::default()
-        };
-        Self {
+    /// The display of a game that starts with these values.
+    pub fn new(values: impl Into<DisplayValues>) -> Self {
+        let values = values.into();
+        let mut control = Self {
             headless: Some(HeadlessDisplay::default()),
             support: HeadlessDisplay::support(),
             lists: HeadlessDisplay::lists(),
+            missing: MissingValues::of(&values, &HeadlessDisplay::lists()),
             wanted: values.clone(),
             current: values.clone(),
             kept: values,
             older: None,
             time_left: None,
             result: DisplayChange::None,
-        }
+        };
+        control.current = control.usable(&control.wanted);
+        control
     }
 
     pub fn support(&self) -> &DisplaySupport {
@@ -107,6 +109,7 @@ impl DisplayControl {
     pub fn apply(&mut self, patch: &DisplayPatch, confirm: Confirm) -> Result<(), DisplayError> {
         let wait = confirm.wait()?;
         self.check(patch)?;
+        self.missing.found(patch);
         self.apply_frame_values(patch);
         if !patch.has_window_values() {
             return Ok(());
@@ -128,10 +131,7 @@ impl DisplayControl {
     ///
     /// It checks no support, because the game also starts with these values on each target.
     pub fn reset(&mut self, settings: DisplaySettings) {
-        let start = DisplayValues {
-            settings,
-            ..DisplayValues::default()
-        };
+        let start = DisplayValues::from(settings);
         self.apply_frame_values(&DisplayPatch {
             vsync: Some(settings.vsync),
             frame_limit: Some(settings.frame_limit),
@@ -188,6 +188,7 @@ impl DisplayControl {
         self.headless = None;
         self.support = support;
         self.lists = MonitorLists::default();
+        self.missing = MissingValues::default();
         self.current = self.usable(&self.wanted);
     }
 
@@ -264,6 +265,7 @@ impl DisplayControl {
         {
             *window_mode = WindowMode::Borderless;
         }
+        self.missing.remove_from(&mut values);
         values
     }
 

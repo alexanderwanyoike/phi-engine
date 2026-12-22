@@ -1,0 +1,46 @@
+use crate::display_mode::DisplayMode;
+use crate::display_patch::DisplayPatch;
+use crate::display_values::DisplayValues;
+use crate::monitor_lists::MonitorLists;
+
+/// The saved values that the display of the player did not have at the start, for example
+/// because a monitor is not connected. They stay kept values, so that they work again at a start
+/// where the monitor is there.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct MissingValues {
+    mode: Option<DisplayMode>,
+    monitor: Option<String>,
+}
+
+impl MissingValues {
+    pub(crate) fn of(values: &DisplayValues, lists: &MonitorLists) -> Self {
+        let mode = values.fullscreen_mode;
+        let monitor = values.monitor.as_ref();
+        Self {
+            mode: mode.filter(|mode| !lists.modes.contains(mode)),
+            monitor: monitor
+                .filter(|id| !lists.monitors.iter().any(|monitor| monitor.id == **id))
+                .cloned(),
+        }
+    }
+
+    /// `None` is the monitor of the window and its current mode.
+    pub(crate) fn remove_from(&self, values: &mut DisplayValues) {
+        if values.fullscreen_mode == self.mode {
+            values.fullscreen_mode = None;
+        }
+        if values.monitor == self.monitor {
+            values.monitor = None;
+        }
+    }
+
+    /// The player selected new values from the lists, so these are there.
+    pub(crate) fn found(&mut self, patch: &DisplayPatch) {
+        if patch.mode.is_some() {
+            self.mode = None;
+        }
+        if patch.monitor.is_some() {
+            self.monitor = None;
+        }
+    }
+}
