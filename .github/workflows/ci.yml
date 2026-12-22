@@ -215,7 +215,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: workspace-tests-${{ matrix.id }}
+          # A new try of the job keeps its own report, because an artifact name is used one time in a run.
+          name: workspace-tests-${{ matrix.id }}-${{ github.run_attempt }}
           path: target/nextest/ci/junit.xml
           if-no-files-found: ignore
       # A test that writes a tracked file, such as a run that writes a stale names file, would hide
