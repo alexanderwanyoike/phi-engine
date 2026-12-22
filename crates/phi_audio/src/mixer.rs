@@ -62,6 +62,13 @@ impl AudioMixer {
         self.buses.keys()
     }
 
+    /// The name, the current volume and the mute of each bus of `phi.toml`, in name order.
+    pub fn buses(&self) -> impl Iterator<Item = (&BusName, f32, bool)> {
+        self.buses
+            .iter()
+            .map(|(name, bus)| (name, bus.level.value(), bus.muted))
+    }
+
     /// The current volume of a bus, with no mute.
     pub fn bus_volume(&self, bus: &BusName) -> Option<f32> {
         self.buses.get(bus).map(|bus| bus.level.value())
