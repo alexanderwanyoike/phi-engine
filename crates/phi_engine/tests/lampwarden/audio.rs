@@ -289,3 +289,17 @@ fn the_music_and_effects_sliders_change_the_volumes_of_their_buses() {
     assert_eq!(game.slider_value(pause_music), 80.0);
     assert_eq!(game.slider_value(pause_effects), 70.0);
 }
+
+#[test]
+fn the_sliders_show_a_bus_volume_that_a_tool_set_while_the_settings_were_closed() {
+    let mut game = Game::from_title();
+    set_music_bus(&mut game, 0.5);
+    game.run(FRAME);
+
+    game.press("Settings", Device::Keyboard);
+    let music = game.slider("Music").expect("a music slider");
+    assert_eq!(game.slider_value(music), 50.0);
+    game.focus(music, Device::Keyboard);
+    game.tap_key(KeyCode::Left);
+    assert_near(bus(&game, "music"), 0.4, "music");
+}
