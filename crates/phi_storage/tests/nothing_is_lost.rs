@@ -4,6 +4,8 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use phi_storage::{LoadedSave, SlotId, Storage, WriteState};
@@ -383,4 +385,56 @@ fn a_slot_is_free_again_after_a_delete() {
 
     assert!(matches!(write_state(&storage), WriteState::Failed { .. }));
     assert_eq!(loaded(&open(folder.path(), GAME)), "1 [9]");
+}
+
+/// The user folder of a child process of a test.
+#[cfg(unix)]
+const CHILD_FOLDER: &str = "PHI_STORAGE_TEST_FOLDER";
+
+#[cfg(unix)]
+#[test]
+#[ignore = "the test of a full disk starts it in a child process"]
+fn child_that_has_no_space_for_the_damaged_file() {
+    let Some(folder) = std::env::var_os(CHILD_FOLDER) else {
+        return;
+    };
+    let mut storage = open(Path::new(&folder), GAME);
+    // Each save tries the copy first, so the slot stays blocked.
+    for json in ["[1]", "[2]"] {
+        save(&mut storage, json);
+        let reason = "cannot save saves/progress/main.json: Phi cannot copy the damaged file \
+                      there (file too large)"
+            .to_owned();
+        assert_eq!(write_state(&storage), WriteState::Failed { reason });
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_damaged_file_that_has_no_space_for_its_copy_blocks_the_slot() {
+    let damaged = "x".repeat(100_000);
+    let folder = folder_with(&[("main.json", &damaged)]);
+
+    // The limit on the size of a file refuses the copy and accepts the small new save.
+    let child = Command::new("sh")
+        .args(["-c", r#"trap '' XFSZ; ulimit -f 8; exec "$0" "$@""#])
+        .arg(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "--nocapture"])
+        .arg("child_that_has_no_space_for_the_damaged_file")
+        .env(CHILD_FOLDER, folder.path())
+        .output()
+        .unwrap();
+
+    let output = String::from_utf8_lossy(&child.stdout);
+    assert!(output.contains("1 passed"), "{output}");
+    assert!(child.status.success(), "{output}");
+    let left = files(folder.path());
+    assert_eq!(left["main.json"], damaged);
+    assert_eq!(left.len(), 1, "{:?}", left.keys());
+
+    // The slot takes a save again when there is space.
+    let mut storage = open(folder.path(), GAME);
+    save(&mut storage, "[3]");
+    assert_eq!(files(folder.path())["main.bad.json"], damaged);
+    assert_eq!(loaded(&open(folder.path(), GAME)), "2 [3]");
 }
