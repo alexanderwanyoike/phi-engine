@@ -49,6 +49,13 @@ fn start_in(user_folder: &Path, component: &str, props: &Value) -> App {
     app
 }
 
+/// A start of the game with its saves in memory, after one frame.
+fn start(component: &str) -> App {
+    let mut app = build(component, &json!({}));
+    app.tick(DT);
+    app
+}
+
 fn finish(app: &mut App) {
     app.world.get_resource_mut::<Storage>().unwrap().finish();
 }
@@ -84,4 +91,201 @@ fn a_script_loads_the_data_that_the_last_run_saved() {
             "slots": ["main"],
         })
     );
+}
+
+#[test]
+fn a_load_after_a_save_in_one_step_gives_a_copy_of_the_new_value() {
+    let app = start("SameStep");
+
+    assert_eq!(
+        report(&app, "same step"),
+        json!({
+            "defaults": { "level": 1, "times": [] },
+            "state": { "state": "saving" },
+            "data": { "level": 2, "times": [9] },
+            "slots": ["main"],
+        })
+    );
+}
+
+#[test]
+fn a_save_file_lists_the_slots_that_have_data() {
+    let mut app = start("SaveSlots");
+    app.tick(DT);
+    app.tick(DT);
+    assert_eq!(script_error(&app), None);
+
+    assert_eq!(report(&app, "saved"), json!(["ana", "pip", "zoe"]));
+    assert_eq!(
+        report(&app, "deleted"),
+        json!({ "slots": ["ana", "zoe"], "state": { "state": "new" }, "level": 1 })
+    );
+    assert_eq!(
+        report(&app, "later"),
+        json!({ "name": ["progress", "zoe"], "slots": ["ana", "zoe"], "level": 3 })
+    );
+}
+
+#[test]
+fn a_new_slot_is_saving_and_then_saved() {
+    let user_folder = tempfile::tempdir().unwrap();
+    let mut app = start_in(user_folder.path(), "WatchState", &json!({ "level": 4 }));
+    finish(&mut app);
+    app.tick(DT);
+
+    let states = json!([{ "state": "new" }, { "state": "saving" }, { "state": "saved" }]);
+    assert_eq!(
+        report(&app, "states 2"),
+        json!({ "states": states, "data": { "level": 4, "times": [] }, "slots": ["main"] })
+    );
+}
+
+/// The state and the level that a script gets when the user folder has these files of the slot.
+fn load_files(files: &[(&str, &str)]) -> Value {
+    let user_folder = tempfile::tempdir().unwrap();
+    let saves = user_folder.path().join("phi/games").join(GAME);
+    let slot = saves.join("saves/progress");
+    std::fs::create_dir_all(&slot).unwrap();
+    for (name, text) in files {
+        std::fs::write(slot.join(name), text).unwrap();
+    }
+    let app = start_in(user_folder.path(), "ReadSave", &json!({}));
+    report(&app, "save")
+}
+
+const LEVEL_6: &str = r#"{ "phi_save": 1, "version": 1, "data": { "level": 6, "times": [] } }"#;
+
+#[test]
+fn a_damaged_save_loads_its_backup_or_gives_the_defaults_with_the_state_recovered() {
+    let with_backup = load_files(&[("main.json", "damaged"), ("main.bak.json", LEVEL_6)]);
+    let no_backup = load_files(&[("main.json", "damaged")]);
+
+    assert_eq!(
+        with_backup,
+        json!({
+            "state": { "state": "loaded" },
+            "data": { "level": 6, "times": [] },
+            "slots": ["main"],
+        })
+    );
+    assert_eq!(
+        no_backup,
+        json!({
+            "state": { "state": "recovered" },
+            "data": { "level": 1, "times": [] },
+            "slots": ["main"],
+        })
+    );
+}
+
+#[test]
+fn a_save_from_a_newer_game_or_a_newer_phi_gives_the_defaults_with_the_state_newer() {
+    let expected = json!({
+        "state": { "state": "newer" },
+        "data": { "level": 1, "times": [] },
+        "slots": ["main"],
+    });
+    for save in [
+        r#"{ "phi_save": 1, "version": 2, "data": { "stage": "6" } }"#,
+        r#"{ "phi_save": 2, "version": 1, "data": { "level": 6, "times": [] } }"#,
+    ] {
+        assert_eq!(load_files(&[("main.json", save)]), expected, "{save}");
+    }
+}
+
+#[test]
+fn a_save_that_the_disk_refuses_stays_in_memory_with_the_state_failed() {
+    let mut app = build("WatchState", &json!({ "level": 4 }));
+    app.insert_resource(Storage::open(StorageTarget::NoUserFolder, GAME));
+    app.tick(DT);
+    app.tick(DT);
+
+    let reason = "cannot save saves/progress/main: Phi cannot find the home folder of the user, \
+                  so the save goes away when the game closes";
+    let seen = report(&app, "states 2");
+    assert_eq!(
+        seen["states"][2],
+        json!({ "state": "failed", "reason": reason })
+    );
+    assert_eq!(seen["data"]["level"], json!(4));
+}
+
+#[test]
+fn a_game_cannot_save_over_a_save_from_a_newer_version() {
+    let user_folder = tempfile::tempdir().unwrap();
+    let slot = user_folder
+        .path()
+        .join("phi/games")
+        .join(GAME)
+        .join("saves/progress");
+    std::fs::create_dir_all(&slot).unwrap();
+    let newer = r#"{ "phi_save": 1, "version": 2, "data": { "stage": "6" } }"#;
+    std::fs::write(slot.join("main.json"), newer).unwrap();
+
+    let mut app = start_in(user_folder.path(), "WatchState", &json!({ "level": 4 }));
+    app.tick(DT);
+    finish(&mut app);
+
+    let seen = report(&app, "states 2");
+    let state = json!({ "state": "newer" });
+    assert_eq!(seen["states"], json!([state, state, state]));
+    assert_eq!(seen["data"]["level"], json!(1), "the defaults");
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        std::fs::read_to_string(slot.join("main.json")).unwrap(),
+        newer
+    );
+}
+
+#[test]
+fn a_save_that_rust_drops_with_a_failed_step_is_not_in_the_next_load() {
+    let mut app = start("FailedStep");
+    app.tick(DT);
+    app.tick(DT);
+
+    let error = script_error(&app).expect("the step of the save fails");
+    assert!(error.contains("This step fails"), "{error}");
+    assert_eq!(
+        report(&app, "after a dropped save"),
+        json!({ "level": 2, "times": [] })
+    );
+}
+
+#[test]
+fn save_file_calls_before_the_first_step_give_an_error_and_save_nothing() {
+    let app = start("EarlySave");
+
+    let error = "Error: Use SaveFile during a game step, such as in onStart().";
+    assert_eq!(
+        report(&app, "early"),
+        json!([error, error, error, error, error])
+    );
+    assert_eq!(report(&app, "level"), json!(1));
+}
+
+#[test]
+fn a_script_gets_the_reason_why_phi_could_not_look_for_its_saves() {
+    let user_folder = tempfile::tempdir().unwrap();
+    let saves = user_folder
+        .path()
+        .join("phi/games")
+        .join(GAME)
+        .join("saves");
+    std::fs::create_dir_all(&saves).unwrap();
+    std::fs::write(saves.join("progress"), "a file of the player").unwrap();
+
+    let mut app = start_in(user_folder.path(), "WatchState", &json!({ "level": 4 }));
+    app.tick(DT);
+
+    let reason = "Phi cannot list the folder saves/progress (not a directory). Move the file \
+                  with this name to a different folder, then start the game again";
+    let state = json!({ "state": "failed", "reason": reason });
+    let seen = report(&app, "states 2");
+    assert_eq!(seen["states"], json!([state, state, state]));
+    assert_eq!(
+        seen["data"]["level"],
+        json!(1),
+        "the store refused the save"
+    );
+    assert_eq!(script_error(&app), None);
 }
