@@ -1,0 +1,18 @@
+name: Check that the tests changed no file
+description: >-
+  Fails when the steps before it changed or added a tracked file. A test or a step that writes a
+  tracked file, such as a run that writes a stale names file, would hide the stale file from the
+  test that checks it. A file that a step writes on purpose goes in a .gitignore.
+
+runs:
+  using: composite
+  steps:
+    - name: Check that the tests and steps changed no file
+      shell: bash
+      run: |
+        if [ -n "$(git status --porcelain)" ]; then
+          echo "::error::The tests or steps above changed or added files. A test that runs a fixture, an example or a template must run a copy of it. Commit a file that must change."
+          git status --short
+          git diff
+          exit 1
+        fi
