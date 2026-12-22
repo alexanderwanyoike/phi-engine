@@ -114,6 +114,7 @@ phi-engine/
 ├── crates/
 │   ├── phi_core/         # Non-plugin ECS kernel, resources, events, deterministic stages, Plugin trait
 │   ├── phi_json/         # Checked JSON parse that refuses a key two times and gives the JSON path
+│   ├── phi_storage/      # Save slots of a game, in memory or in files
 │   ├── phi_asset/        # Asset store, typed handles and file loaders
 │   ├── phi_scene/        # Declarative 2D/3D .scn loader/exporter + unified SceneCommand bus
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes

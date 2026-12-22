@@ -31,6 +31,7 @@ Always keep these docs in sync when changing architecture or APIs:
 ```text
 phi_core         (no internal deps: ECS, math, Plugin trait)
 phi_json         (no internal deps: the checked JSON parse, no plugin)
+phi_storage      phi_json (the files of the player, no plugin)
 phi_asset        phi_core
 phi_input        phi_core
 phi_net          phi_core
