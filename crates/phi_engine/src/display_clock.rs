@@ -1,3 +1,26 @@
+use phi_render::DisplayControl;
+use web_time::Instant;
+
+/// Gives the timer of a display change the real time.
+///
+/// The host advances it also before each request of a tool. Without this, a change in a window
+/// that was hidden for a minute would lose that minute.
+#[derive(Debug)]
+pub(crate) struct DisplayClock {
+    last: Instant,
+}
+
+impl DisplayClock {
+    pub(crate) fn new(now: Instant) -> Self {
+        Self { last: now }
+    }
+
+    pub(crate) fn advance(&mut self, now: Instant, display: &mut DisplayControl) {
+        display.advance(now.saturating_duration_since(self.last));
+        self.last = now;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;

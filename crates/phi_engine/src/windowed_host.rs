@@ -46,6 +46,8 @@ use crate::browser_audio::resume_audio;
 use crate::cursor_grab::CursorGrab;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::desktop_display::desktop_display;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::display_clock::DisplayClock;
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
@@ -98,6 +100,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     cursor_grab: CursorGrab,
     #[cfg(not(target_arch = "wasm32"))]
     applied_window_mode: WindowMode,
+    #[cfg(not(target_arch = "wasm32"))]
+    display_clock: DisplayClock,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
     #[cfg(feature = "live_tools")]
@@ -152,6 +156,8 @@ impl<L: HostListener> WindowedHost<L> {
             cursor_grab: CursorGrab::default(),
             #[cfg(not(target_arch = "wasm32"))]
             applied_window_mode: WindowMode::Windowed,
+            #[cfg(not(target_arch = "wasm32"))]
+            display_clock: DisplayClock::new(Instant::now()),
             #[cfg(feature = "live_tools")]
             rpc_server: None,
             #[cfg(feature = "live_tools")]
@@ -678,6 +684,7 @@ impl<L: HostListener> WindowedHost<L> {
         if self.renderer.is_none() {
             return;
         }
+        self.advance_display_clock();
         if let Some(rpc) = self.rpc_server.as_mut() {
             rpc.poll(&mut self.app);
         }
@@ -727,9 +734,17 @@ impl<L: HostListener> WindowedHost<L> {
     }
 
     fn pace_frame(&mut self) -> Result<(), HostError> {
+        self.advance_display_clock();
         self.apply_display_settings()?;
         self.pacer.wait();
         Ok(())
+    }
+
+    fn advance_display_clock(&mut self) {
+        self.display_clock.advance(
+            Instant::now(),
+            self.app.world.resource_or_default::<DisplayControl>(),
+        );
     }
 
     /// Applies the display settings. The renderer and the pacer change only for a new value,
