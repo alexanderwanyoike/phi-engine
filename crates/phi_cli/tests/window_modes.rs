@@ -6,6 +6,7 @@
 #![cfg(target_os = "linux")]
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -21,6 +22,7 @@ mod running;
 #[path = "support/virtual_screen.rs"]
 mod virtual_screen;
 use fixture_copy::fresh_copy;
+use fixture_files::remove_old;
 use running::{Running, TIME_LIMIT};
 use virtual_screen::VirtualScreen;
 
@@ -123,6 +125,16 @@ fn xrandr(screen: &VirtualScreen, arguments: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("the text of xrandr")
 }
 
+/// The file of the C library that this test uses.
+fn c_library() -> PathBuf {
+    let maps = fs::read_to_string("/proc/self/maps").expect("the files in the memory");
+    let mut files = maps
+        .lines()
+        .filter_map(|line| line.split_whitespace().last());
+    let library = files.find(|file| file.contains("/libc.so"));
+    PathBuf::from(library.expect("the C library"))
+}
+
 fn wait_until(what: &str, is_true: impl Fn() -> bool) {
     let start = Instant::now();
     while !is_true() {
@@ -172,12 +184,13 @@ fn a_mode_change_from_outside_is_in_the_list_of_monitors() {
 
 #[test]
 #[ignore = "needs Xvfb and xrandr"]
-fn a_game_that_cannot_open_libxrandr_offers_no_exclusive_fullscreen() {
+fn a_game_that_cannot_use_libxrandr_offers_no_exclusive_fullscreen() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("modes_no_libxrandr_folder");
+    remove_old(&folder);
     fs::create_dir_all(&folder).expect("the library folder");
-    for name in ["libXrandr.so.2", "libXrandr.so"] {
-        fs::write(folder.join(name), "not a library").expect("the damaged library");
-    }
+    // `x11-dl` looks for a missing library in a second place, so the C library, which has no
+    // RandR functions, takes its name.
+    symlink(c_library(), folder.join("libXrandr.so.2")).expect("the library with no functions");
 
     let variables = [("LD_LIBRARY_PATH", folder.as_path())];
     let window = Window::open_with("modes_no_libxrandr", &variables);
