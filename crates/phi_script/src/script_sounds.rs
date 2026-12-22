@@ -74,6 +74,12 @@ impl ScriptSounds {
         (last_step_failed || self.accepted.as_ref() != Some(&audio)).then_some(audio)
     }
 
+    /// An audio command can end at the accepted state in its frame, such as a set to 0 and a short
+    /// fade back, while the getters of the scripts keep the set. So the next step sends the state.
+    pub(crate) fn resend(&mut self) {
+        self.accepted = None;
+    }
+
     /// The scripts forget the ended sounds of the accepted step, so they leave the list.
     pub(crate) fn accept(&mut self, audio: Option<WireAudio>) {
         let Some(mut audio) = audio else {

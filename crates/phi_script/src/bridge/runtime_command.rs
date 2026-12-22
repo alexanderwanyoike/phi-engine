@@ -156,6 +156,18 @@ pub enum RuntimeCommand {
 }
 
 impl RuntimeCommand {
+    pub(crate) fn is_audio(&self) -> bool {
+        matches!(
+            self,
+            Self::PlaySound(_)
+                | Self::StopSound { .. }
+                | Self::SetSoundVolume { .. }
+                | Self::SetAudioVolume { .. }
+                | Self::SetBus(_)
+                | Self::StopBus(_)
+        )
+    }
+
     /// The script ids of the entities that this command spawns.
     pub(crate) fn spawn_ids(&self) -> &[i64] {
         match self {

@@ -66,6 +66,9 @@ pub fn apply_runtime_commands(
     let mut errors = Vec::new();
     let mut despawned_ids = HashSet::new();
     for cmd in cmds {
+        if cmd.is_audio() {
+            sounds.resend();
+        }
         match cmd {
             RuntimeCommand::PlayAnimation(raw) => {
                 errors.extend(crate::play_animation::apply(world, js_to_world, raw).err());
