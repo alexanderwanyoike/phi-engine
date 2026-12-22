@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2DFile, Camera3DFile, DirectionalLight, PostProcessSettings};
-use crate::json_path::error_at;
+use phi_json::error_at;
 
 use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
