@@ -83,12 +83,6 @@ pub enum ProjectError {
         #[source]
         source: std::io::Error,
     },
-    #[error("failed to parse {path}: {source}")]
-    Toml {
-        path: PathBuf,
-        #[source]
-        source: toml::de::Error,
-    },
     #[error(transparent)]
     Manifest(#[from] ManifestError),
     #[error("failed to load entry scene: {0}")]
