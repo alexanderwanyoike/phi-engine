@@ -98,8 +98,8 @@ impl Run {
         fs::read_to_string(&self.settings_file).expect("the settings file")
     }
 
-    /// The render level that an MCP run asks for.
-    fn mcp_level(&self, options: &[&str]) -> Value {
+    /// Starts an MCP run, calls the tools in their order and gives the result of each one.
+    fn mcp_results(&self, options: &[&str], calls: &[(&str, Value)]) -> Vec<Value> {
         let mut child = self
             .command()
             .arg("--mcp")
@@ -109,23 +109,36 @@ impl Run {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the phi binary runs");
-        let request = json!({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": { "name": "render_level", "arguments": {} }
-        });
         let mut input = child.stdin.take().expect("the MCP input");
-        writeln!(input, "{request}").expect("the MCP request");
+        for (tool, arguments) in calls {
+            let request = json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": { "name": tool, "arguments": arguments }
+            });
+            writeln!(input, "{request}").expect("the MCP request");
+        }
         drop(input);
         let output = child.wait_with_output().expect("the end of the MCP run");
         assert!(output.status.success(), "stderr: {}", stderr(&output));
-        let reply: Value = serde_json::from_slice(&output.stdout).expect("one JSON reply");
-        let text = reply["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap_or_else(|| panic!("no result text in {reply}"));
-        let result: Value = serde_json::from_str(text).expect("a JSON result");
-        result["requested"].clone()
+        let replies = serde_json::Deserializer::from_slice(&output.stdout).into_iter::<Value>();
+        let results: Vec<_> = replies
+            .map(|reply| {
+                let reply = reply.expect("a JSON reply");
+                let text = reply["result"]["content"][0]["text"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("no result text in {reply}"));
+                serde_json::from_str(text).expect("a JSON result")
+            })
+            .collect();
+        assert_eq!(results.len(), calls.len(), "one reply for each call");
+        results
+    }
+
+    /// The render level that an MCP run asks for.
+    fn mcp_level(&self, options: &[&str]) -> Value {
+        self.mcp_results(options, &[("render_level", json!({}))])[0]["requested"].clone()
     }
 }
 
