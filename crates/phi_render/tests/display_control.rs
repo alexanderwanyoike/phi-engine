@@ -639,6 +639,17 @@ fn a_reset_changes_the_window_with_a_confirm_and_the_other_values_at_once() {
 }
 
 #[test]
+fn a_reset_that_changes_no_window_value_clears_the_result_of_the_last_change() {
+    let mut control = waiting();
+    control.advance(Duration::from_secs(15));
+    assert_eq!(control.change(), reverted(RevertReason::Timeout));
+
+    control.reset(DisplaySettings::default());
+
+    assert_eq!(control.change(), DisplayChange::None);
+}
+
+#[test]
 fn a_reset_to_the_window_that_the_player_has_needs_no_confirm() {
     let mut control = DisplayControl::default();
     control.reset(DisplaySettings {
