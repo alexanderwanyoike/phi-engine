@@ -54,6 +54,7 @@ fn step_with(
         sound_paths: None,
         audio: None,
         saves: None,
+        settings_save: phi_storage::SettingsState::None,
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
         views: crate::wire_main_views::WireMainViews {

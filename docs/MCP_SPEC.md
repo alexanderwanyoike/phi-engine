@@ -233,7 +233,7 @@ If an upgrade step throws, the game first gets the defaults and the state `recov
 
 The tool does not know the version of the game. If you write data of a higher version than the game has, the answer of the tool is `saving` or `saved`, but the game gets the state `newer`.
 
-`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. Use one folder for each game, because the path does not have the name of the game. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
+`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. The settings of the player are in `<dir>/settings.toml`. Use one folder for each game, because the path does not have the name of the game. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
 
 With files, the answer of `saves_write` has the state `saving`. A later `saves_read` gives `saved`, or `failed` with the reason.
 

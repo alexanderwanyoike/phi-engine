@@ -43,6 +43,7 @@ mod script_copies;
 mod script_phase;
 mod script_rotation;
 mod script_saves;
+mod script_settings;
 mod script_sounds;
 mod script_source;
 mod script_ui;

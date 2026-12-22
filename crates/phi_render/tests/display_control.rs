@@ -593,3 +593,74 @@ fn a_window_mode_that_the_player_changed_outside_the_game_stays() {
     control.revert();
     assert_eq!(control.current(), DisplayControl::default().current());
 }
+
+/// Values that differ from the ones of `game()`, which the player kept.
+fn changed_by_the_player() -> DisplayControl {
+    let mut control = DisplayControl::default();
+    let patch = DisplayPatch {
+        size: Some(WindowSize {
+            width: 800,
+            height: 600,
+        }),
+        monitor: Some(control.monitors()[1].id.clone()),
+        vsync: Some(false),
+        frame_limit: Some(FrameLimit::try_from(90).unwrap()),
+        ..DisplayPatch::default()
+    };
+    control.apply(&patch, Confirm::NotNeeded).unwrap();
+    control
+}
+
+#[test]
+fn a_reset_changes_the_window_with_a_confirm_and_the_other_values_at_once() {
+    let mut control = changed_by_the_player();
+    let old = control.kept().clone();
+
+    control.reset(DisplaySettings::default());
+
+    let start = DisplayControl::default();
+    assert_eq!(
+        control.change(),
+        DisplayChange::Waiting { seconds_left: 15.0 }
+    );
+    assert_eq!(control.current(), start.current());
+    assert_eq!(control.kept().window_size, old.window_size);
+    assert_eq!(control.kept().monitor, old.monitor);
+    assert_eq!(control.kept().settings, start.kept().settings);
+
+    control.advance(Duration::from_secs(15));
+    assert_eq!(control.current().window_size, old.window_size);
+    assert_eq!(control.current().monitor, old.monitor);
+    assert!(control.current().settings.vsync);
+
+    control.reset(DisplaySettings::default());
+    control.confirm();
+    assert_eq!(control.kept(), start.kept());
+}
+
+#[test]
+fn a_reset_that_changes_no_window_value_clears_the_result_of_the_last_change() {
+    let mut control = waiting();
+    control.advance(Duration::from_secs(15));
+    assert_eq!(control.change(), reverted(RevertReason::Timeout));
+
+    control.reset(DisplaySettings::default());
+
+    assert_eq!(control.change(), DisplayChange::None);
+}
+
+#[test]
+fn a_reset_to_the_window_that_the_player_has_needs_no_confirm() {
+    let mut control = DisplayControl::default();
+    control.reset(DisplaySettings {
+        vsync: false,
+        ..DisplaySettings::default()
+    });
+    assert_eq!(control.change(), DisplayChange::None);
+    assert!(!control.kept().settings.vsync);
+
+    let mut control = waiting();
+    control.reset(DisplaySettings::default());
+    assert_eq!(control.change(), reverted(RevertReason::Player));
+    assert_eq!(control.current(), DisplayControl::default().current());
+}

@@ -1193,7 +1193,7 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 - **Choice**: the renderer asks for the high-performance GPU. On desktop it first asks for Vulkan, Metal or DX12. If that attempt fails, it opens a new instance for OpenGL and tries Standard. macOS skips OpenGL. This follows the fallback design of Godot 4.4 (see [THIRD_PARTY.md](../THIRD_PARTY.md)). `choose_level` applies the available levels and the player's maximum. The web output has a WebGL2-only Standard build, a WebGPU-only Full build and a CPU-only Basic build. The loader chooses before the engine download. It skips fallback WebGPU adapters. Desktop Linux uses WebGL2 first unless the player selects Enable WebGPU or opens `?level=full`. Android uses the normal browser order. The project level from `phi.toml` caps the choice. If a GPU level cannot start, the loader tries the next level with a new canvas.
 - **Loss of the GPU device**: wgpu reports a lost device through its callback. The host tries OpenGL if the primary device is lost or reports an internal or out-of-memory error while the window starts or draws. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, or macOS has no usable primary device, the host starts Basic on the CPU. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. Headless readback polls the shared wgpu instance and checks the capture device's status before it takes the pixels. This lets RPC and MCP recover when the device is lost during the wait.
 - **Checks**: `WGPU_BACKEND=gl` limits the GPU backends for a test, so the primary attempt fails. On the owner's laptop, OpenGL on Intel works. OpenGL on NVIDIA still reports a lost parent device with wgpu 30. The engine does not disable validation.
-- **Settings**: the `[render]` table of `phi.toml` has a `level` value of `auto`, `full`, `standard` or `basic`. The settings file of the player can replace it in a run with a window. `phi run --render-level standard` takes precedence over both files, also with `--screenshot` and `--mcp`. The selected level never exceeds this maximum.
+- **Settings**: the `[render]` table of `phi.toml` has a `level` value of `auto`, `full`, `standard` or `basic`. The settings file of the player can replace it. `phi run --render-level standard` takes precedence over both files, also with `--screenshot` and `--mcp`. The selected level never exceeds this maximum.
 - **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game starts the requested renderer before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. A request for Basic starts the CPU renderer on the desktop.
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
 - **Web back ends**: Standard enables only the `wgpu` `webgl` feature. Full enables only `webgpu`. Basic uses a 2D canvas and has no `wgpu` dependency.
@@ -1220,13 +1220,59 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 ```
 
 - **Where the settings come from**: first the `[display]` table of `phi.toml`. Then the settings file of the player replaces each value that the file has. While the game runs, `render.set_display` of RPC (`render_set_display` in MCP, `phi rpc vsync <on|off>` and `phi rpc frame-limit <n>`) changes each value that it has. `phi rpc window-mode <windowed|borderless|fullscreen>` changes the window mode, and this change waits for a confirm (see [Confirm or revert](#confirm-or-revert)). The window host applies a change at the start of the next frame, and the window mode also when the window opens.
-- **Which runs read the settings file of the player**: `phi run` with a window reads it, also with `--rpc`. A run with `--screenshot` or `--mcp` does not look for it. Such a run uses only `phi.toml` and the options of the command line, so a test or an agent gets the same result on each computer.
-- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file can have the `[display]`, `[render]` and `[graphics]` tables of `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. [ARCHITECTURE.md](ARCHITECTURE.md#the-folder-of-a-game) gives the rules for the folder name.
+- **Which runs use the settings file of the player**: `phi run` with a window uses it, also with `--rpc`. A run with `--screenshot` or `--mcp` does not look for it. Such a run uses only `phi.toml` and the options of the command line, so a test or an agent gets the same result on each computer. Each run with `--saves <dir>` uses `<dir>/settings.toml`, and not the file of the player.
+- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The log has the path. A missing file changes no settings, and a missing value keeps the value of `phi.toml`. [The settings file](#the-settings-file) describes the form of the file and a file that the game cannot use. [ARCHITECTURE.md](ARCHITECTURE.md#the-folder-of-a-game) gives the rules for the folder name.
 - **Frame limit**: before each frame, the window host waits until the planned start of the frame. The operating system can wake a sleeping thread more than 1 ms late, and up to 16 ms late on Windows. Thus `spin_sleep` (Apache 2.0) sleeps for most of the wait and spins for the last part. A frame that starts late by less than one interval keeps the plan, so the next frame is shorter and the rate stays at the limit. A frame that starts later than that makes a new plan, so the frames after a long frame, such as a scene load, do not run at once. With vsync on, the display rate is also a limit.
 - **Exclusive fullscreen**: the mode of the display has the size and the refresh rate of the display now, and of those the mode with the most bits for each pixel. Bevy chooses the current video mode in the same way. If the display has no such mode, the window uses borderless fullscreen and logs this. The match must be exact, so a Retina Mac, where the list of modes often has no HiDPI mode, and a turned display on X11, where the width and the height can change places, can also get borderless fullscreen. On Wayland, winit ignores exclusive fullscreen. There, a game that starts with `"fullscreen"` also gets borderless fullscreen, but a later change to `"fullscreen"` gives an error.
 - **Window mode at start**: a window for `"borderless"` or `"fullscreen"` opens as borderless fullscreen, so the player sees no window first. Exclusive fullscreen comes after the window opens, because it needs the display of the window.
 - **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplayControl` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
 - **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player.
+
+### The settings file
+
+`settings.toml` keeps the choices of the player. The engine writes it, and a person can also change it:
+
+```toml
+version = 1
+
+[display]
+vsync = true
+frame_limit = 0
+window_mode = "borderless"
+
+[graphics]
+msaa = 4
+fxaa = false
+shadow_quality = "low"
+shadow_atlas_size = 0
+max_shadowed_point_lights = 0
+max_shadowed_spot_lights = 0
+ambient_occlusion = "high"
+
+[render]
+level = "standard"
+
+[ui]
+text_scale = 1.5
+```
+
+- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `text_scale` is the size of the interface text, from 1 to 2. `version` and `text_scale` are only for this file, and they do nothing in `phi.toml`. An unknown name in `[display]`, `[graphics]` or `[render]` of `phi.toml` stops the game.
+- **Order at start**: the values of `phi.toml`, then the settings file, then the options of the command line. All of them are in the world before the window opens and before the first step of a script.
+- **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost. If `settings.toml` is a link, the save replaces the link with a normal file.
+- **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level. If the tool selects the level of `--render-level` again, a save does not write it.
+- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version.
+
+A bad file does not stop the game:
+
+| File at the start | Result | First save |
+| :--- | :--- | :--- |
+| Bad TOML, an unknown name or a wrong value | The game uses nothing of the file. The log has the path, the field and the line. | Keeps the file as `settings.bad.toml` |
+| A newer version | The game uses nothing of the file, and logs this. | Keeps the file as `settings.newer.toml` |
+| Phi cannot read it | The game uses the values of `phi.toml`, and logs an error with the path. | Gives an error. The file stays, and no save works until the next start |
+
+A person can correct a bad file while the game runs. The game does not have the new values, so the first save also keeps the corrected file, with the same name as in the table. The log has the path of each kept file.
+
+If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). No tool can start a save yet, and a page does not save settings.
 
 ### Confirm or revert
 
@@ -1250,6 +1296,7 @@ The window size and the fullscreen mode are two values. Thus a player who leaves
 - **A second change during the wait** starts the timer again. The old values stay the values from before the first change.
 - **No wait**: `Confirm::NotNeeded` makes the change a kept value at once. Only the tools of an agent use it, with `keep: true` in RPC and MCP and `--keep` in the CLI. If a different change waits, a window change with no confirm ends that wait. It applies to the kept values, so the values that waited go away. A patch with only `vsync` or `frame_limit` does not change the wait.
 - **The values of now**: a patch with the values that the display has now starts no wait, and `change` is `None`. The monitor that the window is on is also a value of now, so the fullscreen mode stays.
+- **A reset**: `reset` goes back to the values that the game starts with, which is `Settings.reset()` in a script. A window change of it waits 15 seconds for a confirm. It checks no support, because the game also starts with these values on each target. A reset to the window that the player kept ends a wait, and `change` is `Reverted` with the reason `Player`. With no wait to end, such a reset changes no window value, and `change` is `None`.
 - **Errors**: a value that the target does not support, or that is not in the lists, gives a `DisplayError` and changes nothing. A `mode` with a `size` is also an error, because one is for fullscreen and the other is for a window. A target with no exclusive fullscreen refuses `fullscreen` and gives the list of its window modes. Wayland is such a target.
 - **Tools of an agent**: `render.set_display` changes the display with the same rules and the same wait as a player, `render.confirm_display` and `render.revert_display` end the wait, and `render.display` gives the lists and the state. [MCP_SPEC.md](MCP_SPEC.md#change-the-display) has the answers and the CLI commands.
 - **The timer** is in the engine, so a pause of the game or a script error cannot stop it. In a game with a window, the host gives it the real time (`display_clock.rs`). In a game with no window, it advances by the time of each step, so a test needs no real wait.
@@ -1308,7 +1355,7 @@ ambient_occlusion = "high"
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
 - `ambient_occlusion`: `off`, `low`, `medium`, `high` (default) or `ultra`. Full only.
 
-The game sets its defaults in `phi.toml`. In a run with a window, the desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. A bad value in the player settings file stops the game and gives the path of the file. A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
+The game sets its defaults in `phi.toml`. In a run with a window, the desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. The game does not use a player settings file with a bad value (see [The settings file](#the-settings-file)). A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
 
 Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 

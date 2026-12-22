@@ -4,6 +4,7 @@ use crate::entity_write::EntityWrite;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_saves;
+use crate::script_settings;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
@@ -474,6 +475,8 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
+            RuntimeCommand::SaveSettings => errors.extend(script_settings::save(world).err()),
+            RuntimeCommand::ResetSettings => errors.extend(script_settings::reset(world).err()),
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::ChangeScene { path } => {
                 match world.resource_or_default::<SceneLibrary>().get(&path) {

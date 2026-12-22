@@ -51,7 +51,13 @@ impl Game {
 
     fn open(&self) -> Storage {
         let data = self.user_folder.path().to_owned();
-        Storage::open(StorageTarget::Folders { data }, "Game")
+        Storage::open(
+            StorageTarget::Folders {
+                config: data.clone(),
+                data,
+            },
+            "Game",
+        )
     }
 }
 

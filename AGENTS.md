@@ -33,7 +33,7 @@ phi_core         (no internal deps: ECS, math, Plugin trait)
 phi_json         (no internal deps: the checked JSON parse, no plugin)
 phi_names        (no internal deps: the name hints of error messages, no plugin)
 phi_test_log     (no internal deps: the log capture of the tests, only a dev-dependency, no plugin)
-phi_storage      phi_json (the files of the player, no plugin; localStorage on wasm32)
+phi_storage      phi_core, phi_json (the files of the player, no plugin; localStorage on wasm32)
 phi_asset        phi_core
 phi_input        phi_core
 phi_net          phi_core

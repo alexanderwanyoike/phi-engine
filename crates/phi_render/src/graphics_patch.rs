@@ -1,11 +1,11 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     AmbientOcclusion, GraphicsSettings, Msaa, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit,
 };
 
 /// Changes only the specified graphics settings.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GraphicsPatch {
     pub msaa: Option<Msaa>,
@@ -30,5 +30,20 @@ impl GraphicsPatch {
             .max_shadowed_spot_lights
             .unwrap_or(settings.max_shadowed_spot_lights);
         settings.ambient_occlusion = self.ambient_occlusion.unwrap_or(settings.ambient_occlusion);
+    }
+}
+
+impl From<GraphicsSettings> for GraphicsPatch {
+    /// The patch that gives each value of the settings.
+    fn from(settings: GraphicsSettings) -> Self {
+        Self {
+            msaa: Some(settings.msaa),
+            fxaa: Some(settings.fxaa),
+            shadow_quality: Some(settings.shadow_quality),
+            shadow_atlas_size: Some(settings.shadow_atlas_size),
+            max_shadowed_point_lights: Some(settings.max_shadowed_point_lights),
+            max_shadowed_spot_lights: Some(settings.max_shadowed_spot_lights),
+            ambient_occlusion: Some(settings.ambient_occlusion),
+        }
     }
 }

@@ -40,7 +40,13 @@ impl SavesRpc {
             fs::write(file, text).unwrap();
         }
         let data = user_folder.to_owned();
-        Self::new(Storage::open(StorageTarget::Folders { data }, "Game"))
+        Self::new(Storage::open(
+            StorageTarget::Folders {
+                config: data.clone(),
+                data,
+            },
+            "Game",
+        ))
     }
 
     fn call(&mut self, method: &str, params: Value) -> Value {

@@ -87,7 +87,8 @@ impl QuickJsHost {
         decode_commands(&out_json)
     }
 
-    /// The saves and deletes of a step that failed, in the order of their calls.
+    /// The saves, the deletes and the settings changes of a step that failed, in the order of
+    /// their calls.
     pub(crate) fn take_saves(&self) -> Result<Vec<RuntimeCommand>, ScriptError> {
         let json = self.context.with(|ctx| -> Result<String, ScriptError> {
             let take: rquickjs::Function = ctx
