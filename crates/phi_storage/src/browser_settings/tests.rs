@@ -206,8 +206,8 @@ fn settings_that_are_too_large_stay() {
     let mut storage = open(&page);
     assert_eq!(storage.load_settings(parse), None);
 
-    let too_large = "cannot save the settings: the browser cannot read phi/Game A/settings (file \
-                     too large)";
+    let too_large = "cannot save the settings: the value with the old settings is too large for \
+                     this version of the game. Start a newer version of the game";
     assert_eq!(save(&mut storage, "one"), failed(too_large));
 
     assert_eq!(page.values()[KEY], large);
