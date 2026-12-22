@@ -75,7 +75,7 @@ fn file_advice(reason: ErrorKind) -> &'static str {
 
 fn folder_advice(reason: ErrorKind) -> &'static str {
     match reason {
-        // The folder is a link, because its name is in the list.
+        // The folder or a parent of it is a link. Without a link, it is only a game with no saves.
         ErrorKind::NotFound => "Connect the drive that has the folder",
         ErrorKind::NotADirectory => "Move the file with this name to a different folder",
         _ => "Close other programs that use the folder or correct its permissions",

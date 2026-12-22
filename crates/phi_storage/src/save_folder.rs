@@ -34,7 +34,11 @@ impl SaveFolder {
         let paths = match entries(&self.path) {
             Ok(paths) => paths,
             // The game has no saves yet.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(error)
+                if error.kind() == io::ErrorKind::NotFound && !is_broken_link(&self.path) =>
+            {
+                Vec::new()
+            }
             Err(error) => {
                 log_list_error(&self.path, &error);
                 folders.all_saves = Some(error.kind());
@@ -173,6 +177,14 @@ fn entries(folder: &Path) -> io::Result<Vec<(String, PathBuf)>> {
         }
     }
     Ok(entries)
+}
+
+/// True if the path, or a parent of it, is a link to a place that is not there, such as a drive
+/// that is not connected.
+fn is_broken_link(path: &Path) -> bool {
+    let mut parts = path.ancestors();
+    let last_part = parts.find(|part| part.symlink_metadata().is_ok());
+    last_part.is_some_and(|part| !part.exists())
 }
 
 fn log_list_error(folder: &Path, error: &io::Error) {
