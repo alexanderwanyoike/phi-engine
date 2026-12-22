@@ -273,6 +273,7 @@ fn audio_play_refuses_a_path_that_is_not_a_sound_file_of_assets() {
     let mut audio = AudioRpc::new();
     for path in [
         "assets/images/a.png",
+        "assets/sounds/a.mp3",
         "sounds/jump.wav",
         "assets/../jump.wav",
     ] {
