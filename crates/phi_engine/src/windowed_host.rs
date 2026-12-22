@@ -68,6 +68,8 @@ use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_opengl_renderer;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use crate::renderer_start::start_renderer;
+#[cfg(feature = "live_tools")]
+use crate::rpc_requests::answer_requests;
 #[cfg(target_arch = "wasm32")]
 use crate::web_pointer_lock::WebPointerLock;
 use crate::window::WindowConfig;
@@ -453,9 +455,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
                 #[cfg(feature = "live_tools")]
-                if let Some(rpc) = self.rpc_server.as_mut() {
-                    rpc.poll(&mut self.app);
-                }
+                self.answer_requests();
                 #[cfg(feature = "live_tools")]
                 if self.apply_render_level(event_loop) {
                     return;
@@ -691,14 +691,17 @@ impl<L: HostListener> WindowedHost<L> {
         if self.renderer.is_none() {
             return;
         }
-        self.advance_display_clock();
-        if let Some(rpc) = self.rpc_server.as_mut() {
-            rpc.poll(&mut self.app);
-        }
+        self.answer_requests();
         if quit_requested(&self.app.world) {
             event_loop.exit();
         } else {
             self.apply_render_level(event_loop);
+        }
+    }
+
+    fn answer_requests(&mut self) {
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
         }
     }
 

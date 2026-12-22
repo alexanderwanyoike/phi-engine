@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|display|window-mode|display-mode|window-size|monitor|confirm-display|revert-display|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -11,6 +11,7 @@ mod animation_rpc;
 mod asset_inspect;
 mod asset_report_text;
 mod capture_rpc;
+mod display_rpc;
 mod flags;
 mod names_file_error;
 mod new_project_error;
@@ -70,7 +71,11 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tsky-light <diffuse.ktx2> <specular.ktx2> | sky-light none\n\
      \tmesh-material <id> '<json>'\n\
      \texport-prefab <path.pfb> <instance id>\n\
-     \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | fonts | capture [name.png] [--render-texture <name>]\n\
+     \tdisplay | window-mode <windowed|borderless|fullscreen> [--keep]\n\
+     \tdisplay-mode <WIDTHxHEIGHT@HERTZ> [--keep] | window-size <WIDTHxHEIGHT> [--keep] | monitor <id> [--keep]\n\
+     \t                                    Each one goes back after 15 seconds with no confirm-display or --keep\n\
+     \tconfirm-display | revert-display\n\
+     \tframe-limit <n> | render-level [level] | render-stats | render-textures | fonts | capture [name.png] [--render-texture <name>]\n\
      \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
      \tclip-state <id>\n\
