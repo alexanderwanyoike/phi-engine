@@ -156,3 +156,22 @@ fn a_save_does_not_replace_a_backup_that_the_system_does_not_let_phi_read() {
         assert_eq!(files(folder.path()), before);
     }
 }
+
+/// Saves data of version 2 in the slot `progress/main`.
+fn save(storage: &mut Storage, json: &str) {
+    storage.write(main_slot(), data(2, json)).unwrap();
+}
+
+#[test]
+fn each_save_makes_the_last_good_save_the_backup() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut storage = open(folder.path(), GAME);
+    for json in ["[1]", "[2]", "[3]"] {
+        save(&mut storage, json);
+    }
+
+    let names: Vec<String> = files(folder.path()).into_keys().collect();
+    assert_eq!(names, ["main.bak.json", "main.json"]);
+    fs::write(main_file(folder.path()), DAMAGED).unwrap();
+    assert_eq!(loaded(&open(folder.path(), GAME)), "2 [2]");
+}
