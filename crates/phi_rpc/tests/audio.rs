@@ -302,3 +302,20 @@ fn audio_play_checks_the_bus_before_it_loads_the_file_or_takes_an_id() {
     assert_eq!(server.state(&AssetPath::new(JUMP).unwrap()), None);
     assert_eq!(audio.play(json!({ "path": JUMP })), 1);
 }
+
+#[test]
+fn audio_state_gives_null_as_the_bus_of_a_sound_with_no_bus() {
+    let mut audio = AudioRpc::new();
+    audio.play(json!({ "path": JUMP, "loop": true }));
+    let state = audio.call("audio.state", json!({}));
+    assert_eq!(state["sounds"][0]["bus"], Value::Null);
+}
+
+#[test]
+fn audio_set_volume_takes_a_volume_above_1() {
+    let mut audio = AudioRpc::new();
+    audio.play(json!({ "path": JUMP, "volume": 0.5, "loop": true }));
+    let state = audio.call("audio.set_volume", json!({ "volume": 1.5 }));
+    assert_near(&state["volume"], 1.5);
+    assert_near(&state["sounds"][0]["output_volume"], 0.75);
+}
