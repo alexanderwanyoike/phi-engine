@@ -144,6 +144,15 @@ impl Game {
             self.click(self.rect(target));
             return;
         }
+        self.focus(target, device);
+        match device {
+            Device::Gamepad => self.tap_gamepad(GamepadButton::South),
+            _ => self.tap_key(KeyCode::Enter),
+        }
+    }
+
+    /// Moves the focus to the element with the arrow keys, or with the D-pad.
+    pub fn focus(&mut self, target: ElementId, device: Device) {
         for _ in 0..8 {
             let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
             if focused == Some(target) {
@@ -160,11 +169,7 @@ impl Game {
             }
         }
         let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
-        assert_eq!(focused, Some(target), "the focus did not get to {label:?}");
-        match device {
-            Device::Gamepad => self.tap_gamepad(GamepadButton::South),
-            _ => self.tap_key(KeyCode::Enter),
-        }
+        assert_eq!(focused, Some(target), "the focus did not get to {target:?}");
     }
 
     /// Moves the mouse to the centre of the rectangle, and presses and releases the left button.
@@ -181,6 +186,11 @@ impl Game {
 
     /// The button with this label in the visible layers.
     pub fn button(&self, label: &str) -> Option<ElementId> {
+        self.control(label, |props| matches!(props, ElementProps::Button(_)))
+    }
+
+    /// The control of this kind with this label in the visible layers.
+    fn control(&self, label: &str, is_kind: fn(&ElementProps) -> bool) -> Option<ElementId> {
         let tree = self.app.world.get_resource::<UiTree>().unwrap();
         let has_label = |id: ElementId| {
             tree.children(id).iter().any(|&child| {
@@ -193,7 +203,7 @@ impl Game {
             .map(|(id, _)| id)
             .collect();
         while let Some(id) = open.pop() {
-            if matches!(tree.get(id).unwrap().props, ElementProps::Button(_)) && has_label(id) {
+            if is_kind(&tree.get(id).unwrap().props) && has_label(id) {
                 return Some(id);
             }
             open.extend(tree.children(id));
