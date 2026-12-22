@@ -1372,7 +1372,7 @@ const names = ProgressFile.slots; // ["main", "pip"]
 | `newer` | A newer version of the game or of Phi made the save. `load()` gives the defaults, and a save changes nothing. `delete()` makes the slot free. |
 | `failed` | Phi could not read or write the save. `state.reason` tells why, for the log or a notice. |
 
-After a failed write, the new data stays in memory until the game closes, so the player can play on and the game can save again. If Phi could not read a save, then `load()` gives the defaults, and a save changes nothing. In both cases the log has the reason. A page with a blocked storage is different. It has no old data to protect, so a save stays in memory until the page closes.
+After a failed write, the new data stays in memory until the game closes, so the player can play on and the game can save again. If Phi could not read a save, then `load()` gives the defaults, and a save changes nothing. In both cases the log has the reason. A page with a blocked storage is different. It has no old data to protect, so a save stays in memory until the page closes. There, `delete()` changes nothing, and the log has the reason.
 
 ### Rules for the data
 
@@ -1381,7 +1381,8 @@ After a failed write, the new data stays in memory until the game closes, so the
 - The data of one slot has at most 100 levels and 1 MiB (1048576 bytes) of JSON.
 - The names of a save and of a slot have 1 to 64 letters, digits, `-` and `_`. Two names cannot differ only in upper and lower case, because Windows and macOS would use one file for them.
 - `version` is the version of the form of the data, from 1. Data of a higher version gives the state `newer`. Phi does not check the fields of the data. Data of a lower version loads as it is.
-- `load()`, `save()`, `delete()`, `state` and `slots` need the step data. Before the first step, such as in code at the top of a module, they give the error `Use SaveFile during a game step, such as in onStart().` `SaveFile.define()` and `slot()` work there.
+- `load()`, `save()`, `delete()`, `state` and `slots` work only in a game step, which is a hook or a callback that Phi calls. At the top of a module, after an `await`, in a timer and in an event of the page such as `pagehide`, they give the error `Use SaveFile during a game step, such as in onStart().` `SaveFile.define()` and `slot()` work at each time.
+- Save when the data changes. `Game.quit()` and the close button do not call `onDestroy()`, so do not save there.
 - If a step fails, Phi keeps the saves and the deletes that the scripts made in it before the error. This is also true for the script error that stops a game in a page.
 
 ### Where the data is
