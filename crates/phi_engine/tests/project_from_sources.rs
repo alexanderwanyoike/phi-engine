@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use phi_core::App;
-use phi_engine::render::{DisplaySettings, FrameLimit, WindowMode};
+use phi_engine::render::{DisplayControl, DisplaySettings, FrameLimit, WindowMode};
 use phi_engine::ui::UiFonts;
 use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
@@ -149,6 +149,11 @@ fn the_project_fonts_load_in_the_order_of_phi_toml() {
     assert_eq!(project_faces, ["CapFromH-Regular", "Exo2-Regular"]);
 }
 
+fn display_settings(app: &App) -> DisplaySettings {
+    let display = app.world.get_resource::<DisplayControl>();
+    display.expect("the display control").current().settings
+}
+
 #[test]
 fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
     let manifest = format!(
@@ -166,7 +171,7 @@ fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
         frame_limit: FrameLimit::try_from(120).unwrap(),
         ..DisplaySettings::default()
     };
-    assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
+    assert_eq!(display_settings(&app), settings);
 }
 
 #[test]
@@ -182,10 +187,7 @@ fn a_project_without_a_display_table_uses_vsync_with_no_frame_limit() {
 
     let app = project.build_app(true).unwrap();
 
-    assert_eq!(
-        app.world.get_resource::<DisplaySettings>(),
-        Some(&DisplaySettings::default())
-    );
+    assert_eq!(display_settings(&app), DisplaySettings::default());
 }
 
 #[test]
@@ -200,8 +202,30 @@ fn the_display_table_of_phi_toml_gives_the_window_mode() {
 
     let app = project.build_app(true).unwrap();
 
-    let settings = app.world.get_resource::<DisplaySettings>().unwrap();
-    assert_eq!(settings.window_mode, WindowMode::Borderless);
+    assert_eq!(display_settings(&app).window_mode, WindowMode::Borderless);
+}
+
+#[test]
+fn phi_toml_refuses_the_display_values_that_only_a_player_can_know() {
+    for value in [
+        "fullscreen_mode = { width = 1920, height = 1080, refresh_rate = 60 }",
+        "window_size = { width = 1280, height = 720 }",
+        "monitor = \"DP-1\"",
+    ] {
+        let manifest = format!("{}\n[display]\n{value}\n", read("phi.toml"));
+
+        let error =
+            LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), fonts(), scripts())
+                .err()
+                .unwrap_or_else(|| panic!("phi.toml accepted {value}"));
+
+        let name = value.split(' ').next().unwrap();
+        let text = error.to_string();
+        assert!(
+            text.contains(&format!("unknown field `{name}`")),
+            "{value}: {text}"
+        );
+    }
 }
 
 #[test]
