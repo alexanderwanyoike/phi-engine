@@ -27,6 +27,7 @@ use crate::settings_fault::SettingsFault;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::settings_folder::SettingsFolder;
 use crate::settings_job::{SettingsCheck, SettingsJob};
+use crate::settings_state::SettingsState;
 use crate::slot_id::SlotId;
 use crate::slot_state::SlotState;
 use crate::storage_error::StorageError;
@@ -339,7 +340,7 @@ impl Storage {
         }
     }
 
-    /// Starts the write of the settings file. `settings_write` gives the result, and also each
+    /// Starts the write of the settings file. `settings_state` gives the result, and also each
     /// error of this call.
     pub fn write_settings(
         &mut self,
@@ -363,8 +364,8 @@ impl Storage {
     }
 
     /// The state of the last save of the settings.
-    pub fn settings_write(&self) -> &WriteState {
-        &self.settings_write
+    pub fn settings_state(&self) -> SettingsState {
+        (&self.settings_write).into()
     }
 
     fn check_settings(&self, text: &str, check: SettingsCheck) -> Result<(), SettingsError> {

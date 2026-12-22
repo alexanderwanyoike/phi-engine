@@ -16,6 +16,7 @@ use crate::wire_viewport::WireViewport;
 use phi_core::{Entity, EntityHashMap, Name, PauseReason, Tag, Transform2D, Transform3D, World};
 use phi_input::InputSnapshot;
 use phi_scene::{ancestors, descendants, SceneError, ScriptComponents};
+use phi_storage::SettingsState;
 use phi_ui::UiEvent;
 use serde::Serialize;
 use std::borrow::Cow;
@@ -81,6 +82,8 @@ pub struct StepPayload<'a> {
     /// has all slots.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) saves: Option<WireSaves<'a>>,
+    /// The state of the last save of the settings.
+    pub(crate) settings_save: SettingsState,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub image_sizes: Cow<'a, BTreeMap<String, [u32; 2]>>,

@@ -50,6 +50,10 @@ pub enum CommandError {
     Sound(#[from] SoundCommandError),
     #[error("the scripts cannot change a save: {0}")]
     Save(#[from] SaveCommandError),
+    #[error(
+        "the scripts cannot save or reset the settings, because this app has no SettingsActions"
+    )]
+    NoSettingsActions,
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]

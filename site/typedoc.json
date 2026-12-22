@@ -12,6 +12,7 @@
     "../sdk/render/index.ts",
     "../sdk/save/index.ts",
     "../sdk/scene/index.ts",
+    "../sdk/settings/index.ts",
     "../sdk/ui/index.ts"
   ],
   "tsconfig": "./tsconfig.scripts.json",

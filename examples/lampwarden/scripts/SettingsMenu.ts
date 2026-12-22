@@ -1,5 +1,6 @@
 import { Audio, type AudioBusName } from 'phi-engine/audio';
-import { type Anchor, Button, Choice, type Layer, Settings, Slider, Text } from 'phi-engine/ui';
+import { Settings } from 'phi-engine/settings';
+import { type Anchor, Button, Choice, type Layer, Slider, Text } from 'phi-engine/ui';
 import { menuLayer } from './menuLayer';
 
 /** The text scale of each option of the text size. */

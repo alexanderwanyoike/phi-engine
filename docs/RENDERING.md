@@ -1272,7 +1272,7 @@ A bad file does not stop the game:
 
 A person can correct a bad file while the game runs. The game does not have the new values, so the first save also keeps the corrected file, with the same name as in the table. The log has the path of each kept file.
 
-If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. No script and no tool can start a save yet, and a page does not save settings.
+If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). No tool can start a save yet, and a page does not save settings.
 
 ### Confirm or revert
 
@@ -1296,6 +1296,7 @@ The window size and the fullscreen mode are two values. Thus a player who leaves
 - **A second change during the wait** starts the timer again. The old values stay the values from before the first change.
 - **No wait**: `Confirm::NotNeeded` makes the change a kept value at once. Only the tools of an agent use it, with `keep: true` in RPC and MCP and `--keep` in the CLI. If a different change waits, a window change with no confirm ends that wait. It applies to the kept values, so the values that waited go away. A patch with only `vsync` or `frame_limit` does not change the wait.
 - **The values of now**: a patch with the values that the display has now starts no wait, and `change` is `None`. The monitor that the window is on is also a value of now, so the fullscreen mode stays.
+- **A reset**: `reset` goes back to the values that the game starts with, which is `Settings.reset()` in a script. A window change of it waits 15 seconds for a confirm. It checks no support, because the game also starts with these values on each target. A reset to the window that the player kept ends a wait, and `change` is `Reverted` with the reason `Player`. With no wait to end, such a reset changes no window value, and `change` is `None`.
 - **Errors**: a value that the target does not support, or that is not in the lists, gives a `DisplayError` and changes nothing. A `mode` with a `size` is also an error, because one is for fullscreen and the other is for a window. A target with no exclusive fullscreen refuses `fullscreen` and gives the list of its window modes. Wayland is such a target.
 - **Tools of an agent**: `render.set_display` changes the display with the same rules and the same wait as a player, `render.confirm_display` and `render.revert_display` end the wait, and `render.display` gives the lists and the state. [MCP_SPEC.md](MCP_SPEC.md#change-the-display) has the answers and the CLI commands.
 - **The timer** is in the engine, so a pause of the game or a script error cannot stop it. In a game with a window, the host gives it the real time (`display_clock.rs`). In a game with no window, it advances by the time of each step, so a test needs no real wait.

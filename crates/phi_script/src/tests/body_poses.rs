@@ -45,6 +45,7 @@ fn step<'a>(
         sound_paths: None,
         audio: None,
         saves: None,
+        settings_save: phi_storage::SettingsState::None,
         asset_states: &[],
         animation_models: None,
         animator_updates: Vec::new(),

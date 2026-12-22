@@ -1,6 +1,7 @@
 mod player_display_settings;
 mod player_render_settings;
 mod player_ui_settings;
+mod start_settings;
 #[cfg(test)]
 mod tests;
 mod text_scale;
@@ -18,6 +19,7 @@ use crate::render_level_option::player_level;
 use player_display_settings::PlayerDisplaySettings;
 use player_render_settings::PlayerRenderSettings;
 use player_ui_settings::PlayerUiSettings;
+pub(crate) use start_settings::StartSettings;
 
 /// The settings file of a player. Its values replace the values of `phi.toml` for this player.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -103,8 +105,8 @@ pub(crate) fn use_player_settings(world: &mut World) {
     }
 }
 
-/// The functions that the scripts and the tools call to read and save the settings.
-pub(crate) const SETTINGS_ACTIONS: SettingsActions = SettingsActions { read, save };
+/// The functions that the scripts and the tools call to read, save and reset the settings.
+pub(crate) const SETTINGS_ACTIONS: SettingsActions = SettingsActions { read, save, reset };
 
 fn read(world: &World) -> Value {
     json!(PlayerSettings::from(world))
@@ -118,4 +120,10 @@ fn save(world: &mut World) -> Result<(), SettingsError> {
     world
         .resource_or_default::<Storage>()
         .write_settings(text, check)
+}
+
+fn reset(world: &mut World) {
+    if let Some(start) = world.get_resource::<StartSettings>().copied() {
+        start.restore(world);
+    }
 }

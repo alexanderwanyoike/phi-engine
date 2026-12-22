@@ -108,20 +108,32 @@ impl DisplayControl {
             &self.kept
         };
         let next = start.with_window_values(patch, self.window_monitor(start));
-        if next == self.current && self.time_left.is_none() {
-            self.result = DisplayChange::None;
-            return Ok(());
-        }
-        if self.is_refused(&next) {
-            self.go_back(RevertReason::Refused);
-            return Ok(());
-        }
-        self.current = next;
-        self.time_left = wait;
-        if wait.is_none() {
-            self.keep();
-        }
+        self.change_window(next, wait);
         Ok(())
+    }
+
+    /// Goes back to the values that a game with these settings starts with. The window waits for
+    /// a confirm, and the other values change at once.
+    ///
+    /// It checks no support, because the game also starts with these values on each target.
+    pub fn reset(&mut self, settings: DisplaySettings) {
+        let start = DisplayValues {
+            settings,
+            ..DisplayValues::default()
+        };
+        let frame_values = DisplayPatch {
+            vsync: Some(settings.vsync),
+            frame_limit: Some(settings.frame_limit),
+            ..DisplayPatch::default()
+        };
+        self.current.apply_frame_values(&frame_values);
+        self.kept.apply_frame_values(&frame_values);
+        if start == self.kept && self.time_left.is_some() {
+            self.revert();
+        } else {
+            let wait = Duration::from_secs_f32(Confirm::DEFAULT_SECONDS);
+            self.change_window(start, Some(wait));
+        }
     }
 
     /// Keeps the change that waits.
@@ -204,6 +216,23 @@ impl DisplayControl {
     fn window_monitor<'a>(&self, values: &'a DisplayValues) -> Option<&'a str> {
         let system = self.headless.as_ref().map(|_| HeadlessDisplay::PRIMARY);
         values.monitor.as_deref().or(system)
+    }
+
+    /// Uses the new values, which wait for a confirm if there is a `wait`.
+    fn change_window(&mut self, next: DisplayValues, wait: Option<Duration>) {
+        if next == self.current && self.time_left.is_none() {
+            self.result = DisplayChange::None;
+            return;
+        }
+        if self.is_refused(&next) {
+            self.go_back(RevertReason::Refused);
+            return;
+        }
+        self.current = next;
+        self.time_left = wait;
+        if wait.is_none() {
+            self.keep();
+        }
     }
 
     fn is_refused(&self, values: &DisplayValues) -> bool {

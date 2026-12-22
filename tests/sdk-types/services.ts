@@ -5,7 +5,7 @@ import type { Vector2 } from 'phi-engine/math';
 import { Camera, PostProcess } from 'phi-engine/render';
 import { SaveFile } from 'phi-engine/save';
 import { Scene } from 'phi-engine/scene';
-import { Settings } from 'phi-engine/ui';
+import { Settings } from 'phi-engine/settings';
 
 // @ts-expect-error The runtime alone attaches the audio service.
 export type AudioAttach = (typeof Audio)['attach'];
@@ -32,7 +32,7 @@ export type SceneAttach = (typeof Scene)['attach'];
 // @ts-expect-error The runtime alone attaches the settings service.
 export type SettingsAttach = (typeof Settings)['attach'];
 // @ts-expect-error The runtime alone syncs the settings service.
-export type SettingsSync = (typeof Settings)['sync'];
+export type SettingsSync = (typeof Settings)['beginStep'];
 // @ts-expect-error Mouse position is the only public name.
 export type RemovedMouseNdc = (typeof Input)['mouseNdc'];
 

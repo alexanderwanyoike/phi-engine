@@ -218,6 +218,14 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'set_text_scale', scale });
   }
 
+  saveSettings(): void {
+    this.pendingCommands.push({ op: 'save_settings' });
+  }
+
+  resetSettings(): void {
+    this.pendingCommands.push({ op: 'reset_settings' });
+  }
+
   writeSave(save: WriteSaveWire): void {
     this.pendingCommands.push({ op: 'write_save', ...save });
   }

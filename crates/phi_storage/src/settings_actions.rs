@@ -9,6 +9,8 @@ use crate::settings_error::SettingsError;
 pub struct SettingsActions {
     /// The values that `save` writes.
     pub read: fn(&World) -> Value,
-    /// Starts the write of the settings. `Storage::settings_write` gives the result.
+    /// Starts the write of the settings. `Storage::settings_state` gives the result.
     pub save: fn(&mut World) -> Result<(), SettingsError>,
+    /// Puts the values of `phi.toml` back. It does not save them.
+    pub reset: fn(&mut World),
 }

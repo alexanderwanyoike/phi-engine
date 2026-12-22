@@ -1,11 +1,8 @@
-import { Component, registerComponents } from 'phi-engine/scene';
-import { Settings } from 'phi-engine/ui';
+import { registerComponents } from 'phi-engine/scene';
+import { ReadTextScale } from './ReadTextScale';
+import { ResetSettings } from './ResetSettings';
+import { SaveBetweenSteps } from './SaveBetweenSteps';
+import { SaveInFailedStep } from './SaveInFailedStep';
+import { SaveTextScale } from './SaveTextScale';
 
-/** Reports the text scale that a script gets in its first step. */
-class ReadTextScale extends Component {
-  override onStart(): void {
-    this.scene.spawn({ name: `text scale ${Settings.textScale}`, transform2d: {} });
-  }
-}
-
-registerComponents({ ReadTextScale });
+registerComponents({ ReadTextScale, ResetSettings, SaveBetweenSteps, SaveInFailedStep, SaveTextScale });

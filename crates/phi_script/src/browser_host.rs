@@ -67,7 +67,7 @@ impl BrowserHost {
         decode_commands(&command_text(STEP_GLOBAL, &out)?)
     }
 
-    /// The saves and deletes of a step that failed, in the order of their calls.
+    /// The commands of a step that failed that Rust also applies, in the order of their calls.
     pub(crate) fn take_saves(&self) -> Result<Vec<RuntimeCommand>, ScriptError> {
         let saves = global(TAKE_SAVES_GLOBAL)?
             .dyn_into::<Function>()
