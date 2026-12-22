@@ -31,7 +31,7 @@ impl BackEnd for BlockedSaves {
     }
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
-        Err(StorageError::Delete {
+        Err(StorageError::Blocked {
             id: id.clone(),
             reason: self.reason,
         })

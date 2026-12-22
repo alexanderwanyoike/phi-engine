@@ -24,6 +24,7 @@ mod memory_saves;
 #[cfg(not(target_arch = "wasm32"))]
 mod old_save;
 mod opened_saves;
+mod page_reason;
 #[cfg(target_arch = "wasm32")]
 mod page_store;
 #[cfg(not(target_arch = "wasm32"))]

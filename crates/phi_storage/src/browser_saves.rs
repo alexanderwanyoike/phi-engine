@@ -94,7 +94,7 @@ impl BrowserSaves {
             self.store.set(&key, text)?;
             Ok(key)
         });
-        copied.map_err(|reason| WriteError::KeepDamaged {
+        copied.map_err(|reason| WriteError::KeepOld {
             id: id.clone(),
             reason,
         })
@@ -116,7 +116,7 @@ impl BackEnd for BrowserSaves {
     fn write(&mut self, job: WriteJob) -> WriteState {
         match self.replace(&job) {
             Ok(()) => WriteState::Saved,
-            Err(error) => WriteEnd::failed(job.id, error, None).state,
+            Err(error) => WriteEnd::failed(job.id, page_error(error), None).state,
         }
     }
 
@@ -125,14 +125,37 @@ impl BackEnd for BrowserSaves {
         if !self.known.contains(id) && !is_empty() {
             return Err(StorageError::Unknown(id.clone()));
         }
-        self.store
-            .remove(&self.keys.save(id))
-            .map_err(|reason| StorageError::Delete {
-                id: id.clone(),
-                reason,
-            })?;
+        self.store.remove(&self.keys.save(id)).map_err(|reason| {
+            let id = id.clone();
+            match reason {
+                ErrorKind::PermissionDenied => StorageError::Blocked { id, reason },
+                _ => StorageError::Delete { id, reason },
+            }
+        })?;
         self.known.remove(id);
         Ok(())
+    }
+
+    fn unreadable(&self, id: SlotId, _slot: &SaveSlot, reason: ErrorKind) -> StorageError {
+        match reason {
+            ErrorKind::PermissionDenied => StorageError::Blocked { id, reason },
+            _ => StorageError::UnreadableValue { id, reason },
+        }
+    }
+}
+
+/// Gives an error the words for a page. The browser can block the storage at any time.
+fn page_error(error: WriteError) -> WriteError {
+    match error {
+        WriteError::Read { id, reason }
+        | WriteError::KeepOld { id, reason }
+        | WriteError::Write { id, reason }
+            if reason == ErrorKind::PermissionDenied =>
+        {
+            WriteError::Blocked { id, reason }
+        }
+        WriteError::Read { id, reason } => WriteError::ReadValue { id, reason },
+        error => error,
     }
 }
 

@@ -153,7 +153,7 @@ fn write_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteErro
 fn copy_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteError {
     let path = folder.main_file(id);
     tracing::error!(path = %path.display(), %error, "Cannot copy the damaged save file");
-    WriteError::KeepDamaged {
+    WriteError::KeepOld {
         id: id.clone(),
         reason: error.kind(),
     }

@@ -1,8 +1,11 @@
 use std::fmt;
+use std::io::ErrorKind;
 
 use crate::loaded_save::LoadedSave;
+use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
+use crate::stored_copy::StoredCopy;
 use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
@@ -18,6 +21,16 @@ pub(crate) trait BackEnd: fmt::Debug {
     fn write(&mut self, job: WriteJob) -> WriteState;
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError>;
+
+    /// The error for a save in a slot with data that nobody saw. The backup can stop the save
+    /// only if Phi could read the main file.
+    fn unreadable(&self, id: SlotId, slot: &SaveSlot, reason: ErrorKind) -> StorageError {
+        let file = match slot.main {
+            StoredCopy::Unreadable { .. } => id.main_file(),
+            _ => id.backup_file(),
+        };
+        StorageError::Unreadable { id, file, reason }
+    }
 
     /// The writes that ended since the last call.
     fn poll(&mut self) -> Vec<WriteEnd> {

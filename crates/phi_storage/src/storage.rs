@@ -202,15 +202,6 @@ impl Storage {
         id.slot.check_case(slots)
     }
 
-    /// The file that stops the load of a slot. The backup can stop it only if Phi could read the
-    /// main file.
-    fn unreadable_file(&self, id: &SlotId) -> String {
-        match self.slots.get(id).map(|slot| &slot.main) {
-            Some(StoredCopy::Unreadable { .. }) => id.to_string(),
-            _ => id.backup_file(),
-        }
-    }
-
     /// A save must not replace data that nobody can use now.
     fn check_replace(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
         let Some(slot) = self.slots.get(id) else {
@@ -226,10 +217,7 @@ impl Storage {
                 })
             }
             LoadedSave::Newer => Err(StorageError::NewerEnvelope(id)),
-            LoadedSave::Failed { reason } => {
-                let file = self.unreadable_file(&id);
-                Err(StorageError::Unreadable { id, file, reason })
-            }
+            LoadedSave::Failed { reason } => Err(self.back_end.unreadable(id, slot, reason)),
             LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => Ok(()),
         }
     }

@@ -4,6 +4,7 @@ use std::num::NonZeroU32;
 use phi_json::JsonError;
 use thiserror::Error;
 
+use crate::page_reason;
 use crate::save_data::SaveData;
 use crate::save_name::SaveName;
 use crate::slot_id::SlotId;
@@ -34,7 +35,7 @@ pub enum StorageError {
         version: NonZeroU32,
         stored: NonZeroU32,
     },
-    #[error("cannot save {0}: a newer version of Phi wrote the file there. Delete the slot first")]
+    #[error("cannot save {0}: a newer version of Phi wrote this save. Delete the slot first")]
     NewerEnvelope(SlotId),
     #[error("cannot save {id}: Phi cannot read {file} ({reason}). {}", file_advice(*reason))]
     Unreadable {
@@ -43,6 +44,11 @@ pub enum StorageError {
         file: String,
         reason: ErrorKind,
     },
+    /// The value of a key in a page.
+    #[error("cannot save {id}: {}", page_reason::unreadable(*reason))]
+    UnreadableValue { id: SlotId, reason: ErrorKind },
+    #[error("cannot change {id}: {}", page_reason::blocked(*reason))]
+    Blocked { id: SlotId, reason: ErrorKind },
     #[error(
         "cannot change {id}: Phi cannot list the folder {folder} ({reason}). {}, then start the \
          game again",
@@ -54,7 +60,7 @@ pub enum StorageError {
         reason: ErrorKind,
     },
     #[error(
-        "cannot delete {0}: a file is there that this game did not read at its start. Start the \
+        "cannot delete {0}: a save is there that this game did not read at its start. Start the \
          game again to use it"
     )]
     Unknown(SlotId),
