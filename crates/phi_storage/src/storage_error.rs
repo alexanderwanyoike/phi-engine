@@ -58,12 +58,13 @@ pub enum StorageError {
     Delete { id: SlotId, reason: ErrorKind },
 }
 
-/// What the user can do about a file that Phi cannot read. The file can be good, so a delete is
-/// the last option.
+/// What the user can do about a file that Phi cannot read. The file and its backup can be good,
+/// and a delete of the slot removes both, so the text does not tell the user to do that.
 fn file_advice(reason: ErrorKind) -> &'static str {
     match reason {
         ErrorKind::FileTooLarge => {
-            "Start a newer version of the game. If it also cannot read the file, delete the slot"
+            "Start a newer version of the game. If it also cannot read the file, move the file to \
+             a different folder, then start the game again"
         }
         _ => {
             "Close other programs that use the file or correct its permissions, then start the \
