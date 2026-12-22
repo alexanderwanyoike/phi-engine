@@ -99,11 +99,7 @@ impl GameHandle {
                 .cloned()
                 .unwrap_or_default();
             let audio = serde_json::to_string(&audio).expect("audio stats are serializable");
-            let audio = JSON::parse(&audio).expect("serde_json writes valid JSON");
-            // Keep the original f32 serialization that the desktop replay compares.
-            let added = Reflect::set(&state, &JsValue::from_str("audio"), &audio)
-                .expect("the replay state is a plain object");
-            assert!(added, "the replay state accepts the audio field");
+            set_json_field(&state, "audio", &audio);
             settle.resolve(&state);
         })
     }
@@ -153,6 +149,15 @@ impl GameHandle {
         }
         promise
     }
+}
+
+/// Adds a field to the replay state from its JSON text. The replay state keeps the original f32
+/// serialization that the desktop replay compares.
+fn set_json_field(state: &JsValue, key: &str, json: &str) {
+    let value = JSON::parse(json).expect("serde_json writes valid JSON");
+    let added = Reflect::set(state, &JsValue::from_str(key), &value)
+        .expect("the replay state is a plain object");
+    assert!(added, "the replay state accepts the {key} field");
 }
 
 fn replay_attempt(control: &GameControl, input: ReplayInput) -> Result<Promise, GameError> {
