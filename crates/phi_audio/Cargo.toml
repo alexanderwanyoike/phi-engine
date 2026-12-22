@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 phi_core.workspace = true
 phi_asset.workspace = true
+phi_names.workspace = true
 hound = "3.5"
 lewton = "0.10"
 kira.workspace = true
