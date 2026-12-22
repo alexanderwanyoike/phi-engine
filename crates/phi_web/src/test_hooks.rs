@@ -86,8 +86,7 @@ impl GameHandle {
         })
     }
 
-    /// Game state for replay tests and audio playback observations. `audio_state` is the
-    /// result of the `audio.state` tool.
+    /// Game state for replay tests and audio playback observations.
     #[wasm_bindgen(unchecked_return_type = "Promise<object>")]
     pub fn state(&self) -> Promise {
         self.run_hook(|app, _, settle| {
@@ -101,10 +100,17 @@ impl GameHandle {
                 .unwrap_or_default();
             let audio = serde_json::to_string(&audio).expect("audio stats are serializable");
             set_json_field(&state, "audio", &audio);
-            let audio_state = serde_json::to_string(&AudioState::read(&app.world))
-                .expect("the audio state is serializable");
-            set_json_field(&state, "audio_state", &audio_state);
             settle.resolve(&state);
+        })
+    }
+
+    /// The result of the `audio.state` tool.
+    #[wasm_bindgen(js_name = audioState, unchecked_return_type = "Promise<object>")]
+    pub fn audio_state(&self) -> Promise {
+        self.run_hook(|app, _, settle| {
+            let text = serde_json::to_string(&AudioState::read(&app.world))
+                .expect("the audio state is serializable");
+            settle.resolve(&JSON::parse(&text).expect("serde_json writes valid JSON"));
         })
     }
 

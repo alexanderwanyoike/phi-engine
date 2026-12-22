@@ -102,7 +102,7 @@ const stepAll = (page: Page, inputs: ReplayInput[]): Promise<void> =>
   }, inputs);
 
 const audioState = (page: Page): Promise<AudioState> =>
-  page.evaluate(async () => (await window.audioTestGame.state()).audio_state);
+  page.evaluate(() => window.audioTestGame.audioState());
 
 /** The one music loop and the music bus. */
 const musicOf = (state: AudioState): { loop: AudioSoundState; bus: AudioBusState } => {
@@ -151,7 +151,7 @@ test('the pause menu of Lampwarden fades the music loop before the first press, 
     const playing = await page.evaluate(async (mostSteps) => {
       const game = window.audioTestGame;
       const stepUntilPlaying = async (steps: number): Promise<AudioState> => {
-        const state = (await game.state()).audio_state;
+        const state = await game.audioState();
         const isPlaying = state.sounds.some(
           (sound) => sound.bus === 'music' && sound.state === 'playing',
         );

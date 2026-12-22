@@ -25,7 +25,7 @@ export interface GameHandle {
   capturedKeys(): string[];
 }
 
-/** A bus of `[audio.buses]`, as the `audio_state` tool gives it. */
+/** A bus of `[audio.buses]`, as the `audio.state` tool gives it. */
 export interface AudioBusState {
   name: string;
   volume: number;
@@ -33,7 +33,7 @@ export interface AudioBusState {
   fade: { to: number; seconds_left: number } | null;
 }
 
-/** A sound of the mixer, as the `audio_state` tool gives it. */
+/** A sound of the mixer, as the `audio.state` tool gives it. */
 export interface AudioSoundState {
   id: number;
   path: string | null;
@@ -45,7 +45,7 @@ export interface AudioSoundState {
   seconds: number;
 }
 
-/** The audio mix, as the `audio_state` tool gives it. */
+/** The audio mix, as the `audio.state` tool gives it. */
 export interface AudioState {
   output: 'device' | 'waiting_for_press' | 'none';
   volume: number;
@@ -61,7 +61,6 @@ export interface HookedState extends GameState {
     last_sound: string | null;
     last_sound_seconds: number | null;
   };
-  audio_state: AudioState;
 }
 
 /** A game of the engine with the test hooks. */
@@ -70,6 +69,7 @@ export interface HookedGame extends GameHandle {
   holdTestAsset(): Promise<void>;
   stepFixed(input: ReplayInput): Promise<void>;
   state(): Promise<HookedState>;
+  audioState(): Promise<AudioState>;
   /** A PNG file of the frame from the renderer. */
   capture(): Promise<Uint8Array>;
 }
