@@ -190,7 +190,7 @@ The answer tells the agent what to do next:
 {
   "change": "waiting",
   "seconds_left": 15.0,
-  "next": "Call render.confirm_display to keep this change, or it goes back. Use keep: true to skip the wait.",
+  "next": "Call render.confirm_display (in MCP render_confirm_display) to keep this change, or it goes back. To skip the wait, send the change again with keep: true.",
   "current": { "window_mode": "borderless", "vsync": true, "frame_limit": 0 }
 }
 ```

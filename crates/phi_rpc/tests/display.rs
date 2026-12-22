@@ -81,8 +81,9 @@ fn a_window_mode_waits_and_goes_back_when_nobody_confirms() {
         json!({
             "change": "waiting",
             "seconds_left": 15.0,
-            "next": "Call render.confirm_display to keep this change, or it goes back. \
-                     Use keep: true to skip the wait.",
+            "next": "Call render.confirm_display (in MCP render_confirm_display) to keep this \
+                     change, or it goes back. To skip the wait, send the change again with \
+                     keep: true.",
             "current": { "window_mode": "borderless", "vsync": true, "frame_limit": 0 }
         })
     );
@@ -225,6 +226,18 @@ fn keep_makes_a_change_a_kept_value_at_once() {
     game.step(16);
     let kept = game.display().kept().settings.window_mode;
     assert_eq!(kept, WindowMode::Borderless);
+}
+
+#[test]
+fn the_same_change_again_with_keep_ends_the_wait() {
+    let mut game = Game::new();
+    game.call("render.set_display", json!({ "window_mode": "borderless" }));
+
+    let params = json!({ "window_mode": "borderless", "keep": true });
+    let result = game.call("render.set_display", params);
+
+    assert_eq!(result["change"], "kept", "{result}");
+    assert_eq!(changed(&result), json!({ "window_mode": "borderless" }));
 }
 
 #[test]

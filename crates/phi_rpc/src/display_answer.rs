@@ -19,8 +19,8 @@ impl<'a> From<&'a DisplayControl> for DisplayAnswer<'a> {
         Self {
             change,
             next: is_waiting.then_some(
-                "Call render.confirm_display to keep this change, or it goes back. \
-                 Use keep: true to skip the wait.",
+                "Call render.confirm_display (in MCP render_confirm_display) to keep this \
+                 change, or it goes back. To skip the wait, send the change again with keep: true.",
             ),
             current: display.current(),
         }

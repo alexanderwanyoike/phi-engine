@@ -43,7 +43,7 @@ fn an_agent_changes_the_display_with_the_mcp_tools() {
     let result = agent.call("render_set_display", json!({ "window_mode": "borderless" }));
     assert_eq!(result["change"], "waiting");
     let next = result["next"].as_str().unwrap();
-    assert!(next.contains("render.confirm_display"), "{next}");
+    assert!(next.contains("render_confirm_display"), "{next}");
     assert!(next.contains("keep"), "{next}");
     let result = agent.call("render_confirm_display", json!({}));
     assert_eq!(result["change"], "kept");
