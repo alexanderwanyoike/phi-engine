@@ -82,11 +82,6 @@ impl AudioMixer {
         })
     }
 
-    /// True when the bus is muted. A mute keeps the volume of the bus.
-    pub fn bus_muted(&self, bus: &BusName) -> Option<bool> {
-        self.buses.get(bus).map(|bus| bus.muted)
-    }
-
     /// The current volume of a sound, with no bus and no master volume.
     pub fn sound_volume(&self, id: SoundId) -> Option<f32> {
         self.sounds.get(&id).map(|sound| sound.level.value())
@@ -618,18 +613,12 @@ mod tests {
     }
 
     #[test]
-    fn the_mixer_gives_the_master_volume_the_buses_and_the_volume_of_a_sound() {
+    fn the_mixer_gives_the_master_volume_and_the_volume_of_a_sound() {
         let mut mixer = AudioMixer::new(&settings());
-        let music = music().unwrap();
-        let effects = BusName::new("effects").unwrap();
         let id = SoundId::new(1);
         mixer.play(id, sound(), None, volume(0.8), true, FadeSeconds::ZERO);
         mixer.set_volume(volume(0.9));
-        mixer.set_bus_muted(&music, true);
         assert_eq!(mixer.volume(), 0.9);
-        assert_eq!(mixer.bus_muted(&music), Some(true));
-        assert_eq!(mixer.bus_muted(&effects), Some(false));
-        assert_eq!(mixer.bus_muted(&BusName::new("voice").unwrap()), None);
         assert_eq!(mixer.sound_volume(id), Some(0.8));
         assert_eq!(mixer.sound_volume(SoundId::new(2)), None);
     }

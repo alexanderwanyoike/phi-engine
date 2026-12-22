@@ -10,9 +10,13 @@ mod browser_audio;
 #[cfg(not(target_arch = "wasm32"))]
 mod cursor_grab;
 #[cfg(not(target_arch = "wasm32"))]
+mod desktop_display;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(not(target_arch = "wasm32"))]
+mod display_clock;
 #[cfg(target_arch = "wasm32")]
 mod fetch_reader;
 mod focus_pause;
@@ -106,14 +110,16 @@ pub use phi_render_wgpu as render_wgpu;
 pub mod render {
     pub use phi_render::{
         choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
-        CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
-        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
-        GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
-        MaterialState, MaterialStates, MeshInstanceDesc, Msaa, ParseRenderPreferenceError,
-        Platform, PointLightDesc, Probe, RenderAssets, RenderInfo, RenderLevel, RenderPlugin,
-        RenderPreference, RenderSettings, RgbaImage, ShaderError, ShadowAtlasSize, ShadowQuality,
-        ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
-        UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
+        CaptureCallback, Confirm, DisplayChange, DisplayControl, DisplayError, DisplayMode,
+        DisplayMonitor, DisplayPatch, DisplaySettings, DisplaySettingsPatch, DisplaySupport,
+        DisplayValues, FrameDesc, FrameLimit, FrameLimitError, FramePresentation, FrameRenderer,
+        FrameStats, FrameStatsOverlay, GraphicsPatch, GraphicsSettings, InvalidMsaa,
+        InvalidShadowAtlasSize, InvalidShadowedLightLimit, MaterialState, MaterialStates,
+        MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
+        RenderAssets, RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings,
+        RevertReason, RgbaImage, ShaderError, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit,
+        SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        WindowSize, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{

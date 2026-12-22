@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer};
 use phi_audio::{
     apply_audio_command, AudioCommand, AudioError, AudioMixer, BusName, BusNameError, FadeSeconds,
-    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, Volume, VolumeError,
+    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, SoundState, Volume, VolumeError,
 };
 use phi_core::World;
 use thiserror::Error;
@@ -63,15 +63,23 @@ impl ScriptSounds {
                 if let Some(volume) = volume {
                     sound.volume = volume;
                 }
+                let state = sound.id.and_then(|id| mixer?.sound_state(id));
                 WireSound {
                     id,
                     volume: sound.volume,
                     playing: volume.is_some(),
+                    stopping: state == Some(SoundState::Stopping),
                 }
             })
             .collect();
         let audio = WireAudio::read(world, sounds);
         (last_step_failed || self.accepted.as_ref() != Some(&audio)).then_some(audio)
+    }
+
+    /// An audio command can end at the accepted state in its frame, such as a set to 0 and a short
+    /// fade back, while the getters of the scripts keep the set. So the next step sends the state.
+    pub(crate) fn resend(&mut self) {
+        self.accepted = None;
     }
 
     /// The scripts forget the ended sounds of the accepted step, so they leave the list.

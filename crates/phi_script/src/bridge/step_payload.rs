@@ -71,7 +71,9 @@ pub struct StepPayload<'a> {
     /// The current project sound paths until the scripts accept the change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound_paths: Option<&'a BTreeSet<String>>,
-    /// The master volume and the buses, in the first step and after a change.
+    /// The master volume, the buses and the sounds of the scripts. Rust sends them in the first
+    /// step, after a change, after a step that applied an audio command, and again after a failed
+    /// step.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) audio: Option<&'a WireAudio>,
     /// The current data of the entities that the scripts have not accepted, in tree order.

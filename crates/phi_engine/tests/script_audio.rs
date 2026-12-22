@@ -338,3 +338,38 @@ fn a_null_fade_time_in_a_javascript_game_gives_a_range_error() {
         )
     );
 }
+
+#[test]
+fn a_bus_that_a_step_sets_and_fades_back_to_its_last_value_gives_the_value_of_the_mixer() {
+    let mut app = start("BusFadeBack");
+    for _ in 0..6 {
+        app.tick(DT);
+    }
+    assert_eq!(script_error(&app), None);
+    assert_eq!(report(&app, "seen"), json!([1, 1, 0, 1, 1, 1]));
+}
+
+#[test]
+fn audio_calls_before_the_first_step_give_an_error_and_change_nothing() {
+    let app = start("EarlyAudio");
+    assert_eq!(script_error(&app), None);
+    let error = "Error: Use Audio during a game step, such as in onStart().";
+    assert_eq!(report(&app, "early"), json!([error, error, error, error]));
+    assert_eq!(report(&app, "volume"), json!(1));
+}
+
+#[test]
+fn a_stop_that_rust_drops_with_a_failed_step_does_not_block_later_volume_changes() {
+    let mut app = start("StopDropped");
+    for _ in 0..7 {
+        app.tick(DT);
+    }
+    let error = script_error(&app).expect("the step of the stop fails");
+    assert!(error.contains("This step fails"), "{error}");
+    assert_eq!(
+        report(&app, "after a dropped stop"),
+        json!({ "volume": 0.3, "playing": true })
+    );
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    assert_eq!(mixer.sound_volume(FIRST), Some(0.3));
+}

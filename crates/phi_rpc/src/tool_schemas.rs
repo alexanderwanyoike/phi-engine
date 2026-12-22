@@ -244,7 +244,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "render_set_display",
             "rpcMethod": "render.set_display",
-            "description": "Change the display settings of the game window while the game runs: vsync, the frame limit and the window mode. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
+            "description": "Change the display settings of the game window while the game runs: vsync, the frame limit and the window mode. A missing value keeps its setting. A window mode that the target does not have, such as fullscreen on Wayland, is an error that gives the window modes of the target. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

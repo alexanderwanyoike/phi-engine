@@ -5,9 +5,9 @@ use crate::window_mode::WindowMode;
 
 /// How the desktop window shows the frames of the game.
 ///
-/// The settings come from `[display]` in `phi.toml`, then from the settings file of the player,
-/// and can change while the game runs (`render.set_display` of RPC). A browser page ignores
-/// them, because the browser gives each frame.
+/// The settings come from `[display]` in `phi.toml`, then from the settings file of the player.
+/// `DisplayControl` owns the live values while the game runs. A browser page ignores them,
+/// because the browser gives each frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DisplaySettings {

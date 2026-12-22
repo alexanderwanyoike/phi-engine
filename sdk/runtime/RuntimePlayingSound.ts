@@ -25,6 +25,7 @@ export class RuntimePlayingSound implements PlayingSound {
   /** Takes the state of the step. A sound that is not in the step data ended. */
   sync(state: PlayingSoundWire | undefined): void {
     this.#playing = state?.playing ?? false;
+    this.#stopping = state?.stopping ?? false;
     if (state) this.#volume = state.volume;
   }
 
