@@ -46,12 +46,31 @@ impl SaveFolder {
     }
 
     pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
-        let folder = self.path.join(id.file.as_str());
-        let path = folder.join(format!("{}.json", id.slot));
-        replace_file(&folder, &path, text).map_err(|error| {
+        let path = self.main_file(id);
+        replace_file(&self.folder(id), &path, text).map_err(|error| {
             tracing::error!(path = %path.display(), %error, "Cannot write the save file");
             error.kind()
         })
+    }
+
+    pub(crate) fn delete(&self, id: &SlotId) -> Result<(), io::ErrorKind> {
+        let path = self.main_file(id);
+        match std::fs::remove_file(&path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                tracing::error!(path = %path.display(), %error, "Cannot delete the save file");
+                Err(error.kind())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The folder of all slots of one save.
+    fn folder(&self, id: &SlotId) -> PathBuf {
+        self.path.join(id.file.as_str())
+    }
+
+    fn main_file(&self, id: &SlotId) -> PathBuf {
+        self.folder(id).join(format!("{}.json", id.slot))
     }
 }
 

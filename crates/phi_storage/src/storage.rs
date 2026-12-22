@@ -53,6 +53,17 @@ impl Storage {
         Ok(())
     }
 
+    /// Removes the data of a slot, also data that this game cannot use. An error changes
+    /// nothing.
+    pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
+        if let Err(reason) = self.back_end.delete(id) {
+            let id = id.clone();
+            return Err(StorageError::Delete { id, reason });
+        }
+        self.slots.remove(id);
+        Ok(())
+    }
+
     fn check_name_case(&self, id: &SlotId) -> Result<(), StorageError> {
         let conflict = self.slots.keys().find_map(|other| {
             // Two saves have two folders, so only the slots of one save can have a conflict.

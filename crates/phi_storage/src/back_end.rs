@@ -44,4 +44,12 @@ impl BackEnd {
             Self::Files(folder) => folder.write(id, text),
         }
     }
+
+    pub(crate) fn delete(&self, id: &SlotId) -> Result<(), io::ErrorKind> {
+        match self {
+            Self::Memory => Ok(()),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Files(folder) => folder.delete(id),
+        }
+    }
 }
