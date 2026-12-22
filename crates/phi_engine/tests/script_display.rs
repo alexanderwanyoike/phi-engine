@@ -620,6 +620,19 @@ fn a_change_of_the_patch_after_the_call_does_nothing() {
 }
 
 #[test]
+fn a_patch_with_a_json_form_of_its_own_gives_the_values_that_the_call_checks() {
+    let mut app = build("ApplyPatchOfClass", &json!({}));
+
+    app.tick(DT);
+
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        current(&mut app).settings.window_mode,
+        WindowMode::Borderless
+    );
+}
+
+#[test]
 fn a_2d_game_sets_its_window_to_a_multiple_of_its_picture() {
     let mut app = build("WindowScale", &json!({ "scale": 3 }));
 
