@@ -4,7 +4,7 @@
 use std::io::Cursor;
 
 use js_sys::{Promise, Reflect, Uint8Array, JSON};
-use phi_engine::asset::{AssetPath, ReadError};
+use phi_engine::asset::{AssetPath, AssetServer, ReadError};
 use phi_engine::audio::{AudioState, AudioStats};
 use phi_engine::core::App;
 use phi_engine::render::{with_current_frame, FrameRenderer};
@@ -78,11 +78,29 @@ impl GameHandle {
         })
     }
 
+    /// Holds the next load of this file of the game, as a slow file does. A file that is loaded
+    /// already gives no load to hold, so the promise rejects.
     #[wasm_bindgen(js_name = holdTestAsset, unchecked_return_type = "Promise<void>")]
-    pub fn hold_test_asset(&self) -> Promise {
-        self.run_hook(|app, _, settle| {
-            app.insert_resource(crate::test_asset::held_test_asset());
-            settle.resolve(&JsValue::UNDEFINED);
+    pub fn hold_test_asset(&self, path: String) -> Promise {
+        self.run_hook(move |app, _, settle| {
+            let path = match AssetPath::new(&path) {
+                Ok(path) => path,
+                Err(error) => {
+                    return settle.reject(GameError::new(ErrorKind::Engine, error.to_string()))
+                }
+            };
+            match app.world.get_resource_mut::<AssetServer>() {
+                Some(server) => {
+                    server.hold([path.clone()]);
+                    if server.is_holding() {
+                        settle.resolve(&JsValue::UNDEFINED);
+                    } else {
+                        let message = format!("{path} does not load, so the hook cannot hold it");
+                        settle.reject(GameError::new(ErrorKind::Engine, message));
+                    }
+                }
+                None => settle.reject(GameError::new(ErrorKind::Engine, "the game has no assets")),
+            }
         })
     }
 
