@@ -1,3 +1,4 @@
+use crate::audio_commands;
 use crate::command_error::CommandError;
 use crate::entity_write::EntityWrite;
 use crate::quit_control::QuitControl;
@@ -408,21 +409,21 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::SetAudioVolume { volume } => {
                 errors.extend(
-                    crate::audio_commands::set_volume(world, volume)
+                    audio_commands::set_volume(world, volume)
                         .err()
                         .map(CommandError::from),
                 );
             }
             RuntimeCommand::StopBus(command) => {
                 errors.extend(
-                    crate::audio_commands::stop_bus(world, &command)
+                    audio_commands::stop_bus(world, &command)
                         .err()
                         .map(CommandError::from),
                 );
             }
             RuntimeCommand::SetBus(command) => {
                 errors.extend(
-                    crate::audio_commands::set_bus(world, &command)
+                    audio_commands::set_bus(world, &command)
                         .err()
                         .map(CommandError::from),
                 );
