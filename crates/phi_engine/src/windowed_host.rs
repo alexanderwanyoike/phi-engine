@@ -223,8 +223,7 @@ impl<L: HostListener> WindowedHost<L> {
         self.listener
     }
 
-    /// Lets the RPC server answer its requests when they come and before each frame, with no
-    /// focus pause.
+    /// Lets the RPC server answer its requests when they come, with no focus pause.
     #[cfg(feature = "live_tools")]
     pub(crate) fn control_remotely(&mut self, mut rpc_server: RpcTcpServer) {
         let proxy = self.proxy.clone();
@@ -346,7 +345,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             HostEvent::RendererReady(Err(err)) => {
                 self.handle_graphics_failure(event_loop, err.into());
             }
-            // A hidden window draws no frames, so the host answers each request when it comes.
+            // The events of the window come first, so the answer uses them. A frame waits for the
+            // frame limit, and an answer in it would not know the events of this wait.
             #[cfg(feature = "live_tools")]
             HostEvent::RpcRequest => self.answer_rpc_requests(event_loop),
             #[cfg(target_arch = "wasm32")]
@@ -550,8 +550,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .as_secs_f32()
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
-                #[cfg(feature = "live_tools")]
-                self.answer_requests();
                 #[cfg(feature = "live_tools")]
                 if self.apply_render_level(event_loop) {
                     return;
