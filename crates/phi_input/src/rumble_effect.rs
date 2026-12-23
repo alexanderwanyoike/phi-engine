@@ -103,4 +103,12 @@ mod tests {
         assert_eq!(effect.repeat, Repeat::For(Ticks::from_ms(150)));
         assert_eq!(effect.parts[0].scheduling.play_for, Ticks::from_ms(150));
     }
+
+    #[test]
+    fn a_time_under_one_millisecond_plays_for_one_tick() {
+        let effect = RumbleEffect::new(MotorLevels::new(0.5, 0.5).unwrap(), 0.0005);
+
+        assert_eq!(effect.repeat, Repeat::For(Ticks::from_ms(50)));
+        assert_eq!(effect.parts[1].scheduling.play_for, Ticks::from_ms(50));
+    }
 }
