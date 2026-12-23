@@ -9,6 +9,6 @@ cp crates/phi_ui/tests/fonts/Bangers-Regular.ttf "$fixture/fonts/Bangers-Regular
 cp crates/phi_ui/tests/fonts/Bangers-OFL.txt "$fixture/fonts/Bangers-OFL.txt"
 cp crates/phi_ui/tests/fonts/Exo2-Variable.ttf "$fixture/fonts/Exo2-Regular.ttf"
 cp crates/phi_ui/tests/fonts/Exo2-OFL.txt "$fixture/fonts/Exo2-OFL.txt"
-cargo run --locked -q -p phi_cli -- types "$fixture" --check
+scripts/phi.sh types "$fixture" --check
 cwebp -quiet -q 80 "$fixture/captures/standard.png" -o "$fixture/screenshot.webp"
-cargo run --locked -q -p phi_cli -- build --web "$fixture" --out tests/web/page/fonts-build
+scripts/phi.sh build --web "$fixture" --out tests/web/page/fonts-build
