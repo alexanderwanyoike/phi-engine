@@ -277,6 +277,46 @@ fn a_monitor_that_goes_away_does_not_change_the_choice_of_the_player() {
     assert_eq!(game.display.kept().monitor.as_deref(), Some("DP-2"));
 }
 
+/// The player moved the window to the second monitor. This monitor went away and came back, and
+/// the window is on the first one.
+fn game_after_a_monitor_came_back() -> Game {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.wait(1000);
+    change_window(&mut game, LARGE, 1);
+    let monitor = game.system.system().monitors.pop().unwrap();
+    change_window(&mut game, LARGE, 0);
+    assert_eq!(game.display.current().monitor, None);
+    game.system.system().monitors.push(monitor);
+    game.window.read_monitors(&mut game.display);
+    game
+}
+
+#[test]
+fn a_new_size_does_not_move_the_window_to_a_monitor_that_came_back() {
+    let mut game = game_after_a_monitor_came_back();
+
+    game.keep(to_size(SMALL));
+
+    assert_eq!(window(&game), (SMALL, 0));
+    assert_eq!(game.display.kept().monitor.as_deref(), Some("DP-2"));
+}
+
+#[test]
+fn the_player_can_select_each_monitor_after_one_came_back() {
+    let mut game = game_after_a_monitor_came_back();
+    game.keep(DisplayPatch {
+        monitor: Some("DP-1".to_owned()),
+        ..to_size(SMALL)
+    });
+    assert_eq!(window(&game), (SMALL, 0));
+    assert_eq!(game.display.kept().monitor.as_deref(), Some("DP-1"));
+
+    let mut game = game_after_a_monitor_came_back();
+    game.keep(to_monitor("DP-2"));
+    assert_eq!(window(&game), (LARGE, 1));
+    assert_eq!(game.display.current().monitor.as_deref(), Some("DP-2"));
+}
+
 /// winit on X11 does not tell that the window manager made the window fullscreen.
 #[test]
 fn a_window_that_covers_its_monitor_has_no_window_size() {

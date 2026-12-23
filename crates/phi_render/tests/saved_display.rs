@@ -135,6 +135,38 @@ fn a_later_change_of_the_lists_does_not_change_the_current_values() {
 }
 
 #[test]
+fn a_monitor_that_goes_away_is_not_a_current_value_until_the_player_selects_it_again() {
+    let mut control = start(WindowMode::Windowed, both_monitors());
+
+    control.show_monitors(lists(&["DP-1"], &[QHD, HD]));
+    control.show_monitors(both_monitors());
+
+    assert_eq!(control.current().monitor, None);
+    assert_eq!(control.kept(), &saved(WindowMode::Windowed));
+
+    let to_monitor = DisplayPatch {
+        monitor: Some("DP-2".to_owned()),
+        ..DisplayPatch::default()
+    };
+    apply(&mut control, &to_monitor);
+    assert_eq!(control.current().monitor.as_deref(), Some("DP-2"));
+}
+
+/// The saved monitor DP-2 is also not there.
+#[test]
+fn a_monitor_that_goes_away_in_a_wait_does_not_bring_back_a_different_one_that_is_missing() {
+    let mut control = start(WindowMode::Windowed, lists(&["DP-1", "DP-3"], &[QHD, HD]));
+    apply(&mut control, &to_window_mode(WindowMode::Borderless));
+    control.follow_monitor("DP-3");
+
+    control.show_monitors(lists(&["DP-1"], &[QHD, HD]));
+    assert_eq!(control.current().monitor, None);
+    control.revert();
+
+    assert_eq!(control.current().monitor, None);
+}
+
+#[test]
 fn a_size_and_a_monitor_of_the_player_are_kept_values() {
     let mut control = start(WindowMode::Windowed, both_monitors());
 
