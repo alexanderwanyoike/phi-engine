@@ -1930,7 +1930,7 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 ### Physics Data
 
-Import physics data classes from `phi-engine/physics`. Use `entity.get(Body)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The character class matches the dimension of its collider.
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The character class matches the dimension of its collider. The bodies of 2D entities also move and collide, but the calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2034,7 +2034,7 @@ Queries work in all script phases. They see the physics state and scene edits fr
 
 ### Physics Interpolation
 
-The renderer blends the last two fixed poses of a moving 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
+The renderer blends the last two fixed poses of a moving 2D or 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
