@@ -93,26 +93,29 @@ impl FocusScope {
         let start = self.target(from)?.rect;
         let along_direction = direction.vector();
         let across_direction = along_direction.perp();
+        let (_, far) = span(&start, along_direction);
+        let start_across = span(&start, across_direction);
         self.targets
             .iter()
             .filter(|target| target.id != from)
             .filter_map(|target| {
                 let (near, _) = span(&target.rect, along_direction);
-                let (_, far) = span(&start, along_direction);
                 // Half a pixel, so that rounding does not drop an element that touches the start.
                 (near > far - 0.5).then(|| {
                     let along = (near - far).max(0.0);
-                    let across = gap(
-                        span(&start, across_direction),
-                        span(&target.rect, across_direction),
-                    );
+                    let across = gap(start_across, span(&target.rect, across_direction));
+                    let distance = along + 2.0 * across;
                     let off_line = (centre(&target.rect) - centre(&start))
                         .dot(across_direction)
                         .abs();
-                    (along + 2.0 * across, off_line, target.id)
+                    (distance, off_line, target.id)
                 })
             })
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)))
+            .min_by(|(distance_a, off_line_a, _), (distance_b, off_line_b, _)| {
+                distance_a
+                    .total_cmp(distance_b)
+                    .then(off_line_a.total_cmp(off_line_b))
+            })
             .map(|(_, _, id)| id)
     }
 }
