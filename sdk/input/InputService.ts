@@ -7,6 +7,7 @@ import type { InputDevice } from './InputDevice';
 import type { KeyName } from './KeyName';
 import type { PressQuestion } from './PressQuestion';
 import type { Pulse } from './Pulse';
+import type { VibrationStatus } from './VibrationStatus';
 
 export interface InputService {
   /** Asks a question about an action of phi.toml. The question gives the type of the answer. */
@@ -36,4 +37,9 @@ export interface InputService {
    * It does nothing where vibration is not possible.
    */
   vibrate(pulse: Pulse): void;
+  /**
+   * Tells if a pulse can play. It has the value from the start of the script step. It differs
+   * between computers, so use it for menus and not for game rules.
+   */
+  readonly vibration: VibrationStatus;
 }

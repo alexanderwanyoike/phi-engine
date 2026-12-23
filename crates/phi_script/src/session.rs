@@ -39,6 +39,7 @@ use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::read_marker_events;
 use crate::wire_particles::{read_particles_updates, AcceptedParticles};
 use crate::wire_physics_event::read_physics_events;
+use crate::wire_vibration::WireVibration;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost, SoundPaths};
 
@@ -337,6 +338,7 @@ impl ScriptSession {
                 audio: audio.as_ref(),
                 saves: self.saves.changes(world),
                 settings_save: script_settings::save_state(world),
+                vibration: WireVibration::of(world),
                 display: is_new_display.then(|| WireDisplay::new(&display)),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),

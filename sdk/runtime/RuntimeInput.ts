@@ -15,6 +15,8 @@ import type { InputDevice } from '../input/InputDevice';
 import type { KeyName } from '../input/KeyName';
 import type { PressQuestion } from '../input/PressQuestion';
 import type { Pulse } from '../input/Pulse';
+import type { VibrationStatus } from '../input/VibrationStatus';
+import type { VibrationWire } from './VibrationWire';
 
 /** Rust sends no record for a button that was never pressed, so it is up. */
 function facts(record: ButtonRecordWire | undefined, step: number): ButtonFacts {
@@ -50,8 +52,11 @@ export class RuntimeInput implements InputService {
     this.bus = bus;
   }
 
-  sync(snapshot: InputSnapshotWire, fixedStep: boolean): void {
+  private vibrationWire: VibrationWire = { status: 'no-gamepad' };
+
+  sync(snapshot: InputSnapshotWire, vibration: VibrationWire, fixedStep: boolean): void {
     this.snap = snapshot;
+    this.vibrationWire = vibration;
     this.fixedStep = fixedStep;
   }
 
@@ -70,6 +75,10 @@ export class RuntimeInput implements InputService {
 
   key<A extends boolean | number>(key: KeyName, question: PressQuestion<A>): A {
     return question[answer](facts(this.snap.keys[key], this.snap.step));
+  }
+
+  get vibration(): VibrationStatus {
+    return this.vibrationWire.status;
   }
 
   get lastDevice(): InputDevice {

@@ -46,6 +46,7 @@ fn step<'a>(
         audio: None,
         saves: None,
         settings_save: phi_storage::SettingsState::None,
+        vibration: crate::wire_vibration::WireVibration::default(),
         display: None,
         asset_states: &[],
         animation_models: None,
