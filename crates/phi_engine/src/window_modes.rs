@@ -38,6 +38,7 @@ use monitor_now::MonitorNow;
 use screen_area::ScreenArea;
 use shown_window::ShownWindow;
 pub(crate) use start_guard::StartGuard;
+use window_place::WindowPlace;
 use window_watch::WindowWatch;
 pub(crate) use winit_display::{find_monitor, window_size, WinitDisplay};
 
@@ -104,7 +105,7 @@ impl<W: DisplayWindow> WindowModes<W> {
             fullscreen_mode: None,
             ..AppliedWindow::from(display.current())
         };
-        modes.watch = WindowWatch::new(modes.window.place());
+        modes.watch = WindowWatch::new(WindowPlace::of(&modes.window));
         modes.guard_start(display);
         modes
     }

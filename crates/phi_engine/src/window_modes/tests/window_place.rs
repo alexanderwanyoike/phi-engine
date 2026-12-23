@@ -289,3 +289,16 @@ fn a_window_that_covers_its_monitor_has_no_window_size() {
     change_window(&mut game, LARGE, 0);
     assert_eq!(game.display.kept().window_size, Some(LARGE));
 }
+
+#[test]
+fn a_maximized_window_keeps_the_last_window_size() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.wait(1000);
+    change_window(&mut game, SMALL, 0);
+
+    game.system.system().is_maximized = true;
+    change_window(&mut game, LARGE, 1);
+
+    assert_eq!(game.display.kept().window_size, Some(SMALL));
+    assert_eq!(game.display.kept().monitor.as_deref(), Some("DP-2"));
+}

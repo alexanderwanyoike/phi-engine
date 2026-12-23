@@ -45,8 +45,14 @@ impl WindowWatch {
         if !std::mem::take(&mut self.changed) {
             return None;
         }
-        let place = window.place()?;
-        let old = self.place.replace(place.clone())?;
+        let mut place = WindowPlace::of(window)?;
+        let old = self.place.take();
+        // A window that is not maximized now has its last window size again.
+        place.size = place
+            .size
+            .or_else(|| old.as_ref().and_then(|place| place.size));
+        self.place = Some(place.clone());
+        let old = old?;
         (now >= settled_at && old != place).then_some((old, place))
     }
 }

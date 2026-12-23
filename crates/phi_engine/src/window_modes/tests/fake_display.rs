@@ -46,6 +46,7 @@ pub(super) struct System {
     /// The last position that the host gave the window.
     pub(super) position: Option<PhysicalPosition<i32>>,
     pub(super) is_minimized: bool,
+    pub(super) is_maximized: bool,
     /// The monitor where the system puts a window that leaves fullscreen.
     pub(super) leaves_fullscreen_to: Option<usize>,
     pub(super) now: Instant,
@@ -71,6 +72,7 @@ impl FakeDisplay {
             window_size: DEFAULT_SIZE,
             position: None,
             is_minimized: false,
+            is_maximized: false,
             leaves_fullscreen_to: None,
             now: Instant::now(),
             show_time: Duration::ZERO,
@@ -197,7 +199,7 @@ impl DisplayWindow for FakeDisplay {
             height: monitor.size.height,
         };
         (!system.is_minimized).then_some(WindowPlace {
-            size: Some(if self.is_fullscreen() {
+            size: (!system.is_maximized).then_some(if self.is_fullscreen() {
                 fullscreen
             } else {
                 system.window_size

@@ -122,7 +122,7 @@ impl DisplayWindow for WinitDisplay {
             return None;
         }
         Some(WindowPlace {
-            size: Some(WindowSize { width, height }),
+            size: (!self.window.is_maximized()).then_some(WindowSize { width, height }),
             monitor: self.monitor_id(),
         })
     }
