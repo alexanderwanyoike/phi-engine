@@ -9,8 +9,10 @@ const WINDOW_LABELS: Record<WindowMode, string> = {
   fullscreen: 'Fullscreen',
 };
 
+/** A virtual screen can have a refresh rate of 0, which means that nobody knows it. */
 function modeLabel({ width, height, refreshRate }: DisplayMode): string {
-  return `${width} x ${height} at ${refreshRate} Hz`;
+  const size = `${width} x ${height}`;
+  return refreshRate === 0 ? size : `${size} at ${refreshRate} Hz`;
 }
 
 function windowRow(apply: Apply): Element {
