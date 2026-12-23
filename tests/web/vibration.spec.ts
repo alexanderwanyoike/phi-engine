@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
 import { scriptGame, serveScripts } from './scriptGame';
-import type { GameFiles, HookedGame } from './testPage';
+import type { GameError, GameFiles, HookedGame } from './testPage';
 import { actuatorCalls, installTestGamepad, type TestGamepad } from './testGamepad';
 
 declare global {
@@ -209,4 +209,47 @@ test('an effect that the browser refuses gives one debug line and no page error'
     lines.filter(({ text }) => text.includes('invalid-parameter') || text.includes('is gone'));
   await expect.poll(() => refused().length).toBe(2);
   expect(refused().map(({ type }) => type)).toEqual(['debug', 'debug']);
+});
+
+test('the first script error resets the actuator, and no effect plays after it', async ({
+  page,
+  pageErrors,
+}) => {
+  await installTestGamepad(page, { actuator: true });
+  await serveScripts(page, FIXTURE);
+  await openTestPage(page, { hooks: true });
+  const message = await page.evaluate(
+    async (files: GameFiles) => {
+      const { phi } = window;
+      const globals = globalThis as unknown as { __phiStep: (payload: string) => string };
+      const step = globals.__phiStep;
+      let count = 0;
+      globals.__phiStep = (payload) => {
+        count += 1;
+        if (count > 10) throw new Error('the test script failed');
+        return step(payload);
+      };
+      const error = await new Promise<GameError>((resolve, reject) => {
+        phi.start(phi.canvas, files, { onError: resolve }).catch(reject);
+      });
+      // The game steps once in each animation frame, so ten frames show that it stopped.
+      await new Promise<void>((resolve) => {
+        const waitFrames = (left: number) => {
+          if (left === 0) resolve();
+          else requestAnimationFrame(() => waitFrames(left - 1));
+        };
+        waitFrames(10);
+      });
+      return error.message;
+    },
+    scriptGame('Vibration check', 'PulseOnStart', {}),
+  );
+
+  expect(message).toContain('the test script failed');
+  expect(await actuatorCalls(page)).toEqual([
+    dualRumble(0, 3000, 0.4, 0.4),
+    { pad: 0, call: 'reset' },
+  ]);
+  expect(pageErrors).toEqual([expect.stringContaining('the test script failed')]);
+  pageErrors.splice(0);
 });
