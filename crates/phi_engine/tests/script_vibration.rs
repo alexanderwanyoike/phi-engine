@@ -186,6 +186,10 @@ fn each_wrong_value_of_a_pulse_gives_its_error_at_the_call_with_a_correct_exampl
             level("a low level", levels, "-0.1"),
             level("a high level", levels, "2"),
             seconds(levels, "Infinity"),
+            format!(
+                "TypeError: Input.vibrate() needs one strength or a low and a high level, not \
+                 both, such as {strength} or {levels}."
+            ),
         ])
     );
     assert_eq!(log(&app), []);

@@ -26,6 +26,7 @@ export class PulseMessages extends Component {
       errorOf(() => Input.vibrate({ low: -0.1, high: 0.5, seconds: 0.2 })),
       errorOf(() => Input.vibrate({ low: 0.5, high: 2, seconds: 0.2 })),
       errorOf(() => Input.vibrate({ low: 0.5, high: 0.5, seconds: Number.POSITIVE_INFINITY })),
+      errorOf(() => Input.vibrate({ strength: 0.5, low: 1, seconds: 0.2 })),
     ]);
   }
 }
