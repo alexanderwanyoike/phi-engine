@@ -18,8 +18,8 @@ use crate::PhysicsSettings;
 
 #[derive(Default)]
 pub struct PhysicsWorld {
-    rapier: RapierWorld,
-    bodies: BTreeMap<u32, PhysicsBody>,
+    pub(super) rapier: RapierWorld,
+    pub(super) bodies: BTreeMap<u32, PhysicsBody>,
     scene_revision: SceneRevision,
     triggers: TriggerCollector,
     query_bvh: Option<Bvh>,
@@ -27,9 +27,9 @@ pub struct PhysicsWorld {
     /// The bodies under a singular parent in the last sync, so that each logs once.
     singular: HashSet<Entity>,
     #[cfg(test)]
-    input_reads: usize,
+    pub(super) input_reads: usize,
     #[cfg(test)]
-    query_builds: usize,
+    pub(super) query_builds: usize,
 }
 
 fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
