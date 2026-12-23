@@ -6,7 +6,7 @@ export function bestScore(): number {
   return ScoreFile.load().best;
 }
 
-/** Saves only a new record, so the game does not write in each frame. */
+/** Saves only a new record, so a lower score does not replace it. */
 export function reportScore(score: number): void {
   if (score > bestScore()) ScoreFile.save({ best: score });
 }
