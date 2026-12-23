@@ -772,7 +772,7 @@ Many constructors take an options object, such as `new Sprite2D({ ... })` or `ne
 
 ### Image sprites
 
-A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape.
+A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape. An image is 2 units wide and high at a scale of 1, and a shape is about 0.82 of that.
 
 An invalid image path or a path to a different file type gives an error at the assignment. A missing file with valid path syntax gives an asset load error. A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
 
@@ -1946,7 +1946,7 @@ export class Crate extends Component {
 }
 ```
 
-Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic 3D body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
+Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. Without a shape, a 2D collider is a rectangle with half extents of 1, which covers a sprite with an image. A 3D collider is a box with half extents of 0.5, which covers a cube. An impulse needs a dynamic 3D body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. All its parts move with that body, but a ray gives the entity of the collider part that it hits. A character uses its own collider for `moveAndSlide()`. Other attached parts still take part in Rapier collisions.
 
