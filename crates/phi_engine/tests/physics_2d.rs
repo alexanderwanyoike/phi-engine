@@ -94,8 +94,9 @@ fn a_2d_box_falls_and_rests_on_a_floor_and_keeps_its_z_and_its_scale() {
 }
 
 #[test]
-fn a_circle_and_a_capsule_rest_at_the_height_that_their_scale_gives() {
+fn each_shape_rests_at_the_height_that_its_scale_gives() {
     for (shape, scale, height) in [
+        (json!({"rectangle": {}}), [1.0, 3.0], 1.5),
         // The larger scale gives the radius of a circle.
         (json!({"circle": {"radius": 0.5}}), [2.0, 1.0], 1.0),
         (json!({"circle": {"radius": 0.5}}), [1.0, 3.0], 1.5),

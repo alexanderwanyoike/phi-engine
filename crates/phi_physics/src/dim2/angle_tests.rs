@@ -1,7 +1,9 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use phi_core::{Entity, Transform2D, Vec2, World};
-use phi_scene::{set_parent, Body, BodyKind, CharacterBody, Collider2D, KeepTransform};
+use phi_scene::{
+    set_parent, world_transform_2d, Body, BodyKind, CharacterBody, Collider2D, KeepTransform,
+};
 
 use crate::{CharacterMove2D, PhysicsSettings, PhysicsWorld2D};
 
@@ -45,6 +47,21 @@ fn angle(world: &World, entity: Entity) -> f32 {
 fn spin(physics: &mut PhysicsWorld2D, entity: Entity, speed: f32) {
     let handle = physics.bodies[&entity.index].handle;
     physics.rapier.bodies[handle].set_angvel(speed, true);
+}
+
+/// The body must be where the scene draws its entity.
+fn assert_at_its_place(world: &World, physics: &PhysicsWorld2D, entity: Entity) {
+    let place = world_transform_2d(world, entity).unwrap().affine;
+    let body = physics.body(entity).unwrap().position();
+    let position = Vec2::from_array(body.translation.to_array());
+    assert!(
+        position.abs_diff_eq(place.translation, 1e-4),
+        "{position} and {}",
+        place.translation
+    );
+    let direction = place.transform_vector2(Vec2::X).to_angle();
+    let error = turn(direction, body.rotation.angle()).abs();
+    assert!(error <= LARGEST_ERROR, "{error}");
 }
 
 /// The turn from `from` to `to` along the short way.
@@ -185,5 +202,39 @@ fn a_character_below_a_parent_keeps_the_angle_of_its_script() {
         physics.prepare_step(&mut world);
         let angle = angle(&world, character);
         assert!((angle - ANGLE).abs() < 1e-5, "step {step}: {angle}");
+        assert_at_its_place(&world, &physics, character);
+    }
+}
+
+/// The matrix of the parent has the angle from -pi to pi only. An angle from the matrix jumps by a
+/// full turn when the parent passes pi.
+#[test]
+fn a_dynamic_child_stays_when_a_script_turns_its_parent_past_pi() {
+    let mut world = world(Vec2::ZERO);
+    let parent = world.spawn();
+    let turned = |angle| {
+        Transform2D::from_xy(1.0, 2.0)
+            .with_rotation(angle)
+            .with_scale(2.0, 2.0)
+    };
+    world.insert_component(parent, turned(3.0));
+    let child = spawn(
+        &mut world,
+        Transform2D::from_xy(0.5, 0.0).with_rotation(0.25),
+        Some(dynamic()),
+    );
+    set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+    let mut physics = PhysicsWorld2D::default();
+    physics.step(&mut world);
+    let start = *physics.body(child).unwrap().position();
+    for step in 0..30 {
+        let parent_angle = 3.0 + 0.01 * step as f32;
+        world.insert_component(parent, turned(parent_angle));
+        physics.step(&mut world);
+        assert_eq!(*physics.body(child).unwrap().position(), start);
+        let expected = 3.25 - parent_angle;
+        let angle = angle(&world, child);
+        assert!((angle - expected).abs() < 1e-5, "step {step}: {angle}");
+        assert_at_its_place(&world, &physics, child);
     }
 }

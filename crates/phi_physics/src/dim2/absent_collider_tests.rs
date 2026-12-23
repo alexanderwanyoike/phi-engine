@@ -76,8 +76,11 @@ fn only_the_colliders_that_exist_give_a_body_its_mass() {
 fn a_collider_that_does_not_exist_gives_one_warning_until_the_fault_goes_away() {
     let (mut world, entity) = world_with(polygon());
     let mut physics = PhysicsWorld2D::default();
-    let mut steps = |world: &mut World, collider: Collider2D| {
-        world.insert_component(entity, collider);
+    let mut steps = |world: &mut World, collider: Option<Collider2D>| {
+        world.remove_component::<Collider2D>(entity);
+        if let Some(collider) = collider {
+            world.insert_component(entity, collider);
+        }
         for _ in 0..60 {
             physics.prepare_step(world);
             physics.step(world);
@@ -85,12 +88,14 @@ fn a_collider_that_does_not_exist_gives_one_warning_until_the_fault_goes_away() 
     };
 
     let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
-        steps(&mut world, polygon());
-        steps(&mut world, Collider2D::default());
-        steps(&mut world, polygon());
+        steps(&mut world, Some(polygon()));
+        steps(&mut world, Some(Collider2D::default()));
+        steps(&mut world, Some(polygon()));
+        steps(&mut world, None);
+        steps(&mut world, Some(polygon()));
     });
 
-    assert_eq!(log.matches("cannot make its shape").count(), 2, "{log}");
+    assert_eq!(log.matches("cannot make its shape").count(), 3, "{log}");
 }
 
 /// The sensor changes to a polygon and back. A second body is inside it all the time.
