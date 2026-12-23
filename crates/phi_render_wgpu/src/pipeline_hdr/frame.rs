@@ -89,7 +89,7 @@ impl HdrPipeline {
         self.camera_2d.write(
             queue,
             &Camera2DDesc {
-                half_height: camera.half_height.max(0.5),
+                half_height: camera.drawn_half_height(),
                 ..*camera
             },
             (self.targets.width, self.targets.height),

@@ -11,3 +11,12 @@ pub struct Camera2DDesc {
     pub clear: CameraClear,
     pub layer_mask: LayerMask,
 }
+
+impl Camera2DDesc {
+    /// The half height that the main 2D view draws, at least the smallest half height of a camera
+    /// command.
+    pub fn drawn_half_height(&self) -> f32 {
+        self.half_height
+            .max(phi_scene::CAMERA_LIMITS.min_half_height)
+    }
+}
