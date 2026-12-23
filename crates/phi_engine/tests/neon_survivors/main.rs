@@ -3,6 +3,11 @@
 mod audio;
 mod hits;
 mod menu;
+mod saves;
+#[path = "../support/styled_text.rs"]
+mod styled_text;
+#[path = "../support/visible_elements.rs"]
+mod visible_elements;
 
 use std::path::Path;
 
@@ -12,12 +17,17 @@ use phi_engine::LoadedProject;
 
 const FRAME: f32 = 1.0 / 60.0;
 
-fn start() -> App {
+/// The game before its first frame.
+fn build() -> App {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/neon_survivors");
-    let mut app = LoadedProject::load(dir)
+    LoadedProject::load(dir)
         .expect("the project loads")
         .build_app(true)
-        .expect("the scene loads");
+        .expect("the scene loads")
+}
+
+fn start() -> App {
+    let mut app = build();
     app.startup();
     app
 }

@@ -5,6 +5,7 @@ import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
+import { reportScore } from './bestScore';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
@@ -76,6 +77,7 @@ export class PlayerController extends Component {
       this.level += 1;
       this.hp = Math.min(this.maxHp, this.hp + 1);
       this.shake = 0.35;
+      reportScore(this.score);
       Audio.play(EFFECT_SOUNDS.levelUp, { bus: 'effects' });
       spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
       this.log(`Level up! Level ${this.level} (Score: ${this.score})`);
@@ -91,8 +93,11 @@ export class PlayerController extends Component {
     spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
+      // #region shield-empty
       this.hp = this.maxHp;
+      reportScore(this.score);
       this.score = Math.floor(this.score * 0.5);
+      // #endregion shield-empty
     }
   }
 

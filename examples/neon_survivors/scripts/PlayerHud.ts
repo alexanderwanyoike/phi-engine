@@ -1,6 +1,7 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { Bar, Column, type ContainerOptions, Image, Layer, Row, Text, Theme } from 'phi-engine/ui';
+import { bestScore } from './bestScore';
 import { LevelUpCallout } from './LevelUpCallout';
 import { PlayerController } from './PlayerController';
 
@@ -25,8 +26,8 @@ function scoreText(): Text {
 // #endregion score
 
 /**
- * Shows the health, the level, the dash and the score of the player on its entity, and a callout
- * after each level up.
+ * Shows the health, the level, the dash, the score and the best score of the player on its entity,
+ * and a callout after each level up.
  */
 export class PlayerHud extends Component {
   private player!: PlayerController;
@@ -42,6 +43,8 @@ export class PlayerHud extends Component {
   private dash!: Bar;
 
   private scoreText!: Text;
+
+  private bestText!: Text;
 
   private readonly levelUp = new LevelUpCallout();
 
@@ -60,10 +63,12 @@ export class PlayerHud extends Component {
     this.levelText = new Text('');
     this.dash = new Bar({ width: 200, fill: DASH });
     this.scoreText = scoreText();
+    this.bestText = new Text('');
     this.ui.add(
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 10, background: Theme.panel }, [
           this.scoreText,
+          this.bestText,
           new Row(LINE, [this.health, this.healthText]),
           new Row(LINE, [this.experience, this.levelText]),
           new Row(LINE, [this.dash, new Text('Dash')]),
@@ -100,6 +105,7 @@ export class PlayerHud extends Component {
     this.levelText.text = `Level ${level}`;
     this.dash.value = dashCharge;
     this.scoreText.text = `Score ${score}`;
+    this.bestText.text = `Best ${bestScore()}`;
     if (level > this.shownLevel) {
       this.levelUp.show(level);
     }

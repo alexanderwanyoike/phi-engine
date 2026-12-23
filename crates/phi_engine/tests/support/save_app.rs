@@ -18,11 +18,16 @@ pub const GAME: &str = "Script saves";
 /// The game with one entity that has the script `component`, before its first frame. Its saves
 /// are in memory.
 pub fn build(component: &str, props: &Value) -> App {
+    build_scene(scene(component, props))
+}
+
+/// The game with this scene, before its first frame. Its saves are in memory.
+pub fn build_scene(scene: String) -> App {
     let scripts =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/script_saves/scripts/index.ts");
     LoadedProject::from_sources(
         &manifest(),
-        BTreeMap::from([("scenes/main.scn".to_owned(), scene(component, props))]),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene)]),
         BTreeMap::new(),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
@@ -50,7 +55,12 @@ pub fn scene(component: &str, props: &Value) -> String {
 
 /// A start of the game with its saves in the folder of a user, after one frame.
 pub fn start_in(user_folder: &Path, component: &str, props: &Value) -> App {
-    let mut app = build(component, props);
+    start_scene_in(user_folder, scene(component, props))
+}
+
+/// A start of the game with this scene and its saves in the folder of a user, after one frame.
+pub fn start_scene_in(user_folder: &Path, scene: String) -> App {
+    let mut app = build_scene(scene);
     let target = StorageTarget::Folders {
         config: user_folder.to_owned(),
         data: user_folder.to_owned(),
