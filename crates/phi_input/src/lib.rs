@@ -8,6 +8,7 @@ mod button_states;
 mod cursor;
 mod cursor_mode;
 mod cursor_state;
+mod desktop_motors;
 mod devices;
 #[cfg(test)]
 mod fake_devices;
