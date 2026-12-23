@@ -77,6 +77,7 @@ export class PlayerController extends Component {
       this.level += 1;
       this.hp = Math.min(this.maxHp, this.hp + 1);
       this.shake = 0.35;
+      reportScore(this.score);
       Audio.play(EFFECT_SOUNDS.levelUp, { bus: 'effects' });
       spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
       this.log(`Level up! Level ${this.level} (Score: ${this.score})`);
