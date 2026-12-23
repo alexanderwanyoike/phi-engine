@@ -1,4 +1,4 @@
-use phi_render::{DisplayMode, DisplayValues, FrameLimit, WindowMode, WindowSize};
+use phi_render::{DisplayError, DisplayMode, DisplayValues, FrameLimit, WindowMode, WindowSize};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -41,13 +41,11 @@ impl PlayerDisplaySettings {
     }
 }
 
-/// A window with no area cannot open.
+/// A size that no window can have must not stop the start.
 fn window_size<'de, D: Deserializer<'de>>(size: D) -> Result<Option<WindowSize>, D::Error> {
     let size = WindowSize::deserialize(size)?;
-    if size.width == 0 || size.height == 0 {
-        return Err(D::Error::custom(
-            "the window size must be larger than 0 x 0",
-        ));
+    if !size.is_possible() {
+        return Err(D::Error::custom(DisplayError::Size));
     }
     Ok(Some(size))
 }

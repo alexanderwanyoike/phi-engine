@@ -386,11 +386,8 @@ impl DisplayControl {
                 return Err(DisplayError::Mode { mode, first_modes });
             }
         }
-        if patch
-            .size
-            .is_some_and(|size| size.width == 0 || size.height == 0)
-        {
-            return Err(DisplayError::EmptySize);
+        if patch.size.is_some_and(|size| !size.is_possible()) {
+            return Err(DisplayError::Size);
         }
         if let Some(id) = &patch.monitor {
             if !self.monitors().iter().any(|monitor| monitor.id == *id) {

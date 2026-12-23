@@ -1444,7 +1444,7 @@ export class DisplayMenu extends Component {
 | :--- | :--- | :---: |
 | `windowMode` | `"windowed"`, `"borderless"` (covers the display at its video mode) or `"fullscreen"` (exclusive fullscreen) | Yes |
 | `mode` | Goes to exclusive fullscreen at this item of `Display.modes` | Yes |
-| `size` | Goes to a window of this size in physical pixels | Yes |
+| `size` | Goes to a window of this size in physical pixels, from 1 to 16384 for each side | Yes |
 | `monitor` | Moves the window to the monitor with this `id` | Yes |
 | `vsync` | Waits for each refresh of the display, or not | No |
 | `frameLimit` | The largest number of frames in each second, 20 or more. `0` is no limit | No |
