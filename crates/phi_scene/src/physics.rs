@@ -1,5 +1,7 @@
 mod body;
 mod body_impulse;
+mod body_impulse_2d;
+mod body_pose_2d;
 mod body_pose_3d;
 mod character_body;
 mod collider2d;
@@ -16,6 +18,8 @@ pub use validation::validate_collider_shape_3d;
 
 pub use body::{Body, BodyKind};
 pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};
+pub use body_impulse_2d::{BodyImpulse2D, BodyImpulses2D};
+pub use body_pose_2d::{BodyPose2D, BodyPoses2D};
 pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
 pub use character_body::{CharacterBody, CharacterSettingsError};
 pub use collider2d::{Collider2D, ColliderShape2D};
@@ -25,7 +29,7 @@ pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
 pub use dimension::{physics_dimension, PhysicsDimension};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
-pub use interpolated_pose_2d::InterpolatedPose2D;
+pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};
 pub(crate) use interpolated_pose_3d::{can_render_interpolated_body_3d, reset_interpolation};
 pub use interpolated_pose_3d::{
     has_interpolated_body_3d, has_root_body_3d, InterpolatedPose3D, PhysicsTeleport3D,

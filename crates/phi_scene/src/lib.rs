@@ -183,7 +183,7 @@ pub use cube_map::CubeMap;
 pub use cube_map_loader::CubeMapLoader;
 pub use cube_map_path::CubeMapPath;
 pub use debug_line_source::DebugLineSource;
-pub use debug_lines::{DebugLine3D, DebugLines};
+pub use debug_lines::{DebugLine2D, DebugLine3D, DebugLines};
 pub use effect_emitter_names::effect_emitter_names;
 pub use effect_loader::EffectLoader;
 pub use effect_path::EffectPath;
@@ -254,12 +254,13 @@ pub use phi_json::{parse as parse_json_file, JsonError as JsonFileError};
 pub use phi_names::nearest_name;
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
-    has_interpolated_body_3d, has_root_body_3d, physics_dimension, Body, BodyImpulse3D,
-    BodyImpulses3D, BodyKind, BodyPose3D, BodyPoses3D, CharacterBody, CharacterSettingsError,
-    Collider2D, Collider3D, ColliderShape2D, ColliderShape3D, CollisionLayerNames,
-    CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, PhysicsDimension,
-    PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled,
-    PhysicsTeleport3D, ScenePhysicsError,
+    has_interpolated_body_3d, has_root_body_3d, physics_dimension, Body, BodyImpulse2D,
+    BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D,
+    BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D, ColliderShape2D,
+    ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D,
+    InterpolatedPose3D, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
+    PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport2D, PhysicsTeleport3D,
+    ScenePhysicsError,
 };
 pub use play_animation_args::PlayAnimationArgs;
 pub use playback::Playback;
