@@ -356,3 +356,18 @@ fn the_window_row_shows_windowed_after_a_fullscreen_that_did_not_start() {
         assert_eq!(selected(&game, "Window"), "Windowed", "{name}");
     }
 }
+
+#[test]
+fn the_display_page_forgets_a_resolution_that_the_player_did_not_use() {
+    let mut game = Game::from_title();
+    game.press("Settings", Device::Keyboard);
+    game.press("Display", Device::Keyboard);
+    let first = selected(&game, "Resolution");
+    select_next(&mut game, "Resolution", Device::Keyboard);
+    assert_ne!(selected(&game, "Resolution"), first);
+
+    game.press("Back", Device::Keyboard);
+    game.press("Display", Device::Keyboard);
+
+    assert_eq!(selected(&game, "Resolution"), first);
+}
