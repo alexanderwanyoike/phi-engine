@@ -12,6 +12,7 @@ import { busSlider, sliderValue } from './busSlider';
 import { DisplayMenu } from './DisplayMenu';
 import { menuLayer } from './menuLayer';
 import { nearestIndex } from './nearestIndex';
+import { SaveNotice } from './SaveNotice';
 
 /** The text scale of each option of the text size. */
 const TEXT_SCALES = [1, 1.5, 2];
@@ -23,6 +24,8 @@ export class SettingsMenu {
   private readonly layer: Layer;
 
   private readonly display: DisplayMenu;
+
+  private readonly notice: SaveNotice;
 
   private readonly textSize = new Choice(
     'Text size',
@@ -38,6 +41,7 @@ export class SettingsMenu {
 
   constructor(ui: ComponentUi, menu: Layer, anchor: Anchor = 'center') {
     this.menu = menu;
+    this.notice = new SaveNotice(menu);
     const items: Element[] = [
       new Text('Settings', { size: 'title' }),
       this.textSize,
@@ -85,5 +89,6 @@ export class SettingsMenu {
 
   update(): void {
     this.display.update();
+    this.notice.update();
   }
 }
