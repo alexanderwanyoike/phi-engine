@@ -10,6 +10,7 @@ use crate::{PrefabDocument, PrefabInstanceNode, SceneNode};
 pub(crate) struct Body3DAbove {
     name: Option<String>,
     place: String,
+    transform_source: &'static str,
     has_collider: bool,
 }
 
@@ -31,6 +32,7 @@ impl Body3DAbove {
             Rc::new(Self {
                 name: node.entity.name.clone(),
                 place: place(),
+                transform_source: node.transform_3d_source(),
                 has_collider: node.has_collider_3d(),
             })
         })
@@ -50,19 +52,20 @@ impl Body3DAbove {
             name if name.is_empty() => name,
             name => format!(" of{name}"),
         };
-        let remove = if self.has_collider {
-            "transform3d and collider3d"
+        let change = if self.has_collider {
+            " and change its collider3d to a collider2d"
         } else {
-            "transform3d"
+            ""
         };
         Err(ScenePhysicsError::new(
             path,
             "collider2d",
             format!(
                 "the 2D collider{collider} cannot join the 3D body{} ({}). Give the collider its \
-                 own body, or remove {remove} from the 3D body",
+                 own body, or remove transform3d from {}{change}",
                 quoted(&self.name),
                 self.place,
+                self.transform_source,
             ),
         ))
     }
