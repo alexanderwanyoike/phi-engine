@@ -201,3 +201,64 @@ fn a_dynamic_child_below_a_mirrored_parent_stays_at_its_mesh() {
         }
     }
 }
+
+#[test]
+fn a_turned_compound_part_below_a_mirrored_body_is_at_its_mesh() {
+    for signs in all_signs() {
+        for (axis, rotation) in turns() {
+            let mut world = world();
+            let mirrored = mirrored(rotation, signs);
+            let turned = turned(rotation);
+            let body = spawn(&mut world, mirrored, None);
+            world.insert_component(body, Body::default());
+            let part = spawn_box(&mut world, turned, Some(body));
+            let group = spawn(&mut world, mirrored, Some(body));
+            let deep_part = spawn_box(&mut world, turned, Some(group));
+            let child_body = spawn(&mut world, mirrored, Some(body));
+            world.insert_component(child_body, Body::default());
+            let child_part = spawn_box(&mut world, turned, Some(child_body));
+
+            let mut physics = PhysicsWorld3D::default();
+            physics.prepare_queries(&world);
+
+            for (name, entity) in [
+                ("part", part),
+                ("part of a group", deep_part),
+                ("part of a child body", child_part),
+            ] {
+                let case = format!("{name} with a turn about {axis} below {signs}");
+                assert_collider_is_at_mesh(&physics, &world, entity, &case);
+            }
+        }
+    }
+}
+
+/// A new pose in each step would rebuild the query tree and wake the body.
+#[test]
+fn a_part_keeps_its_exact_pose_when_its_body_turns_below_a_mirrored_parent() {
+    let mut world = world();
+    let parent = spawn(
+        &mut world,
+        Transform3D::default().with_scale(Vec3::new(-1.0, 1.0, 1.0)),
+        None,
+    );
+    let body = spawn(&mut world, Transform3D::default(), Some(parent));
+    world.insert_component(body, Body::default());
+    let part = spawn_box(&mut world, turned(Quat::from_rotation_z(TURN)), Some(body));
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let relative =
+        |physics: &PhysicsWorld3D| *collider(physics, part).position_wrt_parent().unwrap();
+    let initial = relative(&physics);
+
+    for (axis, rotation) in turns() {
+        world
+            .get_component_mut::<Transform3D>(body)
+            .unwrap()
+            .rotation = rotation;
+        physics.prepare_queries(&world);
+
+        assert_eq!(relative(&physics), initial, "after a turn about {axis}");
+        assert_collider_is_at_mesh(&physics, &world, part, axis);
+    }
+}
