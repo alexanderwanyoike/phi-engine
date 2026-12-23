@@ -23,7 +23,9 @@ impl WindowPlace {
         // The window manager of X11 can make a window fullscreen, and winit does not see this.
         let monitor_size = monitor.map(|monitor| window_size(monitor.size));
         Some(Self {
-            size: place.size.filter(|size| Some(*size) != monitor_size),
+            size: place
+                .size
+                .filter(|size| Some(*size) != monitor_size && size.is_possible()),
             monitor: place.monitor,
         })
     }
