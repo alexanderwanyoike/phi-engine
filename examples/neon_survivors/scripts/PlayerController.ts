@@ -92,9 +92,11 @@ export class PlayerController extends Component {
     spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
+      // #region shield-empty
       this.hp = this.maxHp;
       reportScore(this.score);
       this.score = Math.floor(this.score * 0.5);
+      // #endregion shield-empty
     }
   }
 
