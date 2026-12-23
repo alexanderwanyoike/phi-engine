@@ -10,6 +10,8 @@ use crate::state::InputState;
 pub struct GamepadBackend {
     devices: Option<Box<dyn GamepadDevices>>,
     active: ActivePad,
+    /// The pad of the last mix. A mix stays on it until the mix ends.
+    mix_pad: Option<usize>,
 }
 
 impl GamepadBackend {
@@ -26,6 +28,7 @@ impl GamepadBackend {
         Self {
             devices,
             active: ActivePad::default(),
+            mix_pad: None,
         }
     }
 
@@ -35,7 +38,33 @@ impl GamepadBackend {
     }
 
     /// Plays a command of `Vibration` on the gamepads.
-    pub fn apply(&mut self, _command: MotorCommand) {}
+    pub fn apply(&mut self, command: MotorCommand) {
+        let Some(devices) = self.devices.as_mut() else {
+            return;
+        };
+        match command {
+            MotorCommand::Start { levels, seconds } => {
+                let Some(pad) = self.active.active() else {
+                    return;
+                };
+                if self.mix_pad.is_some_and(|mix_pad| mix_pad != pad) {
+                    devices.stop();
+                }
+                self.mix_pad = Some(pad);
+                devices.play(pad, levels, seconds);
+            }
+            MotorCommand::Change { levels, seconds } => {
+                if let Some(pad) = self.mix_pad {
+                    devices.play(pad, levels, seconds);
+                }
+            }
+            MotorCommand::Stop => {
+                if self.mix_pad.take().is_some() {
+                    devices.stop();
+                }
+            }
+        }
+    }
 
     pub(crate) fn poll(&mut self, input: &mut InputState) {
         let Some(devices) = self.devices.as_mut() else {
