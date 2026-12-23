@@ -1,16 +1,17 @@
-use phi_core::{Entity, Vec3};
-use phi_scene::{Collider3D, CollisionLayerNames};
+use phi_core::Entity;
+use phi_scene::CollisionLayerNames;
 
 use crate::dim::rapier::geometry::{
     ActiveCollisionTypes, ColliderBuilder, Group, InteractionGroups, InteractionTestMode,
 };
 use crate::dim::rapier::pipeline::ActiveEvents;
 use crate::dim::shapes::shape_3d;
+use crate::dim::{Collider, Vect};
 
 pub(crate) fn collider(
     entity: Entity,
-    data: &Collider3D,
-    scale: Vec3,
+    data: &Collider,
+    scale: Vect,
     layers: &CollisionLayerNames,
 ) -> ColliderBuilder {
     let shape = ColliderBuilder::new(shape_3d(&data.shape, scale));
@@ -38,7 +39,7 @@ pub(crate) fn collider(
 }
 
 fn collision_groups<'a>(
-    data: &'a Collider3D,
+    data: &'a Collider,
     layers: &CollisionLayerNames,
 ) -> Result<InteractionGroups, &'a str> {
     let memberships = if data.layers.is_empty() {

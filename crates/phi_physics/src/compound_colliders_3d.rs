@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use phi_core::{Entity, Transform3D, World};
-use phi_scene::{ancestors, Body, CharacterBody, Collider3D, CollisionLayerNames};
+use phi_core::{Entity, World};
+use phi_scene::{ancestors, Body, CharacterBody, CollisionLayerNames};
 
 use crate::dim::rapier::{
     dynamics::RigidBodyHandle,
@@ -9,6 +9,7 @@ use crate::dim::rapier::{
     math::Pose,
     pipeline::PhysicsWorld,
 };
+use crate::dim::{Collider, Transform};
 use crate::{
     body_3d::BodyInput,
     collider_3d::collider,
@@ -20,8 +21,8 @@ use crate::{
 
 pub(crate) struct ColliderPart<'a> {
     entity: Entity,
-    data: &'a Collider3D,
-    relative: Transform3D,
+    data: &'a Collider,
+    relative: Transform,
 }
 
 impl ColliderPart<'_> {
@@ -51,7 +52,7 @@ pub(crate) fn collect_parts<'a>(
             None
         } else {
             ancestors(world, *entity)
-                .take_while(|&ancestor| world.get_component::<Transform3D>(ancestor).is_some())
+                .take_while(|&ancestor| world.get_component::<Transform>(ancestor).is_some())
                 .find(|&ancestor| {
                     inputs.get(&ancestor.index).is_some_and(|(candidate, _)| {
                         *candidate == ancestor && explicit_body(world, ancestor)
@@ -86,8 +87,8 @@ fn explicit_body(world: &World, entity: Entity) -> bool {
 struct BoundCollider {
     entity: Entity,
     handle: ColliderHandle,
-    data: Collider3D,
-    relative: Transform3D,
+    data: Collider,
+    relative: Transform,
 }
 
 #[derive(Default)]

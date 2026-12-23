@@ -2,15 +2,16 @@ use std::collections::{btree_map::Entry, BTreeMap, HashSet};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    ancestors, has_interpolated_body_3d, Body, BodyImpulses3D, BodyPoses3D, CharacterBody,
-    Collider3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D,
-    SceneRevision,
+    ancestors, Body, CharacterBody, CollisionLayerNames, PhysicsEvents, SceneRevision,
 };
 
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
 use crate::dim::rapier::dynamics::RigidBody;
 use crate::dim::rapier::parry::partitioning::Bvh;
 use crate::dim::rapier::pipeline::PhysicsWorld;
+use crate::dim::{
+    has_interpolated_body, BodyImpulses, BodyPoses, Collider, InterpolatedPose, PhysicsTeleport,
+};
 use crate::trigger_collector_3d::TriggerCollector3D;
 use crate::{compound_colliders_3d::collect_parts, dim::rapier_math, PhysicsSettings};
 
@@ -31,7 +32,7 @@ pub struct PhysicsWorld3D {
 }
 
 fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
-    let without_collider = |entity: &Entity| world.get_component::<Collider3D>(*entity).is_none();
+    let without_collider = |entity: &Entity| world.get_component::<Collider>(*entity).is_none();
     let bodies = world.query::<Body>().into_iter().map(|(entity, _)| entity);
     let characters = world
         .query::<CharacterBody>()
@@ -39,7 +40,7 @@ fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
         .map(|(entity, _)| entity)
         .filter(|entity| world.get_component::<Body>(*entity).is_none());
     world
-        .query::<Collider3D>()
+        .query::<Collider>()
         .into_iter()
         .map(|(entity, _)| entity)
         .chain(bodies.chain(characters).filter(without_collider))
@@ -118,12 +119,12 @@ impl PhysicsWorld3D {
         self.prepare_queries(world);
         for body in self.bodies.values() {
             if body.is_moving()
-                && has_interpolated_body_3d(world, body.entity)
+                && has_interpolated_body(world, body.entity)
                 && world
-                    .get_component::<InterpolatedPose3D>(body.entity)
+                    .get_component::<InterpolatedPose>(body.entity)
                     .is_none()
             {
-                world.insert_component(body.entity, InterpolatedPose3D::new(body.transform()));
+                world.insert_component(body.entity, InterpolatedPose::new(body.transform()));
             }
         }
     }
@@ -131,16 +132,14 @@ impl PhysicsWorld3D {
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
         let teleports = world
-            .query::<PhysicsTeleport3D>()
+            .query::<PhysicsTeleport>()
             .into_iter()
             .map(|(entity, _)| entity)
             .collect::<Vec<_>>();
         for entity in teleports {
-            world.remove_component::<PhysicsTeleport3D>(entity);
+            world.remove_component::<PhysicsTeleport>(entity);
         }
-        let mut impulses = world
-            .remove_resource::<BodyImpulses3D>()
-            .unwrap_or_default();
+        let mut impulses = world.remove_resource::<BodyImpulses>().unwrap_or_default();
         for command in impulses.0.drain(..) {
             if let Some(body) = self
                 .bodies
@@ -156,22 +155,22 @@ impl PhysicsWorld3D {
             }
         }
         world.insert_resource(impulses);
-        let mut poses = world.remove_resource::<BodyPoses3D>().unwrap_or_default();
+        let mut poses = world.remove_resource::<BodyPoses>().unwrap_or_default();
         poses.0.clear();
         let stale: Vec<_> = world
-            .query::<InterpolatedPose3D>()
+            .query::<InterpolatedPose>()
             .into_iter()
             .filter_map(|(entity, _)| {
                 (!self.bodies.get(&entity.index).is_some_and(|body| {
                     body.entity == entity
                         && body.is_moving()
-                        && has_interpolated_body_3d(world, entity)
+                        && has_interpolated_body(world, entity)
                 }))
                 .then_some(entity)
             })
             .collect();
         for entity in stale {
-            world.remove_component::<InterpolatedPose3D>(entity);
+            world.remove_component::<InterpolatedPose>(entity);
         }
         let mut events = Vec::new();
         if !self.bodies.is_empty() || self.triggers.has_known_colliders() {
@@ -201,11 +200,11 @@ impl PhysicsWorld3D {
             }
             poses.0.sort_unstable_by_key(|pose| pose.entity.index);
             for body in self.bodies.values_mut() {
-                if body.is_moving() && has_interpolated_body_3d(world, body.entity) {
+                if body.is_moving() && has_interpolated_body(world, body.entity) {
                     let mut interpolation = world
-                        .get_component::<InterpolatedPose3D>(body.entity)
+                        .get_component::<InterpolatedPose>(body.entity)
                         .copied()
-                        .unwrap_or_else(|| InterpolatedPose3D::new(body.transform()));
+                        .unwrap_or_else(|| InterpolatedPose::new(body.transform()));
                     interpolation.advance(body.transform(), settings.interpolation);
                     world.insert_component(body.entity, interpolation);
                 }

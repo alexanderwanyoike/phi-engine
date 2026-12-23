@@ -1,4 +1,4 @@
-use phi_core::{Entity, Transform3D, Vec3};
+use phi_core::Entity;
 
 use super::PhysicsWorld3D;
 use crate::dim::rapier::control::{
@@ -9,6 +9,7 @@ use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::bounding_volume::BoundingVolume;
 use crate::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
+use crate::dim::{Transform, Vect};
 use crate::{
     dim::rapier_math, CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
 };
@@ -50,10 +51,10 @@ impl PhysicsWorld3D {
             .position_wrt_parent()
             .copied()
             .unwrap_or(Pose::IDENTITY);
-        let pose = rapier_math::pose(Transform3D {
+        let pose = rapier_math::pose(Transform {
             position: world_position,
             rotation: world_rotation,
-            scale: Vec3::ONE,
+            scale: Vect::ONE,
         }) * local_pose;
         // Like Godot's move_and_slide (MIT), a move that does not go up keeps its velocity along
         // the floor, and a floor contact removes only the vertical velocity. A slide on a floor
@@ -96,7 +97,7 @@ impl PhysicsWorld3D {
             &pose,
             rapier_math::vector(request.velocity * request.fixed_dt),
             |collision| {
-                let normal = Vec3::from_array(collision.hit.normal1.to_array());
+                let normal = Vect::from_array(collision.hit.normal1.to_array());
                 let floor = normal.y >= floor_threshold;
                 if floor {
                     output.floor_normal = Some(normal);
@@ -111,12 +112,12 @@ impl PhysicsWorld3D {
                 }
                 output.collisions.push(SlideCollision3D {
                     entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
-                    point: Vec3::from_array(collision.hit.witness1.to_array()),
+                    point: Vect::from_array(collision.hit.witness1.to_array()),
                     normal,
                 });
             },
         );
-        output.position += Vec3::from_array(movement.translation.to_array());
+        output.position += Vect::from_array(movement.translation.to_array());
         if movement.grounded && output.floor_normal.is_none() && grounded_move {
             let end = Pose::from_translation(movement.translation) * pose;
             let contact_distance = settings.safe_margin + controller.normal_nudge_factor;
@@ -148,7 +149,7 @@ impl PhysicsWorld3D {
     }
 }
 
-fn slide_velocity(velocity: &mut Vec3, normal: Vec3) {
+fn slide_velocity(velocity: &mut Vect, normal: Vect) {
     let inward = velocity.dot(normal);
     if inward < 0.0 {
         *velocity -= inward * normal;
@@ -156,7 +157,7 @@ fn slide_velocity(velocity: &mut Vec3, normal: Vec3) {
 }
 
 struct FloorContact {
-    normal: Vec3,
+    normal: Vect,
     distance: f32,
 }
 
@@ -192,7 +193,7 @@ fn find_floor_contact(
                 ))
             })?;
         for manifold in &manifolds {
-            let normal = Vec3::from_array((-(pose.rotation * manifold.local_n1)).to_array());
+            let normal = Vect::from_array((-(pose.rotation * manifold.local_n1)).to_array());
             if normal.y < floor_threshold {
                 continue;
             }

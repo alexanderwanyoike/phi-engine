@@ -1,9 +1,9 @@
-use phi_core::{Entity, Vec3};
-use phi_scene::validate_collider_shape_3d;
+use phi_core::Entity;
 
 use super::PhysicsWorld3D;
 use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::query::ShapeCastOptions;
+use crate::dim::{validate_shape, Vect};
 use crate::{
     dim::{rapier_math, shapes::shape_3d},
     PhysicsQueryError, RayHit3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
@@ -16,8 +16,8 @@ impl PhysicsWorld3D {
     ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
         let call = "Physics.castShape";
         let direction = query.ray.unit_direction(call)?;
-        validate_collider_shape_3d(call, &query.shape)?;
-        let shape = shape_3d(&query.shape, Vec3::ONE);
+        validate_shape(call, &query.shape)?;
+        let shape = shape_3d(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.ray.from));
         self.with_query(&query.ray.options, call, |pipeline| {
             pipeline
@@ -33,8 +33,8 @@ impl PhysicsWorld3D {
                 )
                 .map(|(handle, hit)| RayHit3D {
                     entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
-                    point: Vec3::from_array(hit.witness1.to_array()),
-                    normal: Vec3::from_array(hit.normal1.to_array()),
+                    point: Vect::from_array(hit.witness1.to_array()),
+                    normal: Vect::from_array(hit.normal1.to_array()),
                     distance: hit.time_of_impact,
                 })
         })
@@ -51,8 +51,8 @@ impl PhysicsWorld3D {
                 value: query.position,
             });
         }
-        validate_collider_shape_3d(call, &query.shape)?;
-        let shape = shape_3d(&query.shape, Vec3::ONE);
+        validate_shape(call, &query.shape)?;
+        let shape = shape_3d(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.position));
         self.with_query(&query.options, call, |pipeline| {
             let mut entities = pipeline

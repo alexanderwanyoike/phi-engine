@@ -1,14 +1,16 @@
-use phi_core::{Entity, Quat, Vec3};
+use phi_core::Entity;
 use phi_scene::{CharacterBody, CharacterSettingsError};
+
+use crate::dim::{Rot, Vect};
 
 #[derive(Debug)]
 pub struct CharacterMove3D {
     pub entity: Entity,
     /// The local pose of the character in the script mirror.
-    pub position: Vec3,
-    pub rotation: Quat,
+    pub position: Vect,
+    pub rotation: Rot,
     /// The requested velocity in world space.
-    pub velocity: Vec3,
+    pub velocity: Vect,
     pub settings: CharacterBody,
     pub fixed_dt: f32,
 }
@@ -16,17 +18,17 @@ pub struct CharacterMove3D {
 #[derive(Debug)]
 pub struct SlideCollision3D {
     pub entity: Entity,
-    pub point: Vec3,
-    pub normal: Vec3,
+    pub point: Vect,
+    pub normal: Vect,
 }
 
 #[derive(Debug)]
 pub struct CharacterMovement3D {
     /// The new local position. Velocity and collision facts are in world space.
-    pub position: Vec3,
-    pub velocity: Vec3,
-    pub floor_normal: Option<Vec3>,
-    pub wall_normal: Option<Vec3>,
+    pub position: Vect,
+    pub velocity: Vect,
+    pub floor_normal: Option<Vect>,
+    pub wall_normal: Option<Vect>,
     pub on_ceiling: bool,
     pub collisions: Vec<SlideCollision3D>,
 }
@@ -38,15 +40,15 @@ pub enum CharacterMoveError {
     #[error(
         "CharacterBody3D.moveAndSlide needs a finite position, such as (0, 0, 0). It got {0:?}."
     )]
-    InvalidPosition(Vec3),
+    InvalidPosition(Vect),
     #[error(
         "CharacterBody3D.moveAndSlide needs a finite velocity, such as (0, 1, 0). It got {0:?}."
     )]
-    InvalidVelocity(Vec3),
+    InvalidVelocity(Vect),
     #[error(
         "CharacterBody3D.moveAndSlide needs a unit rotation, such as (0, 0, 0, 1). It got {0:?}."
     )]
-    InvalidRotation(Quat),
+    InvalidRotation(Rot),
     #[error("CharacterBody3D.moveAndSlide: {0}")]
     InvalidSettings(#[from] CharacterSettingsError),
     #[error("CharacterBody3D.moveAndSlide needs a positive fixed step time, such as 0.0167. It got {0}.")]

@@ -1,9 +1,10 @@
-use phi_core::{Entity, Vec3, World};
+use phi_core::{Entity, World};
 
 use super::PhysicsWorld3D;
 use crate::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
 use crate::dim::rapier::parry::partitioning::Bvh;
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
+use crate::dim::Vect;
 use crate::{dim::rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
 
 impl PhysicsWorld3D {
@@ -30,7 +31,7 @@ impl PhysicsWorld3D {
                 .map(|(handle, hit)| RayHit3D {
                     entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
                     point: query.from + direction * hit.time_of_impact,
-                    normal: Vec3::from_array(hit.normal.to_array()),
+                    normal: Vect::from_array(hit.normal.to_array()),
                     distance: hit.time_of_impact,
                 })
         })
@@ -94,7 +95,7 @@ impl PhysicsWorld3D {
 mod tests {
     use super::*;
     use crate::QueryOptions3D;
-    use phi_core::Transform3D;
+    use phi_core::{Transform3D, Vec3};
     use phi_scene::Collider3D;
 
     #[test]

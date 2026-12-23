@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use phi_core::{Color, Vec3, World};
+use phi_core::{Color, World};
 use phi_scene::{DebugLine3D, DebugLines};
 
 use crate::body_3d::{body_type, BodyInput};
@@ -12,6 +12,7 @@ use crate::dim::rapier::pipeline::{
     DebugColor, DebugRenderBackend, DebugRenderMode, DebugRenderObject, DebugRenderPipeline,
     DebugRenderStyle,
 };
+use crate::dim::Vect;
 use crate::physics_world_3d::PhysicsWorld3D;
 use crate::{dim::rapier_math, PhysicsSettings};
 
@@ -71,8 +72,8 @@ impl DebugRenderBackend for LineCollector<'_> {
         color: DebugColor,
     ) {
         self.0.lines_3d.push(DebugLine3D {
-            start: Vec3::from_array(start.to_array()),
-            end: Vec3::from_array(end.to_array()),
+            start: Vect::from_array(start.to_array()),
+            end: Vect::from_array(end.to_array()),
             color: linear_colour(color),
         });
     }
@@ -98,7 +99,7 @@ fn linear_colour([hue, saturation, lightness, opacity]: DebugColor) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phi_core::Transform3D;
+    use phi_core::{Transform3D, Vec3};
     use phi_scene::Collider3D;
 
     #[test]
