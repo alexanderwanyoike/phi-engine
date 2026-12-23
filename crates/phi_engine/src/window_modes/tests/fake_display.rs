@@ -9,6 +9,7 @@ use winit::dpi::{PhysicalPosition, PhysicalSize};
 use crate::video_mode::test_mode::{mode, Mode};
 use crate::video_mode::VideoMode;
 use crate::window_modes::display_window::DisplayWindow;
+use crate::window_modes::middle_place::MiddlePlace;
 use crate::window_modes::monitor_now::MonitorNow;
 use crate::window_modes::shown_window::ShownWindow;
 use crate::window_modes::window_place::WindowPlace;
@@ -129,6 +130,7 @@ fn monitor(id: &str, x: i32, mode: Mode) -> MonitorNow {
         id: id.to_owned(),
         position: PhysicalPosition::new(x, 0),
         size: mode.size(),
+        scale: 1.0,
         refresh_rate_millihertz: Some(mode.refresh_rate_millihertz()),
         primary: x == 0,
     }
@@ -216,8 +218,10 @@ impl DisplayWindow for FakeDisplay {
         self.system().window_size = size;
     }
 
-    fn set_position(&self, position: PhysicalPosition<i32>) {
+    fn move_to(&self, place: MiddlePlace) {
         let mut system = self.system();
+        system.window_size = place.size;
+        let position = place.position;
         let is_on = |monitor: &MonitorNow| position.x >= monitor.position.x;
         system.window_monitor = system.monitors.iter().rposition(is_on).unwrap_or(0);
         system.position = Some(position);

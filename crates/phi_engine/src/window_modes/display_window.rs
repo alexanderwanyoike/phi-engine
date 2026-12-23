@@ -1,6 +1,6 @@
 use phi_render::WindowSize;
-use winit::dpi::PhysicalPosition;
 
+use super::middle_place::MiddlePlace;
 use super::monitor_now::MonitorNow;
 use super::shown_window::ShownWindow;
 use super::window_place::WindowPlace;
@@ -40,8 +40,8 @@ pub(crate) trait DisplayWindow {
 
     fn set_size(&self, size: WindowSize);
 
-    /// Moves a window that is not fullscreen.
-    fn set_position(&self, position: PhysicalPosition<i32>);
+    /// Moves a window that is not fullscreen, and gives it the size.
+    fn move_to(&self, place: MiddlePlace);
 
     fn is_fullscreen(&self) -> bool;
 }

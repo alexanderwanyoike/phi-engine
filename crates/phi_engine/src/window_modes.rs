@@ -5,8 +5,10 @@ use std::time::Duration;
 mod applied_window;
 mod display_window;
 mod fullscreen_start;
+mod middle_place;
 mod mode_check;
 mod mode_list;
+mod monitor_area;
 mod monitor_now;
 mod screen_area;
 mod shown_window;
@@ -31,9 +33,10 @@ use winit::dpi::PhysicalSize;
 use applied_window::AppliedWindow;
 use display_window::DisplayWindow;
 use fullscreen_start::FullscreenStart;
+pub(crate) use middle_place::{winit_size, MiddlePlace};
 use mode_check::{CheckReason, ModeCheck};
 use mode_list::{find_mode, mode_list};
-pub(crate) use monitor_now::middle;
+pub(crate) use monitor_area::MonitorArea;
 use monitor_now::MonitorNow;
 use screen_area::ScreenArea;
 use shown_window::ShownWindow;
@@ -342,12 +345,9 @@ impl<W: DisplayWindow> WindowModes<W> {
     /// Gives a window its size, and moves it if the system does not put it on the monitor.
     fn place_window(&self, size: Option<WindowSize>, target: Option<MonitorNow>) {
         let size = size.unwrap_or_else(|| self.window.default_size());
-        self.window.set_size(size);
-        if let Some(monitor) =
-            target.filter(|target| Some(&target.id) != self.windowed_monitor.as_ref())
-        {
-            self.window
-                .set_position(middle(monitor.position, monitor.size, size));
+        match target.filter(|target| Some(&target.id) != self.windowed_monitor.as_ref()) {
+            Some(monitor) => self.window.move_to(MiddlePlace::on(monitor.area(), size)),
+            None => self.window.set_size(size),
         }
     }
 

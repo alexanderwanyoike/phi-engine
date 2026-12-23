@@ -1,9 +1,9 @@
 use phi_render::{DisplayControl, WindowMode, WindowSize};
-use winit::dpi::{LogicalSize, PhysicalSize};
+use winit::dpi::LogicalSize;
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, WindowAttributes};
 
-use crate::window_modes::{find_monitor, middle, window_size};
+use crate::window_modes::{find_monitor, window_size, winit_size, MiddlePlace, MonitorArea};
 
 /// How the window opens. It opens with the size and on the monitor of the player, so that the
 /// player does not see a change.
@@ -33,25 +33,41 @@ impl WindowStart {
 
     pub(crate) fn attributes(
         &self,
-        mut attributes: WindowAttributes,
+        attributes: WindowAttributes,
         default_size: LogicalSize<u32>,
         monitors: impl Iterator<Item = MonitorHandle>,
     ) -> WindowAttributes {
         let monitor = self.monitor.as_deref();
         let monitor = monitor.and_then(|id| find_monitor(monitors, id));
-        if let Some(WindowSize { width, height }) = self.size {
-            attributes = attributes.with_inner_size(PhysicalSize::new(width, height));
+        if self.window_mode == WindowMode::Windowed {
+            return self.in_window(attributes, default_size, monitor.as_ref().map(Into::into));
         }
-        if self.window_mode == WindowMode::Borderless {
-            return attributes.with_fullscreen(Some(Fullscreen::Borderless(monitor)));
-        }
+        self.with_size(attributes)
+            .with_fullscreen(Some(Fullscreen::Borderless(monitor)))
+    }
+
+    /// The attributes of a normal window. With no monitor, the system selects its place.
+    fn in_window(
+        &self,
+        attributes: WindowAttributes,
+        default_size: LogicalSize<u32>,
+        monitor: Option<MonitorArea>,
+    ) -> WindowAttributes {
+        let attributes = self.with_size(attributes);
         let Some(monitor) = monitor else {
             return attributes;
         };
         let size = self
             .size
-            .unwrap_or_else(|| window_size(default_size.to_physical(monitor.scale_factor())));
-        attributes.with_position(middle(monitor.position(), monitor.size(), size))
+            .unwrap_or_else(|| window_size(default_size.to_physical(monitor.scale)));
+        attributes.with_position(MiddlePlace::on(monitor, size).winit_position())
+    }
+
+    fn with_size(&self, attributes: WindowAttributes) -> WindowAttributes {
+        match self.size {
+            Some(size) => attributes.with_inner_size(winit_size(size)),
+            None => attributes,
+        }
     }
 }
 
