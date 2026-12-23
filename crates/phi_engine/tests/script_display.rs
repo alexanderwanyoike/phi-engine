@@ -161,7 +161,7 @@ fn a_script_reads_the_monitor_of_the_window_and_its_modes_in_the_next_step_after
     let file = settings_file(&mut app, folder.path());
     assert!(!file.contains("monitor"), "{file}");
 
-    // A monitor that is not in the list, or a display with no list, gives no monitor.
+    // A monitor that is not in the list gives no monitor.
     move_window(&mut app, Some("DP-9"), &[HD]);
     app.tick(DT);
     assert_eq!(report(&app, "frame 3")["windowMonitor"], Value::Null);

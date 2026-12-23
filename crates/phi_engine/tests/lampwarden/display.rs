@@ -401,7 +401,7 @@ fn the_monitor_row_shows_the_monitor_of_the_window_when_the_player_selected_none
     assert_eq!(selected(&game, "Monitor"), "Monitor 2 (2560 x 1440)");
     assert_eq!(display(&game).current().monitor, None);
 
-    // The player moves the window to the other monitor, with the menu open.
+    // The system moves the window to the other monitor, with the menu open.
     let control = game.app.world.resource_or_default::<DisplayControl>();
     control.show_monitors(on("HDMI-1"));
     game.run(0.1);
