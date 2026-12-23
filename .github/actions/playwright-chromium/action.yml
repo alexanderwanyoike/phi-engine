@@ -1,0 +1,31 @@
+name: Install Chromium for Playwright
+description: >-
+  Installs the Linux packages of Chromium and the Chromium of Playwright. The downloads have a
+  time limit and one new try (scripts/with-time-limit.sh). The package install has no time limit,
+  because a stop during an install can leave dpkg in a bad state.
+
+inputs:
+  working-directory:
+    description: The folder whose node_modules has Playwright.
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Download the Linux packages of Chromium
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      # As root, Playwright runs apt-get itself, so the download-only setting reaches it.
+      run: |
+        config="$RUNNER_TEMP/apt-download-only.conf"
+        echo 'APT::Get::Download-Only "true";' > "$config"
+        sudo env "APT_CONFIG=$config" "PATH=$PATH" \
+          "$GITHUB_WORKSPACE/scripts/with-time-limit.sh" 300 yarn --silent playwright install-deps chromium
+    - name: Install the Linux packages of Chromium
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: yarn --silent playwright install-deps chromium
+    - name: Download Chromium
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: '"$GITHUB_WORKSPACE/scripts/with-time-limit.sh" 300 yarn --silent playwright install chromium'

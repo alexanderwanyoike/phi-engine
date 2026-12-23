@@ -1,5 +1,5 @@
 import { Vector2 } from 'phi-engine/math';
-import type { Transform3D } from 'phi-engine/scene';
+import type { WorldTransform3D } from 'phi-engine/scene';
 import type { Obstacle } from './Obstacle';
 
 export class RoundObstacle implements Obstacle {
@@ -9,10 +9,10 @@ export class RoundObstacle implements Obstacle {
 
   private readonly radius: number;
 
-  constructor(transform: Transform3D) {
-    this.x = transform.x;
-    this.z = transform.z;
-    this.radius = Math.max(transform.scaleX, transform.scaleZ) / 2;
+  constructor({ position, scale }: WorldTransform3D) {
+    this.x = position.x;
+    this.z = position.z;
+    this.radius = Math.max(scale.x, scale.z) / 2;
   }
 
   pushOut(position: Vector2, radius: number): Vector2 {

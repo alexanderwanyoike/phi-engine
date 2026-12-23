@@ -66,6 +66,7 @@ fn step(
         audio: None,
         saves: None,
         settings_save: phi_storage::SettingsState::None,
+        display: None,
         new_entities: entities,
         image_sizes: Default::default(),
         prefabs: None,

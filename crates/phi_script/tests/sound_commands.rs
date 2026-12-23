@@ -119,7 +119,7 @@ fn a_scene_change_keeps_a_sound_and_a_script_reload_stops_it() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 44;
+        r#"globalThis.__phiProtocolVersion = 45;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';
@@ -161,7 +161,7 @@ globalThis.__phiStep = () => {
 
     fs::write(
         &entry,
-        "globalThis.__phiProtocolVersion = 44; globalThis.__phiStep = () => '[]';",
+        "globalThis.__phiProtocolVersion = 45; globalThis.__phiStep = () => '[]';",
     )
     .unwrap();
     app.world.resource_or_default::<ScriptChanges>().record();
@@ -184,7 +184,7 @@ fn a_bad_sound_command_does_not_stop_the_other_commands() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 44;
+        r#"globalThis.__phiProtocolVersion = 45;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';
@@ -260,7 +260,7 @@ fn a_script_play_is_in_the_mixer_in_the_frame_of_its_step() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 44;
+        r#"globalThis.__phiProtocolVersion = 45;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';
@@ -324,7 +324,7 @@ fn the_step_data_has_the_audio_state_in_the_first_step_and_after_each_change() {
 
     let audio = audio_of_the_steps(
         "audio_step_data",
-        r#"globalThis.__phiProtocolVersion = 44;
+        r#"globalThis.__phiProtocolVersion = 45;
 let step = 0;
 globalThis.__phiStep = (json) => {
   step += 1;
@@ -358,7 +358,7 @@ fn a_failed_step_gets_the_audio_state_again() {
 
     let audio = audio_of_the_steps(
         "audio_step_retry",
-        r#"globalThis.__phiProtocolVersion = 44;
+        r#"globalThis.__phiProtocolVersion = 45;
 let step = 0;
 globalThis.__phiStep = (json) => {
   step += 1;
@@ -378,7 +378,7 @@ fn a_step_after_an_audio_command_has_the_audio_state_also_with_no_change() {
 
     let audio = audio_of_the_steps(
         "audio_after_a_command",
-        r#"globalThis.__phiProtocolVersion = 44;
+        r#"globalThis.__phiProtocolVersion = 45;
 let step = 0;
 globalThis.__phiStep = (json) => {
   step += 1;

@@ -1,9 +1,11 @@
 #[cfg(feature = "live_tools")]
 mod agent;
+mod display;
 mod game;
 mod page;
 mod reset;
 mod script;
+mod volumes;
 
 use std::fs;
 
@@ -30,17 +32,17 @@ fn a_saved_text_scale_is_there_in_the_next_start_before_the_first_script_step() 
 
     assert_eq!(text_scale(&app), 1.5);
     app.tick(DT);
-    assert_eq!(
-        report(&app, "text scale"),
-        json!({ "settings": 1.5, "ui": 1.5 })
-    );
+    assert_eq!(report(&app, "text scale"), json!({ "settings": 1.5 }));
 }
 
 #[test]
 fn a_save_writes_each_value_in_the_form_of_the_docs() {
     let folder = tempfile::tempdir().unwrap();
     let mut app = Game::new(folder.path())
-        .tables("[render]\nlevel = 'standard'\n[graphics]\nmsaa = 1\n")
+        .tables(
+            "[render]\nlevel = 'standard'\n[graphics]\nmsaa = 1\n\
+             [audio.buses]\nmusic = { volume = 0.6 }\n",
+        )
         .start();
     set_text_scale(&mut app, 1.1);
     let patch = DisplayPatch {
@@ -67,12 +69,14 @@ fn a_save_writes_each_value_in_the_form_of_the_docs() {
 
     assert_eq!(
         settings_file(folder.path()),
-        "version = 1\n\n\
+        "version = 2\n\n\
          [display]\nvsync = false\nframe_limit = 90\nwindow_mode = \"borderless\"\n\n\
          [graphics]\nmsaa = 1\nfxaa = true\nshadow_quality = \"low\"\nshadow_atlas_size = 2048\n\
          max_shadowed_point_lights = 3\nmax_shadowed_spot_lights = 2\n\
          ambient_occlusion = \"medium\"\n\n\
          [render]\nlevel = \"standard\"\n\n\
+         [audio]\nvolume = 1.0\n\n\
+         [audio.buses.music]\nvolume = 0.6\nmuted = false\n\n\
          [ui]\ntext_scale = 1.1\n"
     );
     // The game has different defaults after an update, but the player keeps each choice.
@@ -136,7 +140,7 @@ fn a_file_of_release_0_13_gets_the_version_at_the_next_save() {
     assert_eq!(level(&app), RenderPreference::Standard);
     assert_eq!(settings_file(folder.path()), old);
     save(&mut app);
-    assert!(settings_file(folder.path()).starts_with("version = 1\n"));
+    assert!(settings_file(folder.path()).starts_with("version = 2\n"));
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
 }
 
@@ -147,7 +151,7 @@ fn a_file_that_the_game_cannot_use_changes_no_setting_and_the_first_save_keeps_i
         ("[ui]\ntext_scale = 3\n", "settings.bad.toml"),
         ("[display]\nvsnyc = false\n", "settings.bad.toml"),
         ("version = 'one'\n", "settings.bad.toml"),
-        ("version = 2\n[new]\nvalue = 1\n", "settings.newer.toml"),
+        ("version = 3\n[new]\nvalue = 1\n", "settings.newer.toml"),
         ("version = 5000000000\n", "settings.newer.toml"),
     ] {
         let folder = tempfile::tempdir().unwrap();
@@ -222,6 +226,7 @@ fn the_actions_give_all_values_of_the_settings() {
     assert_eq!(values["render"], json!({ "level": "auto" }));
     assert_eq!(values["display"]["window_mode"], "windowed");
     assert_eq!(values["graphics"]["msaa"], 4);
+    assert_eq!(values["audio"], json!({ "volume": 1.0, "buses": {} }));
 }
 
 #[test]
@@ -232,7 +237,9 @@ fn a_text_that_the_game_cannot_use_gives_the_field_and_the_line() {
         ("\n[ui]\ntext_scale = 3\n", "text_scale", "line 3"),
         ("[render]\nlevel = 'high'\n", "level", "line 2"),
         ("[graphics]\nmsaa = 3\n", "msaa", "line 2"),
-        ("[audio]\nvolume = 1\n", "audio", "line 1"),
+        ("[audio]\nvolume = -1\n", "volume", "line 2"),
+        ("[audio.buses]\n'1' = {}\n", "such as music", "line 2"),
+        ("[audio.buses.music]\nlevel = 1\n", "level", "line 2"),
     ] {
         let Err(phi_storage::SettingsFault::Damaged { reason }) =
             super::PlayerSettings::parse(text.as_bytes())

@@ -23,6 +23,7 @@ import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { engineData } from './internal';
 import type { PlaySoundWire, SetBusWire } from './AudioWire';
+import type { DisplayCommandWire } from './DisplayCommandWire';
 import type { MarkSaveDamagedWire, WriteSaveWire } from './SavesWire';
 import type { CursorMode } from '../input/CursorMode';
 import type { EnvironmentPatch } from '../render/EnvironmentPatch';
@@ -224,6 +225,10 @@ export class RuntimeOutput implements EngineOutputBus {
 
   resetSettings(): void {
     this.pendingCommands.push({ op: 'reset_settings' });
+  }
+
+  changeDisplay(command: DisplayCommandWire): void {
+    this.pendingCommands.push(command);
   }
 
   writeSave(save: WriteSaveWire): void {

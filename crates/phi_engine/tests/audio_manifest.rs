@@ -100,11 +100,11 @@ fn a_start_volume_is_finite_and_0_or_more() {
 fn a_bus_takes_only_a_volume() {
     assert_load_error(
         "[audio.buses]\nmusic = { muted = true }\n",
-        "unknown field `muted`, expected `volume`",
+        "phi.toml line 4: audio.buses.music: unknown name \"muted\". It has volume.",
     );
     assert_load_error(
         "[audio]\nbusses = {}\n",
-        "unknown field `busses`, expected `buses`",
+        "phi.toml line 4: audio: unknown name \"busses\". It has buses. Did you mean buses?",
     );
 }
 

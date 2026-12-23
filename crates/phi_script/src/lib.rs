@@ -7,6 +7,7 @@
 
 mod animation_catalog;
 mod animation_layer_commands;
+mod apply_display;
 mod asset_preload;
 mod asset_revisions;
 mod asset_states;
@@ -21,6 +22,8 @@ mod bundle_style;
 mod command_error;
 mod command_payload;
 mod commonjs_shim;
+mod display_call_error;
+mod display_calls;
 mod entity_write;
 mod image_sizes;
 mod mesh_wire;
@@ -40,6 +43,7 @@ mod scene_change;
 #[cfg(not(target_arch = "wasm32"))]
 mod script_changes;
 mod script_copies;
+mod script_display;
 mod script_phase;
 mod script_rotation;
 mod script_saves;
@@ -60,6 +64,7 @@ mod watched_scripts;
 mod wire_animation;
 mod wire_audio;
 mod wire_body_pose;
+mod wire_display;
 mod wire_interpolated_pose;
 mod wire_main_views;
 mod wire_marker_event;
@@ -279,8 +284,6 @@ impl ScriptRuntime {
                     if let CommandError::Lifecycle(message) = error {
                         let message = scene_diagnostic(source, message);
                         tracing::error!(error = %message, ?phase, "Script command failed");
-                        #[cfg(target_arch = "wasm32")]
-                        web_sys::console::error_1(&message.as_str().into());
                         self.last_error = Some(message);
                     } else {
                         tracing::error!(%error, ?phase, "Script command failed");

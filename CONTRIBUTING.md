@@ -90,6 +90,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+CI runs the same tests with [cargo-nextest](https://nexte.st/) in 3 parts on parallel runners (the web build tests, and two halves of the other tests), with the settings in `.config/nextest.toml`. Nextest runs each test in its own process, and runs tests of different programs at the same time. So a test must not share a file or a folder with another test, also in another program. You do not need nextest: `cargo test` runs the same tests.
+
 `yarn typecheck` checks the SDK with the root `tsconfig.json`, and each example with the `tsconfig.json` in its folder. Each example is a separate program, so a name that one game adds to the SDK types is not visible in the other games. ESLint uses the `tsconfig.json` that is nearest to each file. When you add an example, give it a `tsconfig.json` and add `tsc -p examples/<name>` to the `typecheck` script in the root `package.json`.
 
 `yarn typecheck` also checks the type tests of the SDK in `tests/sdk-types/`. A line that the SDK types must refuse has a `// @ts-expect-error` comment with the reason. If the types accept that line, `tsc` gives an error, so the test fails. The package does not include these tests.
@@ -111,10 +113,10 @@ cargo test -p phi_cli --locked --features prebuilt-web-engine
 rm -r crates/phi_cli/web-engine
 ```
 
-If the change affects the window host or the save store, also run the window exit tests, as CI does. On Linux, they need Xvfb, metacity, wmctrl and the Mesa OpenGL driver. Each test starts its own virtual screen:
+If the change affects the window host or the save store, also run the window tests, as CI does. On Linux, they need Xvfb, xrandr, xmessage, metacity, wmctrl, xdotool and the Mesa OpenGL driver. Each test starts its own virtual screen:
 
 ```bash
-cargo test --workspace --locked --test window_exit -- --ignored --test-threads=1
+cargo test --workspace --locked --test window_exit --test window_modes -- --ignored --test-threads=1
 ```
 
 If the change affects the game interface or the scripts, also check the frame time of the Lampwarden HUD, as CI does. It builds the engine with optimisations, and fails if the median frame is above the limit:

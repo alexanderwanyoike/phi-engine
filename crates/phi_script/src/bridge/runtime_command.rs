@@ -1,3 +1,4 @@
+use crate::apply_display::ApplyDisplayCommand;
 use crate::wire_audio::{PlaySoundCommand, SetBusCommand, StopBusCommand};
 use crate::wire_prefab::SpawnPrefabCommand;
 use crate::wire_render_data::WireRenderData;
@@ -141,6 +142,9 @@ pub enum RuntimeCommand {
     MarkSaveDamaged(MarkSaveDamagedCommand),
     SaveSettings,
     ResetSettings,
+    ApplyDisplay(ApplyDisplayCommand),
+    ConfirmDisplay,
+    RevertDisplay,
     Quit,
     ChangeScene {
         path: String,

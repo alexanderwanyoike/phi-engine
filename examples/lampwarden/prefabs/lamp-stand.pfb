@@ -1,0 +1,92 @@
+{
+  "version": 23,
+  "root": {
+    "name": "LampStand",
+    "transform3d": {
+      "position": [0.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0, 1.0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "children": [
+      {
+        "name": "LampBase",
+        "tag": "solid",
+        "transform3d": {
+          "position": [0.0, 0.16, 0.0],
+          "rotation": [0.0, 0.0, 0.0, 1.0],
+          "scale": [0.8, 0.32, 0.8]
+        },
+        "mesh3d": {
+          "shape": "cylinder",
+          "material": {
+            "albedo": { "r": 0.15, "g": 0.15, "b": 0.145, "a": 1.0 },
+            "metallic": 0.0,
+            "roughness": 0.9,
+            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+            "emissive_strength": 0.0
+          },
+          "visible": true
+        }
+      },
+      {
+        "name": "LampPost",
+        "transform3d": {
+          "position": [0.0, 1.2, 0.0],
+          "rotation": [0.0, 0.0, 0.0, 1.0],
+          "scale": [0.15, 2.0, 0.15]
+        },
+        "mesh3d": {
+          "shape": "cylinder",
+          "material": {
+            "albedo": { "r": 0.04, "g": 0.042, "b": 0.046, "a": 1.0 },
+            "metallic": 0.6,
+            "roughness": 0.45,
+            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+            "emissive_strength": 0.0
+          },
+          "visible": true
+        },
+        "not_shadow_caster": true
+      },
+      {
+        "name": "LampTray",
+        "transform3d": {
+          "position": [0.0, 2.18, 0.0],
+          "rotation": [0.0, 0.0, 0.0, 1.0],
+          "scale": [0.52, 0.07, 0.52]
+        },
+        "mesh3d": {
+          "shape": "cylinder",
+          "material": {
+            "albedo": { "r": 0.04, "g": 0.042, "b": 0.046, "a": 1.0 },
+            "metallic": 0.6,
+            "roughness": 0.45,
+            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+            "emissive_strength": 0.0
+          },
+          "visible": true
+        },
+        "not_shadow_caster": true
+      },
+      {
+        "name": "LampRoof",
+        "transform3d": {
+          "position": [0.0, 2.86, 0.0],
+          "rotation": [0.0, 0.0, 0.0, 1.0],
+          "scale": [0.8, 0.36, 0.8]
+        },
+        "mesh3d": {
+          "shape": "pyramid",
+          "material": {
+            "albedo": { "r": 0.04, "g": 0.042, "b": 0.046, "a": 1.0 },
+            "metallic": 0.5,
+            "roughness": 0.5,
+            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+            "emissive_strength": 0.0
+          },
+          "visible": true
+        }
+      }
+    ]
+  }
+}

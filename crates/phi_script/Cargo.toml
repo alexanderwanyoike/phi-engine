@@ -10,6 +10,7 @@ phi_core.workspace = true
 phi_asset.workspace = true
 phi_scene.workspace = true
 phi_physics.workspace = true
+phi_render.workspace = true
 phi_input.workspace = true
 phi_audio.workspace = true
 phi_storage.workspace = true
@@ -27,7 +28,6 @@ semver.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys.workspace = true
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["console"] }
 
 [dev-dependencies]
 phi_animation.workspace = true

@@ -8,6 +8,7 @@ use phi_ui::UiViewport;
 
 use crate::game::{Device, Game, FRAME};
 use crate::project::set_property;
+use crate::settings::{block_saves, finish_save, NOTICE, OPENS};
 use crate::support::styled_text;
 
 const SIZES: [(u32, u32); 3] = [(1280, 720), (1920, 1080), (2560, 1440)];
@@ -107,4 +108,33 @@ fn the_loss_fits_at_each_size() {
     assert!(game.message().contains("went out"), "{}", game.message());
 
     check_each_size(&mut game, "the loss");
+}
+
+#[test]
+fn the_display_page_and_its_prompt_fit_at_each_size() {
+    for (menu, open) in OPENS {
+        let mut game = Game::from_title();
+        open(&mut game);
+        game.press("Display", Device::Keyboard);
+        check_each_size(&mut game, &format!("the display page of {menu}"));
+
+        game.focus(game.choice("Window").unwrap(), Device::Keyboard);
+        game.tap_key(KeyCode::Right);
+        assert!(game.button("Keep").is_some(), "{}", game.screen());
+        check_each_size(&mut game, &format!("the prompt of {menu}"));
+    }
+}
+
+#[test]
+fn a_menu_with_the_notice_of_a_failed_save_fits_at_each_size() {
+    for (menu, open) in OPENS {
+        let folder = tempfile::tempdir().unwrap();
+        let mut game = Game::from_title_in(folder.path());
+        block_saves(folder.path());
+        open(&mut game);
+        game.press("Back", Device::Keyboard);
+        finish_save(&mut game);
+        assert!(game.screen().shows(NOTICE), "{}", game.screen());
+        check_each_size(&mut game, &format!("the notice of {menu}"));
+    }
 }

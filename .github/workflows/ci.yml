@@ -62,7 +62,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             echo "release=false" >> "$GITHUB_OUTPUT"
-          elif [ "$BASE_REF" = main ] || ! git diff --quiet HEAD^1 HEAD -- dist-workspace.toml .github/release-build-setup.yml '.github/workflows/release*.yml' .github/workflows/web-engine.yml .github/workflows/install-test.yml .github/workflows/install-smoke.yml .github/actions/web-build-tools .github/actions/download-web-engine .github/workflows/publish-npm.yml scripts/build-web-engine.sh scripts/install; then
+          elif [ "$BASE_REF" = main ] || ! git diff --quiet HEAD^1 HEAD -- dist-workspace.toml .github/release-build-setup.yml '.github/workflows/release*.yml' .github/workflows/web-engine.yml .github/workflows/install-test.yml .github/workflows/install-smoke.yml .github/actions/web-build-tools .github/actions/apt-install scripts/with-time-limit.sh .github/actions/download-web-engine .github/workflows/publish-npm.yml scripts/build-web-engine.sh scripts/install; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
             echo "release=false" >> "$GITHUB_OUTPUT"
@@ -101,9 +101,9 @@ jobs:
       - name: Rust format
         run: cargo fmt --all -- --check
       - name: Install the Vulkan software driver
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y mesa-vulkan-drivers
+        uses: ./.github/actions/apt-install
+        with:
+          packages: mesa-vulkan-drivers
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -122,14 +122,17 @@ jobs:
       # The web job does not compile tests, so this finds test code that needs the live tools.
       - name: Clippy for the engine without the live tools (strict)
         run: cargo clippy -p phi_engine --no-default-features --all-targets --locked -- -D warnings
-      - name: Run workspace tests
-        run: cargo test --workspace --locked
-      # The tests start their own virtual screens. With --workspace, the features are the same as in
-      # the step above, so the step uses the programs that it built.
-      - name: Run the window exit tests in a virtual screen
+      # The workspace-tests job runs the other tests. Nextest does not run doc tests.
+      - name: Run the doc tests
+        run: cargo test --workspace --locked --doc
+      # The tests start their own virtual screens.
+      - name: Install the virtual screen tools
+        uses: ./.github/actions/apt-install
+        with:
+          packages: xvfb metacity wmctrl xdotool x11-utils x11-xserver-utils libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+      - name: Run the window tests in a virtual screen
         run: |
-          sudo apt-get install -y xvfb metacity wmctrl libgl1-mesa-dri libegl1 libxkbcommon-x11-0
-          cargo test --workspace --locked --test window_exit -- --ignored --test-threads=1
+          cargo test --workspace --locked --test window_exit --test window_modes -- --ignored --test-threads=1
       - name: Run each template headless
         if: needs.changes.outputs.full == 'true'
         run: |
@@ -146,17 +149,70 @@ jobs:
           cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
           cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
           cargo test -p phi_cli --locked --features prebuilt-web-engine
-      # A test or a step that writes a tracked file, such as a run that writes a stale names file,
-      # would hide the stale file from the test that checks it. A file that a step writes on
-      # purpose goes in a .gitignore.
-      - name: Check that the tests and steps changed no file
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::The tests or steps above changed or added files. A test that runs a fixture, an example or a template must run a copy of it. Commit a file that must change."
-            git status --short
-            git diff
-            exit 1
-          fi
+      - uses: ./.github/actions/no-changed-files
+
+  # The workspace tests in 3 parts on parallel runners. Nextest runs each test in its own process,
+  # and runs tests of different programs at the same time. The web build tests have their own part,
+  # so that only one runner compiles the engine for the web.
+  workspace-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: web build
+            id: web-build
+            tests: -p phi_cli --test build_web
+          - part: 1 of 2
+            id: 1-of-2
+            tests: --workspace --partition hash:1/2 -E 'not binary_id(phi_cli::build_web)'
+          - part: 2 of 2
+            id: 2-of-2
+            tests: --workspace --partition hash:2/2 -E 'not binary_id(phi_cli::build_web)'
+    name: workspace-tests (${{ matrix.part }})
+    env:
+      # Keep workspace test binaries within the runner's disk budget. These must be the values of
+      # check-and-test, because the cache key includes them.
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      # The phi build --web tests compile the engine for the web.
+      - uses: ./.github/actions/web-build-tools
+      # The shards read the cache of check-and-test and save none, so they add no cache entry.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: check-and-test
+          save-if: false
+      - name: Install the Vulkan software driver
+        uses: ./.github/actions/apt-install
+        with:
+          packages: mesa-vulkan-drivers
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: yarn.lock
+      # The example scripts import phi-engine from the root node_modules.
+      - name: Install the workspace packages
+        run: yarn install --frozen-lockfile
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-nextest@0.9.154
+      - name: Run workspace tests
+        run: cargo nextest run --locked --profile ci ${{ matrix.tests }}
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          # A new try of the job keeps its own report, because an artifact name is used one time in a run.
+          name: workspace-tests-${{ matrix.id }}-${{ github.run_attempt }}
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: ignore
+      - uses: ./.github/actions/no-changed-files
 
   render-screenshots:
     needs: changes
@@ -177,9 +233,12 @@ jobs:
           save-if: ${{ github.event_name == 'push' }}
       - name: Install Linux rendering dependencies
         if: runner.os == 'Linux'
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libasound2-dev libudev-dev mesa-vulkan-drivers pkg-config
+      - name: Use the Vulkan software driver
+        if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers pkg-config
           driver=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -type f -print -quit)
           test -n "$driver"
           {
@@ -258,24 +317,72 @@ jobs:
           -p phi_core -p phi_names -p phi_asset -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_storage -p phi_engine -p phi_web --features phi_web/webgl
       - name: Clippy for WebAssembly (strict, with the web rules)
         run: scripts/clippy-web.sh
+
+  # One engine build for each CI run. browser-tests, release-build and release-dry-run use it.
+  web-engine:
+    needs: changes
+    # A release PR with only docs changes has no code change, and its dry run needs the engine files.
+    if: (needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true') || needs.changes.outputs.release == 'true'
+    uses: ./.github/workflows/web-engine.yml
+
+  # The engines with test hooks compile at the same time as web-engine, on a separate runner.
+  web-test-engines:
+    needs: changes
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-build-tools
       - uses: actions/setup-node@v4
-        if: needs.changes.outputs.full == 'true'
+        with:
+          node-version: 22
+      - name: Build the engines with test hooks
+        run: yarn test:web:hooks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-test-engines
+          path: tests/web/page/hooks
+          if-no-files-found: error
+
+  browser-tests:
+    needs: [changes, web-engine, web-test-engines]
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    env:
+      # The values of check-and-test, so that its cache has the build of phi for this job.
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-build-tools
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: check-and-test
+          save-if: false
+      - uses: ./.github/actions/download-web-engine
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-test-engines
+          path: tests/web/page/hooks
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: yarn
           cache-dependency-path: yarn.lock
       - name: Install the workspace packages
-        if: needs.changes.outputs.full == 'true'
         run: yarn install --frozen-lockfile
       - name: Install Chromium for Playwright
-        if: needs.changes.outputs.full == 'true'
-        run: yarn playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Install desktop reference rendering tools
-        if: needs.changes.outputs.full == 'true'
-        run: sudo apt-get install -y mesa-vulkan-drivers webp
+        uses: ./.github/actions/apt-install
+        with:
+          packages: mesa-vulkan-drivers webp
+      # The test projects use the engine files of web-engine, as a release phi has them, so that
+      # each project build does not make the same engine files again.
       - name: Build the web test projects and report download sizes
-        if: needs.changes.outputs.full == 'true'
         shell: bash
+        env:
+          PHI_CLI_FEATURES: prebuilt-web-engine
         run: |
           {
             echo '## Web test builds'
@@ -284,12 +391,13 @@ jobs:
             yarn --silent test:web:build
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the web unit tests
+        run: yarn test:web:unit
       - name: Run the browser tests
-        if: needs.changes.outputs.full == 'true'
-        run: yarn test:web:browser
+        run: yarn test:web:playwright
       # The captures of a failed test, so the browser picture can be compared with the desktop.
       - name: Keep the browser test results
-        if: failure() && needs.changes.outputs.full == 'true'
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: browser-test-results
@@ -319,11 +427,11 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
       - name: Install Linux audio and input libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libasound2-dev libudev-dev pkg-config
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -336,14 +444,13 @@ jobs:
         run: cargo bench --locked -p phi_engine --bench hud_frame_time
 
   release-build:
-    needs: changes
+    needs: [changes, web-engine]
     if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/web-build-tools
-      - name: Build the web engine files
-        run: scripts/build-web-engine.sh crates/phi_cli/web-engine
+      - uses: ./.github/actions/download-web-engine
       - run: cargo build --workspace --release --locked --features phi_cli/prebuilt-web-engine
 
   # The release tag publishes the SDK, so a release PR must have an SDK version that npm does not have yet.
@@ -370,7 +477,7 @@ jobs:
 
   # A release PR, or a PR that changes the release files, builds the release files on all targets.
   release-dry-run:
-    needs: changes
+    needs: [changes, web-engine]
     if: needs.changes.outputs.release == 'true'
     uses: ./.github/workflows/release-dry-run.yml
 
@@ -416,7 +523,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && always() && (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
-    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
+    needs: [changes, release-source, check-and-test, workspace-tests, render-screenshots, typescript, web, web-engine, web-test-engines, browser-tests, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -428,9 +535,13 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
+          WORKSPACE_TESTS: ${{ needs.workspace-tests.result }}
           RENDER_SCREENSHOTS: ${{ needs.render-screenshots.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
+          WEB_ENGINE: ${{ needs.web-engine.result }}
+          WEB_TEST_ENGINES: ${{ needs.web-test-engines.result }}
+          BROWSER_TESTS: ${{ needs.browser-tests.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
           HUD_FRAME_TIME: ${{ needs.hud-frame-time.result }}
           BUILD: ${{ needs.release-build.result }}
@@ -463,13 +574,22 @@ jobs:
             *) echo "::error::The CI mode is missing."; exit 1 ;;
           esac
           expect check-and-test "$TESTS" "$code_job"
+          expect workspace-tests "$WORKSPACE_TESTS" "$code_job"
           expect render-screenshots "$RENDER_SCREENSHOTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
           expect web "$WEB" "$code_job"
           expect workflows "$WORKFLOWS" "$code_job"
           expect hud-frame-time "$HUD_FRAME_TIME" "$full_job"
+          expect web-test-engines "$WEB_TEST_ENGINES" "$full_job"
+          expect browser-tests "$BROWSER_TESTS" "$full_job"
           expect release-build "$BUILD" "$full_job"
           expect npm-package "$NPM_PACKAGE" "$full_job"
+          case "$RELEASE" in
+            true) engine_job=success ;;
+            false) engine_job=$full_job ;;
+            *) echo "::error::The release file change result is missing."; exit 1 ;;
+          esac
+          expect web-engine "$WEB_ENGINE" "$engine_job"
           case "$RELEASE" in
             true)
               expect release-dry-run "$RELEASE_DRY_RUN" success

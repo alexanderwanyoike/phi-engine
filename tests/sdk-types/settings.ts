@@ -1,7 +1,10 @@
 import { Settings, type SettingsSaveState, type SettingsService } from 'phi-engine/settings';
-import { Settings as InterfaceSettings } from 'phi-engine/ui';
+// @ts-expect-error Only `phi-engine/settings` exports the settings.
+export { Settings as InterfaceSettings } from 'phi-engine/ui';
+// @ts-expect-error Only `phi-engine/settings` exports the type of the settings.
+export type { SettingsService as InterfaceSettingsService } from 'phi-engine/ui';
 
-export const oldImport: SettingsService = InterfaceSettings;
+export const service: SettingsService = Settings;
 
 Settings.textScale = 1.5;
 Settings.reset();

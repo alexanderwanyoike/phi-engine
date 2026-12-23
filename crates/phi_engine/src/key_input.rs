@@ -3,13 +3,17 @@ use phi_core::World;
 use phi_input::Cursor;
 use phi_input::InputState;
 use phi_render::FrameStatsOverlay;
-use phi_scene::PostProcessSettings;
 use winit::keyboard::KeyCode as WinitKey;
 
 use crate::key_map::map_winit_key;
 
 /// Gives a key press or release of the window to the game. Escape is the pause action of the
 /// game, so the window closes only with its close button or `Game.quit()`.
+///
+/// A key that the player holds while the window gets the focus is not a new press. If it was,
+/// one press on a button that changes the video mode could also press the next button, because
+/// that change takes the focus for a moment. winit makes a synthetic press for such a key, and
+/// on X11 the first repeat after it has no mark. A browser sends only the repeats.
 pub(crate) fn key_input(
     world: &mut World,
     code: WinitKey,
@@ -29,16 +33,15 @@ pub(crate) fn key_input(
         }
         return;
     }
-    if pressed && (code == WinitKey::Equal || code == WinitKey::Minus) {
-        if let Some(pp) = world.get_resource_mut::<PostProcessSettings>() {
-            let delta = if code == WinitKey::Equal { 0.1 } else { -0.1 };
-            pp.bloom_intensity = (pp.bloom_intensity + delta).clamp(0.0, 2.0);
-            tracing::info!(bloom = pp.bloom_intensity, "Adjusted bloom intensity");
-        }
-    }
     if let Some(mapped) = map_winit_key(code) {
         if let Some(input) = world.get_resource_mut::<InputState>() {
-            input.set_key(mapped, pressed);
+            if !pressed {
+                input.set_key(mapped, false);
+            } else if synthetic {
+                input.ignore_held_key(mapped);
+            } else if !repeat {
+                input.set_key(mapped, true);
+            }
         }
     }
 }
@@ -46,7 +49,7 @@ pub(crate) fn key_input(
 #[cfg(test)]
 mod tests {
     use phi_core::{App, PauseReason, Time};
-    use phi_input::{InputPlugin, InputState};
+    use phi_input::{InputPlugin, InputState, KeyCode};
     use phi_ui::UiPlugin;
     use winit::keyboard::KeyCode as WinitKey;
 
@@ -88,6 +91,82 @@ mod tests {
     }
 
     #[test]
+    fn the_plus_and_minus_keys_reach_the_game_and_do_not_change_the_bloom() {
+        use phi_scene::PostProcessSettings;
+
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        app.world.insert_resource(PostProcessSettings::default());
+        let bloom = |app: &App| {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            settings.bloom_intensity
+        };
+        let before = bloom(&app);
+
+        key_input(&mut app.world, WinitKey::Equal, true, false, false);
+        assert_eq!(bloom(&app), before, "the plus key");
+        key_input(&mut app.world, WinitKey::Minus, true, false, false);
+        assert_eq!(bloom(&app), before, "the minus key");
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(input.is_key_down(KeyCode::Plus));
+        assert!(input.is_key_down(KeyCode::Minus));
+    }
+
+    #[test]
+    fn a_key_held_during_a_focus_change_counts_again_only_after_a_new_press() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        let is_down = |app: &App| {
+            let input = app.world.get_resource::<InputState>().unwrap();
+            input.is_key_down(KeyCode::Enter)
+        };
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+        assert!(is_down(&app));
+
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(false);
+        input.set_focused(true);
+        key_input(&mut app.world, WinitKey::Enter, true, false, true);
+        assert!(!is_down(&app), "the press that winit makes for a held key");
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+        assert!(!is_down(&app), "the first repeat, which has no mark");
+
+        key_input(&mut app.world, WinitKey::Enter, false, false, false);
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+        app.tick(1.0 / 60.0);
+        assert!(is_down(&app), "a new press");
+    }
+
+    #[test]
+    fn a_held_key_is_not_a_press_when_its_synthetic_press_comes_before_the_focus() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(false);
+
+        // Windows sends the events in this order.
+        key_input(&mut app.world, WinitKey::Enter, true, false, true);
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(true);
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(!input.is_key_down(KeyCode::Enter));
+    }
+
+    #[test]
+    fn a_repeat_is_not_a_press() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+
+        key_input(&mut app.world, WinitKey::Enter, true, true, false);
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(!input.is_key_down(KeyCode::Enter));
+    }
+
+    #[test]
     fn escape_gives_the_pause_action_and_does_not_close_the_window() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
@@ -104,7 +183,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn escape_releases_a_locked_cursor_but_still_pauses_the_game() {
-        use phi_input::{Cursor, CursorMode, CursorState, KeyCode};
+        use phi_input::{Cursor, CursorMode, CursorState};
 
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);

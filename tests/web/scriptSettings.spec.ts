@@ -41,6 +41,20 @@ test('the text scale is still there after a reload of the page', async ({ page }
   expect(Object.keys(await storedValues(page))).toEqual([KEY]);
 });
 
+test('the volumes are still there after a reload of the page', async ({ page }) => {
+  const game = (component: string) => {
+    const files = scriptGame(GAME, component, {});
+    return { ...files, manifest: `${files.manifest}[audio.buses]\nmusic = { volume = 0.8 }\n` };
+  };
+  const saved = { master: 0.5, music: 0.6, muted: true };
+  expect(await playGame(page, game('SaveVolumes'), 'volumes 2 ')).toEqual(saved);
+
+  expect(await playGame(page, game('ReadVolumes'), 'volumes ')).toEqual(saved);
+  expect((await storedValues(page))[KEY]).toContain(
+    '[audio.buses.music]\nvolume = 0.6\nmuted = true\n',
+  );
+});
+
 test('two games on one origin have different settings', async ({ page }) => {
   await saveTextScale(page, 1.5, 'Game A');
   await saveTextScale(page, 2, 'Game B');
@@ -68,7 +82,7 @@ for (const { fault, text, copy } of [
   });
 }
 
-test('a page saves no render level and no display values', async ({ page }) => {
+test('a page saves no render level, and only the window mode of the display', async ({ page }) => {
   // The engine of this page cannot start with this level.
   await store(page, KEY, '[display]\nvsync = false\n[render]\nlevel = "basic"\n');
 
@@ -79,7 +93,7 @@ test('a page saves no render level and no display values', async ({ page }) => {
   expect(text).toContain('[graphics]');
   expect(text).not.toContain('render');
   expect(text).not.toContain('level');
-  expect(text).not.toContain('display');
+  expect(text).toContain('[display]\nwindow_mode = "windowed"\n\n');
 });
 
 test('a full storage gives the reason and keeps the old settings', async ({ page }) => {

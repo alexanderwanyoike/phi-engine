@@ -53,18 +53,23 @@
       };
 
       const canvas = document.getElementById('game');
-      // The shipped loader gives the font files of files.json in the same way.
+      // The shipped loader gives the prefab and font files of files.json in the same way.
       const files = async (folder, scenePaths) => {
         const listed = JSON.parse(await text(`${folder}/files.json`)).files;
-        const fontPaths = listed
-          .filter(({ kind }) => kind === 'font')
-          .map(({ path }) => path.slice('game/'.length));
+        const pathsOf = (wanted) =>
+          listed
+            .filter(({ kind }) => kind === wanted)
+            .map(({ path }) => path.slice('game/'.length));
         return {
           manifest: await text(`${folder}/game/phi.toml`),
-          prefabs: {},
+          prefabs: Object.fromEntries(
+            await Promise.all(
+              pathsOf('prefab').map(async (path) => [path, await text(`${folder}/game/${path}`)]),
+            ),
+          ),
           fonts: Object.fromEntries(
             await Promise.all(
-              fontPaths.map(async (path) => [path, await bytes(`${folder}/game/${path}`)]),
+              pathsOf('font').map(async (path) => [path, await bytes(`${folder}/game/${path}`)]),
             ),
           ),
           assets: listed
@@ -95,6 +100,7 @@
       const steppedJumpBuffer = async () => steppedGame(await jumpBuffer());
 
       const wasm = await engine.default();
+      if (params.has('log')) engine.setLogLevel(params.get('log'));
       window.phi = {
         memory: wasm.memory,
         start: engine.start,

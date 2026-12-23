@@ -6,9 +6,9 @@ import type { StopOptions } from './StopOptions';
 export interface AudioBus {
   readonly name: AudioBusName;
   /**
-   * A linear volume. 1 is the level of the files. The start value comes from phi.toml. The volume
-   * belongs to the player: set it for the settings of the player, and change the volume of a sound
-   * for an effect of the game.
+   * A linear volume. 1 is the level of the files. The start value comes from the saved settings of
+   * the player, or else from phi.toml. The volume belongs to the player: set it for the settings of
+   * the player, and change the volume of a sound for an effect of the game.
    */
   volume: number;
   /** A mute keeps the volume, so an unmute goes back to the same level. */

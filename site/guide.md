@@ -88,7 +88,7 @@ yarn install
 phi run examples/lampwarden
 ```
 
-The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
+The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size, the volumes and the display. In the game, use these controls:
 
 | Control                        | What it does                                          |
 | ------------------------------ | ----------------------------------------------------- |
@@ -104,6 +104,8 @@ Light all five lamps at the same time to bring the dawn. Go back to the fire to 
 `phi.toml` names the start scene and script file. It also sets the window size and input controls.
 
 <<< ../examples/lampwarden/phi.toml
+
+An unknown name in `phi.toml` stops the game. The error gives the line, the table, the names of the table and the nearest name, such as `phi.toml line 7: window: unknown name "widht". It has width, height. Did you mean width?`. Only the tables of your own names, such as `[input.actions]`, `[input.axes]`, `[input.labels]`, `[audio.buses]` and `[render_textures]`, take each name.
 
 An axis gives a number from -1 to 1. Set `invert_gamepad_axis = true` to reverse only its gamepad stick value, for example when forward is negative Z. An action is on or off. You choose the names, and your scripts use the same names.
 

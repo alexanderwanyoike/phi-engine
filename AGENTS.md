@@ -46,7 +46,7 @@ phi_ui           phi_core, phi_input, phi_names, phi_scene
 phi_render       phi_core, phi_asset, phi_scene, phi_ui (no GPU backend)
 phi_render_wgpu  phi_core, phi_asset, phi_scene, phi_ui, phi_render
 phi_render_cpu   phi_core, phi_asset, phi_scene, phi_ui, phi_render (no GPU backend)
-phi_script       phi_core, phi_asset, phi_scene, phi_input, phi_audio, phi_physics, phi_storage, phi_ui
+phi_script       phi_core, phi_asset, phi_scene, phi_input, phi_audio, phi_physics, phi_render, phi_storage, phi_ui
 phi_rpc          phi_core, phi_asset, phi_json, phi_scene, phi_animation, phi_audio, phi_input,
                  phi_ui, phi_render, phi_render_wgpu, phi_render_cpu, phi_storage
 phi_mcp          phi_core, phi_json, phi_rpc

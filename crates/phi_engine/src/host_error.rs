@@ -15,8 +15,8 @@ pub enum HostError {
     #[error("a script failed: {0}")]
     Script(String),
     #[cfg(target_arch = "wasm32")]
-    #[error("the pointer lock did not start: {0}")]
-    PointerLock(String),
+    #[error("the game cannot use the page: {0}")]
+    Page(String),
     #[error("the event loop did not start: {0}")]
     EventLoop(#[from] EventLoopError),
 }

@@ -41,6 +41,9 @@ fn recorded_state(world: &World) -> GameState {
         .positions
         .retain(|name, _| POSITIONS.contains(&name.as_str()));
     state
+        .world_transforms3d
+        .retain(|name, _| POSITIONS.contains(&name.as_str()));
+    state
         .lights
         .retain(|name, _| LIGHTS.contains(&name.as_str()));
     state

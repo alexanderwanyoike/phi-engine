@@ -43,13 +43,13 @@ export class TitleMenu extends Component {
       items.push(new Button('Quit', () => Game.quit()));
     }
     this.menu = this.ui.add(menuLayer(items, { anchor: 'left' }));
-    this.settings = new SettingsMenu(this.menu, 'left');
-    this.ui.add(this.settings.layer);
+    this.settings = new SettingsMenu(this.ui, this.menu, 'left');
   }
 
   override onUpdate(): void {
     if (this.settings.isOpen && Input.action('ui_back', Press.WasPressed)) {
-      this.settings.close();
+      this.settings.back();
     }
+    this.settings.update();
   }
 }

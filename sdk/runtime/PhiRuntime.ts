@@ -1,4 +1,5 @@
 import { syncViewNames } from './ViewNames';
+import { commandText } from './commandText';
 import type { AnimatorUpdateWire } from './AnimationWire';
 import type { ParticlesUpdateWire } from './ParticlesWire';
 import { Transform3D } from '../scene/Transform3D';
@@ -26,11 +27,13 @@ import { runtimeInput } from './RuntimeInput';
 import { runtimePostProcess } from './RuntimePostProcess';
 import { runtimeGame } from './RuntimeGame';
 import { runtimeScene } from './RuntimeScene';
+import { runtimeDisplay } from './RuntimeDisplay';
 import { runtimeEnvironment } from '../render/Environment';
 import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
 import { runtimeSaves } from './RuntimeSaves';
 import { runtimeSettings } from './RuntimeSettings';
+import { stepBus } from './StepBus';
 import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
 import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from './StepInputWire';
@@ -39,15 +42,21 @@ import { RuntimeWorld } from './RuntimeWorld';
 
 /**
  * The commands that Rust also applies after a step that failed. A save of the settings writes the
- * values that Rust has, so the changes of the settings are also here.
+ * values that Rust has, so the changes of the settings, of the volumes and of the display are
+ * also here.
  */
 const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'write_save',
   'delete_save',
   'mark_save_damaged',
   'set_text_scale',
+  'set_audio_volume',
+  'set_bus',
   'reset_settings',
   'save_settings',
+  'apply_display',
+  'confirm_display',
+  'revert_display',
 ];
 
 function dispatchTrigger(
@@ -96,8 +105,7 @@ export class PhiRuntime {
     runtimePostProcess.attach(this.output);
     runtimeEnvironment.attach(this.output);
     runtimeScene.attach(this.output);
-    runtimeSettings.attach(this.output);
-    runtimeSaves.attach(this.output);
+    stepBus.attach(this.output);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -333,8 +341,7 @@ export class PhiRuntime {
       if (!reports.length) throw error;
       throw withCleanupErrors(error, reports);
     } finally {
-      runtimeSaves.endStep();
-      runtimeSettings.endStep();
+      stepBus.end();
     }
   }
 
@@ -344,7 +351,7 @@ export class PhiRuntime {
       COMMANDS_OF_A_FAILED_STEP.includes(op),
     );
     this.output.pendingCommands = [];
-    return JSON.stringify(commands);
+    return commandText(commands);
   }
 
   private applyAnimatorUpdates(updates: readonly AnimatorUpdateWire[]): void {
@@ -370,7 +377,8 @@ export class PhiRuntime {
     assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     if (payload.audio) runtimeAudio.sync(payload.audio);
-    runtimeSaves.beginStep(payload.saves);
+    stepBus.begin();
+    runtimeSaves.sync(payload.saves);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
     this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
@@ -389,7 +397,8 @@ export class PhiRuntime {
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
-    runtimeSettings.beginStep(payload.viewport.text_scale, payload.settings_save);
+    runtimeSettings.sync(payload.viewport.text_scale, payload.settings_save);
+    runtimeDisplay.sync(payload.display);
     interfaceBridge.begin(payload.last_step_failed);
     this.sync.finishStep(payload.last_step_failed);
     if (!payload.last_step_failed) {
@@ -411,7 +420,7 @@ export class PhiRuntime {
       this.applyParticlesUpdates(payload.particles_updates);
       this.endScene();
       this.world.destroyedDuringPhase.clear();
-      return JSON.stringify(this.output.pendingCommands);
+      return commandText(this.output.pendingCommands);
     }
     if (payload.prefabs) this.world.prefabs = new Map(Object.entries(payload.prefabs));
     this.world.staleTree = payload.stale_tree;
@@ -499,6 +508,6 @@ export class PhiRuntime {
       return entity?.isAlive && entity[engineData].body?.kind === 'dynamic';
     });
     this.output.pendingCommands.push(...impulses, ...interfaceBridge.flush());
-    return JSON.stringify(this.output.pendingCommands);
+    return commandText(this.output.pendingCommands);
   }
 }

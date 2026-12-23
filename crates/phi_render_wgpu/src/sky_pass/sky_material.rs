@@ -144,7 +144,10 @@ impl SkyMaterialPipelines {
         };
         if !params.as_ref().is_some_and(|params| params.matches(frame)) {
             let packed = SkyParams::pack(device, asset, &pipeline.schema, frame);
-            if let Some(error) = packed.error() {
+            if let Some(error) = packed
+                .error()
+                .filter(|error| params.as_ref().and_then(SkyParams::error) != Some(error))
+            {
                 warn(asset, error);
             }
             *params = Some(packed);

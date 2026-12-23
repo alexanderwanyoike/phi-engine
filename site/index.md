@@ -94,6 +94,7 @@ You can read all the project files as text and compare their changes in Git. You
 <dl class="files">
 <div><dt>phi.toml</dt><dd>The window size, start scene and input controls</dd></div>
 <div><dt>scenes/main.scn</dt><dd>The camera, lights, objects and materials</dd></div>
+<div><dt>prefabs/lamp-stand.pfb</dt><dd>A lamp stand that the title and the game place</dd></div>
 <div><dt>scripts/Hearth.ts</dt><dd>The component for the fire</dd></div>
 <div><dt>scripts/index.ts</dt><dd>The list of components that the scene can use</dd></div>
 </dl>
@@ -104,14 +105,16 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## What you can use now
 
-- 2D shapes and 3D primitives
-- Metallic and rough materials
-- One sun and up to 16 point lights
+- 2D sprites and shapes, and 3D shapes and glTF models
+- Materials with maps, lights, shadows and skies
+- Particles, animation and 3D physics
 - Bloom, exposure and colour controls
-- Keyboard and mouse controls
-- Image capture without a window
+- Keyboard, mouse and gamepad controls
+- Music and sounds with volume controls
 - Text, menus and a HUD
-- Browser builds with WebGL2
+- Settings and save files for the player
+- Image capture without a window
+- Browser games with WebGPU or WebGL2
 
 </div>
 
@@ -119,9 +122,9 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## What is not built yet
 
-- Textures and model files
-- Shadows and 3D anti-aliasing
-- Physics
+- Gamepad vibration
+- 2D physics
+- Multiplayer
 - A visual editor
 
 </div>

@@ -15,18 +15,18 @@ mod desktop_display;
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
-#[cfg(not(target_arch = "wasm32"))]
 mod display_clock;
 #[cfg(target_arch = "wasm32")]
 mod fetch_reader;
 mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
+mod frame_error_log;
 #[cfg(not(target_arch = "wasm32"))]
 mod frame_pacer;
 mod frame_requests;
-#[cfg(not(target_arch = "wasm32"))]
-mod fullscreen;
+#[cfg(any(target_arch = "wasm32", test))]
+mod fullscreen_sync;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,6 +40,12 @@ mod key_map;
 mod last_saves;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+mod manifest_error;
+mod manifest_field_error;
+mod manifest_key;
+mod manifest_map;
+mod manifest_node;
+mod manifest_value;
 #[cfg(not(target_arch = "wasm32"))]
 mod marker_names;
 #[cfg(not(target_arch = "wasm32"))]
@@ -51,6 +57,8 @@ mod names_file;
 mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
+#[cfg(any(target_arch = "wasm32", test))]
+mod page_display;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_files;
 mod player_settings;
@@ -83,10 +91,16 @@ mod scene_files;
 mod script_watch;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hook;
+#[cfg(target_arch = "wasm32")]
+mod user_activation;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
 #[cfg(target_arch = "wasm32")]
 mod web_asset_wait;
+#[cfg(target_arch = "wasm32")]
+mod web_fullscreen;
+#[cfg(target_arch = "wasm32")]
+mod web_listener;
 #[cfg(target_arch = "wasm32")]
 mod web_pointer_lock;
 pub mod web_shader;
@@ -96,6 +110,11 @@ mod window;
 mod window_metrics;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_mode_now;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_modes;
+mod window_pointer;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_start;
 mod windowed_host;
 
 pub use phi_animation as animation;
@@ -152,6 +171,7 @@ pub use game_names::GameNames;
 pub use game_state::GameState;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
+pub use manifest_error::ManifestError;
 #[cfg(not(target_arch = "wasm32"))]
 pub use names_file::{check_names_file, write_names_file, NAMES_FILE};
 #[cfg(not(target_arch = "wasm32"))]

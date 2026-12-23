@@ -4,12 +4,14 @@ use std::rc::Rc;
 
 use phi_core::{Entity, EntityHashMap};
 use phi_physics::PhysicsWorld3D;
+use phi_render::DisplayControl;
 
 use crate::script_phase::ScriptPhase;
 
 pub(crate) struct PhaseContext {
     pub world_reads: crate::world_reads::WorldReads,
     pub physics: Option<PhysicsWorld3D>,
+    pub display: DisplayControl,
     pub phase: ScriptPhase,
     pub fixed_dt: f32,
     pub js_to_world: HashMap<i64, Entity>,

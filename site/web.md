@@ -98,7 +98,7 @@ The command replaces an earlier web build in the output folder. It does not writ
 
 ## Download size
 
-The build does not have a size limit. A larger game can take longer to load. If your project has `max_gzip_kb` in the `[web]` table of `phi.toml`, remove this setting before you build the game for the web. The desktop game can still run with the old manifest.
+The build does not have a size limit. A larger game can take longer to load. An old project can have a `[web]` table with `max_gzip_kb` in `phi.toml`. Delete the table, because `phi.toml` has no `[web]` table, and an unknown name stops the game on the desktop and in the web build.
 
 ## Test the game on your computer
 
@@ -111,6 +111,12 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/lampwarden
 Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. The first key or mouse press in the game starts sound output. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
 
 On desktop Linux the page starts with Standard when WebGL2 is available. Select **Enable WebGPU** to save a preference for Full in this browser. Add `?level=full` to try it for one session. Use `?level=standard` or `?level=basic` to set a lower limit. The level in `phi.toml` also limits the choice.
+
+### See the log of the engine
+
+The engine writes its warnings and errors to the console of the browser, for example when a save or the saved settings are damaged. Open the developer tools of the browser to see them. Each line starts with the part of the engine that wrote it.
+
+Add `?log=<level>` to the address to set the level: `warn` (the default), `info`, `debug` or `trace`. For example, `http://127.0.0.1:8080/?log=debug` also shows the info and debug lines. A normal game writes no line at the default level. The lines of wgpu and naga do not come to the console, because they use a different log library.
 
 ## What the player sees
 
@@ -132,8 +138,10 @@ To start the game immediately in a frame, add `?play` to the address of the load
 Put the frame on your page only after the player chooses to open the game, and then give the focus to the frame. The page downloads game files after this choice, and the keys go to the game. We tested this only with the frame and the page on the same site:
 
 ```html
-<iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad"></iframe>
+<iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad; fullscreen"></iframe>
 ```
+
+If your page and the game have different origins, for example two subdomains, the game can go to fullscreen only if `allow` has `fullscreen`.
 
 If the game uses cursor lock and the frame has a `sandbox` attribute, include `allow-pointer-lock` in its sandbox permissions. Without this permission, the browser does not lock the cursor.
 

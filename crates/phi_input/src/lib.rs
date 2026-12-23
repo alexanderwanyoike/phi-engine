@@ -13,10 +13,20 @@ mod gamepad;
 mod input_device;
 mod input_phase;
 mod input_snapshot;
+mod logged_pulse;
+mod motor_command;
+mod motor_levels;
+mod pulse;
+mod pulse_gate;
+mod pulse_log;
 mod state;
 mod step_buttons;
 mod stick_direction;
 mod synthetic_actions;
+mod vibration;
+mod vibration_error;
+mod vibration_status;
+mod vibration_strength;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use button_record::ButtonRecord;
@@ -28,8 +38,20 @@ pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
 pub use input_phase::InputPhase;
 pub use input_snapshot::InputSnapshot;
+pub use logged_pulse::LoggedPulse;
+pub use motor_command::MotorCommand;
+pub use motor_levels::MotorLevels;
+pub use pulse::Pulse;
+pub use pulse_gate::PulseGate;
+pub use pulse_log::PulseLog;
 pub use state::InputState;
 pub use stick_direction::StickDirection;
+pub use vibration::{stop_vibration, vibrate, Vibration};
+pub use vibration_error::VibrationError;
+pub use vibration_status::VibrationStatus;
+pub use vibration_strength::VibrationStrength;
+
+use std::time::Duration;
 
 use phi_core::{App, Plugin, Stage, Time};
 
@@ -87,6 +109,17 @@ impl Plugin for InputPlugin {
         app.add_system(Stage::PostUpdate, |world| {
             if let Some(input) = world.get_resource_mut::<InputState>() {
                 input.end_frame();
+            }
+        });
+
+        app.insert_resource(Vibration::default());
+        // A headless app has no window host to measure the real time, so the frame time moves
+        // the pulses on. A test with a fixed frame time then always gets the same result.
+        app.add_system(Stage::PostUpdate, |world| {
+            let gate = PulseGate::of(world);
+            let delta = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
+            if let Some(vibration) = world.get_resource_mut::<Vibration>() {
+                vibration.advance(Duration::from_secs_f32(delta), gate);
             }
         });
     }
@@ -155,6 +188,34 @@ mod tests {
         let (buttons, axes) = south();
         input.set_gamepad_state(buttons, axes);
         input.evaluate_frame();
-        assert!(input.is_action_pressed("light"));
+        assert!(!input.is_action_pressed("light"), "a held button");
+
+        input.set_gamepad_state(HashSet::new(), HashMap::new());
+        input.evaluate_frame();
+        let (buttons, axes) = south();
+        input.set_gamepad_state(buttons, axes);
+        input.evaluate_frame();
+        assert!(input.is_action_pressed("light"), "a new press");
+    }
+
+    #[test]
+    fn gamepad_events_that_waited_for_the_focus_are_not_presses() {
+        let mut map = InputMap::default();
+        map.bind_action("light", vec![InputBinding::Gamepad(GamepadButton::South)]);
+        let mut input = InputState::with_map(map);
+        let south = || HashSet::from([GamepadButton::South]);
+        input.set_focused(false);
+        input.set_focused(true);
+
+        // The player pressed, released and pressed the button before this frame, and holds it.
+        input.set_waiting_gamepad_state(south(), HashMap::new());
+        input.set_waiting_gamepad_state(HashSet::new(), HashMap::new());
+        input.set_waiting_gamepad_state(south(), HashMap::new());
+        input.set_gamepad_state(south(), HashMap::new());
+
+        for _ in 0..3 {
+            input.evaluate_frame();
+            assert!(!input.is_action_pressed("light"));
+        }
     }
 }
