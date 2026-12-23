@@ -232,7 +232,7 @@ Each entity is in one physics world at most. `physics_dimension` gives this worl
 | A body with no collider and only `transform2d` | 2D |
 | A body with no collider and no transform | None |
 
-Here, a body is a `body` or a `character_body`. `scene.spawn` gives each collider the transform of its dimension, so an entity with one collider and only the other transform gets both transforms. If Rust code or a tool makes a refused mix at run time, physics ignores the entity. The engine has no 2D physics world yet.
+Here, a body is a `body` or a `character_body`. `scene.spawn` gives each collider the transform of its dimension, so an entity with one collider and only the other transform gets both transforms. If Rust code or a tool makes a refused mix at run time, physics ignores the entity.
 
 A `collider2d` without its own body belongs to the nearest body above it in its chain of 2D transforms. It cannot join a 3D body. So the loader refuses a prefab or a scene in which this nearest body is 3D, for example because it has both transforms. The check of a scene sees the prefabs as the scene places them, because a placement can add a transform to the root. The error names the child and the body, and for a prefab also the file. A script or a tool can still make this mix at run time, and `scene.export` then writes a file that the loader refuses. At run time, physics passes over the 3D body, so the child joins the next 2D body above it. Without such a body, the child is a static collider of its own.
 
@@ -254,7 +254,7 @@ The 2D physics is not complete:
 - The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
 - The debug view does not draw the 2D colliders.
 
-A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. The default rectangle is 1 unit wide and high at a scale of 1, but a sprite with an image is 2 units wide and high. So the collider of such a sprite needs `half_extents` of `[1.0, 1.0]`.
+A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. The default rectangle has `half_extents` of `[1.0, 1.0]`, and the default radius of a circle is 1. A sprite with an image goes from -1 to 1 at a scale of 1. So the default rectangle covers it, and the default circle touches its edges. A sprite with a shape and no image draws smaller (see [RENDERING.md](RENDERING.md)).
 
 A 2D body keeps the angle that the game gave until it turns, for example 3 pi / 2. After a turn, physics writes the angle from -pi to pi, so the number can change by a full turn in one step. A difference of up to 1e-4 radians counts as no turn. Most bodies that fall or that something hits do turn a little, so give `lock_rotation` to a body that must keep its angle.
 
