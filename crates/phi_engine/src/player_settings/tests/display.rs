@@ -32,6 +32,13 @@ fn to_size() -> DisplayPatch {
     }
 }
 
+fn to_monitor() -> DisplayPatch {
+    DisplayPatch {
+        monitor: Some("headless-2".to_owned()),
+        ..DisplayPatch::default()
+    }
+}
+
 fn to_mode() -> DisplayPatch {
     DisplayPatch {
         mode: Some(HD),
@@ -43,11 +50,7 @@ fn to_mode() -> DisplayPatch {
 fn the_next_start_has_the_window_size_the_fullscreen_mode_and_the_monitor() {
     let folder = tempfile::tempdir().unwrap();
     let mut app = Game::new(folder.path()).start();
-    let to_monitor = DisplayPatch {
-        monitor: Some("headless-2".to_owned()),
-        ..DisplayPatch::default()
-    };
-    for patch in [to_size(), to_monitor, to_mode()] {
+    for patch in [to_size(), to_monitor(), to_mode()] {
         keep(&mut app, &patch);
     }
     save(&mut app);
@@ -81,6 +84,53 @@ fn a_save_during_a_wait_writes_the_old_mode_and_size() {
     assert_eq!(kept.settings.window_mode, WindowMode::Windowed);
     assert_eq!(kept.window_size, Some(SIZE));
     assert_eq!(kept.fullscreen_mode, None);
+}
+
+#[test]
+fn a_save_during_a_wait_writes_the_old_size_and_monitor() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = Game::new(folder.path()).start();
+    keep(&mut app, &to_size());
+    let small = WindowSize {
+        width: 640,
+        height: 360,
+    };
+    let patch = DisplayPatch {
+        size: Some(small),
+        ..to_monitor()
+    };
+    let display = control(&mut app);
+    display.apply(&patch, Confirm::default()).unwrap();
+    assert_eq!(display.current().window_size, Some(small));
+    assert!(display.current().monitor.is_some());
+
+    save(&mut app);
+
+    let mut app = Game::new(folder.path()).start();
+    let kept = control(&mut app).kept();
+    assert_eq!(kept.window_size, Some(SIZE));
+    assert_eq!(kept.monitor, None);
+}
+
+/// The guard of the start blocks the saved mode.
+#[test]
+fn a_save_while_the_saved_mode_is_blocked_keeps_the_mode() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = Game::new(folder.path()).start();
+    keep(&mut app, &to_mode());
+    save(&mut app);
+    let mut app = Game::new(folder.path()).start();
+    let display = control(&mut app);
+    display.block_saved_fullscreen();
+    let window_mode = display.current().settings.window_mode;
+    assert_eq!(window_mode, WindowMode::Borderless);
+
+    save(&mut app);
+
+    let mut app = Game::new(folder.path()).start();
+    let current = control(&mut app).current();
+    assert_eq!(current.settings.window_mode, WindowMode::Fullscreen);
+    assert_eq!(current.fullscreen_mode, Some(HD));
 }
 
 #[test]
