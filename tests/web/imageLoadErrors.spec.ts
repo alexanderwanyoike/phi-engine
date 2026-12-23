@@ -7,11 +7,10 @@ import type { GameFiles } from './testPage';
 
 const folder = '../../crates/phi_engine/tests/fixtures/image_load_errors';
 const fixture = join(import.meta.dirname, folder);
-const assets = [
-  'assets/effects/sparks.vfx',
-  'assets/materials/night-sky.mat',
-  'assets/shaders/night-sky.wesl',
-];
+/** The web build of the shader fixture, whose compiled sky shader the material uses. */
+const shaderBuild = join(import.meta.dirname, 'page/shader-build/game');
+const fixtureAssets = ['assets/effects/sparks.vfx', 'assets/materials/night-sky.mat'];
+const shader = 'assets/sky.wesl';
 /** The image of the effect and the material, which is not in the asset list of the game. */
 const image = 'assets/images/spark.png';
 /** The most fixed steps until the effect, the material and its shader arrive and load. */
@@ -20,19 +19,33 @@ const REPORT = 'errors ';
 
 const read = (path: string): Promise<string> => readFile(join(fixture, path), 'utf8');
 
+/** The compiled files of the sky shader in the web build of the shader fixture. */
+const compiledShader = async (): Promise<string[]> => {
+  const list = JSON.parse(await readFile(join(shaderBuild, '../files.json'), 'utf8')) as {
+    files: { path: string }[];
+  };
+  return list.files
+    .map(({ path }) => path.replace(/^game\//, ''))
+    .filter((path) => path.startsWith(`composed/${shader}.`));
+};
+
 /** Steps the fixture game until its script reports the missing image, and gives that report. */
 const lastReport = async (page: Page): Promise<unknown> => {
+  const compiled = await compiledShader();
   const files: GameFiles = {
     manifest: await read('phi.toml'),
     scenes: { 'scenes/main.scn': await read('scenes/main.scn') },
     prefabs: {},
-    assets,
+    assets: [...fixtureAssets, shader, ...compiled],
   };
-  await Promise.all(
-    assets.map((path) =>
+  await Promise.all([
+    ...fixtureAssets.map((path) =>
       page.route(`**/game/${path}`, (route) => route.fulfill({ path: join(fixture, path) })),
     ),
-  );
+    ...compiled.map((path) =>
+      page.route(`**/game/${path}`, (route) => route.fulfill({ path: join(shaderBuild, path) })),
+    ),
+  ]);
   const report = await page.evaluate(
     async ({ gameFiles, mostSteps, label }) => {
       const game = await window.phi.startStepped(window.phi.canvas, gameFiles, {
@@ -79,7 +92,9 @@ for (const backend of ['standard', 'basic'] as const) {
 
     // The desktop test of the fixture expects the same report.
     expect(report).toEqual(JSON.parse(await read('failed-report.json')));
-    expect(pageErrors.every((error) => error.includes(image))).toBe(true);
+    expect(pageErrors).toEqual([
+      expect.stringContaining(`path=${image} error=${image}: the file is not in the project`),
+    ]);
     pageErrors.splice(0);
   });
 }

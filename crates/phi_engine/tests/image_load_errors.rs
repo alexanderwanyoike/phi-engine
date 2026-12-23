@@ -13,11 +13,13 @@ use serde_json::{json, Value};
 
 const FRAME: f32 = 1.0 / 60.0;
 const IMAGE: &str = "assets/images/spark.png";
-const ASSETS: [&str; 3] = [
+const ASSETS: [&str; 2] = [
     "assets/effects/sparks.vfx",
     "assets/materials/night-sky.mat",
-    "assets/shaders/night-sky.wesl",
 ];
+/// The sky shader of the shader fixture. The browser test reads its compiled form from the web
+/// build of that fixture, because a browser on Standard reads only compiled shaders.
+const SHADER: &str = "assets/sky.wesl";
 const RED: &[u8] = include_bytes!("fixtures/asset_reload/red.png");
 
 fn fixture() -> PathBuf {
@@ -33,6 +35,9 @@ fn start(reader: &MemoryReader) -> App {
     for path in ASSETS {
         reader.insert(path, read(path).into_bytes()).unwrap();
     }
+    let shaders = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/web/fixtures/shaders");
+    let shader = fs::read(shaders.join(SHADER)).unwrap();
+    reader.insert(SHADER, shader).unwrap();
     LoadedProject::from_sources(
         &read("phi.toml"),
         BTreeMap::from([("scenes/main.scn".to_owned(), read("scenes/main.scn"))]),
