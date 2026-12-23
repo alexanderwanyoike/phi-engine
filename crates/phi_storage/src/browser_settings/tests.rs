@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::browser_saves::BrowserSaves;
+use crate::browser_settings::BrowserSettings;
 use crate::fake_page::FakePage;
 use crate::save_data::SaveData;
 use crate::settings_fault::SettingsFault;
@@ -211,4 +212,21 @@ fn settings_that_are_too_large_stay() {
     assert_eq!(save(&mut storage, "one"), failed(too_large));
 
     assert_eq!(page.values()[KEY], large);
+}
+
+#[test]
+fn settings_that_the_page_cannot_read_give_a_warning() {
+    let page = FakePage::new();
+    page.block();
+
+    let log = phi_test_log::log_text(|| {
+        BrowserSettings::new("Game A").load(&page);
+    });
+
+    let lines: Vec<_> = log
+        .lines()
+        .filter(|line| line.contains("Cannot read"))
+        .collect();
+    assert_eq!(lines.len(), 1, "{log}");
+    assert!(lines[0].contains("WARN"), "{log}");
 }

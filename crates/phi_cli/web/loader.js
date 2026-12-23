@@ -322,6 +322,8 @@ const loadEngine = async (files, sizes, progress) => {
       download(files.wasm, engineProgress, signal),
     ]);
     await engine.default({ module_or_path: wasm });
+    const log = params.get('log');
+    if (log !== null) engine.setLogLevel(log);
     return { engine };
   } catch (error) {
     controller.abort();

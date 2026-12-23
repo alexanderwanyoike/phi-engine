@@ -574,8 +574,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.sync_web_fullscreen();
                     #[cfg(target_arch = "wasm32")]
                     if let Some(error) = self.script_error() {
-                        // A page has no script reload and no console for the player, so a
-                        // script error stops the game.
+                        // A page has no script reload, so a script error stops the game.
                         self.listener.failed(HostError::Script(error));
                         event_loop.exit();
                         return;

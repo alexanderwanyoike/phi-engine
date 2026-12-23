@@ -215,6 +215,23 @@ test('with ?play in the URL, the game starts with no Play selection and the focu
   await expect(page.locator('canvas')).toBeFocused();
 });
 
+test('with ?log=loud in the URL, the engine gives one warning with the log levels', async ({
+  page,
+}) => {
+  await prepareGamePage(page);
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning' && message.text().includes('log level')) {
+      warnings.push(message.text());
+    }
+  });
+
+  await page.goto(`${LOADER}?play&log=loud`);
+
+  await expectGameRuns(page);
+  expect(warnings).toEqual([expect.stringContaining('warn, info, debug and trace')]);
+});
+
 test('Play shows the progress in bytes, and then the game starts with the focus on the canvas', async ({
   page,
   request,
@@ -327,6 +344,7 @@ test('a missing file shows its path and a Reload button, and Reload opens the pa
 
 test('a script that throws shows its message and a Reload button over the last frame', async ({
   page,
+  pageErrors,
 }) => {
   await page.setViewportSize(GAME_VIEWPORT);
   await page.route('**/game/scripts.js', async (route) => {
@@ -355,6 +373,8 @@ test('a script that throws shows its message and a Reload button over the last f
   await expect(alert).toContainText('the test script failed');
   await expect(reloadButton(page)).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
+  expect(pageErrors).toEqual([expect.stringContaining('the test script failed')]);
+  pageErrors.splice(0);
 });
 
 test('a module-level function of the scripts that writes to a frozen value throws a TypeError', async ({

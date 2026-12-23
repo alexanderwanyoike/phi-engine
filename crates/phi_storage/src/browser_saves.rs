@@ -53,7 +53,15 @@ impl BrowserSaves {
             known,
         };
         let slots = saves.known.iter();
-        let slots: BTreeMap<_, _> = slots.map(|id| (id.clone(), saves.read_slot(id))).collect();
+        let slots = slots.map(|id| {
+            let key = saves.keys.save(id);
+            let text = saves.store.get(&key);
+            let slot = slot(&text, |text| {
+                StoredCopy::from_text_with_log(text.as_bytes(), &key)
+            });
+            (id.clone(), slot)
+        });
+        let slots: BTreeMap<_, _> = slots.collect();
         let mut folders = SaveFolders::default();
         let names = slots.keys().map(|id| (id.file.clone(), None));
         folders.saves.extend(names);
@@ -71,7 +79,7 @@ impl BrowserSaves {
         let id = &job.id;
         let key = self.keys.save(id);
         let old_text = self.store.get(&key);
-        let old_save = job.check_old_save(slot(&key, &old_text), self.known.contains(id))?;
+        let old_save = job.check_old_save(slot(&old_text, quiet_copy), self.known.contains(id))?;
         // After a failed write, the value can be a good save and the refused data only in memory.
         // The game did not get that save again, and a page has no backup, so it gets a copy too.
         let needs_copy = matches!(old_save.main, StoredCopy::Damaged) || !job.refused.is_empty();
@@ -92,9 +100,9 @@ impl BrowserSaves {
         Ok(())
     }
 
+    /// Reads the value of a slot again, with no log. The start of the game logged each fault.
     fn read_slot(&self, id: &SlotId) -> SaveSlot {
-        let key = self.keys.save(id);
-        slot(&key, &self.store.get(&key))
+        slot(&self.store.get(&self.keys.save(id)), quiet_copy)
     }
 }
 
@@ -157,9 +165,12 @@ fn page_error(error: WriteError) -> WriteError {
 }
 
 /// The slot with this value of a key. A page has no backup of it.
-fn slot(key: &str, text: &Result<Option<String>, ErrorKind>) -> SaveSlot {
+fn slot(
+    text: &Result<Option<String>, ErrorKind>,
+    read: impl FnOnce(&str) -> StoredCopy,
+) -> SaveSlot {
     let main = match text {
-        Ok(Some(text)) => StoredCopy::from_text(text.as_bytes(), key),
+        Ok(Some(text)) => read(text),
         Ok(None) => StoredCopy::Absent,
         Err(reason) => StoredCopy::Unreadable { reason: *reason },
     };
@@ -167,6 +178,10 @@ fn slot(key: &str, text: &Result<Option<String>, ErrorKind>) -> SaveSlot {
         main,
         ..SaveSlot::default()
     }
+}
+
+fn quiet_copy(text: &str) -> StoredCopy {
+    StoredCopy::from_text(text.as_bytes())
 }
 
 #[cfg(test)]

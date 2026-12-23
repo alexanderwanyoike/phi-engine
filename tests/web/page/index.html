@@ -100,6 +100,7 @@
       const steppedJumpBuffer = async () => steppedGame(await jumpBuffer());
 
       const wasm = await engine.default();
+      if (params.has('log')) engine.setLogLevel(params.get('log'));
       window.phi = {
         memory: wasm.memory,
         start: engine.start,
