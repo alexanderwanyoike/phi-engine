@@ -22,7 +22,7 @@ impl PhysicsWorld {
                 .cast_shape(
                     &pose,
                     rapier_math::vector(direction),
-                    shape.as_ref(),
+                    shape.as_ref()?.as_ref(),
                     ShapeCastOptions {
                         max_time_of_impact: query.ray.max_distance,
                         compute_impact_geometry_on_penetration: true,
@@ -53,6 +53,9 @@ impl PhysicsWorld {
         let shape = dim::shape(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.position));
         self.with_query(&query.options, call, |pipeline| {
+            let Some(shape) = &shape else {
+                return Vec::new();
+            };
             let mut entities = pipeline
                 .intersect_shape(pose, shape.as_ref())
                 .map(|(_, collider)| Entity::from_u64(collider.user_data as u64))

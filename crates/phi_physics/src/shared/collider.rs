@@ -7,13 +7,14 @@ use super::dim::rapier::geometry::{
 use super::dim::rapier::pipeline::ActiveEvents;
 use super::dim::{self, Collider, Vect};
 
+/// `None` if the shape does not exist at this scale. The entity then has no collider.
 pub(crate) fn collider(
     entity: Entity,
     data: &Collider,
     scale: Vect,
     layers: &CollisionLayerNames,
-) -> ColliderBuilder {
-    let shape = ColliderBuilder::new(dim::shape(&data.shape, scale));
+) -> Option<ColliderBuilder> {
+    let shape = ColliderBuilder::new(dim::shape(&data.shape, scale)?);
     let shape = if data.sensor {
         shape
             .active_collision_types(ActiveCollisionTypes::all())
@@ -21,7 +22,7 @@ pub(crate) fn collider(
     } else {
         shape
     };
-    shape
+    let collider = shape
         .sensor(data.sensor)
         .friction(data.friction)
         .restitution(data.restitution)
@@ -34,7 +35,8 @@ pub(crate) fn collider(
             }
         })
         // The entity link follows bevy_rapier (Apache-2.0).
-        .user_data(u128::from(entity.to_u64()))
+        .user_data(u128::from(entity.to_u64()));
+    Some(collider)
 }
 
 fn collision_groups<'a>(
