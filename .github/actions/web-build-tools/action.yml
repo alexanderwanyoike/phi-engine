@@ -11,10 +11,9 @@ runs:
       run: rustup toolchain install
     # phi build --web runs in the phi CLI, which is a desktop program.
     - name: Install Linux audio and input libraries
-      shell: bash
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      uses: ./.github/actions/apt-install
+      with:
+        packages: libasound2-dev libudev-dev pkg-config
     - name: Install Bun
       uses: oven-sh/setup-bun@v2
     - name: Install the wasm-bindgen CLI

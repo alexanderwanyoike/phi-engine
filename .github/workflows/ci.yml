@@ -101,9 +101,9 @@ jobs:
       - name: Rust format
         run: cargo fmt --all -- --check
       - name: Install the Vulkan software driver
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y mesa-vulkan-drivers
+        uses: ./.github/actions/apt-install
+        with:
+          packages: mesa-vulkan-drivers
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -126,9 +126,12 @@ jobs:
       - name: Run the doc tests
         run: cargo test --workspace --locked --doc
       # The tests start their own virtual screens.
+      - name: Install the virtual screen tools
+        uses: ./.github/actions/apt-install
+        with:
+          packages: xvfb metacity wmctrl xdotool x11-utils x11-xserver-utils libgl1-mesa-dri libegl1 libxkbcommon-x11-0
       - name: Run the window tests in a virtual screen
         run: |
-          sudo apt-get install -y xvfb metacity wmctrl xdotool x11-utils x11-xserver-utils libgl1-mesa-dri libegl1 libxkbcommon-x11-0
           cargo test --workspace --locked --test window_exit --test window_modes -- --ignored --test-threads=1
       - name: Run each template headless
         if: needs.changes.outputs.full == 'true'
@@ -184,9 +187,9 @@ jobs:
           shared-key: check-and-test
           save-if: false
       - name: Install the Vulkan software driver
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y mesa-vulkan-drivers
+        uses: ./.github/actions/apt-install
+        with:
+          packages: mesa-vulkan-drivers
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -230,9 +233,12 @@ jobs:
           save-if: ${{ github.event_name == 'push' }}
       - name: Install Linux rendering dependencies
         if: runner.os == 'Linux'
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libasound2-dev libudev-dev mesa-vulkan-drivers pkg-config
+      - name: Use the Vulkan software driver
+        if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers pkg-config
           driver=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -type f -print -quit)
           test -n "$driver"
           {
@@ -368,7 +374,9 @@ jobs:
       - name: Install Chromium for Playwright
         run: yarn playwright install --with-deps chromium
       - name: Install desktop reference rendering tools
-        run: sudo apt-get install -y mesa-vulkan-drivers webp
+        uses: ./.github/actions/apt-install
+        with:
+          packages: mesa-vulkan-drivers webp
       # The test projects use the engine files of web-engine, as a release phi has them, so that
       # each project build does not make the same engine files again.
       - name: Build the web test projects and report download sizes
@@ -419,9 +427,9 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
       - name: Install Linux audio and input libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libasound2-dev libudev-dev pkg-config
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
