@@ -117,6 +117,8 @@ impl PhysicsWorld {
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
+        // The step only appends, because another system can add an event to the same list.
+        world.resource_or_default::<PhysicsEvents>().0.clear();
         self.prepare_queries(world);
         for body in self.bodies.values() {
             if body.is_moving()
@@ -213,7 +215,10 @@ impl PhysicsWorld {
             }
         }
         world.insert_resource(poses);
-        world.insert_resource(PhysicsEvents(events));
+        world
+            .resource_or_default::<PhysicsEvents>()
+            .0
+            .extend(events);
     }
 
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
