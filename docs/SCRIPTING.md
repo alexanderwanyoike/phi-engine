@@ -262,6 +262,26 @@ export class MouseTurn extends Component {
 
 A headless game needs no platform confirmation of the cursor lock. On the desktop, the window locks and hides the cursor when it has the focus. If the lock waits, a click or key press can start it. That press does not also trigger a game action. Escape or a lost focus releases the lock. The cursor stays pending until the player clicks or presses a key other than Escape. The Escape key still reaches the game and its pause action. If neither grab mode is available, the cursor is hidden and raw mouse movement still works. In a browser, `Cursor.Pending` waits for a click or key press on the canvas. The state becomes `Cursor.Locked` when the browser confirms the lock. That press does not also trigger a game action. In a browser, Escape gives the cursor back and sends one Escape tap to the game. A lost focus frees the cursor without an Escape tap.
 
+### Gamepad vibration
+
+`Input.vibrate(pulse)` plays a pulse on the gamepad that the player used last. A pulse has one `strength` for both motors, or a `low` and a `high` level, and a time in `seconds`. `low` is the large motor in the left grip, and `high` is the small motor in the right grip. The types refuse a pulse with a `strength` and the levels together. Each level is from 0 to 1, and the time is more than 0 and at most 5 seconds. A wrong value gives a `RangeError` at the call, with a correct example, such as `Input.vibrate() needs a strength from 0 to 1, such as { strength: 0.5, seconds: 0.2 }. It got 1.5.`
+
+```ts
+import { Input, type Pulse } from "phi-engine/input";
+
+const GLOOM_HIT: Pulse = { low: 0.9, high: 0.35, seconds: 0.25 };
+
+Input.vibrate(GLOOM_HIT);
+Input.vibrate({ strength: 0.5, seconds: 0.15 });
+```
+
+- A pulse adds to the pulses that play now. The engine adds the levels for each motor, up to 1, and then multiplies them by the strength of the player.
+- `Input.stopVibration()` stops all pulses.
+- `Input.vibration` tells if a pulse can play: `ready`, `off` (the player set the strength to 0), `no-gamepad`, `no-motors` or `unsupported`. It has the value from the start of the script step. It differs between computers, as `Input.lastDevice` does, so use it for menus and not for game rules. A pulse where vibration is not possible does nothing and gives no error.
+- A pulse starts after the script step, in the same frame. The engine keeps the last 256 pulses with their fixed step in a log, also with no gamepad, so a test or an agent can read them.
+- A step that fails drops its pulses, and the pulses from before play to their end. A scene change stops all pulses after `onDestroy()` of the old scene, so call `Input.vibrate` in `onStart` to play a pulse at the start of a scene. A script reload stops all pulses. The log stays.
+- A replay plays the same pulses at the same steps, because the scripts call `Input.vibrate` again.
+
 Rust computes the button facts of each phase in `phi_input`. `InputSnapshot::of` also reads the cursor resource. The engine sends this snapshot in the `input` part of the step data:
 
 ```json

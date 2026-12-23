@@ -30,7 +30,7 @@ A model root with a skin or clips has an Animator. Use `entity.get(Animator.of(m
 
 A scene mesh from a model file has a null `Mesh3D.shape`. Its material can change from a script. Set a built-in shape to replace its geometry.
 
-The service interfaces contain only game API members. The properties of `Time` are read-only. Use `invert_gamepad_axis = true` in an axis of `phi.toml` to reverse its analog stick direction without changing keyboard input. Use `Input.mousePosition()` to read the pointer position in the game window from -1 to 1 on each axis. `Input.mouseDelta()` gives mouse movement in pixels for the current phase. `Input.setCursor(Cursor.Locked)` requests a cursor lock. `Input.cursor()` reads its state.
+The service interfaces contain only game API members. The properties of `Time` are read-only. Use `invert_gamepad_axis = true` in an axis of `phi.toml` to reverse its analog stick direction without changing keyboard input. Use `Input.mousePosition()` to read the pointer position in the game window from -1 to 1 on each axis. `Input.mouseDelta()` gives mouse movement in pixels for the current phase. `Input.setCursor(Cursor.Locked)` requests a cursor lock. `Input.cursor()` reads its state. `Input.vibrate({ strength: 0.5, seconds: 0.2 })` plays a gamepad pulse, `Input.stopVibration()` stops all pulses and `Input.vibration` tells if a pulse can play.
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
