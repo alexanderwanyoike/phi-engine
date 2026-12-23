@@ -135,7 +135,7 @@ Put the frame on your page only after the player chooses to open the game, and t
 <iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad; fullscreen"></iframe>
 ```
 
-If your page and the game are on different sites, the game can go to fullscreen only if `allow` has `fullscreen`.
+If your page and the game have different origins, for example two subdomains, the game can go to fullscreen only if `allow` has `fullscreen`.
 
 If the game uses cursor lock and the frame has a `sandbox` attribute, include `allow-pointer-lock` in its sandbox permissions. Without this permission, the browser does not lock the cursor.
 

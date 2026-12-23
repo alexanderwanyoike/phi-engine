@@ -1354,11 +1354,11 @@ A browser permits fullscreen only a short time after a click or a key press of t
 - **The start**: a change from a click on a button of the game starts at once. Without a click or a key press, the request waits for the next one on the canvas. The browser does not see the press of a gamepad as an action of the player, so such a request also waits.
 - **The real state**: `current` has the window mode that the browser shows. While a request waits for a click, `current` is `windowed` and `change` is `Waiting`.
 - **The timer** starts at the change, so a request that never starts also ends. It starts again when the browser enters fullscreen. A hidden page runs no frame, so its wait ends at its next frame.
-- **Escape**: the browser leaves fullscreen. The game cannot prevent it and does not get the key. During the wait, the change is `Reverted` with the reason `Player`. After a confirm, `windowed` is also the kept value.
+- **Escape**: the browser leaves fullscreen. The game cannot prevent it and does not get the key. With a locked cursor, one Escape ends the lock and fullscreen, and the game gets one Escape tap (`BrowserEscape`). During the wait, the change is `Reverted` with the reason `Player`. After a confirm, `windowed` is also the kept value.
 - **A refusal of the browser** gives `Reverted` with the reason `Refused`. The page does not ask again until the game does.
 - **A saved `fullscreen`** starts at the first click or key press after a load, with no confirm. Until then, `current` is `windowed`, and the kept value stays `fullscreen`.
 - **A revert to `fullscreen`** also waits for the next click or key press if the browser does not permit it at once.
-- **A page in a frame** of a different site has fullscreen only if the frame has `allow="fullscreen"`.
+- **A page in a frame** from a different origin has fullscreen only if the frame has `allow="fullscreen"`.
 
 ### The limits of each system
 
