@@ -60,9 +60,10 @@ fn a_wrong_sky_param_that_changes_in_each_frame_logs_once() {
         }
     });
 
-    let failures = lines
+    let failures: Vec<_> = lines
         .iter()
         .filter(|line| line.contains("Draw the gradient sky"))
-        .count();
-    assert_eq!(failures, 1, "{lines:#?}");
+        .collect();
+    assert_eq!(failures.len(), 1, "{lines:#?}");
+    assert!(failures[0].contains("\"tnt\""), "{failures:?}");
 }
