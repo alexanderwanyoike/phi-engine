@@ -14,7 +14,7 @@ use rapier3d::{
 use crate::{
     body_3d::BodyInput,
     collider_3d::collider,
-    parent_space_3d::{scale_signs, signed_scale},
+    parent_space_3d::{mirrored_rotation, scale_signs, signed_scale},
     rapier_math,
 };
 
@@ -95,7 +95,9 @@ struct BodyStretch {
 
 /// Express a body's affine stretch in the body's unscaled rotation frame. The root rotation
 /// and every translation cancel. For a local rotation R and scale S, the stretch advances as
-/// R^-1 D R S. Uniform D commutes with R, so rigid movement cannot change its bits.
+/// M R^-1 M D R S, where M is the mirror matrix of the signs. If D stretches each axis by the
+/// same length, then D is M times this length and the product is D S. So rigid movement cannot
+/// change its bits.
 fn body_stretch(world: &World, owner: Entity) -> BodyStretch {
     let mut path: Vec<_> = std::iter::once(owner)
         .chain(ancestors(world, owner))
@@ -103,19 +105,18 @@ fn body_stretch(world: &World, owner: Entity) -> BodyStretch {
         .collect();
     let root = path.pop().expect("a compound owner has a 3D transform");
     let mut stretch = scale_transform(root.scale);
-    let mut uniform = uniform_scale(root.scale);
+    let mut uniform = equal_lengths(root.scale);
     let mut signs = scale_signs(root.scale);
     for local in path.into_iter().rev() {
-        if let Some(factor) = uniform {
-            let scale = local.scale * factor;
+        if let Some(factors) = uniform {
+            let scale = local.scale * factors;
             stretch = scale_transform(scale);
-            uniform = uniform_scale(scale);
+            uniform = equal_lengths(scale);
         } else {
             let rotation =
                 GlobalTransform3D::from(Transform3D::default().with_rotation(local.rotation));
-            let inverse = GlobalTransform3D::from(
-                Transform3D::default().with_rotation(local.rotation.inverse()),
-            );
+            let inverse = mirrored_rotation(signs, local.rotation.inverse());
+            let inverse = GlobalTransform3D::from(Transform3D::default().with_rotation(inverse));
             stretch = GlobalTransform3D(
                 inverse.0 * stretch.0 * rotation.0 * scale_transform(local.scale).0,
             );
@@ -128,8 +129,10 @@ fn body_stretch(world: &World, owner: Entity) -> BodyStretch {
     }
 }
 
-fn uniform_scale(scale: Vec3) -> Option<f32> {
-    (scale.x == scale.y && scale.y == scale.z).then_some(scale.x)
+/// The scale, if it stretches each axis by the same length. Its signs can be different.
+fn equal_lengths(scale: Vec3) -> Option<Vec3> {
+    let lengths = scale.abs();
+    (lengths.x == lengths.y && lengths.y == lengths.z).then_some(scale)
 }
 
 fn scale_transform(scale: Vec3) -> GlobalTransform3D {
@@ -160,7 +163,7 @@ fn relative_transform(
         |(affine, rotation, signs), local| {
             (
                 affine * GlobalTransform3D::from(local).0,
-                rotation * local.rotation,
+                rotation * mirrored_rotation(signs, local.rotation),
                 signs * scale_signs(local.scale),
             )
         },
