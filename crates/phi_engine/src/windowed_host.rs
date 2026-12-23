@@ -506,6 +506,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 }
             }
             WindowEvent::CursorEntered { .. } => self.pointer.expect_place(),
+            WindowEvent::CursorLeft { .. } => self.pointer.left(),
             WindowEvent::CursorMoved { position, .. } => {
                 self.pointer
                     .cursor_moved(&mut self.app.world, position, self.metrics.size);

@@ -21,7 +21,9 @@ impl WindowPointer {
     }
 
     /// The pointer left the window.
-    pub(crate) fn left(&mut self) {}
+    pub(crate) fn left(&mut self) {
+        self.position = None;
+    }
 
     /// winit starts a new batch of events.
     pub(crate) fn new_events(&mut self) {
