@@ -2,7 +2,7 @@
 
 use phi_core::PauseReason;
 use phi_input::{GamepadButton, KeyCode};
-use phi_render::{DisplayControl, WindowMode};
+use phi_render::{DisplayControl, DisplayMode, DisplayMonitor, MonitorLists, WindowMode};
 
 use crate::game::{Device, Game, FRAME};
 use crate::settings::{restart, OPENS};
@@ -142,4 +142,99 @@ fn escape_goes_back_one_page_at_a_time() {
     game.tap_key(KeyCode::Escape);
     assert!(game.button("Resume").is_some(), "{}", game.screen());
     assert_eq!(game.pause_reason(), Some(PauseReason::Game));
+}
+
+/// Starts at the display page of a computer with these monitors and modes.
+fn display_page_with(lists: MonitorLists) -> Game {
+    let mut game = Game::from_title_with(|app| {
+        app.world
+            .resource_or_default::<DisplayControl>()
+            .show_monitors(lists);
+    });
+    game.press("Settings", Device::Keyboard);
+    game.press("Display", Device::Keyboard);
+    game
+}
+
+fn monitor(id: &str, width: u32, height: u32) -> DisplayMonitor {
+    DisplayMonitor {
+        id: id.to_owned(),
+        width,
+        height,
+        primary: id == "HDMI-1",
+    }
+}
+
+const FULL_HD: DisplayMode = DisplayMode {
+    width: 1920,
+    height: 1080,
+    refresh_rate: 60,
+};
+
+const HD: DisplayMode = DisplayMode {
+    width: 1280,
+    height: 720,
+    refresh_rate: 60,
+};
+
+#[test]
+fn a_computer_with_one_monitor_and_no_modes_has_only_the_row_of_the_window() {
+    let game = display_page_with(MonitorLists {
+        monitors: vec![monitor("HDMI-1", 1920, 1080)],
+        window_monitor: Some("HDMI-1".to_owned()),
+        modes: Vec::new(),
+    });
+
+    assert_eq!(selected(&game, "Window"), "Windowed");
+    for label in ["Monitor", "Resolution"] {
+        assert!(game.choice(label).is_none(), "{label}: {}", game.screen());
+    }
+    assert!(game.button("Use this resolution").is_none());
+}
+
+#[test]
+fn a_new_monitor_gets_its_own_resolutions_and_the_player_does_not_see_its_id() {
+    let monitors = vec![monitor("HDMI-1", 1920, 1080), monitor("DP-2", 2560, 1440)];
+    let on = |id: &str, modes: &[DisplayMode]| MonitorLists {
+        monitors: monitors.clone(),
+        window_monitor: Some(id.to_owned()),
+        modes: modes.to_vec(),
+    };
+    let mut game = display_page_with(on("HDMI-1", &[FULL_HD, HD]));
+    assert_eq!(selected(&game, "Monitor"), "Monitor 1 (1920 x 1080)");
+    assert_eq!(selected(&game, "Resolution"), "1920 x 1080 at 60 Hz");
+
+    select_next(&mut game, "Monitor", Device::Keyboard);
+    assert_eq!(display(&game).current().monitor.as_deref(), Some("DP-2"));
+    // The host moves the window, and then the system gives the modes of the other monitor.
+    let control = game.app.world.resource_or_default::<DisplayControl>();
+    control.show_monitors(on("DP-2", &[HD]));
+    game.press("Keep", Device::Keyboard);
+
+    assert_eq!(selected(&game, "Monitor"), "Monitor 2 (2560 x 1440)");
+    assert_eq!(selected(&game, "Resolution"), "1280 x 720 at 60 Hz");
+    assert!(!game.screen().shows("DP-2"), "{}", game.screen());
+}
+
+#[test]
+fn a_resolution_starts_with_its_button_and_not_with_its_choice() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut game = Game::from_title_in(folder.path());
+    game.press("Settings", Device::Keyboard);
+    game.press("Display", Device::Keyboard);
+    // A game with no window starts with the mode 1920 x 1080 at 144 Hz, and then 60 Hz.
+    select_next(&mut game, "Resolution", Device::Keyboard);
+    select_next(&mut game, "Resolution", Device::Keyboard);
+    assert!(!shows_prompt(&game), "{}", game.screen());
+    assert_eq!(window_mode(&game), WindowMode::Windowed);
+
+    game.press("Use this resolution", Device::Gamepad);
+    game.press("Keep", Device::Gamepad);
+
+    let mut game = restart(game, folder.path());
+    assert_eq!(window_mode(&game), WindowMode::Fullscreen);
+    assert_eq!(display(&game).current().fullscreen_mode, Some(HD));
+    game.press("Settings", Device::Keyboard);
+    game.press("Display", Device::Keyboard);
+    assert_eq!(selected(&game, "Resolution"), "1280 x 720 at 60 Hz");
 }
