@@ -37,7 +37,7 @@ One function makes the rows of the page:
 
 - `Display.supports` tells what works on this computer or in this browser. The page has a row only for these options.
 - The `id` of a monitor is not for players. It can be a long technical name. Show the position and the size, such as `Monitor 1 (2560 x 1440)`.
-- `Display.current.monitor` is `null` until the player selects a monitor. The Monitor row then shows `Display.windowMonitor`, the monitor that has the window. The system can open the window on a monitor that is not the primary one.
+- `Display.current.monitor` is `null` until the player selects a monitor or moves the window. The Monitor row then shows `Display.windowMonitor`, the monitor that has the window. The system can open the window on a monitor that is not the primary one.
 - The choice of a resolution only selects it. The button applies it, so the player can go past a mode that does not work.
 
 The page makes new rows each time that it opens and when a change waits for an answer, because each monitor has its own list of modes and a browser possibly does not start fullscreen:
