@@ -40,8 +40,10 @@ export interface InputService {
   /** Stops all pulses. */
   stopVibration(): void;
   /**
-   * Tells if a pulse can play. It has the value from the start of the script step. It differs
-   * between computers, so use it for menus and not for game rules.
+   * Tells if the gamepad and the strength of the player permit a pulse. It has the value from the
+   * start of the script step. A game pause ends the pulses from before the pause, and with no
+   * focus or during a held load no pulse plays, also when this is `ready`. It differs between
+   * computers, so use it for menus and not for game rules.
    */
   readonly vibration: VibrationStatus;
 }
