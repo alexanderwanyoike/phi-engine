@@ -243,7 +243,7 @@ layers = ["world", "props"]
 ```
 
 Gravity defaults to the value above. A root with a 3D collider is fixed by default. With no transform, it starts at the origin.
-The entity scale changes the collision shape. A 3D dynamic body without a collider has unit mass.
+The entity scale changes the collision shape. A negative 3D scale is a mirror. It also mirrors the collider offset, and the position and the turn of each entity below it, so a 3D collider stays at the place of its mesh. A 3D dynamic body without a collider has unit mass.
 The names in `layers` select up to 32 bits in order. The default is `["default"]`.
 Rapier uses a symmetric collision rule. The mask of each collider must include a layer of the other collider.
 Sensors enable all active collision types and collision events. Rapier's `ChannelEventCollector` gives the events of each fixed step. Phi keeps old collider handles until Rapier gives the exit events, maps them to live entities, and sorts by kind and entity index. `PhysicsEvents` holds the resulting events. The script plugin calls its physics phase in `FixedPostUpdate` only when that resource has events. It sends each event to the two entities. A scene load clears the event resource and the collector.
