@@ -134,6 +134,12 @@ pub enum RuntimeCommand {
         mode: CursorMode,
         free_in_menus: bool,
     },
+    /// A pulse with the levels of the two motors. The SDK changes one strength into two levels.
+    Vibrate {
+        low: f32,
+        high: f32,
+        seconds: f32,
+    },
     SetTextScale {
         scale: f32,
     },

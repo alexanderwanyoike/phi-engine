@@ -30,10 +30,7 @@ fn start(component: &str) -> App {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/script_vibration/scripts/index.ts");
     let manifest = "[project]\nname = 'Script vibration'\nentry_scene = 'scenes/main.scn'\n";
-    let scenes = BTreeMap::from([(
-        "scenes/main.scn".to_owned(),
-        scene(component, &json!({})),
-    )]);
+    let scenes = BTreeMap::from([("scenes/main.scn".to_owned(), scene(component, &json!({})))]);
     let mut app = LoadedProject::from_sources(
         manifest,
         scenes,

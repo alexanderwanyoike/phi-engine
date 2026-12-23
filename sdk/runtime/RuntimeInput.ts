@@ -14,6 +14,7 @@ import type { AxisName } from '../input/AxisName';
 import type { InputDevice } from '../input/InputDevice';
 import type { KeyName } from '../input/KeyName';
 import type { PressQuestion } from '../input/PressQuestion';
+import type { Pulse } from '../input/Pulse';
 
 /** Rust sends no record for a button that was never pressed, so it is up. */
 function facts(record: ButtonRecordWire | undefined, step: number): ButtonFacts {
@@ -86,6 +87,12 @@ export class RuntimeInput implements InputService {
 
   cursor(): CursorState {
     return this.snap.cursor_state;
+  }
+
+  vibrate(pulse: Pulse): void {
+    const low = pulse.strength ?? pulse.low;
+    const high = pulse.strength ?? pulse.high;
+    this.bus?.vibrate({ low, high, seconds: pulse.seconds });
   }
 
   mousePosition(): Vector2 {

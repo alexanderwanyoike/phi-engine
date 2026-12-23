@@ -10,7 +10,7 @@ use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
 use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec3, World};
-use phi_input::Cursor;
+use phi_input::{vibrate, Cursor, MotorLevels, Pulse};
 use phi_render::DisplayControl;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
@@ -449,6 +449,14 @@ pub fn apply_runtime_commands(
                 world
                     .resource_or_default::<Cursor>()
                     .set_mode(mode, free_in_menus);
+            }
+            RuntimeCommand::Vibrate { low, high, seconds } => {
+                let pulse =
+                    MotorLevels::new(low, high).and_then(|levels| Pulse::new(levels, seconds));
+                match pulse {
+                    Ok(pulse) => vibrate(world, pulse),
+                    Err(error) => errors.push(error.into()),
+                }
             }
             RuntimeCommand::SetTextScale { scale } => {
                 let viewport = world.resource_or_default::<UiViewport>();

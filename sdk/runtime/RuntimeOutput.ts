@@ -32,6 +32,7 @@ import { moveCharacter, type CharacterMovement } from './moveCharacter';
 import type { OutCommand } from './StepInputWire';
 import { spawnIds } from './StepInputWire';
 import type { RuntimeWorld } from './RuntimeWorld';
+import type { VibrateWire } from './VibrateWire';
 
 export class RuntimeOutput implements EngineOutputBus {
   pendingCommands: OutCommand[] = [];
@@ -213,6 +214,10 @@ export class RuntimeOutput implements EngineOutputBus {
 
   setCursor(mode: CursorMode, freeInMenus: boolean): void {
     this.pendingCommands.push({ op: 'set_cursor', mode, free_in_menus: freeInMenus });
+  }
+
+  vibrate(pulse: VibrateWire): void {
+    this.pendingCommands.push({ op: 'vibrate', ...pulse });
   }
 
   setTextScale(scale: number): void {
