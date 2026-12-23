@@ -1,7 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{
-    Body, BodyImpulse2D, BodyImpulses2D, BodyKind, Collider2D, ColliderShape2D, PhysicsEventKind,
-    PhysicsEvents,
+    set_parent, Body, BodyImpulse2D, BodyImpulses2D, BodyKind, Collider2D, ColliderShape2D,
+    KeepTransform, PhysicsEventKind, PhysicsEvents,
 };
 
 use crate::{PhysicsSettings, PhysicsWorld2D, QueryOptions2D, ShapeOverlapQuery2D};
@@ -155,4 +155,28 @@ fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_direction
         step(&mut world, Some(square(4.0))),
         (4.0, vec![sensor], vec![PhysicsEventKind::TriggerEnter])
     );
+}
+
+#[test]
+fn a_new_part_with_the_index_of_an_old_part_gives_its_own_warning() {
+    let (mut world, body) = world_with(Collider2D::default());
+    let mut physics = PhysicsWorld2D::default();
+    let mut spawn_part = |world: &mut World| {
+        let part = world.spawn();
+        world.insert_component(part, Transform2D::default());
+        world.insert_component(part, polygon());
+        set_parent(world, part, Some(body), KeepTransform::Local).unwrap();
+        physics.step(world);
+        part
+    };
+
+    let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
+        let old = spawn_part(&mut world);
+        world.despawn(old);
+        let new = spawn_part(&mut world);
+        assert_eq!(old.index, new.index);
+        assert_ne!(old, new);
+    });
+
+    assert_eq!(log.matches("cannot make its shape").count(), 2, "{log}");
 }
