@@ -253,3 +253,16 @@ test('the first script error resets the actuator, and no effect plays after it',
   expect(pageErrors).toEqual([expect.stringContaining('the test script failed')]);
   pageErrors.splice(0);
 });
+
+test('a stop of the game resets the actuator', async ({ page }) => {
+  await installTestGamepad(page, { actuator: true });
+  await startGame(page, 'PulseOnStart');
+  await stepFixed(page, 2);
+  await expect.poll(() => actuatorCalls(page)).toEqual([dualRumble(0, 3000, 0.4, 0.4)]);
+
+  await page.evaluate(() => window.vibrationGame.stop());
+
+  await expect
+    .poll(() => actuatorCalls(page))
+    .toEqual([dualRumble(0, 3000, 0.4, 0.4), { pad: 0, call: 'reset' }]);
+});
