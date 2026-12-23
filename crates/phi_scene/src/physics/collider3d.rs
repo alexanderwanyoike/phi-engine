@@ -10,7 +10,7 @@ pub enum ColliderShape3D {
         half_extents: Vec3,
     },
     Sphere {
-        #[serde(default = "super::default_radius")]
+        #[serde(default = "default_radius")]
         radius: f32,
     },
     // The full height follows Godot's CapsuleShape3D convention (MIT).
@@ -23,6 +23,10 @@ pub enum ColliderShape3D {
 
 fn default_half_extents() -> Vec3 {
     Vec3::splat(0.5)
+}
+
+fn default_radius() -> f32 {
+    0.5
 }
 
 /// A 3D collision shape and the settings that control its interactions.

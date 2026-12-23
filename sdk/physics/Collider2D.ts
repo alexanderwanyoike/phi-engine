@@ -41,7 +41,7 @@ function copyShape(shape: ColliderShape2D): ColliderShape2D {
 export class Collider2D {
   declare private readonly engineDataBrand: void;
 
-  #shape: ColliderShape2D = copyShape({ kind: 'rectangle', halfExtents: new Vector2(0.5, 0.5) });
+  #shape: ColliderShape2D = copyShape({ kind: 'rectangle', halfExtents: new Vector2(1, 1) });
 
   get shape(): ColliderShape2D {
     return this.#shape;
