@@ -64,10 +64,13 @@ fn a_request_during_a_change_of_the_render_level_gets_its_answer() {
     let test = "modes_request_at_level_change";
     let screen = VirtualScreen::start(test, "640x480x24");
     let (_game, client) = start_and_connect(&screen, test, "basic");
-    let (client, before) = ask(client, json!({ "level": "auto" }));
-    assert_eq!(before["level"], "basic");
+    let (mut client, mut answer) = ask(client, json!({ "level": "auto" }));
+    assert_eq!(answer["level"], "basic");
 
-    let (_, after) = ask(client, json!({}));
-
-    assert_ne!(after["level"], "basic");
+    // The first request can come before the game takes its old renderer away.
+    let start = Instant::now();
+    while answer["level"] == "basic" {
+        assert!(start.elapsed() < TIME_LIMIT, "the level did not change");
+        (client, answer) = ask(client, json!({}));
+    }
 }
