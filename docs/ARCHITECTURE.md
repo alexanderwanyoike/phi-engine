@@ -224,15 +224,15 @@ Each entity is in one physics world at most. `physics_dimension` gives this worl
 | --- | --- |
 | `collider2d`, with `transform2d` or no transform | 2D |
 | `collider3d`, with `transform3d` or no transform | 3D |
-| `collider2d`, with only `transform3d` | None. The loader and `scene.spawn` refuse it. |
-| `collider3d`, with only `transform2d` | None. The loader and `scene.spawn` refuse it. |
+| `collider2d`, with only `transform3d` | None. The loader refuses it. |
+| `collider3d`, with only `transform2d` | None. The loader refuses it. |
 | `collider2d` and `collider3d` | None. The loader and `scene.spawn` refuse it. |
 | One collider and both transforms | The dimension of the collider. Physics does not touch the other transform. |
 | A body with no collider and `transform3d` | 3D, also when it has both transforms |
 | A body with no collider and only `transform2d` | 2D |
 | A body with no collider and no transform | None |
 
-Here, a body is a `body` or a `character_body`. Only a Rust game can make a refused mix at run time, and physics then ignores the entity. The engine has no 2D physics world yet.
+Here, a body is a `body` or a `character_body`. `scene.spawn` gives each collider the transform of its dimension, so an entity with one collider and only the other transform gets both transforms. If Rust code or a tool makes a refused mix at run time, physics ignores the entity. The engine has no 2D physics world yet.
 
 A `collider2d` without its own body belongs to the nearest body above it in its chain of 2D transforms. It cannot join a 3D body. So the loader refuses a scene in which this nearest body is 3D, for example because it has both transforms. The check sees the prefabs as the scene places them, because a placement can add a transform to the root. The error names the child, the body and the prefab file. A script or a tool can still make this mix at run time. The child is then a static collider of its own.
 

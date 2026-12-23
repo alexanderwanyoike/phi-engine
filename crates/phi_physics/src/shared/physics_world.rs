@@ -132,6 +132,7 @@ impl PhysicsWorld {
         }
     }
 
+    /// Adds its events to `PhysicsEvents`. Only `prepare_step` removes the events of the last step.
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
         let teleports = world
