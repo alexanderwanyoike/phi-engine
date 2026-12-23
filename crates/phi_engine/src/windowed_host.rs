@@ -345,8 +345,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             HostEvent::RendererReady(Err(err)) => {
                 self.handle_graphics_failure(event_loop, err.into());
             }
-            // The events of the window come first, so the answer uses them. A frame waits for the
-            // frame limit, and an answer in it would not know the events of this wait.
+            // On X11, winit gives the events of the window first, so the answer uses them. An
+            // answer after the wait for the frame limit would not know the events of this wait.
             #[cfg(feature = "live_tools")]
             HostEvent::RpcRequest => self.answer_rpc_requests(event_loop),
             #[cfg(target_arch = "wasm32")]
