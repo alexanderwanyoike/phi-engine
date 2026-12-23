@@ -93,6 +93,12 @@ impl InputState {
         self.mouse_ndc = ndc;
     }
 
+    /// The position of a mouse that did not move. The window gives it when the pointer enters
+    /// the window, and when the window changes its size or its place under the pointer.
+    pub fn place_mouse_ndc(&mut self, ndc: Vec2) {
+        self.set_mouse_ndc(ndc);
+    }
+
     /// Adds the movement of the mouse device, in pixels with +y down. A window without the
     /// focus gets no device movement.
     pub fn add_mouse_motion(&mut self, delta: Vec2) {
