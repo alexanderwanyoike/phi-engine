@@ -211,8 +211,11 @@ impl PhysicsBody {
     }
 
     pub fn moved_in_step(&self, rapier: &RapierWorld) -> bool {
-        self.settings.kind == BodyKind::Dynamic
-            && *rapier.bodies[self.handle].position() != rapier_math::pose(self.world_pose)
+        // The compare uses the values of Phi. In 2D, an angle that becomes a cosine and a sine can
+        // give other bits, so a body at rest would count as moved.
+        let mut pose = self.world_pose;
+        rapier_math::write_pose(&mut pose, rapier.bodies[self.handle].position());
+        self.settings.kind == BodyKind::Dynamic && pose != self.world_pose
     }
 
     pub fn own_collider(&self) -> Option<ColliderHandle> {
