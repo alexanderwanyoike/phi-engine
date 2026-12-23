@@ -41,6 +41,20 @@ test('the text scale is still there after a reload of the page', async ({ page }
   expect(Object.keys(await storedValues(page))).toEqual([KEY]);
 });
 
+test('the volumes are still there after a reload of the page', async ({ page }) => {
+  const game = (component: string) => {
+    const files = scriptGame(GAME, component, {});
+    return { ...files, manifest: `${files.manifest}[audio.buses]\nmusic = { volume = 0.8 }\n` };
+  };
+  const saved = { master: 0.5, music: 0.6, muted: true };
+  expect(await playGame(page, game('SaveVolumes'), 'volumes 2 ')).toEqual(saved);
+
+  expect(await playGame(page, game('ReadVolumes'), 'volumes ')).toEqual(saved);
+  expect((await storedValues(page))[KEY]).toContain(
+    '[audio.buses.music]\nvolume = 0.6\nmuted = true\n',
+  );
+});
+
 test('two games on one origin have different settings', async ({ page }) => {
   await saveTextScale(page, 1.5, 'Game A');
   await saveTextScale(page, 2, 'Game B');
