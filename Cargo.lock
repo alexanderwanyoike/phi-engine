@@ -2914,6 +2914,7 @@ dependencies = [
  "libm",
  "phi_core",
  "phi_scene",
+ "phi_test_log",
  "rapier3d",
  "serde",
  "thiserror 2.0.21",
