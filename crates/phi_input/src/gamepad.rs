@@ -45,7 +45,7 @@ impl GamepadBackend {
     }
 
     /// The gamepad that the player used last.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn active_pad(&self) -> Option<usize> {
         self.motors.active_pad()
     }
