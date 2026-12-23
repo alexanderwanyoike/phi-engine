@@ -39,6 +39,7 @@ export class DisplayMenu {
   }
 
   open(): void {
+    this.shown = null;
     this.settings.visible = false;
     this.layer.visible = true;
   }
