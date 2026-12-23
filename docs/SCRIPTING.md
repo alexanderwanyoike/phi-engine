@@ -916,7 +916,7 @@ export class Turret extends Component {
 - The order is one of the six orders of glam `EulerRot`: `XYZ`, `XZY`, `YXZ`, `YZX`, `ZXY` and `ZYX`. Each turn is around a local axis of the entity after the turns before it. The default is `YXZ` (yaw, then pitch, then roll), as in Godot 4.
 - Near a pitch of 90 degrees in the default order, the yaw and the roll turn around the same axis. Then `Euler.fromQuaternion()` gives all of that turn to the yaw and a roll of 0, as glam does. The angles give the same rotation, but they can be different from the angles that you set.
 - Phi 0.5.0 and older gave `rotX`, `rotY` and `rotZ` in the `XYZ` order. A script that kept those angles gives `new Euler(rotX, rotY, rotZ, "XYZ")`.
-- `transform2d.rotation` stays one angle in radians.
+- `transform2d.rotation` stays one angle in radians. Two angles can give the same direction, and physics gives a 2D body that turns an angle from -pi to pi. So compare two angles by their difference, for example `Math.cos(a - b) > 0.999`, and not with `===`.
 
 ### The Names of the Game
 

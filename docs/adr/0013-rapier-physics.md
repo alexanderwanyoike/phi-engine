@@ -39,7 +39,7 @@ The owner approved the four PRD recommendations on 2026-12-06:
 
    Rapier's glam is thus scalar on all targets. Phi's own glam uses scalar math too, by the decision on glam `scalar-math` in [ADR 0012](0012-entity-tree-and-prefabs.md). The world poses that physics reads thus have the same bits on the desktop and in a browser.
 
-3. **One crate with two plugins.** `phi_physics` depends on `phi_core`, `phi_scene`, `rapier3d` and `rapier2d`. It has `Physics3DPlugin` and `Physics2DPlugin`. The 2D and 3D modules share their source files through a small `dim` module of type aliases, as bevy_rapier and Avian do. The component types (`Body`, `Collider3D`, `Collider2D`, `CharacterBody`) are plain data in `phi_scene`. Scene files, prefabs, `SceneCommand`, RPC and MCP thus use no Rapier type. `phi_script` and `phi_rpc` depend on `phi_physics`, and `phi_engine` re-exports it. The strict crate graph in `AGENTS.md` changes in this way. `phi_render` does not depend on `phi_physics`. `phi_core` gets only one new stage, `FixedPostUpdate`.
+3. **One crate with two plugins.** `phi_physics` depends on `phi_core`, `phi_scene`, `rapier3d` and `rapier2d`. It has `Physics3DPlugin` and `Physics2DPlugin`. The 2D and 3D modules share their source files through a small `dim` module of type aliases, as bevy_rapier and Avian do. A file that both use compiles two times, and `lib.rs` allows this one clippy lint (`duplicate_mod`) for the crate. The component types (`Body`, `Collider3D`, `Collider2D`, `CharacterBody`) are plain data in `phi_scene`. Scene files, prefabs, `SceneCommand`, RPC and MCP thus use no Rapier type. `phi_script` and `phi_rpc` depend on `phi_physics`, and `phi_engine` re-exports it. The strict crate graph in `AGENTS.md` changes in this way. `phi_render` does not depend on `phi_physics`. `phi_core` gets only one new stage, `FixedPostUpdate`.
 4. **Synchronous script calls.** A script calls `moveAndSlide()` and the queries (`intersectRay`, `castShape`, `intersectShape`) during its step, and Rust answers before the script goes on. `isOnFloor()` is thus correct on the next line, as in Godot. `phi_script` gives the scripts one function into Rust, a Rust function in QuickJS and a `wasm-bindgen` closure in the browser. `moveAndSlide()` works only in `onFixedUpdate`.
 
    Planned API (from the `PlayerController` example of the Physics and collisions HLDD):
@@ -68,8 +68,8 @@ The owner approved the four PRD recommendations on 2026-12-06:
 
 ## Consequences
 
-- Each web build grows by up to about 790 kB with gzip. A small test build on 2026-12-06 gave 790.1 kB for both crates together (466.4 kB and 377.8 kB for each crate alone). The cards report the real numbers from the CI size report.
-- `scripts/check-web-dependencies.sh` requires `enhanced-determinism` in each web build and refuses `rayon` and `simd8`.
+- Each web build grows by up to about 790 kB with gzip. A small test build on 2026-12-06 gave 790.1 kB for both crates together (466.4 kB and 377.8 kB for each crate alone). The cards report the real numbers. The 2D world added 318 to 324 kB to each web build on 2026-12-23.
+- `scripts/check-web-dependencies.sh` requires `enhanced-determinism` of `rapier2d` and `rapier3d` in each web build and refuses `rayon` and `simd8`.
 - Rapier changes its API often. Version 0.32 moved from nalgebra to glam, 0.35 changed sleeping, and 0.36 broke old snapshots. The version is exact, and each upgrade is its own Tech Debt card. Snapshots are out of scope.
 - Rapier 0.36 uses glam 0.33 through `glamx`, and Phi uses glam 0.29. `phi_physics` copies plain `f32` values at the boundary and does no maths there. A later Tech Debt card can move Phi to glam 0.33.
 - No outside test proves bit-equal native and WebAssembly results. The physics replay test in CI is the proof. Phi's own trigonometry on the physics path uses `libm`, as Rapier does.

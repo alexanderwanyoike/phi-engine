@@ -240,9 +240,21 @@ The loader checks each collider's layer list and mask against `CollisionLayerNam
 
 ## Fixed-Step Physics (`phi_physics`)
 
-The files in `src/shared` have no dimension. They use the neutral names of a module `dim`, for example `Vect` and `Collider`, and never name `rapier3d` or a 3D type. `src/dim/dim_3d.rs` is this module for 3D. It has all that differs between 2D and 3D: the types, the Rapier crate, the shapes, the maths of the transform chain, and the call names in errors. `src/dim3.rs` compiles the shared files with it and has the 3D unit tests. The project settings are one file for the crate. `lib.rs` gives the public types their 3D names, for example `PhysicsWorld3D`, `Physics3DPlugin` and `RayHit3D`. The 2D physics will compile the same files with its own `dim`.
+The files in `src/shared` have no dimension. They use the neutral names of a module `dim`, for example `Vect` and `Collider`, and never name a Rapier crate or a type of one dimension. `src/dim/dim_2d.rs` and `src/dim/dim_3d.rs` are this module for each dimension. They have all that differs between 2D and 3D: the types, the Rapier crate (`rapier2d` or `rapier3d`), the shapes, the maths of the transform chain, and the call names in errors. `src/dim2.rs` and `src/dim3.rs` compile the shared files with their `dim` and have the unit tests of their dimension. The project settings are one file for the crate. `lib.rs` gives the public types the names of their dimension, for example `PhysicsWorld2D` and `PhysicsWorld3D`. The two 3D errors have no number in their names, and the 2D errors are `PhysicsQueryError2D` and `CharacterMoveError2D`.
 
-The project loader adds `Physics3DPlugin` before the scripts on the desktop and in the browser.
+The project loader adds `Physics3DPlugin` and then `Physics2DPlugin` before the scripts on the desktop and in the browser. The two worlds do not see each other. The text below names the 3D types. Where it gives no rule for 2D, the 2D world does the same with the 2D types.
+
+The 2D physics is not complete:
+
+- Bodies fall, collide, rest and write their transforms, and sensors give their events.
+- A polygon collider does not exist yet. It gives one warning, and a new one only if its shape was correct in between. Its body stays, and with no other collider it has a mass of 1.
+- A negative 2D scale does not yet mirror the offset of a collider or the turn of the entities below it.
+- The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
+- The debug view does not draw the 2D colliders.
+
+A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii.
+
+A 2D body keeps the angle that the game gave until it turns, for example 3 pi / 2. After a turn, physics writes the angle from -pi to pi, so the number can change by a full turn in one step. A difference of up to 1e-4 radians counts as no turn. Most bodies that fall or that something hits do turn a little, so give `lock_rotation` to a body that must keep its angle.
 Before and after `FixedUpdate`, the plugin collects entities with `Collider3D`, `Body` or `CharacterBody`. It reads each candidate once and uses the current parent chain. It inserts bodies into Rapier in entity index order.
 It steps Rapier in `FixedPostUpdate`. A static child follows its parent at each sync, without velocity. A kinematic child moved in a fixed script phase uses the next kinematic position, so its motion can push other bodies. Phase-start edits are teleports and queries see the new pose. Movement inherited from a simulated ancestor after writeback remains the next kinematic target instead. Dynamic and character children keep their independent world poses. The plugin multiplies local rotation quaternions from the root down, even under shear. A negative scale mirrors each rotation below it, so a rotation `R` below a mirror `M` counts as `M R M`. It writes local transforms from the parent inverse, with parents before children, then puts the poses in `BodyPoses3D` in entity index order. The script session sends the changed poses and velocities in its next phase. The runtime updates the shared values before it calls the game scripts. A singular parent disables its 3D physics child until the parent has an invertible transform. Each disabled body gives one warning. It gives one more only if its parent becomes invertible and then singular again. Impulses for a disabled body are rejected or cancelled if the parent became singular after the command.
 `SceneCommand::SetPhysics` checks the physics fields of a script spawn or sync. `SceneCommand::ApplyImpulse` checks the entity and puts the impulse in `BodyImpulses3D` until the next fixed step. The physics plugin updates mass properties and applies the impulses after sync and before Rapier steps. It cancels an impulse if the body is gone or is no longer dynamic. A rejected physics spawn sends its script ID in the next accepted step so the runtime removes that entity.
@@ -263,10 +275,11 @@ A scene load clears the 2D and 3D body poses and pending impulses and changes th
 ```toml
 [physics]
 gravity = [0.0, -9.81, 0.0]
+gravity_2d = [0.0, -9.81]
 layers = ["world", "props"]
 ```
 
-Gravity defaults to the value above. A root with a 3D collider is fixed by default. With no transform, it starts at the origin.
+`gravity` is for the 3D bodies and `gravity_2d` is for the 2D bodies. They default to the values above. A root with a 3D collider is fixed by default. With no transform, it starts at the origin.
 The entity scale changes the collision shape. A negative 3D scale is a mirror. It also mirrors the collider offset, and the position and the turn of each entity below it, so a 3D collider stays at the place of its mesh. A shape cannot have a shear, so with a shear the collider is only near its mesh. A 3D body that turns keeps its collider if each entity above it has the same scale on its three axes. Below a parent with different scales on its axes, a turn of the body, or of an entity between the body and that parent, changes the shape of the body. A turn of only that parent does not. Then the body gets a new collider in each step of the turn and loses its contacts, so it possibly does not come to rest. Give such a scale to the entity with the mesh and the collider, and not to a parent of a body that turns. A 3D dynamic body without a collider has unit mass.
 The names in `layers` select up to 32 bits in order. The default is `["default"]`.
 Rapier uses a symmetric collision rule. The mask of each collider must include a layer of the other collider.
