@@ -20,6 +20,8 @@ enum GuardState {
     Earlier,
     /// This run wrote the file, and its start did not end.
     Own,
+    /// The system refused to delete the file. The end of the game tries again.
+    NotDeleted,
 }
 
 impl StartGuard {
@@ -84,13 +86,18 @@ impl StartGuard {
 
     /// The game ends in a normal way.
     pub(super) fn end(&mut self) {
-        self.start_ended();
+        if matches!(self.state, GuardState::Own | GuardState::NotDeleted) {
+            self.remove();
+        }
     }
 
     fn remove(&mut self) {
-        self.state = GuardState::NoFile;
-        if let Some(Err(error)) = self.file.as_ref().map(SideFile::remove) {
-            tracing::warn!(%error, file = Self::FILE, "Cannot remove the file of this start");
-        }
+        self.state = match self.file.as_ref().map(SideFile::remove) {
+            None | Some(Ok(())) => GuardState::NoFile,
+            Some(Err(error)) => {
+                tracing::warn!(%error, file = Self::FILE, "Cannot remove the file of this start");
+                GuardState::NotDeleted
+            }
+        };
     }
 }
