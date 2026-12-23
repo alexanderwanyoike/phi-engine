@@ -23,12 +23,9 @@ impl MotorLevels {
         Ok(Self { low, high })
     }
 
-    /// The levels with each value limited to the range from 0 to 1.
-    pub(crate) fn clamped(low: f32, high: f32) -> Self {
-        Self {
-            low: low.clamp(0.0, 1.0),
-            high: high.clamp(0.0, 1.0),
-        }
+    /// The levels with no check. The caller keeps each level from 0 to 1.
+    pub(crate) fn unchecked(low: f32, high: f32) -> Self {
+        Self { low, high }
     }
 
     pub fn low(self) -> f32 {

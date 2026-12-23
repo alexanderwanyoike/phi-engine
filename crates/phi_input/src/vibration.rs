@@ -123,7 +123,7 @@ impl Vibration {
             (low + pulse.levels.low(), high + pulse.levels.high())
         });
         let strength = self.strength.get();
-        MotorLevels::clamped(low.min(1.0) * strength, high.min(1.0) * strength)
+        MotorLevels::unchecked(low.min(1.0) * strength, high.min(1.0) * strength)
     }
 
     /// Ends all pulses before their time.
