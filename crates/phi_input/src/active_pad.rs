@@ -30,6 +30,7 @@ impl ActivePad {
                 }
             }
             PadEvent::Pressed(pad) => self.used = Some(pad),
+            PadEvent::Released(_) => {}
             PadEvent::Axis { pad, axis, value } => {
                 let before = self.axes.insert((pad, axis), value).unwrap_or(0.0);
                 // The same rule as `Input.lastDevice`, so a held stick does not count again.

@@ -6,6 +6,7 @@ pub(crate) enum PadEvent {
     Connected(usize),
     Disconnected(usize),
     Pressed(usize),
+    Released(usize),
     Axis {
         pad: usize,
         axis: GamepadAxis,

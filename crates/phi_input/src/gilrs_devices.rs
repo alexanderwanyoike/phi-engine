@@ -1,0 +1,104 @@
+use std::collections::{HashMap, HashSet};
+
+use crate::devices::{GamepadAxis, GamepadButton};
+use crate::gamepad_devices::GamepadDevices;
+use crate::pad_event::PadEvent;
+
+/// The gamepads of the computer, through gilrs.
+pub(crate) struct GilrsDevices {
+    gilrs: gilrs::Gilrs,
+}
+
+impl GilrsDevices {
+    pub(crate) fn new() -> Option<Self> {
+        match gilrs::Gilrs::new() {
+            Ok(gilrs) => {
+                tracing::info!("Gamepad backend (gilrs) initialized");
+                Some(Self { gilrs })
+            }
+            Err(err) => {
+                tracing::debug!(%err, "No gamepad backend available; keyboard/mouse/synthetic active");
+                None
+            }
+        }
+    }
+}
+
+impl GamepadDevices for GilrsDevices {
+    fn next_event(&mut self) -> Option<PadEvent> {
+        while let Some(event) = self.gilrs.next_event() {
+            let pad = usize::from(event.id);
+            let event = match event.event {
+                gilrs::EventType::ButtonPressed(..) => Some(PadEvent::Pressed(pad)),
+                gilrs::EventType::ButtonReleased(..) => Some(PadEvent::Released(pad)),
+                gilrs::EventType::AxisChanged(axis, value, _) => {
+                    stick_axis(axis).map(|axis| PadEvent::Axis { pad, axis, value })
+                }
+                gilrs::EventType::Connected => Some(PadEvent::Connected(pad)),
+                gilrs::EventType::Disconnected => Some(PadEvent::Disconnected(pad)),
+                _ => None,
+            };
+            if event.is_some() {
+                return event;
+            }
+        }
+        None
+    }
+
+    fn state(&self) -> (HashSet<GamepadButton>, HashMap<GamepadAxis, f32>) {
+        read_state(&self.gilrs)
+    }
+}
+
+const STICK_AXES: [(gilrs::Axis, GamepadAxis); 4] = [
+    (gilrs::Axis::LeftStickX, GamepadAxis::LeftStickX),
+    (gilrs::Axis::LeftStickY, GamepadAxis::LeftStickY),
+    (gilrs::Axis::RightStickX, GamepadAxis::RightStickX),
+    (gilrs::Axis::RightStickY, GamepadAxis::RightStickY),
+];
+
+fn stick_axis(axis: gilrs::Axis) -> Option<GamepadAxis> {
+    STICK_AXES
+        .iter()
+        .find_map(|&(src, dst)| (src == axis).then_some(dst))
+}
+
+/// The buttons that are down and the axes of all connected gamepads.
+fn read_state(gilrs: &gilrs::Gilrs) -> (HashSet<GamepadButton>, HashMap<GamepadAxis, f32>) {
+    let mut buttons = HashSet::new();
+    let mut axes = HashMap::new();
+
+    for (_id, gp) in gilrs.gamepads() {
+        if !gp.is_connected() {
+            continue;
+        }
+        let button_pairs = [
+            (gilrs::Button::South, GamepadButton::South),
+            (gilrs::Button::East, GamepadButton::East),
+            (gilrs::Button::West, GamepadButton::West),
+            (gilrs::Button::North, GamepadButton::North),
+            (gilrs::Button::LeftTrigger, GamepadButton::LeftBumper),
+            (gilrs::Button::RightTrigger, GamepadButton::RightBumper),
+            (gilrs::Button::LeftTrigger2, GamepadButton::LeftTrigger),
+            (gilrs::Button::RightTrigger2, GamepadButton::RightTrigger),
+            (gilrs::Button::Start, GamepadButton::Start),
+            (gilrs::Button::Select, GamepadButton::Select),
+            (gilrs::Button::DPadUp, GamepadButton::DPadUp),
+            (gilrs::Button::DPadDown, GamepadButton::DPadDown),
+            (gilrs::Button::DPadLeft, GamepadButton::DPadLeft),
+            (gilrs::Button::DPadRight, GamepadButton::DPadRight),
+        ];
+        for (src, dst) in button_pairs {
+            if gp.is_pressed(src) {
+                buttons.insert(dst);
+            }
+        }
+        for (src, dst) in STICK_AXES {
+            let v = gp.value(src);
+            if v.abs() > 0.01 {
+                axes.insert(dst, v);
+            }
+        }
+    }
+    (buttons, axes)
+}

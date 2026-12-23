@@ -11,6 +11,8 @@ mod cursor_state;
 mod devices;
 mod fixed_step_input;
 mod gamepad;
+mod gamepad_devices;
+mod gilrs_devices;
 mod input_device;
 mod input_phase;
 mod input_snapshot;
