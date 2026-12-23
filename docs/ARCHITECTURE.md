@@ -629,6 +629,8 @@ scripts/build-web-engine.sh crates/phi_cli/web-engine
 cargo build --release -p phi_cli --features prebuilt-web-engine
 ```
 
+The web test builds of `yarn test:web:build` run `phi` through `scripts/phi.sh`. With no `PHI_CLI_FEATURES`, each build compiles the engine from the source. CI first runs `scripts/build-web-engine.sh crates/phi_cli/web-engine`, and then sets `PHI_CLI_FEATURES=prebuilt-web-engine`. Thus CI makes the engine files of the commit one time, and all test projects use them.
+
 The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy that folder with its subfolders to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
 
 ### Loader page

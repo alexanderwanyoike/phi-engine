@@ -326,9 +326,16 @@ jobs:
       - name: Install desktop reference rendering tools
         if: needs.changes.outputs.full == 'true'
         run: sudo apt-get install -y mesa-vulkan-drivers webp
+      # The test projects use the engine files of this commit, as a release phi has them, so
+      # that each project build does not make the same engine files again.
+      - name: Build the web engine files
+        if: needs.changes.outputs.full == 'true'
+        run: scripts/build-web-engine.sh crates/phi_cli/web-engine
       - name: Build the web test projects and report download sizes
         if: needs.changes.outputs.full == 'true'
         shell: bash
+        env:
+          PHI_CLI_FEATURES: prebuilt-web-engine
         run: |
           {
             echo '## Web test builds'
