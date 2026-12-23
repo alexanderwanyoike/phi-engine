@@ -5,6 +5,7 @@ mod character_body;
 mod collider2d;
 mod collider3d;
 mod collision_layer_names;
+mod dimension;
 mod events;
 mod fields;
 mod interpolated_pose_2d;
@@ -21,6 +22,7 @@ pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
 pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
+pub use dimension::{physics_dimension, PhysicsDimension};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
 pub use interpolated_pose_2d::InterpolatedPose2D;

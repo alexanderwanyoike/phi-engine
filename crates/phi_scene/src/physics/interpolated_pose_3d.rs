@@ -1,6 +1,7 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 
-use crate::{Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D};
+use super::dimension::{has_body, physics_dimension, PhysicsDimension};
+use crate::{Body, BodyKind, CharacterBody, ChildOf};
 
 /// Marks an explicit teleport until physics consumes the new pose.
 #[derive(Debug, Clone, Copy)]
@@ -65,11 +66,7 @@ pub fn has_root_body_3d(world: &World, entity: Entity) -> bool {
 }
 
 fn has_body_3d(world: &World, entity: Entity) -> bool {
-    world.get_component::<Collider2D>(entity).is_none()
-        && (world.get_component::<Transform3D>(entity).is_some()
-            || world.get_component::<Collider3D>(entity).is_some())
-        && (world.get_component::<Body>(entity).is_some()
-            || world.get_component::<CharacterBody>(entity).is_some())
+    has_body(world, entity) && physics_dimension(world, entity) == Some(PhysicsDimension::Three)
 }
 
 /// The root bodies that the current 3D physics plugin can interpolate.

@@ -11,13 +11,13 @@ use crate::components::{
 };
 use crate::{
     animation_command, animation_layer_command, collider_command, components_command, despawn_tree,
-    invertible_parent_transform_3d, particles_command, set_parent, set_world_position_2d,
-    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D,
-    BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D, Collider3D, Environment,
-    EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsFields, PlayAnimationArgs,
-    ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
-    SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
-    Tonemap, WorldPosition,
+    invertible_parent_transform_3d, particles_command, physics_dimension, set_parent,
+    set_world_position_2d, set_world_position_3d, spot_light_command, AnimationError,
+    AnimatorState, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D,
+    Collider3D, Environment, EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsDimension,
+    PhysicsFields, PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs,
+    SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
+    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -659,9 +659,7 @@ pub fn apply_scene_command(
             if !world
                 .get_component::<Body>(entity)
                 .is_some_and(|body| body.kind == BodyKind::Dynamic)
-                || world.get_component::<Collider2D>(entity).is_some()
-                || (world.get_component::<Transform3D>(entity).is_none()
-                    && world.get_component::<Collider3D>(entity).is_none())
+                || physics_dimension(world, entity) != Some(PhysicsDimension::Three)
             {
                 return Err(SceneError::ImpulseBody(id));
             }
