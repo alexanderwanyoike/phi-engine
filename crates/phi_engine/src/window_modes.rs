@@ -133,6 +133,8 @@ impl<W: DisplayWindow> WindowModes<W> {
     /// Gives the display control the monitors and the modes that the system has now.
     pub(crate) fn read_monitors(&mut self, display: &mut DisplayControl) {
         if let Some(lists) = self.lists(None) {
+            let is_there = |id: &String| lists.monitors.iter().any(|monitor| monitor.id == *id);
+            self.applied.monitor = self.applied.monitor.take().filter(is_there);
             display.show_monitors(lists);
         }
     }
@@ -184,12 +186,10 @@ impl<W: DisplayWindow> WindowModes<W> {
             self.guard_start(display);
         }
         self.check_mode(display, clock());
-        loop {
-            let wanted = AppliedWindow::from(display.current());
-            if wanted == self.applied {
-                break;
-            }
+        while AppliedWindow::from(display.current()) != self.applied {
+            // The wanted monitor can be gone.
             self.read_monitors(display);
+            let wanted = AppliedWindow::from(display.current());
             if self.apply(&wanted, &clock) {
                 self.applied = wanted;
                 self.watch.host_changed();

@@ -201,8 +201,11 @@ impl DisplayControl {
         self.current = self.usable(&self.wanted);
     }
 
-    /// Takes the monitors and the modes that the system has now.
+    /// Takes the monitors and the modes that the system has now. A monitor that went away stays
+    /// a kept value, but the display does not use it until the player selects it again.
     pub fn show_monitors(&mut self, lists: MonitorLists) {
+        self.missing.add_monitor(&self.current, &lists);
+        self.missing.remove_from(&mut self.current);
         self.support.modes = !lists.modes.is_empty();
         self.lists = lists;
     }
