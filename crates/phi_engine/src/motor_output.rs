@@ -14,10 +14,15 @@ pub(crate) const GILRS_STOP_WAIT: Duration = Duration::from_millis(100);
 
 /// The gamepads of a window host. A test gives a fake, so that no test moves a real motor.
 pub(crate) trait Motors: 'static {
+    fn holds_mix(&self) -> bool;
     fn apply(&mut self, command: MotorCommand);
 }
 
 impl Motors for GamepadBackend {
+    fn holds_mix(&self) -> bool {
+        GamepadBackend::holds_mix(self)
+    }
+
     fn apply(&mut self, command: MotorCommand) {
         GamepadBackend::apply(self, command);
     }
@@ -87,32 +92,58 @@ fn motors(world: &World) -> MotorLevels {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::RefCell;
     use std::time::Duration;
 
     use phi_core::{Time, World};
-    use phi_input::{vibrate, InputState, MotorLevels, Pulse, Vibration, VibrationStatus};
+    use phi_input::{
+        stop_vibration, vibrate, InputState, MotorCommand, MotorLevels, Pulse, Vibration,
+        VibrationStatus,
+    };
     use web_time::Instant;
 
-    use super::{stop_wait, MotorOutput, GILRS_STOP_WAIT};
+    use super::{stop_wait, MotorOutput, Motors, GILRS_STOP_WAIT};
+
+    /// Keeps an effect as `GamepadBackend` does: from a start to a stop.
+    #[derive(Default)]
+    struct FakeMotors {
+        held: bool,
+        sent: Vec<MotorCommand>,
+    }
+
+    impl Motors for FakeMotors {
+        fn holds_mix(&self) -> bool {
+            self.held
+        }
+
+        fn apply(&mut self, command: MotorCommand) {
+            match command {
+                MotorCommand::Start { .. } => self.held = true,
+                MotorCommand::Change { .. } => {}
+                MotorCommand::Stop => self.held = false,
+            }
+            self.sent.push(command);
+        }
+    }
 
     fn ms(millis: u64) -> Duration {
         Duration::from_millis(millis)
     }
 
     #[test]
-    fn the_wait_is_the_rest_of_the_stop_wait_after_the_end_of_a_mix() {
-        let ended = Instant::now();
+    fn the_wait_is_the_rest_of_the_stop_wait_after_a_stop() {
+        let stopped = Instant::now();
 
-        assert_eq!(stop_wait(Some(ended), ended + ms(30)), ms(70));
-        assert_eq!(stop_wait(Some(ended), ended + ms(150)), Duration::ZERO);
-        assert_eq!(stop_wait(None, ended), Duration::ZERO);
+        assert_eq!(stop_wait(Some(stopped), stopped + ms(30)), ms(70));
+        assert_eq!(stop_wait(Some(stopped), stopped + ms(150)), Duration::ZERO);
+        assert_eq!(stop_wait(None, stopped), Duration::ZERO);
     }
 
     fn world() -> World {
         let mut world = World::new();
         world.insert_resource(Time::default());
         world.insert_resource(InputState::default());
+        world.insert_resource(FakeMotors::default());
         let mut vibration = Vibration::default();
         vibration.use_window_host();
         vibration.set_pad(VibrationStatus::Ready);
@@ -120,21 +151,42 @@ mod tests {
         world
     }
 
-    fn motors(world: &World) -> MotorLevels {
-        world.get_resource::<Vibration>().unwrap().motors()
+    fn fake(world: &World) -> &FakeMotors {
+        world.get_resource::<FakeMotors>().unwrap()
     }
 
-    /// Leaves at `at`, and gives the motors during the saves and the wait after them.
-    fn leave(output: &mut MotorOutput, world: &mut World, at: Instant) -> (MotorLevels, Duration) {
-        let during_saves = Cell::new(None);
-        let wait = Cell::new(None);
+    fn pulse(world: &mut World, seconds: f32) {
+        vibrate(
+            world,
+            Pulse::new(MotorLevels::new(0.5, 0.5).unwrap(), seconds).unwrap(),
+        );
+    }
+
+    /// Leaves at `at`. Gives the steps of the exit in their order and the wait.
+    fn leave(
+        output: &mut MotorOutput<FakeMotors>,
+        world: &mut World,
+        at: Instant,
+    ) -> (Vec<&'static str>, Duration) {
+        let steps = RefCell::new(Vec::new());
+        let wait = RefCell::new(None);
         output.leave(
             world,
             || at,
-            |world| during_saves.set(Some(motors(world))),
-            |time| wait.set(Some(time)),
+            |world| {
+                let step = if fake(world).held {
+                    "saves with a mix"
+                } else {
+                    "saves"
+                };
+                steps.borrow_mut().push(step);
+            },
+            |time| {
+                steps.borrow_mut().push("wait");
+                *wait.borrow_mut() = Some(time);
+            },
         );
-        (during_saves.get().unwrap(), wait.get().unwrap())
+        (steps.into_inner(), wait.into_inner().unwrap())
     }
 
     #[test]
@@ -142,33 +194,60 @@ mod tests {
         let start = Instant::now();
         let mut world = world();
         let mut output = MotorOutput::new(start);
-        let levels = MotorLevels::new(0.5, 0.5).unwrap();
-        vibrate(&mut world, Pulse::new(levels, 2.0).unwrap());
+        pulse(&mut world, 2.0);
         output.play(start + ms(16), &mut world, true);
-        assert_eq!(motors(&world), levels);
+        assert!(fake(&world).held);
 
-        let (during_saves, wait) = leave(&mut output, &mut world, start + ms(32));
+        let (steps, wait) = leave(&mut output, &mut world, start + ms(32));
 
-        assert_eq!(during_saves, MotorLevels::ZERO);
+        assert_eq!(steps, ["saves", "wait"]);
         assert_eq!(wait, GILRS_STOP_WAIT);
     }
 
     #[test]
-    fn the_game_waits_for_a_mix_that_ended_by_itself_a_moment_ago() {
+    fn a_stop_of_the_scripts_and_a_quit_in_the_same_frame_wait_for_the_stop() {
         let start = Instant::now();
         let mut world = world();
         let mut output = MotorOutput::new(start);
-        vibrate(
-            &mut world,
-            Pulse::new(MotorLevels::new(0.5, 0.5).unwrap(), 0.1).unwrap(),
-        );
+        pulse(&mut world, 2.0);
         output.play(start + ms(16), &mut world, true);
-        output.play(start + ms(120), &mut world, true);
-        assert_eq!(motors(&world), MotorLevels::ZERO);
 
-        let (_, wait) = leave(&mut output, &mut world, start + ms(150));
+        stop_vibration(&mut world);
+        let (steps, wait) = leave(&mut output, &mut world, start + ms(32));
+
+        assert_eq!(steps, ["saves", "wait"]);
+        assert_eq!(wait, GILRS_STOP_WAIT);
+    }
+
+    #[test]
+    fn a_quit_soon_after_a_stop_of_the_scripts_waits_for_the_rest_of_the_stop_wait() {
+        let start = Instant::now();
+        let mut world = world();
+        let mut output = MotorOutput::new(start);
+        pulse(&mut world, 2.0);
+        output.play(start + ms(16), &mut world, true);
+        stop_vibration(&mut world);
+        output.play(start + ms(32), &mut world, true);
+        assert!(!fake(&world).held);
+
+        let (_, wait) = leave(&mut output, &mut world, start + ms(62));
 
         assert_eq!(wait, ms(70));
+    }
+
+    #[test]
+    fn a_mix_that_ended_by_itself_long_ago_gets_the_whole_stop_wait() {
+        let start = Instant::now();
+        let mut world = world();
+        let mut output = MotorOutput::new(start);
+        pulse(&mut world, 0.1);
+        output.play(start + ms(16), &mut world, true);
+        output.play(start + ms(120), &mut world, true);
+
+        let (_, wait) = leave(&mut output, &mut world, start + Duration::from_secs(10));
+
+        assert_eq!(fake(&world).sent.last(), Some(&MotorCommand::Stop));
+        assert_eq!(wait, GILRS_STOP_WAIT);
     }
 
     #[test]
@@ -177,6 +256,22 @@ mod tests {
         let mut world = world();
         let mut output = MotorOutput::new(start);
         output.play(start + ms(16), &mut world, true);
+
+        let (_, wait) = leave(&mut output, &mut world, start + ms(32));
+
+        assert!(fake(&world).sent.is_empty());
+        assert_eq!(wait, Duration::ZERO);
+    }
+
+    #[test]
+    fn the_game_does_not_wait_after_an_old_stop() {
+        let start = Instant::now();
+        let mut world = world();
+        let mut output = MotorOutput::new(start);
+        pulse(&mut world, 2.0);
+        output.play(start + ms(16), &mut world, true);
+        stop_vibration(&mut world);
+        output.play(start + ms(32), &mut world, true);
 
         let (_, wait) = leave(&mut output, &mut world, start + ms(500));
 
