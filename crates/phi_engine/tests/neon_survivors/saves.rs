@@ -148,12 +148,15 @@ fn the_game_saves_only_a_new_record() {
     let best = shown(&app, "Best");
     assert_eq!(saved_best(folder.path()), best);
 
-    // The game would make the file again if it saved with no new record.
+    // A game that saves in each frame would make the file again.
     fs::remove_file(&save).unwrap();
     app.step_frames(frames(0.5), FRAME);
     finish_saves(&mut app);
     assert_eq!(shown(&app, "Best"), best);
-    assert!(!save.exists(), "a save with no new record");
+    assert!(
+        !save.exists(),
+        "a save with no level up and no empty shield"
+    );
 }
 
 #[test]
