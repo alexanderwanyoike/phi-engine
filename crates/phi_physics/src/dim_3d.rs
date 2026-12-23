@@ -23,7 +23,9 @@ pub(crate) use phi_scene::{
     PhysicsTeleport3D as PhysicsTeleport, SingularParentTransform3D as SingularParentTransform,
 };
 pub(crate) use rapier3d as rapier;
-pub(crate) use rapier3d::control::KinematicCharacterController as CharacterController;
+pub(crate) use rapier3d::control::{
+    CharacterAutostep, CharacterLength, KinematicCharacterController as CharacterController,
+};
 pub(crate) use rapier3d::pipeline::PhysicsWorld as RapierWorld;
 pub(crate) use shapes::shape;
 

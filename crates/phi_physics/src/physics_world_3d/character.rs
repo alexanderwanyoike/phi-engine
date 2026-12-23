@@ -4,13 +4,15 @@ use super::PhysicsWorld;
 use crate::character_move_3d::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
-use crate::dim::rapier::control::{CharacterAutostep, CharacterLength};
 use crate::dim::rapier::geometry::{ContactManifold, Shape};
 use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::bounding_volume::BoundingVolume;
 use crate::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use crate::dim::{is_valid_rotation, rapier_math, CharacterController, Transform, Vect};
+use crate::dim::{
+    is_valid_rotation, rapier_math, CharacterAutostep, CharacterController, CharacterLength,
+    Transform, Vect,
+};
 
 impl PhysicsWorld {
     /// Computes character movement against the current query snapshot.
