@@ -15,4 +15,6 @@ out="$(CDPATH='' cd -- "$1" && pwd -P)"
 
 repository="$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
+echo "CI check: a failed engine build must fail the result of CI" >&2
+exit 1
 cargo run --locked -q -p phi_cli -- build-web-engine "$out"
