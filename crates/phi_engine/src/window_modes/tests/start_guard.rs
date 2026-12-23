@@ -23,10 +23,13 @@ fn saved(mode: DisplayMode) -> DisplayValues {
 
 /// A game that saved this mode in an earlier run. Its settings are in the folder.
 fn start(folder: &Path, system: FakeDisplay, values: DisplayValues) -> Game {
+    Game::start_guarded(system, values, WindowMode::Borderless, guard(folder))
+}
+
+fn guard(folder: &Path) -> StartGuard {
     let path = folder.to_owned();
     let store = Storage::open(StorageTarget::GameFolder { path }, "game");
-    let guard = StartGuard::new(store.side_file(StartGuard::FILE));
-    Game::start_guarded(system, values, WindowMode::Borderless, guard)
+    StartGuard::new(store.side_file(StartGuard::FILE))
 }
 
 /// A start that the system or a person ended before the monitor had the mode.
@@ -53,6 +56,22 @@ fn the_disk_has_the_mode_and_the_monitor_until_the_real_mode_is_correct() {
     game.system.system().use_mode(HD);
     game.wait(100);
     assert!(!folder.path().join(FILE).exists());
+}
+
+/// The start of the renderer comes between the window and the first update, and it can be slow or
+/// end the game.
+#[test]
+fn a_game_that_ends_before_the_first_change_of_the_mode_leaves_no_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = guard(folder.path());
+
+    let values = saved(HD_ITEM);
+    let mut game = Game::open(FakeDisplay::new(), values, WindowMode::Borderless, guard);
+
+    assert!(!folder.path().join(FILE).exists());
+    game.system.system().ignores_changes = true;
+    game.wait(0);
+    assert!(folder.path().join(FILE).exists());
 }
 
 #[test]

@@ -65,15 +65,25 @@ impl Game {
         opened: WindowMode,
         guard: StartGuard,
     ) -> Self {
+        let mut game = Self::open(system, saved, opened, guard);
+        game.wait(0);
+        game
+    }
+
+    /// A game that did not start its renderer. The window opened in the window mode `opened`.
+    fn open(
+        system: FakeDisplay,
+        saved: DisplayValues,
+        opened: WindowMode,
+        guard: StartGuard,
+    ) -> Self {
         let mut display = DisplayControl::new(saved);
         let window = WindowModes::new(system.clone(), opened, guard, &mut display);
-        let mut game = Self {
+        Self {
             system,
             display,
             window,
-        };
-        game.wait(0);
-        game
+        }
     }
 
     /// Lets the time go on, as the host does between two frames.
