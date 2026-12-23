@@ -1,5 +1,5 @@
 import { Vector2 } from 'phi-engine/math';
-import type { Transform3D } from 'phi-engine/scene';
+import type { WorldTransform3D } from 'phi-engine/scene';
 import type { Obstacle } from './Obstacle';
 
 /** A box that follows the world axes. Its entity must not be rotated. */
@@ -12,11 +12,11 @@ export class BoxObstacle implements Obstacle {
 
   private readonly maxZ: number;
 
-  constructor({ x, z, scaleX, scaleZ }: Transform3D) {
-    this.minX = x - scaleX / 2;
-    this.maxX = x + scaleX / 2;
-    this.minZ = z - scaleZ / 2;
-    this.maxZ = z + scaleZ / 2;
+  constructor({ position, scale }: WorldTransform3D) {
+    this.minX = position.x - scale.x / 2;
+    this.maxX = position.x + scale.x / 2;
+    this.minZ = position.z - scale.z / 2;
+    this.maxZ = position.z + scale.z / 2;
   }
 
   pushOut(position: Vector2, radius: number): Vector2 {

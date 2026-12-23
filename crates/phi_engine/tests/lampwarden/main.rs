@@ -16,10 +16,10 @@ mod title;
 
 use std::collections::{HashMap, HashSet};
 
-use phi_core::{Name, Vec2, Vec3};
+use phi_core::{Name, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
-use phi_scene::{Camera3D, NotShadowCaster};
+use phi_scene::{descendants, Camera3D, NotShadowCaster};
 
 use game::{Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 use project::{project_dir, set_property};
@@ -42,6 +42,44 @@ fn the_warden_walks_until_a_wall_stops_it() {
 
     game.run(1.0);
     assert!((game.position("Warden").x - stopped.x).abs() < 0.01);
+}
+
+/// The base of the hearth is solid, from the first step.
+#[test]
+fn the_warden_walks_until_the_base_of_the_hearth_stops_it() {
+    let mut game = Game::start_without_glooms();
+    game.walk(0.0, -1.0);
+    game.run(3.0);
+
+    let gap = game.position("Warden").z - game.position("Hearth").z;
+    // The base has a radius of 0.9 m, and the warden has a radius of 0.45 m.
+    assert!(
+        (gap - 1.35).abs() < 0.01,
+        "the warden stopped {gap} m from the hearth"
+    );
+}
+
+/// The base of a lamp stops the warden at its stand, not at the world origin.
+#[test]
+fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
+    let mut game = Game::start_without_glooms();
+    // North of the hearth, on the line to the third lamp.
+    let warden = game.entity("Warden");
+    game.app
+        .world
+        .get_component_mut::<Transform3D>(warden)
+        .unwrap()
+        .position
+        .z = -4.0;
+    game.walk(0.0, -1.0);
+    game.run(2.0);
+
+    let gap = game.position("Warden").z - game.position("Lamp3").z;
+    // The base has a radius of 0.4 m, and the warden has a radius of 0.45 m.
+    assert!(
+        (gap - 0.85).abs() < 0.01,
+        "the warden stopped {gap} m from the lamp"
+    );
 }
 
 #[test]
@@ -131,12 +169,11 @@ fn a_lamp_becomes_dim_and_then_goes_out() {
 fn the_tray_and_the_post_of_each_lamp_cast_no_shadow() {
     for (scene, game, lamps) in scenes() {
         for lamp in lamps {
-            let number = lamp.trim_start_matches("Lamp");
+            let stand = format!("LampStand{}", lamp.trim_start_matches("Lamp"));
             for part in ["LampTray", "LampPost"] {
-                let name = format!("{part}{number}");
                 assert!(
-                    !casts_shadow(&game, &name),
-                    "{name} casts a shadow in {scene}"
+                    !casts_shadow(&game, &stand, part),
+                    "{part} of {stand} casts a shadow in {scene}"
                 );
             }
         }
@@ -148,10 +185,10 @@ fn the_tray_and_the_post_of_each_lamp_cast_no_shadow() {
 #[test]
 fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
     for (scene, game, _) in scenes() {
-        for name in ["HearthBase", "HearthRim", "Coals"] {
+        for part in ["HearthBase", "HearthRim", "Coals"] {
             assert!(
-                !casts_shadow(&game, name),
-                "{name} casts a shadow in {scene}"
+                !casts_shadow(&game, "Fireplace", part),
+                "{part} casts a shadow in {scene}"
             );
         }
     }
@@ -162,10 +199,10 @@ fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
 #[test]
 fn the_logs_and_the_flame_of_the_hearth_cast_no_shadow() {
     for (scene, game, _) in scenes() {
-        for name in ["Log1", "Log2", "Log3", "FlameCore"] {
+        for part in ["Log1", "Log2", "Log3", "FlameCore"] {
             assert!(
-                !casts_shadow(&game, name),
-                "{name} casts a shadow in {scene}"
+                !casts_shadow(&game, "Fireplace", part),
+                "{part} casts a shadow in {scene}"
             );
         }
     }
@@ -180,12 +217,19 @@ fn scenes() -> [(&'static str, Game, &'static [&'static str]); 2] {
     ]
 }
 
-fn casts_shadow(game: &Game, name: &str) -> bool {
-    let entity = game.entity(name);
-    game.app
-        .world
-        .get_component::<NotShadowCaster>(entity)
-        .is_none()
+/// Whether the part of a prefab instance casts a shadow. The parts of each instance have the
+/// same names, so the instance root tells them apart.
+fn casts_shadow(game: &Game, instance: &str, part: &str) -> bool {
+    let world = &game.app.world;
+    let entity = descendants(world, game.entity(instance))
+        .into_iter()
+        .find(|&child| {
+            world
+                .get_component::<Name>(child)
+                .is_some_and(|name| name.0 == part)
+        })
+        .unwrap_or_else(|| panic!("{instance} has no part named {part}"));
+    world.get_component::<NotShadowCaster>(entity).is_none()
 }
 
 #[test]
