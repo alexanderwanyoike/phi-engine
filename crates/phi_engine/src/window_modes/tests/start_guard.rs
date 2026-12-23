@@ -5,6 +5,7 @@ use std::path::Path;
 
 use phi_render::{DisplayMode, DisplayValues, WindowMode};
 use phi_storage::{Storage, StorageTarget};
+use phi_test_log::log_text;
 
 use super::fake_display::{FakeDisplay, HD, QHD};
 use super::{to_mode, to_window_mode, with_window_mode, Game, HD_ITEM, QHD_ITEM};
@@ -195,4 +196,29 @@ fn a_refused_mode_that_does_not_end_the_game_leaves_no_file() {
         assert_eq!(game.window_mode(), WindowMode::Borderless);
         assert!(!folder.path().join(FILE).exists());
     }
+}
+
+/// A virus scanner can lock the file. A folder with the same name also cannot be deleted as a
+/// file.
+#[test]
+fn the_end_of_the_game_deletes_a_file_that_the_system_did_not_let_go_before() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join(FILE);
+    let system = FakeDisplay::new();
+    system.system().ignores_changes = true;
+    let mut game = start(folder.path(), system, saved(HD_ITEM));
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    game.system.system().use_mode(HD);
+    let log = log_text(|| {
+        game.wait(100);
+        game.wait(100);
+    });
+    assert_eq!(log.matches("Cannot remove the file").count(), 1, "{log}");
+    fs::remove_dir(&file).unwrap();
+    fs::write(&file, "").unwrap();
+
+    game.window.close();
+
+    assert!(!file.exists());
 }
