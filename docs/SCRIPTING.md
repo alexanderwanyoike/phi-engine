@@ -1434,7 +1434,7 @@ export class DisplayMenu extends Component {
 | `supports` | What `apply()` can change here: `windowModes` (a list), `modes`, `sizes`, `monitors`, `vsync` and `frameLimit`. A menu shows only these options. |
 | `monitors` | The monitors, each with `id`, `width`, `height` and `primary`. The `id` is not a name for the player. Show the position in the list and the size, such as `Monitor 1 (2560 x 1440)`. |
 | `modes` | The video modes for exclusive fullscreen, largest first. |
-| `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. |
+| `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. When the player moves or resizes the window, `monitor` and `size` follow it. When the monitor goes away, `monitor` is `null` until the player selects it again. |
 | `apply(patch, options)` | Changes the values of the patch. The other values stay. |
 | `confirm()` | Keeps the change that waits. Call `Settings.save()` after it to save the change. |
 | `revert()` | Puts the old values back, if a change waits. |
@@ -1444,7 +1444,7 @@ export class DisplayMenu extends Component {
 | :--- | :--- | :---: |
 | `windowMode` | `"windowed"`, `"borderless"` (covers the display at its video mode) or `"fullscreen"` (exclusive fullscreen) | Yes |
 | `mode` | Goes to exclusive fullscreen at this item of `Display.modes` | Yes |
-| `size` | Goes to a window of this size in physical pixels | Yes |
+| `size` | Goes to a window of this size in physical pixels, from 1 to 16384 for each side | Yes |
 | `monitor` | Moves the window to the monitor with this `id` | Yes |
 | `vsync` | Waits for each refresh of the display, or not | No |
 | `frameLimit` | The largest number of frames in each second, 20 or more. `0` is no limit | No |
@@ -1458,7 +1458,8 @@ export class DisplayMenu extends Component {
 
 - **The time** is 15 seconds. `Display.apply(patch, { confirmSeconds: 20 })` sets a time from 5 to 60 seconds. It is real time, so it also runs while the game is paused. A second change starts the time again, but the old window stays the one from before the first change.
 - **A wrong change** gives an error at the call and changes nothing, such as `Display.apply cannot use the window mode 'fullscreen' here. Display.supports.windowModes has windowed, borderless.` A patch cannot have a `mode` and a `size`, because one is for fullscreen and the other is for a window.
-- **What works now**: a desktop window can change `windowMode`, `mode`, `vsync` and `frameLimit`. `supports` is false for the other values. `modes` is empty where the system has no exclusive fullscreen, such as Wayland ([the limits of each system](RENDERING.md#the-limits-of-each-system)). In a browser, `windowModes` has only `windowed`, the game starts in it, and `apply()` can change no other value. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
+- **What works now**: a desktop window can change each value, but no monitor on Wayland. `modes` is empty where the system has no exclusive fullscreen, such as Wayland ([the limits of each system](RENDERING.md#the-limits-of-each-system)). In a browser, `windowModes` has only `windowed`, the game starts in it, and `apply()` can change no other value. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
+- **The next start** has the window mode, the mode, the size and the monitor of the last `Settings.save()`, with no wait. [RENDERING.md](RENDERING.md#what-the-next-start-has) tells what happens when a saved value is not there.
 - `apply()`, `confirm()` and `revert()` work only in a game step, as `Settings.save()` does. A read of `Display` before the first step, such as at the top of a module, gives an error.
 - `Display` has the result of a call at once. The window changes at the end of the step. After a `Settings.reset()`, `Display` has the new values in the next step.
 - If a step fails, Phi keeps the display changes that the scripts made in it before the error, so that the window and a save in the same step have the same values.

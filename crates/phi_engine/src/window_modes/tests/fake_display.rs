@@ -2,19 +2,28 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
 use std::time::Duration;
 
+use phi_render::WindowSize;
 use web_time::Instant;
-use winit::dpi::{PhysicalPosition, PhysicalSize};
+use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 
 use crate::video_mode::test_mode::{mode, Mode};
 use crate::video_mode::VideoMode;
 use crate::window_modes::display_window::DisplayWindow;
+use crate::window_modes::middle_place::MiddlePlace;
 use crate::window_modes::monitor_now::MonitorNow;
 use crate::window_modes::shown_window::ShownWindow;
+use crate::window_modes::window_place::WindowPlace;
 
 pub(super) const UHD: Mode = mode(3840, 2160, 60_000, 32);
 pub(super) const QHD: Mode = mode(2560, 1440, 144_000, 32);
 pub(super) const HD: Mode = mode(1280, 720, 60_000, 32);
 pub(super) const VGA: Mode = mode(640, 480, 60_000, 32);
+
+/// The size of `phi.toml` at the scale 1.
+pub(super) const DEFAULT_SIZE: WindowSize = WindowSize {
+    width: 1280,
+    height: 800,
+};
 
 /// A window system with two monitors, side by side. The window is on the first one.
 #[derive(Clone)]
@@ -34,6 +43,16 @@ pub(super) struct System {
     /// The monitor whose mode comes back after exclusive fullscreen, and this mode. As winit on
     /// X11, the system keeps it only when the window enters exclusive fullscreen.
     desktop: Option<(usize, Mode)>,
+    /// The size while the window is not fullscreen.
+    pub(super) window_size: WindowSize,
+    /// The window came to a monitor with this scale, and the event did not come.
+    pub(super) new_scale: Option<f64>,
+    /// The last position that the host gave the window.
+    pub(super) position: Option<PhysicalPosition<i32>>,
+    pub(super) is_minimized: bool,
+    pub(super) is_maximized: bool,
+    /// The monitor where the system puts a window that leaves fullscreen.
+    pub(super) leaves_fullscreen_to: Option<usize>,
     pub(super) now: Instant,
     /// The time that the system needs to show a window.
     pub(super) show_time: Duration,
@@ -54,6 +73,12 @@ impl FakeDisplay {
             ignores_changes: false,
             unusable: None,
             desktop: None,
+            window_size: DEFAULT_SIZE,
+            new_scale: None,
+            position: None,
+            is_minimized: false,
+            is_maximized: false,
+            leaves_fullscreen_to: None,
             now: Instant::now(),
             show_time: Duration::ZERO,
             panics_once: false,
@@ -86,6 +111,10 @@ impl FakeDisplay {
 }
 
 impl System {
+    fn scale(&self) -> f64 {
+        self.monitors[self.window_monitor].scale
+    }
+
     pub(super) fn use_mode(&mut self, mode: Mode) {
         self.set_mode(self.window_monitor, mode);
     }
@@ -109,6 +138,7 @@ fn monitor(id: &str, x: i32, mode: Mode) -> MonitorNow {
         id: id.to_owned(),
         position: PhysicalPosition::new(x, 0),
         size: mode.size(),
+        scale: 1.0,
         refresh_rate_millihertz: Some(mode.refresh_rate_millihertz()),
         primary: x == 0,
     }
@@ -142,8 +172,15 @@ impl DisplayWindow for FakeDisplay {
         self.read().unusable != Some(*mode)
     }
 
-    fn show(&self, window: ShownWindow<Mode>) {
+    fn show(&self, window: ShownWindow<Mode>, monitor_id: Option<&str>) {
         let mut system = self.system();
+        if window == ShownWindow::Windowed {
+            system.window_monitor = system.leaves_fullscreen_to.unwrap_or(system.window_monitor);
+        }
+        if let Some(id) = monitor_id.filter(|_| window != ShownWindow::Windowed) {
+            let position = system.monitors.iter().position(|monitor| monitor.id == id);
+            system.window_monitor = position.expect("the monitor is there");
+        }
         let was_exclusive = matches!(system.shown.last(), Some(ShownWindow::Exclusive(_)));
         system.shown.push(window);
         assert!(!std::mem::take(&mut system.panics_once), "refused");
@@ -162,6 +199,46 @@ impl DisplayWindow for FakeDisplay {
         if let Some((monitor, mode)) = change.filter(|_| !system.ignores_changes) {
             system.set_mode(monitor, mode);
         }
+    }
+
+    fn place(&self) -> Option<WindowPlace> {
+        let system = self.read();
+        let monitor = &system.monitors[system.window_monitor];
+        let fullscreen = WindowSize {
+            width: monitor.size.width,
+            height: monitor.size.height,
+        };
+        (!system.is_minimized).then_some(WindowPlace {
+            size: (!system.is_maximized).then_some(if self.is_fullscreen() {
+                fullscreen
+            } else {
+                system.window_size
+            }),
+            monitor: Some(monitor.id.clone()),
+        })
+    }
+
+    fn default_size(&self) -> LogicalSize<u32> {
+        LogicalSize::new(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+    }
+
+    fn scale(&self) -> f64 {
+        self.read().scale()
+    }
+
+    fn set_size(&self, size: WindowSize) {
+        self.system().window_size = size;
+    }
+
+    fn move_to(&self, place: MiddlePlace) {
+        let mut system = self.system();
+        system.window_size = place.size;
+        let old_scale = system.scale();
+        let position = place.position;
+        let is_on = |monitor: &MonitorNow| position.x >= monitor.position.x;
+        system.window_monitor = system.monitors.iter().rposition(is_on).unwrap_or(0);
+        system.position = Some(position);
+        system.new_scale = Some(system.scale()).filter(|scale| *scale != old_scale);
     }
 
     fn is_fullscreen(&self) -> bool {

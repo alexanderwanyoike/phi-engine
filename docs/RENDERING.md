@@ -1224,7 +1224,7 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 - **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The log has the path. A missing file changes no settings, and a missing value keeps the value of `phi.toml`. [The settings file](#the-settings-file) describes the form of the file and a file that the game cannot use. [ARCHITECTURE.md](ARCHITECTURE.md#the-folder-of-a-game) gives the rules for the folder name.
 - **Frame limit**: before each frame, the window host waits until the planned start of the frame. The operating system can wake a sleeping thread more than 1 ms late, and up to 16 ms late on Windows. Thus `spin_sleep` (Apache 2.0) sleeps for most of the wait and spins for the last part. A frame that starts late by less than one interval keeps the plan, so the next frame is shorter and the rate stays at the limit. A frame that starts later than that makes a new plan, so the frames after a long frame, such as a scene load, do not run at once. With vsync on, the display rate is also a limit.
 - **Exclusive fullscreen** (`window_modes.rs`) uses the selected mode, or else the mode with the size and the refresh rate of the display now. If more than one mode fits, it uses the mode with the most bits for each pixel. Bevy chooses the current video mode in the same way. If the display has no mode for the values of now, the window uses borderless fullscreen and logs this, but `current` still says `fullscreen`. The match must be exact, so a Retina Mac, where the list of modes often has no HiDPI mode, and a turned display on X11, where the width and the height can change places, can also get borderless fullscreen. On Wayland, winit ignores exclusive fullscreen. There, a game that starts with `"fullscreen"` also gets borderless fullscreen, but a later change to `"fullscreen"` gives an error. `current` is then `borderless` and the kept value stays `fullscreen`, so the same settings file gives fullscreen again on a system that has it. If the player then selects `borderless`, that is the kept value, with no wait. [The limits of each system](#the-limits-of-each-system) has a table.
-- **Window mode at start**: a window for `"borderless"` or `"fullscreen"` opens as borderless fullscreen, so the player sees no window first. Exclusive fullscreen comes after the window opens, because it needs the display of the window.
+- **Window mode at start**: a window for `"borderless"` or `"fullscreen"` opens as borderless fullscreen, so the player sees no window first. Exclusive fullscreen comes after the window opens, because it needs the display of the window. The window opens with the saved size and on the saved monitor (`window_start.rs`). [What the next start has](#what-the-next-start-has) gives the rules.
 - **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplayControl` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
 - **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player. A page starts as `windowed`, also with a different `window_mode` in `phi.toml`. Its `support` has only the window mode `windowed` (`page_display.rs`), so only a change to a different value is an error.
 
@@ -1233,12 +1233,22 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 `settings.toml` keeps the choices of the player. The engine writes it, and a person can also change it:
 
 ```toml
-version = 1
+version = 2
 
 [display]
 vsync = true
 frame_limit = 0
 window_mode = "borderless"
+monitor = "DP-1"
+
+[display.window_size]
+width = 1600
+height = 900
+
+[display.fullscreen_mode]
+width = 2560
+height = 1440
+refresh_rate = 144
 
 [graphics]
 msaa = 4
@@ -1259,8 +1269,9 @@ text_scale = 1.5
 - **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `text_scale` is the size of the interface text, from 1 to 2. `version` and `text_scale` are only for this file, and they do nothing in `phi.toml`. An unknown name in any table of `phi.toml` stops the game.
 - **Order at start**: the values of `phi.toml`, then the settings file, then the options of the command line. All of them are in the world before the window opens and before the first step of a script.
 - **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost. If `settings.toml` is a link, the save replaces the link with a normal file.
+- **Values that can be absent**: `monitor`, `window_size` and `fullscreen_mode` are in the file only after the player selected them. Without them, the game uses the monitor that the system selects, the size of `[window]` in `phi.toml` and the current mode of the monitor.
 - **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level. If the tool selects the level of `--render-level` again, a save does not write it.
-- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version.
+- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size` and `fullscreen_mode`.
 
 A bad file does not stop the game:
 
@@ -1305,7 +1316,28 @@ The window size and the fullscreen mode are two values. Thus a player who leaves
 - **The timer** is in the engine, so a pause of the game or a script error cannot stop it. In a game with a window, the host gives it the real time (`display_clock.rs`). In a game with no window, it advances by the time of each step, so a test needs no real wait.
 - **The display of a game with no window** has two monitors and a fixed list of modes. A test can make it refuse a mode (`refuse_mode`) or remove exclusive fullscreen (`remove_fullscreen`).
 - **`phi.toml`** accepts only `vsync`, `frame_limit` and `window_mode`. A game cannot know the monitor of a player, so `fullscreen_mode`, `window_size` and `monitor` are errors there.
-- **What the window host changes now**: the window mode, the mode of exclusive fullscreen, vsync and the frame limit. Its `support` has no `sizes` or `monitors`, so a patch with a size or with a different monitor is an error in a game with a window. `monitors` is a list to read. A hidden window draws no frame, but its wait also ends in time, because the host wakes at the end of the wait (`ControlFlow::WaitUntil`).
+- **What the window host changes**: each value of the patch. On Wayland, and on X11 without `libXrandr`, `support.monitors` is `false` and a patch with a different monitor is an error. A new monitor gets the window in its middle. A hidden window draws no frame, but its wait also ends in time, because the host wakes at the end of the wait (`ControlFlow::WaitUntil`).
+
+### What the next start has
+
+`Settings.save()` keeps the window size, the window mode, the mode of exclusive fullscreen and the monitor. The next start uses them with no confirm, because the player kept them before.
+
+- **The window follows the player**: when the player drags, resizes or moves the window to a different monitor, `current` and the kept values get the new size and monitor. While a change waits, only `current` gets them. The next save writes them. These sizes are not a window size: the size of a fullscreen, minimized or maximized window, and a size that is equal to the size of the monitor. The game keeps the last window size then.
+- **Changes of the system**: a window manager can place a window some time after a change of the host. So a new size or monitor in the first second after a change of the host is not a choice of the player (`window_watch.rs`). When a monitor goes away, the system moves its window, and this move is not a choice of the player either. The monitor stays a kept value, but `current` has no monitor then. When the monitor comes back, the window stays where it is until the player selects this monitor or moves the window to it.
+- **A monitor with a different display scale**: a saved size is in physical pixels, so it does not change with the scale. With no saved size, the size of `phi.toml` gets the scale of the monitor of the window. When the host moves the window to a monitor, the window comes to the middle of it (`middle_place.rs`).
+- **A size in the file** has a width and a height of 1 to 16384 pixels. The game does not follow a window that is larger. A file with a different size is damaged, because winit on X11 ends the game for a size that is too large.
+- **A saved mode or monitor that is not there** does not stop the start. The game uses the current mode, or the monitor that the system selects, and logs this. The kept values do not change, so a save in this run keeps them, and they work again when the monitor is there. They go away only when the player keeps a different value. macOS can give a monitor a new id after a restart, and then the system selects the monitor.
+
+#### A saved mode that ends the game
+
+A saved mode can stop working, for example after an update of the driver. winit then ends the game, and without a guard it would end at each start. The guard is the file `fullscreen-start.toml` next to `settings.toml` (`start_guard.rs`). It is only on the desktop, and only for a saved `fullscreen_mode`.
+
+1. Immediately before the host goes to the saved mode for the first time, it writes the mode and its monitor to the file. The host waits for the renderer first, so a slow or failed start of the renderer leaves no file. The write ends only when the disk has the file. If the write fails, the window is borderless, and the log has the reason.
+2. When this change ends and the game still runs, the host deletes the file. It does this when the monitor has the mode, and also when the monitor refused it. A normal end of the game also deletes the file of this run, and it tries again if the system did not let the file go before.
+3. If the next start finds a file of an earlier run, the window is borderless for each saved mode and monitor, and the log has the reason. The scripts of the first frame already see `borderless`. The host does not write over this file. The kept values do not change, so a save in this run keeps the mode. A revert goes back to borderless.
+4. The file of an earlier run stays until the player keeps an exclusive mode again. No start deletes it.
+
+The file also stays when a person or the system kills the game before the monitor has the mode. The game cannot see the difference, so the next start is also borderless.
 
 ### The list of modes
 
@@ -1396,7 +1428,7 @@ On Full and Standard, changes to `msaa`, `fxaa`, `shadow_quality`, `shadow_atlas
 
 The renderer draws at the physical pixels of the window, so the picture is sharp at each display scale. The window size in `phi.toml` is in logical pixels. Thus a 1280 x 800 window on a display with a scale of 2 has 2560 x 1600 pixels. The interface gets the display scale in `UiViewport` (see "Units" in [ARCHITECTURE.md](ARCHITECTURE.md#game-interface-phi_ui)).
 
-When the display scale changes, for example when the player moves the window to a different display, winit sends `ScaleFactorChanged` and chooses the new size. A window keeps its size in logical pixels, so its physical size changes with the scale. A fullscreen or maximized window keeps its size. The host gives the interface the new scale with the size of the window now (`WindowMetrics`), and the renderer gets the new size from the `Resized` event that follows. Thus the renderer does not make its targets again for a size that winit then changes. On X11, `WINIT_X11_SCALE_FACTOR=2` sets the scale for a test, for example in Xvfb.
+When the display scale changes, for example when the player moves the window to a different display, winit sends `ScaleFactorChanged` and chooses the new size. A window keeps its size in logical pixels, so its physical size changes with the scale. If the window goes to the monitor because of a change of the host, the host gives winit the size of the player instead. A fullscreen or maximized window keeps its size. The host gives the interface the new scale with the size of the window now (`WindowMetrics`), and the renderer gets the new size from the `Resized` event that follows. Thus the renderer does not make its targets again for a size that winit then changes. On X11, `WINIT_X11_SCALE_FACTOR=2` sets the scale for a test, for example in Xvfb.
 
 ### GPU Choice in the Browser
 

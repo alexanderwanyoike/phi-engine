@@ -27,6 +27,8 @@ use running::{Running, TIME_LIMIT};
 use virtual_screen::VirtualScreen;
 
 const GAME: &str = "display_at_exit";
+/// The file that the game writes before it goes to a saved mode at its start.
+const GUARD: &str = "fullscreen-start.toml";
 const DESKTOP: &str = "2560x1440";
 const SMALL: &str = "1280x720";
 /// The output of the numbers that `cvt` gives for each size at 60 Hz.
@@ -77,6 +79,64 @@ impl Window {
         wait_until("the game starts", || window.display().is_some());
         assert_eq!(window.screen_mode(), DESKTOP);
         window
+    }
+
+    /// Ends the game with its saved settings, and starts it again on the same screen.
+    fn start_again(&mut self) {
+        // This change of the text scale makes the game quit.
+        self.change(&["settings-set", "--text-scale", "1.5"]);
+        self.wait_for_end_in(DESKTOP);
+        let options = ["--rpc", "--render-level", "basic"];
+        self.game = self.screen.start_game(&self.project, &options, &[]);
+        wait_until("the game starts again", || self.display().is_some());
+    }
+
+    /// Saves the settings and waits for the file.
+    fn save(&self) {
+        self.change(&["settings-save"]);
+        wait_until("the settings file", || {
+            self.settings_folder().join("settings.toml").exists()
+        });
+    }
+
+    fn settings_folder(&self) -> PathBuf {
+        let games = self.screen.user_folder.join("config/phi/games");
+        games.join(GAME)
+    }
+
+    /// The real size of the window, as `900x500`.
+    fn size(&self) -> String {
+        let search = ["search", "--name", GAME, "getwindowgeometry"];
+        let answer = self.screen.command("xdotool").args(search).output();
+        let answer = answer.expect("xdotool runs").stdout;
+        let text = String::from_utf8(answer).expect("the text of xdotool");
+        let size = text.split("Geometry: ").last().unwrap_or_default();
+        size.trim().to_owned()
+    }
+
+    fn width(&self) -> u32 {
+        let size = self.size();
+        let width = size.split('x').next();
+        width.and_then(|width| width.parse().ok()).unwrap_or(0)
+    }
+
+    /// Changes the size of the window as a player does, until the settings follow it. A change
+    /// in the first second is a change of the system, so it does not count.
+    fn drag_to(&self, width: u32, height: u32) {
+        let size = json!({ "width": width, "height": height });
+        wait_until("the settings follow the window", || {
+            for width in [width + 10, width] {
+                let size = [width.to_string(), height.to_string()];
+                let drag = ["search", "--name", GAME, "windowsize", &size[0], &size[1]];
+                assert!(self.run("xdotool", &drag));
+                self.wait_for_sent_events();
+            }
+            self.current()["window_size"] == size
+        });
+    }
+
+    fn current(&self) -> Value {
+        self.display().expect("the state of the display")["current"].clone()
     }
 
     fn display(&self) -> Option<Value> {
@@ -381,4 +441,86 @@ fn a_quit_in_an_rpc_step_gives_the_desktop_its_mode_back() {
     window.screen.rpc(&window.project, &["step", "2000"]);
 
     window.wait_for_end_in(DESKTOP);
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr and xdotool"]
+fn the_next_start_has_the_mode_and_the_window_size_of_the_player() {
+    let mut window = Window::open("modes_next_start");
+    window.change(&["window-size", "900x500", "--keep"]);
+    wait_until("the new size", || window.size() == "900x500");
+    window.go_to(SMALL);
+    window.save();
+    let guard = window.settings_folder().join(GUARD);
+
+    window.start_again();
+
+    window.wait_for_screen_mode(SMALL);
+    wait_until("the mode is correct", || !guard.exists());
+    window.change(&["window-mode", "windowed", "--keep"]);
+    window.wait_for_screen_mode(DESKTOP);
+    wait_until("the old size", || window.size() == "900x500");
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr and xdotool"]
+fn the_next_start_has_the_window_size_that_the_player_dragged() {
+    let mut window = Window::open("modes_dragged_size");
+    window.drag_to(700, 400);
+    window.save();
+
+    window.start_again();
+
+    let size = json!({ "width": 700, "height": 400 });
+    assert_eq!(window.current()["window_size"], size);
+    wait_until("the saved size", || window.size() == "700x400");
+}
+
+/// The file is what a game leaves when the system ends it during the change of the mode.
+#[test]
+#[ignore = "needs Xvfb, xrandr and xdotool"]
+fn a_start_after_a_killed_start_is_borderless_until_the_player_keeps_a_mode() {
+    let mut window = Window::open("modes_killed_start");
+    window.go_to(SMALL);
+    window.save();
+    let guard = window.settings_folder().join(GUARD);
+    let text = "monitor = \"screen\"\nmode = { width = 1280, height = 720, refresh_rate = 60 }\n";
+    fs::write(&guard, text).expect("the file of the killed start");
+
+    window.start_again();
+
+    // The game reads the file one time, and it goes to no mode after that.
+    wait_until("the game sees the file", || {
+        window.current()["window_mode"] == "borderless"
+    });
+    assert_eq!(window.screen_mode(), DESKTOP);
+    assert!(guard.exists());
+    let output = window.screen.game_output();
+    assert!(output.contains("An earlier start did not end"), "{output}");
+
+    window.go_to(SMALL);
+    wait_until("the player kept a mode", || !guard.exists());
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr, metacity, wmctrl and xdotool"]
+fn a_maximized_window_and_a_fullscreen_of_the_window_manager_give_no_window_size() {
+    let window = Window::open("modes_maximized");
+    let _window_manager = window.screen.start_window_manager();
+    window.drag_to(700, 400);
+    let size = json!({ "width": 700, "height": 400 });
+
+    for state in ["maximized_vert,maximized_horz", "fullscreen"] {
+        let add = format!("add,{state}");
+        assert!(window.run("wmctrl", &["-r", GAME, "-b", &add]));
+        wait_until("a large window", || window.width() > 2500);
+        window.wait_for_sent_events();
+        assert_eq!(window.current()["window_size"], size, "{state}");
+
+        let remove = format!("remove,{state}");
+        assert!(window.run("wmctrl", &["-r", GAME, "-b", &remove]));
+        wait_until("the old size", || window.size() == "700x400");
+        window.wait_for_sent_events();
+        assert_eq!(window.current()["window_size"], size, "{state}");
+    }
 }

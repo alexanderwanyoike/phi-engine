@@ -570,7 +570,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "HearthRim",
@@ -589,7 +590,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Coals",
@@ -608,7 +610,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Log1",
@@ -627,7 +630,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Log2",
@@ -646,7 +650,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Log3",
@@ -665,7 +670,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Hearth",
@@ -710,7 +716,8 @@
           "emissive_strength": 1.7
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampBase3",
@@ -748,7 +755,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampTray3",
@@ -767,7 +775,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampRoof3",

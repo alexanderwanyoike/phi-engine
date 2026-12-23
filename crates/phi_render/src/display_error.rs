@@ -3,6 +3,7 @@ use thiserror::Error;
 use crate::display_confirm::Confirm;
 use crate::display_mode::DisplayMode;
 use crate::window_mode::WindowMode;
+use crate::window_size::WindowSize;
 
 /// A display change that the target cannot make. It changes no value.
 #[derive(Debug, Clone, PartialEq, Error)]
@@ -31,8 +32,11 @@ pub enum DisplayError {
         needs: WindowMode,
         window_mode: WindowMode,
     },
-    #[error("a window size must have a width and a height of 1 pixel or more")]
-    EmptySize,
+    #[error(
+        "a window size must have a width and a height of 1 to {} pixels",
+        WindowSize::MAX_SIDE
+    )]
+    Size,
     #[error(
         "the time for a confirm must be from {min} to {max} seconds, such as {default}, and not {0}",
         min = Confirm::MIN_SECONDS,

@@ -32,6 +32,7 @@ mod material_shader_layout;
 mod material_states;
 mod mesh_gen;
 mod mesh_instance_desc;
+mod missing_values;
 mod monitor_lists;
 mod msaa;
 mod normal_map_warnings;

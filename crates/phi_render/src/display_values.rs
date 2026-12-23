@@ -26,6 +26,18 @@ pub struct DisplayValues {
     pub monitor: Option<String>,
 }
 
+impl From<DisplaySettings> for DisplayValues {
+    /// The values of a player who selected no size, no mode and no monitor.
+    fn from(settings: DisplaySettings) -> Self {
+        Self {
+            settings,
+            window_size: None,
+            fullscreen_mode: None,
+            monitor: None,
+        }
+    }
+}
+
 impl DisplayValues {
     /// Changes the values that apply with no confirm.
     pub(crate) fn apply_frame_values(&mut self, patch: &DisplayPatch) {

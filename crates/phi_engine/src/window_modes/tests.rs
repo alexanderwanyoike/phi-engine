@@ -1,16 +1,19 @@
 mod fake_display;
+mod start_guard;
+mod window_place;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Duration;
 
 use phi_render::{
     Confirm, DisplayChange, DisplayControl, DisplayMode, DisplayPatch, DisplaySettings,
-    RevertReason, WindowMode,
+    DisplayValues, RevertReason, WindowMode, WindowSize,
 };
 use web_time::Instant;
 
 use self::fake_display::{FakeDisplay, HD, QHD, UHD, VGA};
 use super::shown_window::ShownWindow;
+use super::start_guard::StartGuard;
 use super::WindowModes;
 use crate::video_mode::test_mode::Mode;
 use crate::video_mode::VideoMode;
@@ -46,18 +49,41 @@ impl Game {
     }
 
     fn start_on(system: FakeDisplay, window_mode: WindowMode) -> Self {
-        let mut display = DisplayControl::new(DisplaySettings {
-            window_mode,
-            ..DisplaySettings::default()
-        });
-        let window = WindowModes::new(system.clone(), WindowMode::Windowed, &mut display);
-        let mut game = Self {
+        Self::start_with(system, with_window_mode(window_mode), WindowMode::Windowed)
+    }
+
+    /// Starts with the values that the player saved. The window opened in the window mode
+    /// `opened`.
+    fn start_with(system: FakeDisplay, saved: DisplayValues, opened: WindowMode) -> Self {
+        // A guard with no file lets each mode start.
+        Self::start_guarded(system, saved, opened, StartGuard::default())
+    }
+
+    fn start_guarded(
+        system: FakeDisplay,
+        saved: DisplayValues,
+        opened: WindowMode,
+        guard: StartGuard,
+    ) -> Self {
+        let mut game = Self::open(system, saved, opened, guard);
+        game.wait(0);
+        game
+    }
+
+    /// A game that did not start its renderer. The window opened in the window mode `opened`.
+    fn open(
+        system: FakeDisplay,
+        saved: DisplayValues,
+        opened: WindowMode,
+        guard: StartGuard,
+    ) -> Self {
+        let mut display = DisplayControl::new(saved);
+        let window = WindowModes::new(system.clone(), opened, guard, &mut display);
+        Self {
             system,
             display,
             window,
-        };
-        game.wait(0);
-        game
+        }
     }
 
     /// Lets the time go on, as the host does between two frames.
@@ -67,6 +93,23 @@ impl Game {
         self.display.advance(time);
         let clock = || self.system.system().now;
         self.window.update(&mut self.display, clock);
+        self.handle_new_scale();
+    }
+
+    /// winit keeps the logical size of a window that comes to a monitor with another scale, if
+    /// the host gives no size.
+    fn handle_new_scale(&mut self) {
+        let Some(scale) = self.system.system().new_scale.take() else {
+            return;
+        };
+        let size = self.window.size_at_new_scale(scale, self.now());
+        let mut system = self.system.system();
+        let side = |side: u32| (f64::from(side) * scale).round() as u32;
+        let WindowSize { width, height } = system.window_size;
+        system.window_size = size.unwrap_or(WindowSize {
+            width: side(width),
+            height: side(height),
+        });
     }
 
     fn now(&self) -> Instant {
@@ -91,6 +134,13 @@ impl Game {
     fn is_at(&self, mode: Mode) -> bool {
         self.system.size() == mode.size()
     }
+}
+
+fn with_window_mode(window_mode: WindowMode) -> DisplayValues {
+    DisplayValues::from(DisplaySettings {
+        window_mode,
+        ..DisplaySettings::default()
+    })
 }
 
 fn to_mode(mode: DisplayMode) -> DisplayPatch {
@@ -328,7 +378,7 @@ fn a_window_on_another_monitor_gives_the_modes_of_that_monitor() {
     let mut game = Game::start(WindowMode::Windowed);
     game.system.system().window_monitor = 1;
 
-    game.window.window_moved(&mut game.display);
+    game.window.window_changed(&mut game.display);
 
     assert_eq!(game.display.window_monitor(), Some("DP-2"));
     assert_eq!(game.display.modes(), [HD_ITEM]);
@@ -341,29 +391,22 @@ fn each_monitor_gets_its_mode_back_when_the_game_goes_to_another_one() {
     game.system.system().modes.push(VGA);
     game.keep(to_mode(HD_ITEM));
     game.system.system().window_monitor = 1;
-    game.window.window_moved(&mut game.display);
+    game.window.window_changed(&mut game.display);
 
     game.keep(to_mode(VGA_ITEM));
     assert_eq!(game.system.sizes(), [QHD.size(), VGA.size()]);
 
-    game.window.leave_exclusive_fullscreen();
+    game.window.close();
     assert_eq!(game.system.sizes(), [QHD.size(), HD.size()]);
 }
 
-/// The host cannot move the window yet, but the monitor of the window is a value of now.
 #[test]
 fn a_patch_with_the_monitor_of_the_window_changes_nothing() {
     let mut game = Game::start(WindowMode::Windowed);
-    let mut to_monitor = |id: &str| {
-        let patch = DisplayPatch {
-            monitor: Some(id.to_owned()),
-            ..DisplayPatch::default()
-        };
-        game.display.apply(&patch, Confirm::default())
-    };
-
-    assert!(to_monitor("DP-2").is_err());
-    assert_eq!(to_monitor("DP-1"), Ok(()));
+    game.apply(DisplayPatch {
+        monitor: Some("DP-1".to_owned()),
+        ..DisplayPatch::default()
+    });
 
     assert_eq!(game.display.change(), DisplayChange::None);
 }
@@ -406,7 +449,7 @@ fn the_desktop_gets_its_mode_back_at_the_end() {
     let mut game = Game::start(WindowMode::Windowed);
     game.keep(to_mode(HD_ITEM));
 
-    game.window.leave_exclusive_fullscreen();
+    game.window.close();
     assert!(game.is_at(QHD));
 
     let shown = game.system.system().shown.len();

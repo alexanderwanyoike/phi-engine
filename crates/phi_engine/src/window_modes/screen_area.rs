@@ -41,6 +41,7 @@ mod tests {
             id: format!("at {x}, {y}"),
             position: PhysicalPosition::new(x, y),
             size: PhysicalSize::new(width, height),
+            scale: 1.0,
             refresh_rate_millihertz: Some(60_000),
             primary: false,
         }

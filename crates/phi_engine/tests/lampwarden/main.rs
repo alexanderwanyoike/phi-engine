@@ -129,19 +129,16 @@ fn a_lamp_becomes_dim_and_then_goes_out() {
 /// would put a wide dark disc on the ground under a lit lamp.
 #[test]
 fn the_tray_and_the_post_of_each_lamp_cast_no_shadow() {
-    let game = Game::start_without_glooms();
-    for lamp in LAMPS {
-        let number = lamp.trim_start_matches("Lamp");
-        for part in ["LampTray", "LampPost"] {
-            let name = format!("{part}{number}");
-            let entity = game.entity(&name);
-            assert!(
-                game.app
-                    .world
-                    .get_component::<NotShadowCaster>(entity)
-                    .is_some(),
-                "{name} casts a shadow"
-            );
+    for (scene, game, lamps) in scenes() {
+        for lamp in lamps {
+            let number = lamp.trim_start_matches("Lamp");
+            for part in ["LampTray", "LampPost"] {
+                let name = format!("{part}{number}");
+                assert!(
+                    !casts_shadow(&game, &name),
+                    "{name} casts a shadow in {scene}"
+                );
+            }
         }
     }
 }
@@ -150,9 +147,13 @@ fn the_tray_and_the_post_of_each_lamp_cast_no_shadow() {
 /// coals would put a dark band on the ground around the hearth.
 #[test]
 fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
-    let game = Game::start_without_glooms();
-    for name in ["HearthBase", "HearthRim", "Coals"] {
-        assert!(!casts_shadow(&game, name), "{name} casts a shadow");
+    for (scene, game, _) in scenes() {
+        for name in ["HearthBase", "HearthRim", "Coals"] {
+            assert!(
+                !casts_shadow(&game, name),
+                "{name} casts a shadow in {scene}"
+            );
+        }
     }
 }
 
@@ -160,10 +161,23 @@ fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
 /// would put dark spokes on the paving.
 #[test]
 fn the_logs_and_the_flame_of_the_hearth_cast_no_shadow() {
-    let game = Game::start_without_glooms();
-    for name in ["Log1", "Log2", "Log3", "FlameCore"] {
-        assert!(!casts_shadow(&game, name), "{name} casts a shadow");
+    for (scene, game, _) in scenes() {
+        for name in ["Log1", "Log2", "Log3", "FlameCore"] {
+            assert!(
+                !casts_shadow(&game, name),
+                "{name} casts a shadow in {scene}"
+            );
+        }
     }
+}
+
+/// The game scene and the title scene, with the lamps that each one shows. The title shows the
+/// hearth and the lamp at the house in the same light as the game.
+fn scenes() -> [(&'static str, Game, &'static [&'static str]); 2] {
+    [
+        ("main.scn", Game::start_without_glooms(), &LAMPS),
+        ("title.scn", Game::from_title(), &["Lamp3"]),
+    ]
 }
 
 fn casts_shadow(game: &Game, name: &str) -> bool {

@@ -309,13 +309,13 @@ The answer tells the agent what to do next:
 
 `change` is about the last change of the window. So a call with only `vsync` or `frame_limit` gives the state from before it.
 
-`current` has `window_size`, `fullscreen_mode` and `monitor` only after a change gave them a value.
+`current` has `window_size`, `fullscreen_mode` and `monitor` only after a change, the player or the settings file gave them a value.
 
 - **No wait**: `{ "window_mode": "borderless", "keep": true }` gives `kept` at once. If a different change waits, its values go away, because nobody confirmed them. `keep: true` or `confirm_seconds` with no `window_mode`, `mode`, `size` or `monitor` is an error and changes nothing. To keep a change that waits, call `render_confirm_display`.
 - **Two values that cannot go together** give an error and change nothing. These are `keep: true` with `confirm_seconds`, and `mode` with `size`.
 - **A late confirm** changes nothing. The answer then has `reverted` with the reason `timeout`.
 - **A game with no window**, such as `phi run --mcp`, has a test display with two monitors and three modes. The steps of `playtest_step_frames` advance its wait. In a game with a window, the wait uses the real time.
-- **A game with a window** can change the window mode, the mode of exclusive fullscreen, vsync and the frame limit now. `supports` tells this. `modes` is empty where the system has no exclusive fullscreen.
+- **A game with a window** can change each value, but no monitor on Wayland. `supports` tells this. `modes` is empty where the system has no exclusive fullscreen.
 
 From the CLI, `--keep` skips the wait. `display-mode`, `window-size` and `monitor` are for a target that supports them:
 

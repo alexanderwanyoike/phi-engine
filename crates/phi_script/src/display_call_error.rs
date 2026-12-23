@@ -1,4 +1,4 @@
-use phi_render::{Confirm, DisplayError};
+use phi_render::{Confirm, DisplayError, WindowSize};
 use serde::Serialize;
 
 /// An error of `Display.apply()` with the names of the script API.
@@ -87,11 +87,11 @@ impl From<DisplayError> for DisplayCallError {
                 "Display.apply got a {value} and the window mode '{window_mode}'. {value} is for \
                  '{needs}'. Use one of them."
             )),
-            DisplayError::EmptySize => Self::range(
-                "Display.apply needs a size with a width and a height of 1 pixel or more, such as \
-                 { width: 1280, height: 720 }."
-                    .to_owned(),
-            ),
+            DisplayError::Size => Self::range(format!(
+                "Display.apply needs a size with a width and a height of 1 to {} pixels, such as \
+                 {{ width: 1280, height: 720 }}.",
+                WindowSize::MAX_SIDE
+            )),
             DisplayError::ConfirmSeconds(seconds) => Self::range(format!(
                 "Display.apply needs a confirmSeconds from {} to {} seconds, such as {}. It got \
                  {seconds}.",
