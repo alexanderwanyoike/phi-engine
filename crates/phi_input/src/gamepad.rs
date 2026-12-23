@@ -75,7 +75,7 @@ impl GamepadBackend {
     /// True while the backend keeps the effect of a mix, also after the mix ended at its time.
     /// gilrs can still play that effect until a `Stop` drops it.
     pub fn holds_mix(&self) -> bool {
-        false
+        self.mix_pad.is_some()
     }
 
     /// Gives the status of the active pad and a lost pad of the mix to a window host.
