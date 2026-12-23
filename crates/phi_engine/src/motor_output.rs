@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use phi_core::World;
+use phi_input::{GamepadBackend, MotorCommand, MotorLevels, Vibration};
 use web_time::Instant;
 
 use crate::vibration_clock::VibrationClock;
@@ -14,34 +15,63 @@ pub(crate) const GILRS_STOP_WAIT: Duration = Duration::from_millis(100);
 #[derive(Debug)]
 pub(crate) struct MotorOutput {
     clock: VibrationClock,
+    /// The time of the last end of a mix, by a stop or at its time.
+    mix_ended: Option<Instant>,
 }
 
 impl MotorOutput {
     pub(crate) fn new(now: Instant) -> Self {
         Self {
             clock: VibrationClock::new(now),
+            mix_ended: None,
         }
     }
 
     /// Moves the pulses on, and sends the command to the gamepads.
-    pub(crate) fn play(&mut self, _now: Instant, _world: &mut World, _has_window_focus: bool) {}
+    pub(crate) fn play(&mut self, now: Instant, world: &mut World, has_window_focus: bool) {
+        let mix_played = motors(world) != MotorLevels::ZERO;
+        let command = self.clock.advance(now, world, has_window_focus);
+        if mix_played && motors(world) == MotorLevels::ZERO {
+            self.mix_ended = Some(now);
+        }
+        if let (Some(command), Some(backend)) =
+            (command, world.get_resource_mut::<GamepadBackend>())
+        {
+            backend.apply(command);
+        }
+    }
 
     /// Stops the motors, finishes the last saves, and then waits for the rest of
     /// `GILRS_STOP_WAIT` if a mix ended in that time.
     pub(crate) fn leave(
         &mut self,
         world: &mut World,
-        _now: impl FnMut() -> Instant,
+        mut now: impl FnMut() -> Instant,
         finish_saves: impl FnOnce(&mut World),
-        _sleep: impl FnOnce(Duration),
+        sleep: impl FnOnce(Duration),
     ) {
+        // The closed gate ends the pulses, and `play` sends the stop.
+        self.play(now(), world, false);
+        // The effect of a mix that ended at its time can still play a tick in the gilrs thread.
+        if let Some(backend) = world.get_resource_mut::<GamepadBackend>() {
+            backend.apply(MotorCommand::Stop);
+        }
         finish_saves(world);
+        sleep(stop_wait(self.mix_ended, now()));
     }
 }
 
 /// The rest of `GILRS_STOP_WAIT` after a mix that ended at `ended`.
-pub(crate) fn stop_wait(_ended: Option<Instant>, _now: Instant) -> Duration {
-    Duration::ZERO
+pub(crate) fn stop_wait(ended: Option<Instant>, now: Instant) -> Duration {
+    ended.map_or(Duration::ZERO, |ended| {
+        GILRS_STOP_WAIT.saturating_sub(now.saturating_duration_since(ended))
+    })
+}
+
+fn motors(world: &World) -> MotorLevels {
+    world
+        .get_resource::<Vibration>()
+        .map_or(MotorLevels::ZERO, Vibration::motors)
 }
 
 #[cfg(test)]
