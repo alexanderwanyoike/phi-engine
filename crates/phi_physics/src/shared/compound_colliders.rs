@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use phi_core::{Entity, World};
 use phi_scene::{ancestors, Body, CharacterBody, CollisionLayerNames};
@@ -90,7 +90,7 @@ struct BoundCollider {
 pub(crate) struct ColliderBindings {
     bound: BTreeMap<u32, BoundCollider>,
     /// The parts without a shape in the last sync, so that each logs once.
-    absent: BTreeSet<u32>,
+    absent: HashSet<Entity>,
 }
 
 impl ColliderBindings {
@@ -112,7 +112,7 @@ impl ColliderBindings {
             keep
         });
         self.absent
-            .retain(|index| parts.iter().any(|part| part.entity.index == *index));
+            .retain(|entity| parts.iter().any(|part| part.entity == *entity));
         for part in parts {
             if let Some(bound) = self.bound.get_mut(&part.entity.index) {
                 if &bound.data == part.data && bound.relative.scale == part.relative.scale {
@@ -133,7 +133,7 @@ impl ColliderBindings {
                 self.bound.remove(&part.entity.index);
             }
             let Some(builder) = part.builder(layers) else {
-                if self.absent.insert(part.entity.index) {
+                if self.absent.insert(part.entity) {
                     tracing::warn!(
                         entity = ?part.entity,
                         "A collider does not exist, because physics cannot make its shape"
@@ -141,7 +141,7 @@ impl ColliderBindings {
                 }
                 continue;
             };
-            self.absent.remove(&part.entity.index);
+            self.absent.remove(&part.entity);
             changed = true;
             let handle = rapier.insert_collider(builder, Some(body));
             self.bound.insert(
