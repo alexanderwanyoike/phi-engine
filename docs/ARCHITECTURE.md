@@ -612,10 +612,10 @@ A headless app has no window host, so a `PostUpdate` system of `InputPlugin` cal
 
 A test gives the backend a fake `GamepadDevices`, so no test moves a real motor. Only a window host calls `apply`.
 
-The desktop window host calls `Vibration::use_window_host()` when it starts, and `MotorOutput` connects it to the gamepads:
+The window host, on the desktop and on a page, calls `Vibration::use_window_host()` when it starts, and `MotorOutput` connects it to the gamepads:
 
 * **The real time**: At the start and at the end of each turn of the event loop, `VibrationClock` calls `advance` with the real time since its last call, and `MotorOutput` gives the command to `apply`. So a slow frame does not make a pulse longer, and the wait before a frame does not make a pulse of that frame shorter.
-* **The focus**: The gate is `Closed` when the window is hidden or has no focus. A window that never had the focus also has a closed gate, but for `InputState::is_focused()` it counts as focused. Agents and tests run games in Xvfb, where a window often gets no focus, and a real gamepad on the same computer must not vibrate then. `FocusPause::has_window_focus()` keeps this rule in one place. The rule does not depend on `--rpc`, because a person can play a game while an agent is connected. So when an agent or a test gives the window the focus, a real gamepad can vibrate.
+* **The focus**: The gate is `Closed` when the window is hidden or has no focus. On the desktop, a window that never had the focus also has a closed gate, but for `InputState::is_focused()` it counts as focused. Agents and tests run games in Xvfb, where a window often gets no focus, and a real gamepad on the same computer must not vibrate then. `FocusPause::has_window_focus()` keeps this rule in one place. The rule does not depend on `--rpc`, because a person can play a game while an agent is connected. So when an agent or a test gives the window the focus, a real gamepad can vibrate.
 * **The exit**: Each way out of the game goes through `exiting` of the window host: a quit of the scripts, the close button, a quit of an RPC tool and an error. There `MotorOutput::leave` stops the mix, then finishes the last saves, and then waits for the rest of `GILRS_STOP_WAIT` (100 ms) after the last stop that dropped a gilrs effect. The gilrs thread writes 0 to the pad in its next tick after the drop, so the wait keeps a motor from staying on. gilrs counts the time of an effect in its own ticks, which can come late, so the backend keeps the effect of a mix that ended at its time (`GamepadBackend::holds_mix()`), and the exit stops it and waits the full 100 ms. With no mix since a stop more than 100 ms ago, the exit does not wait.
 
 When the process cannot stop the motors:
@@ -624,6 +624,18 @@ When the process cannot stop the motors:
 | --- | --- | --- |
 | The process is killed or crashes | The motor stops by itself after at most 100 ms, because each write of gilrs has a length of 100 ms. | The motor can stay on until the pad disconnects or another program sets it. |
 | The game hangs | The gilrs thread writes the last levels until the end of the pulse. A pulse is at most 5 seconds. | The same as on Linux. |
+
+### Browser output
+
+gilrs has no vibration on a page, so on `wasm32` `GamepadBackend` gives the commands to `BrowserMotors`, which uses the Gamepad API of the page. web-sys has this API only with the build flag `web_sys_unstable_apis`, so `WebPads` has its own `wasm-bindgen` bindings. A test gives `BrowserMotors` a fake `BrowserPads`, so no test reads a real gamepad.
+
+* **The pad**: The connected pad with the newest `timestamp` is the pad of a new mix. `Change` keeps the pad of the mix. Before a mix on another pad, the backend resets the actuator of the old pad. The pad of the mix is lost when no connected pad has its `index`.
+* **The commands**: `Start` and `Change` call `vibrationActuator.playEffect("dual-rumble", { duration, strongMagnitude, weakMagnitude })`, with the time in milliseconds, `low` as `strongMagnitude` and `high` as `weakMagnitude`. A new effect replaces the effect that plays. `Stop` calls `reset()`.
+* **The status**: The checks go in this order. A browser with no `Gamepad.prototype.vibrationActuator` is `Unsupported`. With no connected pad, the status is `NoGamepad`. A pad whose actuator is `null` is `NoMotors`. An actuator whose `effects` do not have `dual-rumble` is `Unsupported`. An actuator with no `effects` list counts as one with `dual-rumble`, as older browsers give it.
+* **The results**: The promise results `complete` and `preempted` are normal. Another result or a rejected promise gives one debug line and no page error.
+* **The focus**: On a page, `FocusPause::has_window_focus()` uses the focus of the game, so a page that never had the focus can play a pulse. A player can start a browser game with only the gamepad, and the browser shows a gamepad to a page only after a press on it while the page is visible.
+* **The exit**: `GameHandle::stop()` and the first script error go through `exiting`, so `MotorOutput::leave` resets the actuator of the mix. A page cannot block, so the exit does not wait. When the player closes the tab, the page becomes hidden, and the browser stops the effects of its gamepads.
+* **The rate**: A script that changes the levels in each frame gives one `playEffect` in each frame. The engine has no limit for this.
 
 ## Browser Start (`phi_web`)
 
