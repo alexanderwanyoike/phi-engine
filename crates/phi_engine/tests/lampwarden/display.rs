@@ -298,3 +298,18 @@ fn the_prompt_asks_for_a_click_or_a_key_while_the_browser_waits_for_it() {
     assert!(!shows_prompt(&game), "{}", game.screen());
     assert_eq!(selected(&game, "Window"), "Windowed");
 }
+
+/// A virtual screen and some remote desktops give no refresh rate.
+#[test]
+fn a_mode_with_no_known_refresh_rate_shows_only_its_size() {
+    let game = display_page_with(MonitorLists {
+        monitors: vec![monitor("HDMI-1", 1280, 720)],
+        window_monitor: Some("HDMI-1".to_owned()),
+        modes: vec![DisplayMode {
+            refresh_rate: 0,
+            ..HD
+        }],
+    });
+
+    assert_eq!(selected(&game, "Resolution"), "1280 x 720");
+}
