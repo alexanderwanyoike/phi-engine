@@ -1,6 +1,8 @@
 import { registerComponents } from 'phi-engine/scene';
 import { EarlySave } from './EarlySave';
 import { FailedStep } from './FailedStep';
+import { LevelGoal } from './guide/LevelGoal';
+import { ProfileList } from './guide/ProfileList';
 import { ReadJourney } from './ReadJourney';
 import { ReadRecords } from './ReadRecords';
 import { ReadSave } from './ReadSave';
@@ -16,6 +18,8 @@ import { WatchState } from './WatchState';
 registerComponents({
   EarlySave,
   FailedStep,
+  LevelGoal,
+  ProfileList,
   ReadJourney,
   ReadRecords,
   ReadSave,
