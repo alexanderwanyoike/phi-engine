@@ -20,6 +20,8 @@ on:
       - "package.json"
       - "yarn.lock"
       - ".github/actions/web-build-tools/**"
+      - ".github/actions/apt-install/**"
+      - "scripts/with-time-limit.sh"
       - ".github/actions/playwright-chromium/**"
       - ".github/workflows/pages.yml"
   push:
@@ -41,6 +43,8 @@ on:
       - "package.json"
       - "yarn.lock"
       - ".github/actions/web-build-tools/**"
+      - ".github/actions/apt-install/**"
+      - "scripts/with-time-limit.sh"
       - ".github/actions/playwright-chromium/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
