@@ -62,16 +62,16 @@ fn warn_late(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<S
     }
 }
 
+/// phi_asset logs the error of a file that does not load, so a play of it gives no second line.
 fn warn_failed(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<Sound>) {
+    if matches!(server.handle_state(sound), Some(LoadState::Failed(_))) {
+        return;
+    }
     let Some(path) = server.path(sound).map(ToString::to_string) else {
         return;
     };
-    if !warnings.first_failed(&path) {
-        return;
-    }
-    match server.handle_state(sound) {
-        Some(LoadState::Failed(error)) => tracing::warn!(%path, %error, "Cannot play sound"),
-        _ => tracing::warn!(%path, "Cannot play sound. The sound data is not available."),
+    if warnings.first_failed(&path) {
+        tracing::warn!(%path, "Cannot play sound. The sound data is not available.");
     }
 }
 
