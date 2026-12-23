@@ -12,10 +12,13 @@ declare global {
 
 const FIXTURE = '../../crates/phi_engine/tests/fixtures/script_vibration/scripts/index.ts';
 
-/** Starts a stepped game with one entity that has the script `component`. */
-const startGame = async (page: Page, component: string): Promise<void> => {
+/**
+ * Starts a stepped game with one entity that has the script `component`. The page asks for the
+ * log level `log`, if it is set.
+ */
+const startGame = async (page: Page, component: string, log?: string): Promise<void> => {
   await serveScripts(page, FIXTURE);
-  await openTestPage(page, { hooks: true });
+  await openTestPage(page, { hooks: true, log });
   await page.evaluate(
     async (files: GameFiles) => {
       window.vibrationGame = await window.phi.startStepped(window.phi.canvas, files, {
@@ -190,18 +193,7 @@ test('an effect that the browser refuses gives one debug line and no page error'
   });
   const lines: { type: string; text: string }[] = [];
   page.on('console', (message) => lines.push({ type: message.type(), text: message.text() }));
-  await serveScripts(page, FIXTURE);
-  await openTestPage(page, { hooks: true, log: 'debug' });
-  await page.evaluate(
-    async (files: GameFiles) => {
-      window.vibrationGame = await window.phi.startStepped(window.phi.canvas, files, {
-        onError: (error) => {
-          throw error;
-        },
-      });
-    },
-    scriptGame('Vibration check', 'StopLater', {}),
-  );
+  await startGame(page, 'StopLater', 'debug');
 
   await stepFixed(page, 5);
 
