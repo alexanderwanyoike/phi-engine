@@ -106,6 +106,19 @@ fn a_polygon_rests_level_on_a_floor_for_each_order_of_its_points() {
     }
 }
 
+/// The lowest edge has a point at x = -0.5, and the centre of mass is at x = 0.
+#[test]
+fn a_polygon_with_a_point_on_a_straight_edge_rests_level() {
+    let points = [
+        [-1.0, -0.5],
+        [-0.5, -0.5],
+        [1.0, -0.5],
+        [1.0, 0.5],
+        [-1.0, 0.5],
+    ];
+    assert_rests_level(&points, [1.0, 1.0], 0.5);
+}
+
 fn assert_rests_level(points: &[[f32; 2]], scale: [f32; 2], height: f32) {
     let mut body = falling([0.0, 3.0], scale, json!({"polygon": {"points": points}}));
     body["body"]["lock_rotation"] = json!(false);
