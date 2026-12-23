@@ -1,5 +1,6 @@
 //! The settings of the player, which stay after the game closes.
 
+use std::fs;
 use std::path::Path;
 
 use phi_engine::storage::Storage;
@@ -7,7 +8,7 @@ use phi_input::KeyCode;
 use phi_ui::UiViewport;
 
 use crate::audio::{assert_near, bus, set_bus};
-use crate::game::{Device, Game, SCENE_CHANGE};
+use crate::game::{Device, Game, FRAME, SCENE_CHANGE};
 
 /// A way to open the settings from the title scene, with its name.
 pub type Open = (&'static str, fn(&mut Game));
@@ -89,4 +90,36 @@ fn the_settings_show_the_nearest_option_of_a_value_from_a_tool_and_do_not_change
     assert_near(game.text_scale(), 1.4, "the text scale");
     assert_near(bus(&game, "music"), 0.45, "music");
     assert_near(bus(&game, "effects"), 1.2, "effects");
+}
+
+/// Waits until the save is on the disk or failed, and gives the scripts the result.
+fn finish_save(game: &mut Game) {
+    let storage = game.app.world.get_resource_mut::<Storage>().unwrap();
+    storage.finish();
+    game.run(FRAME);
+}
+
+#[test]
+fn a_save_that_fails_shows_a_notice_until_the_player_opens_the_settings_or_a_save_works() {
+    const NOTICE: &str = "Phi could not save the settings";
+    for (menu, open) in OPENS {
+        let folder = tempfile::tempdir().unwrap();
+        let mut game = Game::from_title_in(folder.path());
+        // A folder at the path of the settings file stops each write.
+        let file = folder.path().join("settings.toml");
+        fs::create_dir(&file).unwrap();
+        open(&mut game);
+        game.press("Back", Device::Keyboard);
+        finish_save(&mut game);
+        assert!(game.screen().shows(NOTICE), "{menu}: {}", game.screen());
+
+        game.press("Settings", Device::Keyboard);
+        assert!(!game.screen().shows(NOTICE), "{menu}: {}", game.screen());
+
+        fs::remove_dir(&file).unwrap();
+        game.press("Back", Device::Keyboard);
+        finish_save(&mut game);
+        assert!(game.button("Settings").is_some(), "{}", game.screen());
+        assert!(!game.screen().shows(NOTICE), "{menu}: {}", game.screen());
+    }
 }
