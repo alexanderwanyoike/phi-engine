@@ -6,7 +6,7 @@ use crate::dim::PLUGIN_NAME;
 use crate::physics_world_3d::PhysicsWorld;
 use crate::PhysicsSettings;
 
-/// Runs the simulation of one dimension once after each fixed script update.
+/// Runs the simulation once after each fixed script update.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PhysicsPlugin;
 
