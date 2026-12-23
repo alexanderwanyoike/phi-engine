@@ -803,17 +803,13 @@ impl<L: HostListener> WindowedHost<L> {
         if self.renderer.is_none() {
             return;
         }
-        self.answer_requests();
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
+        }
         if quit_requested(&self.app.world) {
             event_loop.exit();
         } else {
             self.apply_render_level(event_loop);
-        }
-    }
-
-    fn answer_requests(&mut self) {
-        if let Some(rpc) = self.rpc_server.as_mut() {
-            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
         }
     }
 
