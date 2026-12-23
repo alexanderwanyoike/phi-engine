@@ -3,6 +3,7 @@
 use phi_render::{
     Confirm, DisplayChange, DisplayPatch, DisplayValues, RevertReason, WindowMode, WindowSize,
 };
+use phi_test_log::log_text;
 use winit::dpi::PhysicalPosition;
 
 use super::fake_display::{FakeDisplay, DEFAULT_SIZE, HD, QHD};
@@ -231,4 +232,22 @@ fn a_monitor_that_is_gone_is_the_monitor_of_the_window() {
         }
     );
     assert_eq!(game.display.modes(), [QHD_ITEM, HD_ITEM]);
+}
+
+/// Wayland gives no list, but borderless fullscreen can open on the saved monitor there.
+#[test]
+fn a_system_with_no_list_of_monitors_does_not_report_a_missing_monitor() {
+    let system = FakeDisplay::new();
+    system.system().has_fullscreen = false;
+    let saved = DisplayValues {
+        monitor: Some("DP-2".to_owned()),
+        ..with_window_mode(WindowMode::Borderless)
+    };
+
+    let log = log_text(|| {
+        let game = Game::start_with(system, saved.clone(), WindowMode::Borderless);
+        assert_eq!(game.display.current(), &saved);
+    });
+
+    assert!(!log.contains("saved monitor"), "{log}");
 }
