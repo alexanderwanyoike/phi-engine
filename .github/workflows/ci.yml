@@ -372,7 +372,7 @@ jobs:
       - name: Install the workspace packages
         run: yarn install --frozen-lockfile
       - name: Install Chromium for Playwright
-        run: yarn playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Install desktop reference rendering tools
         uses: ./.github/actions/apt-install
         with:
