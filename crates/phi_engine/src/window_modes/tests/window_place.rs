@@ -302,3 +302,37 @@ fn a_maximized_window_keeps_the_last_window_size() {
     assert_eq!(game.display.kept().window_size, Some(SMALL));
     assert_eq!(game.display.kept().monitor.as_deref(), Some("DP-2"));
 }
+
+/// A game on the first monitor. The second one has the scale 1.5.
+fn game_with_two_scales() -> Game {
+    let system = FakeDisplay::new();
+    system.system().monitors[1].scale = 1.5;
+    Game::start_on(system, WindowMode::Windowed)
+}
+
+#[test]
+fn a_move_to_a_monitor_with_another_scale_keeps_the_size_of_the_player() {
+    let mut game = game_with_two_scales();
+    game.keep(to_size(SMALL));
+
+    game.keep(to_monitor("DP-2"));
+
+    assert_eq!(window(&game), (SMALL, 1));
+}
+
+#[test]
+fn a_window_with_no_size_of_the_player_is_in_the_middle_of_a_monitor_with_another_scale() {
+    let mut game = game_with_two_scales();
+    game.system.system().monitors[1].size = QHD.size();
+
+    game.keep(to_monitor("DP-2"));
+
+    // DEFAULT_SIZE at the scale 1.5.
+    let size = WindowSize {
+        width: 1920,
+        height: 1200,
+    };
+    assert_eq!(window(&game), (size, 1));
+    let middle = PhysicalPosition::new(2560 + (2560 - 1920) / 2, (1440 - 1200) / 2);
+    assert_eq!(game.system.system().position, Some(middle));
+}

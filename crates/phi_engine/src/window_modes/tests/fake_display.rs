@@ -44,6 +44,8 @@ pub(super) struct System {
     desktop: Option<(usize, Mode)>,
     /// The size while the window is not fullscreen.
     pub(super) window_size: WindowSize,
+    /// The window came to a monitor with this scale, and the event did not come.
+    pub(super) new_scale: Option<f64>,
     /// The last position that the host gave the window.
     pub(super) position: Option<PhysicalPosition<i32>>,
     pub(super) is_minimized: bool,
@@ -71,6 +73,7 @@ impl FakeDisplay {
             unusable: None,
             desktop: None,
             window_size: DEFAULT_SIZE,
+            new_scale: None,
             position: None,
             is_minimized: false,
             is_maximized: false,
@@ -107,6 +110,10 @@ impl FakeDisplay {
 }
 
 impl System {
+    fn scale(&self) -> f64 {
+        self.monitors[self.window_monitor].scale
+    }
+
     pub(super) fn use_mode(&mut self, mode: Mode) {
         self.set_mode(self.window_monitor, mode);
     }
@@ -221,10 +228,12 @@ impl DisplayWindow for FakeDisplay {
     fn move_to(&self, place: MiddlePlace) {
         let mut system = self.system();
         system.window_size = place.size;
+        let old_scale = system.scale();
         let position = place.position;
         let is_on = |monitor: &MonitorNow| position.x >= monitor.position.x;
         system.window_monitor = system.monitors.iter().rposition(is_on).unwrap_or(0);
         system.position = Some(position);
+        system.new_scale = Some(system.scale()).filter(|scale| *scale != old_scale);
     }
 
     fn is_fullscreen(&self) -> bool {

@@ -93,6 +93,17 @@ impl Game {
         self.display.advance(time);
         let clock = || self.system.system().now;
         self.window.update(&mut self.display, clock);
+        self.handle_new_scale();
+    }
+
+    /// winit keeps the logical size of a window that comes to a monitor with another scale.
+    fn handle_new_scale(&mut self) {
+        let mut system = self.system.system();
+        if let Some(scale) = system.new_scale.take() {
+            let side = |side: u32| (f64::from(side) * scale).round() as u32;
+            system.window_size.width = side(system.window_size.width);
+            system.window_size.height = side(system.window_size.height);
+        }
     }
 
     fn now(&self) -> Instant {
