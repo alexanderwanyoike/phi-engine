@@ -1,7 +1,7 @@
-use phi_core::{App, Stage, Transform3D, Vec3, World};
+use phi_core::{App, Stage, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    apply_scene_command, Body, BodyImpulses3D, BodyKind, Collider2D, Collider3D, CommandQueue,
-    PhysicsFields, SceneCommand, SceneError, ScenePlugin,
+    apply_scene_command, has_root_body_3d, Body, BodyImpulses3D, BodyKind, Collider2D, Collider3D,
+    CommandQueue, PhysicsFields, SceneCommand, SceneError, ScenePlugin,
 };
 
 #[test]
@@ -50,6 +50,27 @@ fn queued_physics_commands_report_rejections() {
         assert!(world.get_resource::<BodyImpulses3D>().is_none());
     });
     app.tick(1.0 / 60.0);
+}
+
+#[test]
+fn a_3d_collider_with_only_a_2d_transform_gets_no_impulse() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let id = entity.to_u64();
+    world.insert_component(entity, Transform2D::default());
+    world.insert_component(entity, Collider3D::default());
+    world.insert_component(
+        entity,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        },
+    );
+    assert!(matches!(
+        apply_scene_command(&mut world, SceneCommand::ApplyImpulse { id, impulse: Vec3::ONE }),
+        Err(SceneError::ImpulseBody(found)) if found == id
+    ));
+    assert!(!has_root_body_3d(&world, entity));
 }
 
 #[test]
