@@ -2,10 +2,13 @@ use std::time::Duration;
 
 use phi_core::World;
 
+use crate::logged_pulse::LoggedPulse;
 use crate::motor_command::MotorCommand;
 use crate::motor_levels::MotorLevels;
 use crate::pulse::Pulse;
 use crate::pulse_gate::PulseGate;
+use crate::pulse_log::PulseLog;
+use crate::state::InputState;
 use crate::vibration_status::VibrationStatus;
 use crate::vibration_strength::VibrationStrength;
 
@@ -16,6 +19,7 @@ pub struct Vibration {
     live: Vec<LivePulse>,
     pad: VibrationStatus,
     strength: VibrationStrength,
+    log: PulseLog,
     /// The levels of the last command and the time that is left of it.
     sent: Option<(MotorLevels, Duration)>,
     /// The gate at the last call. A change to a gate that is not open ends all pulses.
@@ -65,6 +69,10 @@ impl Vibration {
     /// The levels of the motors now, after the strength of the player.
     pub fn motors(&self) -> MotorLevels {
         self.sent.map_or(MotorLevels::ZERO, |(levels, _)| levels)
+    }
+
+    pub fn log(&self) -> &PulseLog {
+        &self.log
     }
 
     /// Moves the pulses on by the real time. It gives a command only when the levels change or
@@ -128,8 +136,15 @@ impl Vibration {
         self.gate = gate;
     }
 
-    fn play(&mut self, pulse: Pulse, gate: PulseGate) {
+    fn play(&mut self, pulse: Pulse, gate: PulseGate, step: u64) {
         self.pass_gate(gate);
+        self.log.push(LoggedPulse {
+            step,
+            low: pulse.levels().low(),
+            high: pulse.levels().high(),
+            seconds: pulse.seconds(),
+            status: self.status(),
+        });
         if self.status() == VibrationStatus::Ready && gate != PulseGate::Closed {
             self.live.push(LivePulse {
                 levels: pulse.levels(),
@@ -143,8 +158,11 @@ impl Vibration {
 /// Plays a pulse on the active gamepad. Scripts and tools start each pulse with this call.
 pub fn vibrate(world: &mut World, pulse: Pulse) {
     let gate = PulseGate::of(world);
+    let step = world
+        .get_resource::<InputState>()
+        .map_or(0, InputState::step);
     if let Some(vibration) = world.get_resource_mut::<Vibration>() {
-        vibration.play(pulse, gate);
+        vibration.play(pulse, gate, step);
     }
 }
 
