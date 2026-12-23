@@ -5,7 +5,7 @@ use std::time::Duration;
 use phi_core::{PauseReason, Time, World};
 use phi_input::{
     stop_vibration, vibrate, InputState, LoggedPulse, MotorCommand, MotorLevels, Pulse, PulseGate,
-    PulseLog, Vibration, VibrationStatus, VibrationStrength,
+    PulseLog, Vibration, VibrationError, VibrationStatus, VibrationStrength,
 };
 
 /// A world with the time, the input and a vibration with a ready gamepad.
@@ -365,4 +365,18 @@ fn the_log_keeps_the_last_256_pulses() {
     assert_eq!(seconds.len(), PulseLog::CAPACITY);
     assert_eq!(seconds[0], 0.45);
     assert_eq!(seconds[255], 3.0);
+}
+
+#[test]
+fn a_pulse_out_of_its_range_is_an_error() {
+    let levels = MotorLevels::new(0.5, 0.5).unwrap();
+    assert_eq!(MotorLevels::new(1.1, 0.0), Err(VibrationError::Level(1.1)));
+    assert_eq!(
+        MotorLevels::new(0.0, -0.1),
+        Err(VibrationError::Level(-0.1))
+    );
+    for seconds in [0.0, 5.1, f32::NAN] {
+        assert!(Pulse::new(levels, seconds).is_err(), "{seconds}");
+    }
+    assert!(Pulse::new(levels, Pulse::MAX_SECONDS).is_ok());
 }
