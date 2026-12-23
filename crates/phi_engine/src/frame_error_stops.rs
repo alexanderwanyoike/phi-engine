@@ -31,3 +31,47 @@ pub(crate) fn frame_error_stops(error: &HostError, first_frame_submitted: bool) 
         _ => false,
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use phi_render_wgpu::{RenderError, SurfaceFrameError};
+
+    use super::*;
+
+    fn stops(error: RenderError, first_frame_submitted: bool) -> bool {
+        frame_error_stops(&HostError::Graphics(error), first_frame_submitted)
+    }
+
+    fn too_large() -> RenderError {
+        RenderError::RenderTextureSize {
+            name: "feed".to_owned(),
+            width: 32768,
+            height: 32768,
+            max: 8192,
+        }
+    }
+
+    #[test]
+    fn a_render_texture_above_the_limit_stops_the_game_before_and_after_the_first_frame() {
+        assert!(stops(too_large(), false));
+        assert!(stops(too_large(), true));
+    }
+
+    #[test]
+    fn an_error_before_the_first_frame_stops_the_game_and_after_it_only_logs() {
+        assert!(stops(RenderError::UnknownRenderTexture(3), false));
+        assert!(!stops(RenderError::UnknownRenderTexture(3), true));
+    }
+
+    #[test]
+    fn a_surface_that_gives_no_frame_for_a_moment_does_not_stop_the_game() {
+        for error in [
+            SurfaceFrameError::Timeout,
+            SurfaceFrameError::Outdated,
+            SurfaceFrameError::Lost,
+        ] {
+            assert!(!stops(RenderError::NoSurfaceFrame(error), false), "{error}");
+            assert!(!stops(RenderError::NoSurfaceFrame(error), true), "{error}");
+        }
+    }
+}
