@@ -97,6 +97,33 @@ fn a_2d_box_falls_and_rests_on_a_floor_and_keeps_its_z_and_its_scale() {
     assert_eq!(resting.scale, Vec2::new(2.0, 1.0));
 }
 
+/// A sprite with an image goes from -1 to 1 at a scale of 1.
+#[test]
+fn a_default_collider_covers_a_sprite_with_an_image() {
+    for (shape, case) in [
+        (json!({}), "no shape"),
+        (json!({"shape": {"rectangle": {}}}), "a rectangle"),
+        (json!({"shape": {"circle": {}}}), "a circle"),
+    ] {
+        let entity = |name: &str, y: f32, kind: &str| {
+            json!({
+                "name": name,
+                "transform2d": transform([0.0, y], 0.0, [1.0, 1.0]),
+                "body": {"kind": kind, "lock_rotation": true},
+                "collider2d": shape.clone()
+            })
+        };
+        let entities = json!([
+            entity("Fixed", 0.0, "static"),
+            entity("Falling", 4.0, "dynamic")
+        ]);
+        let mut app = build_app(entities, "");
+        app.step_frames(240, FIXED_DT);
+        let distance = falling_transform(&app).position.y;
+        assert!((distance - 2.0).abs() < 0.02, "{case}: {distance}");
+    }
+}
+
 #[test]
 fn each_shape_rests_at_the_height_that_its_scale_gives() {
     for (shape, scale, height) in [
