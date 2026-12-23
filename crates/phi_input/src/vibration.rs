@@ -18,6 +18,8 @@ pub struct Vibration {
     strength: VibrationStrength,
     /// The levels of the last command and the time that is left of it.
     sent: Option<(MotorLevels, Duration)>,
+    /// The gate at the last call. A change to a gate that is not open ends all pulses.
+    gate: PulseGate,
     /// The pulses ended before their time, and the gamepad still has the last command.
     stop_pending: bool,
 }
@@ -67,7 +69,8 @@ impl Vibration {
 
     /// Moves the pulses on by the real time. It gives a command only when the levels change or
     /// the longest time becomes longer.
-    pub fn advance(&mut self, elapsed: Duration, _gate: PulseGate) -> Option<MotorCommand> {
+    pub fn advance(&mut self, elapsed: Duration, gate: PulseGate) -> Option<MotorCommand> {
+        self.pass_gate(gate);
         for pulse in &mut self.live {
             if pulse.is_new {
                 pulse.is_new = false;
@@ -118,8 +121,16 @@ impl Vibration {
         self.stop_pending |= self.sent.take().is_some();
     }
 
-    fn play(&mut self, pulse: Pulse) {
-        if self.status() == VibrationStatus::Ready {
+    fn pass_gate(&mut self, gate: PulseGate) {
+        if gate != self.gate && gate != PulseGate::Open {
+            self.end_all();
+        }
+        self.gate = gate;
+    }
+
+    fn play(&mut self, pulse: Pulse, gate: PulseGate) {
+        self.pass_gate(gate);
+        if self.status() == VibrationStatus::Ready && gate != PulseGate::Closed {
             self.live.push(LivePulse {
                 levels: pulse.levels(),
                 left: Duration::from_secs_f32(pulse.seconds()),
@@ -131,8 +142,9 @@ impl Vibration {
 
 /// Plays a pulse on the active gamepad. Scripts and tools start each pulse with this call.
 pub fn vibrate(world: &mut World, pulse: Pulse) {
+    let gate = PulseGate::of(world);
     if let Some(vibration) = world.get_resource_mut::<Vibration>() {
-        vibration.play(pulse);
+        vibration.play(pulse, gate);
     }
 }
 
