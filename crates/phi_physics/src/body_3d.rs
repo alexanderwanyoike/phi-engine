@@ -1,5 +1,5 @@
 use phi_core::{Entity, World};
-use phi_scene::{Body, BodyKind, CharacterBody, Collider2D, CollisionLayerNames};
+use phi_scene::{Body, BodyKind, CharacterBody, CollisionLayerNames};
 
 use crate::compound_colliders_3d::{ColliderBindings, ColliderPart};
 use crate::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
@@ -29,7 +29,7 @@ pub(crate) struct BodyInput<'a> {
 
 impl<'a> BodyInput<'a> {
     pub fn read(world: &'a World, entity: Entity) -> Result<Option<Self>, SingularParentTransform> {
-        if world.get_component::<Collider2D>(entity).is_some() {
+        if dim::is_of_other_dimension(world, entity) {
             return Ok(None);
         }
         let collider = world.get_component::<Collider>(entity);

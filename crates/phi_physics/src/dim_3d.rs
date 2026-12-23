@@ -1,7 +1,7 @@
 //! The parts of the physics that differ between 2D and 3D, for 3D.
 
-use phi_core::Color;
-use phi_scene::{DebugLine3D, DebugLines};
+use phi_core::{Color, Entity, World};
+use phi_scene::{Collider2D, DebugLine3D, DebugLines};
 use rapier3d::dynamics::RigidBody;
 use rapier3d::math::Vector;
 
@@ -40,6 +40,11 @@ pub(crate) const POSITION_EXAMPLE: &str = "(0, 0, 0)";
 pub(crate) const DIRECTION_EXAMPLE: &str = "(1, 0, 0)";
 pub(crate) const VELOCITY_EXAMPLE: &str = "(0, 1, 0)";
 pub(crate) const VALID_ROTATION: &str = "a unit rotation, such as (0, 0, 0, 1)";
+
+/// A 2D collider makes the entity a 2D body, also when it has a 3D transform.
+pub(crate) fn is_of_other_dimension(world: &World, entity: Entity) -> bool {
+    world.get_component::<Collider2D>(entity).is_some()
+}
 
 /// The shared files must use this function. In 2D a rotation is one angle, so `rotation * vector`
 /// also compiles there, but it multiplies the vector by the angle.
