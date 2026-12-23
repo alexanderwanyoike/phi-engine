@@ -3,7 +3,7 @@ use std::path::Path;
 
 use phi_core::{App, Entity, Name, Transform3D, Vec3};
 use phi_engine::LoadedProject;
-use phi_scene::{Body, BodyKind, Collider3D, PrefabInstance};
+use phi_scene::{Body, BodyImpulse3D, BodyImpulses3D, BodyKind, Collider3D, PrefabInstance};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -79,6 +79,14 @@ fn set_x(app: &mut App, name: &str, x: f32) {
         .x = x;
 }
 
+fn set_scale(app: &mut App, name: &str, scale: f32) {
+    let id = entity(app, name);
+    app.world
+        .get_component_mut::<Transform3D>(id)
+        .unwrap()
+        .scale = Vec3::splat(scale);
+}
+
 /// A 1, then the digit of each script that got an enter, and its digit plus 4 for an exit.
 fn callback_order(app: &App) -> f32 {
     app.world
@@ -150,6 +158,54 @@ fn removing_a_collider_still_gives_the_exit_to_both_live_entities() {
     app.world.remove_component::<Collider3D>(sensor);
     step(&mut app);
     assert_eq!(witness(&app), Vec3::new(12.0, 12.0, 2.0));
+}
+
+#[test]
+fn a_new_size_that_leaves_the_sensor_gives_an_exit_and_one_that_reaches_it_gives_an_enter() {
+    let mut app = app("static", &[("Player", "player")]);
+    set_x(&mut app, "Player", 1.4);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+    set_scale(&mut app, "Player", 0.2);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 11256.0, "the small player is outside");
+    set_scale(&mut app, "Player", 1.0);
+    step(&mut app);
+    assert_eq!(
+        callback_order(&app),
+        1125612.0,
+        "the large player is inside"
+    );
+}
+
+#[test]
+fn a_fast_body_that_crosses_a_thin_sensor_in_one_step_gives_an_enter_and_then_an_exit() {
+    let mut document = scene("static", &[("Player", "player")]);
+    document["entities"][0]["transform3d"] = transform(0.0, [0.02, 2.0, 2.0]);
+    document["entities"][1]["transform3d"] = transform(2.0, [1.0; 3]);
+    document["entities"][1]["body"] = json!({"kind": "dynamic", "ccd": true});
+    let mut app = build_app(document);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::ZERO);
+
+    let player = entity(&app, "Player");
+    app.world
+        .resource_or_default::<BodyImpulses3D>()
+        .0
+        .push(BodyImpulse3D {
+            entity: player,
+            impulse: Vec3::new(-240.0, 0.0, 0.0),
+        });
+    step(&mut app);
+
+    let x = app
+        .world
+        .get_component::<Transform3D>(player)
+        .unwrap()
+        .position
+        .x;
+    assert!(x < -1.0, "the player is behind the sensor: {x}");
+    assert_eq!(callback_order(&app), 11256.0);
 }
 
 #[test]
