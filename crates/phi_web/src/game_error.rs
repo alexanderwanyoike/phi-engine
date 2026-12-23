@@ -42,9 +42,11 @@ impl From<HostError> for GameError {
     fn from(error: HostError) -> Self {
         let kind = match error {
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-            HostError::Graphics(phi_engine::render::RenderError::GpuValidation(_)) => {
-                ErrorKind::Engine
-            }
+            // Another level cannot fix a validation error or the size of a texture in phi.toml.
+            HostError::Graphics(
+                phi_engine::render::RenderError::GpuValidation(_)
+                | phi_engine::render::RenderError::RenderTextureSize { .. },
+            ) => ErrorKind::Engine,
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             HostError::Graphics(_) => ErrorKind::NoGraphics,
             #[cfg(all(target_arch = "wasm32", feature = "basic"))]
