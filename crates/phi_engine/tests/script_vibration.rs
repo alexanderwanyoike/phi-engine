@@ -141,3 +141,40 @@ fn a_stop_of_a_script_ends_its_pulses() {
     assert_eq!(script_error(&app), None);
     assert_eq!(motors(&app), MotorLevels::ZERO);
 }
+
+#[test]
+fn each_wrong_value_of_a_pulse_gives_its_error_at_the_call_with_a_correct_example() {
+    let mut app = start("PulseMessages");
+    app.tick(DT);
+
+    let strength = "{ strength: 0.5, seconds: 0.2 }";
+    let levels = "{ low: 0.8, high: 0.2, seconds: 0.2 }";
+    let seconds = |example: &str, got: &str| {
+        format!(
+            "RangeError: Input.vibrate() needs more than 0 and at most 5 seconds, such as \
+             {example}. It got {got}."
+        )
+    };
+    let level = |kind: &str, example: &str, got: &str| {
+        format!(
+            "RangeError: Input.vibrate() needs {kind} from 0 to 1, such as {example}. It got {got}."
+        )
+    };
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        report(&app, "messages"),
+        json!([
+            format!("TypeError: Input.vibrate() needs a pulse, such as {strength}. It got null."),
+            level("a strength", strength, "1.5"),
+            seconds(strength, "9"),
+            seconds(strength, "0"),
+            level("a strength", strength, "NaN"),
+            level("a strength", strength, "undefined"),
+            seconds(strength, "undefined"),
+            level("a low level", levels, "-0.1"),
+            level("a high level", levels, "2"),
+            seconds(levels, "Infinity"),
+        ])
+    );
+    assert_eq!(log(&app), []);
+}
