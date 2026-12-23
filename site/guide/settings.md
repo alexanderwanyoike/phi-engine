@@ -27,7 +27,11 @@ A save can fail, for example when the disk is full. Then `Settings.saveState.sta
 
 ## Show only what the display supports
 
-The settings of the window have a page of their own, so each page is small enough for a text size of 200%. One function makes the rows of the page:
+The settings of the window have a page of their own, so each page is small enough for a text size of 200%:
+
+![The display page of Lampwarden with the window mode and the resolution](/guide/settings-display-page.webp)
+
+One function makes the rows of the page:
 
 <<< ../../examples/lampwarden/scripts/displayRows.ts
 
@@ -44,6 +48,8 @@ The page makes new rows each time that it opens and after each change, because e
 ## Let the player keep or revert a change
 
 A wrong video mode can give a black screen, and then the player cannot go back in the menu. So a change of the window waits for `Display.confirm()`. With no confirm, the old window comes back after 15 seconds:
+
+![The prompt of Lampwarden with Keep, Revert and the time that is left](/guide/settings-prompt.webp)
 
 <<< ../../examples/lampwarden/scripts/DisplayPrompt.ts
 
