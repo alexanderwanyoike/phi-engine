@@ -13,6 +13,8 @@ use super::shown_window::ShownWindow;
 use super::windows_mode_test::windows_accepts;
 #[cfg(target_os = "linux")]
 use super::x11_monitor_events::receive_monitor_events;
+#[cfg(target_os = "linux")]
+use super::x11_true_rates::X11TrueRates;
 
 /// The window and the monitors of the real system.
 pub(crate) struct WinitDisplay {
@@ -79,11 +81,16 @@ impl DisplayWindow for WinitDisplay {
     }
 
     fn video_modes(&self, monitor_id: &str) -> Vec<VideoModeHandle> {
-        self.window
-            .available_monitors()
-            .find(|monitor| id(monitor).as_deref() == Some(monitor_id))
-            .map(|monitor| monitor.video_modes().collect())
-            .unwrap_or_default()
+        let mut monitors = self.window.available_monitors();
+        let monitor = monitors.find(|monitor| id(monitor).as_deref() == Some(monitor_id));
+        let modes = monitor
+            .into_iter()
+            .flat_map(|monitor| monitor.video_modes());
+        #[cfg(target_os = "linux")]
+        if let Some(rates) = X11TrueRates::read(&self.window) {
+            return modes.filter(|mode| rates.has(mode)).collect();
+        }
+        modes.collect()
     }
 
     #[cfg(windows)]

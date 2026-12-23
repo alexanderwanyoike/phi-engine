@@ -17,6 +17,8 @@ mod winit_display;
 mod x11_library;
 #[cfg(target_os = "linux")]
 mod x11_monitor_events;
+#[cfg(target_os = "linux")]
+mod x11_true_rates;
 
 use phi_render::{
     DisplayChange, DisplayControl, DisplayMode, DisplayMonitor, DisplayValues, MonitorLists,
