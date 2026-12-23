@@ -15,19 +15,29 @@ The title and the pause menu open the same settings:
 <<< ../../examples/lampwarden/scripts/SettingsMenu.ts
 
 - `Settings.textScale` and `Audio.bus(name).volume` change the game at once, so the player sees and hears each change.
-- Back saves. One save writes all the settings, so the menu does not save each change.
+- `close()` saves when the player goes back. One save writes all the settings, so the menu does not save each change.
 - `open()` reads the values again, because a tool or another menu can change them while the menu is closed.
 - A saved value can be between two options, such as a text size of 125%. The menu shows the nearest option, and it changes the setting only when the player selects an option.
-- If Phi cannot write the settings, `Settings.saveState.state` is `failed`. The values stay in this run, and the menu tells the player that the next start does not have them.
+
+The title and the pause menu call `back()` for Escape and the east button of a gamepad, and `update()` in each step.
+
+A save can fail, for example when the disk is full. Then `Settings.saveState.state` is `failed`, and the values stay only until the game closes. A small panel below the menu tells this to the player:
+
+<<< ../../examples/lampwarden/scripts/SaveNotice.ts
 
 ## Show only what the display supports
 
-<<< ../../examples/lampwarden/scripts/DisplayMenu.ts
+The settings of the window have a page of their own, so each page is small enough for a text size of 200%. One function makes the rows of the page:
 
-- `Display.supports` tells what works on this computer or in this browser. The menu makes a row only for these options.
-- The menu makes its rows each time that it opens, because each monitor has its own list of modes.
+<<< ../../examples/lampwarden/scripts/displayRows.ts
+
+- `Display.supports` tells what works on this computer or in this browser. The page has a row only for these options.
 - The `id` of a monitor is not for players. It can be a long technical name. Show the position and the size, such as `Monitor 1 (2560 x 1440)`.
 - The choice of a resolution only selects it. The button applies it, so the player can go past a mode that does not work.
+
+The page makes new rows when a value of the display changes, because each monitor has its own list of modes:
+
+<<< ../../examples/lampwarden/scripts/DisplayMenu.ts
 
 `Display` can also change vsync, the frame limit and the size of the window. [Change the display](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/SCRIPTING.md#change-the-display) has all its values.
 
