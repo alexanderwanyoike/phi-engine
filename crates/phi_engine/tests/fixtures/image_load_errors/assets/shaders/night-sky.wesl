@@ -1,5 +1,5 @@
-// The test sky. It is green, so that no pixel of the gradient matches it, and its colour
-// changes with the direction of the ray. The white image param checks sky textures on WebGL2.
+// The sky shader of the material. The material only loads in the test, so the picture of
+// this shader is not checked.
 import phi::sky::SkyInput;
 
 @group(3) @binding(11) var sky_map: texture_2d<f32>;

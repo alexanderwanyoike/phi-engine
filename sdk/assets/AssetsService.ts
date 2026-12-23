@@ -13,7 +13,8 @@ export interface AssetsService {
 
   /**
    * Give the readiness of the file or prefab at the start of this script step. A failed file is
-   * never ready, so a script that waits for `isReady` also checks `state` for `failed`.
+   * not ready until a save fixes it, so a script that waits for `isReady` also checks `state` for
+   * `failed`.
    */
   isReady(path: PreloadPath): boolean;
 
