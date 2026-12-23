@@ -150,3 +150,6 @@ fn entries(folder: &Path) -> io::Result<Vec<(String, PathBuf)>> {
 fn log_list_error(folder: &Path, error: &io::Error) {
     tracing::error!(path = %folder.display(), %error, "Cannot list the save folder");
 }
+
+#[cfg(test)]
+mod tests;

@@ -41,7 +41,9 @@ test('damaged settings give one console warning with the reason', async ({ page 
   expect(warnings[0].text).toContain('reason=');
 });
 
-test('a damaged save gives one console warning with the reason', async ({ page }) => {
+test('a damaged save gives one console warning with the reason, also after a save over it', async ({
+  page,
+}) => {
   await serveScripts(page, SAVES_FIXTURE);
   await store(
     page,
@@ -50,7 +52,7 @@ test('a damaged save gives one console warning with the reason', async ({ page }
   );
   const lines = consoleLines(page);
 
-  await playGame(page, scriptGame('Script saves', 'WatchState', { level: 0 }), 'states 2 ');
+  await playGame(page, scriptGame('Script saves', 'WatchState', { level: 3 }), 'states 2 ');
 
   const warnings = lines.filter(({ text }) => text.includes('save is damaged'));
   expect(warnings).toHaveLength(1);
