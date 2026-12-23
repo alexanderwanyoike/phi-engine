@@ -165,10 +165,15 @@ impl Game {
         }
     }
 
+    /// The element that has the focus.
+    pub fn focused(&self) -> Option<ElementId> {
+        self.app.world.get_resource::<UiFocus>().unwrap().focused()
+    }
+
     /// Moves the focus to the element with the arrow keys, or with the D-pad.
     pub fn focus(&mut self, target: ElementId, device: Device) {
         for _ in 0..8 {
-            let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
+            let focused = self.focused();
             if focused == Some(target) {
                 break;
             }
@@ -182,7 +187,7 @@ impl Game {
                 (_, false) => self.tap_key(KeyCode::Up),
             }
         }
-        let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
+        let focused = self.focused();
         assert_eq!(
             focused,
             Some(target),

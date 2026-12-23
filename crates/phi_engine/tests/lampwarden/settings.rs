@@ -10,9 +10,9 @@ use crate::audio::{assert_near, bus, set_bus};
 use crate::game::{Device, Game, SCENE_CHANGE};
 
 /// A way to open the settings from the title scene, with its name.
-type Open = (&'static str, fn(&mut Game));
+pub type Open = (&'static str, fn(&mut Game));
 
-const OPENS: [Open; 2] = [
+pub const OPENS: [Open; 2] = [
     ("the title", |game| game.press("Settings", Device::Keyboard)),
     ("the pause menu", |game| {
         game.press("Start", Device::Keyboard);
@@ -23,7 +23,7 @@ const OPENS: [Open; 2] = [
 ];
 
 /// Closes the game after its files are on the disk, and starts it again.
-fn restart(mut game: Game, folder: &Path) -> Game {
+pub fn restart(mut game: Game, folder: &Path) -> Game {
     let storage = game.app.world.get_resource_mut::<Storage>().unwrap();
     storage.finish();
     drop(game);
