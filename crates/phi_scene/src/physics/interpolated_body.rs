@@ -19,6 +19,10 @@ pub(crate) fn can_render_interpolated_body_3d(world: &World, entity: Entity) -> 
     has_moving_body(world, entity, PhysicsDimension::Three)
 }
 
+pub(crate) fn can_render_interpolated_body_2d(world: &World, entity: Entity) -> bool {
+    has_moving_body(world, entity, PhysicsDimension::Two)
+}
+
 fn is_root(world: &World, entity: Entity) -> bool {
     world.get_component::<ChildOf>(entity).is_none()
 }

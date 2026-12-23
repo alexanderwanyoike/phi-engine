@@ -30,7 +30,9 @@ pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
 pub use dimension::{physics_dimension, PhysicsDimension};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
-pub(crate) use interpolated_body::can_render_interpolated_body_3d;
+pub(crate) use interpolated_body::{
+    can_render_interpolated_body_2d, can_render_interpolated_body_3d,
+};
 pub use interpolated_body::{has_interpolated_body_3d, has_root_body_3d};
 pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};
 pub(crate) use interpolated_pose_3d::reset_interpolation;
