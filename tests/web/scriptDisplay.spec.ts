@@ -45,6 +45,16 @@ test('a page that does not permit fullscreen refuses each change at the call', a
   });
 });
 
+test('a browser that does not tell about a click offers no fullscreen', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'userActivation', { value: undefined });
+  });
+
+  const report = await playGame(page, scriptGame(GAME, 'ReadDisplay', {}), 'display ');
+
+  expect(report).toMatchObject({ supports: { windowModes: ['windowed'] } });
+});
+
 const APPLY = { call: 'apply', patch: { windowMode: 'windowed' } };
 
 for (const { name, call } of [
