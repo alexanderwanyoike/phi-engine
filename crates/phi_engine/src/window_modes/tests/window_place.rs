@@ -381,6 +381,17 @@ fn a_move_to_a_monitor_with_another_scale_keeps_the_size_of_the_player() {
     assert_eq!(window(&game), (SMALL, 1));
 }
 
+/// Then winit keeps the logical size of the window.
+#[test]
+fn a_new_scale_that_is_not_of_a_change_of_the_host_gets_no_size() {
+    let mut game = game_with_two_scales();
+    game.keep(to_size(SMALL));
+    assert_eq!(game.window.size_at_new_scale(1.5, game.now()), None);
+
+    game.apply(to_window_mode(WindowMode::Borderless));
+    assert_eq!(game.window.size_at_new_scale(1.5, game.now()), None);
+}
+
 #[test]
 fn a_window_with_no_size_of_the_player_is_in_the_middle_of_a_monitor_with_another_scale() {
     let mut game = game_with_two_scales();
