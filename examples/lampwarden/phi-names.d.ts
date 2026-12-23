@@ -25,7 +25,9 @@ declare module "phi-engine/game" {
     renderTextures: never;
     viewLayers:
       | "default";
-    prefabs: never;
+    prefabs:
+      | "prefabs/hearth.pfb"
+      | "prefabs/lamp-stand.pfb";
     models: never;
     images: never;
     sounds:
