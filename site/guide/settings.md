@@ -39,7 +39,7 @@ One function makes the rows of the page:
 - The `id` of a monitor is not for players. It can be a long technical name. Show the position and the size, such as `Monitor 1 (2560 x 1440)`.
 - The choice of a resolution only selects it. The button applies it, so the player can go past a mode that does not work.
 
-The page makes new rows each time that it opens and after each change, because each monitor has its own list of modes and a browser possibly does not start fullscreen:
+The page makes new rows each time that it opens and when a change waits for an answer, because each monitor has its own list of modes and a browser possibly does not start fullscreen:
 
 <<< ../../examples/lampwarden/scripts/DisplayMenu.ts
 
