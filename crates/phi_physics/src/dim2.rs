@@ -29,6 +29,8 @@ mod trigger_collector;
 mod absent_collider_tests;
 #[cfg(test)]
 mod angle_tests;
+#[cfg(test)]
+mod part_tests;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};
 pub use physics_plugin::PhysicsPlugin;
