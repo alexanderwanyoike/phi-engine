@@ -49,11 +49,11 @@ export class RuntimeInput implements InputService {
 
   private bus: EngineOutputBus | null = null;
 
+  private vibrationWire: VibrationWire = { status: 'no-gamepad' };
+
   attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
-
-  private vibrationWire: VibrationWire = { status: 'no-gamepad' };
 
   sync(snapshot: InputSnapshotWire, vibration: VibrationWire, fixedStep: boolean): void {
     this.snap = snapshot;
