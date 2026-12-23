@@ -1386,7 +1386,7 @@ export class DisplayMenu extends Component {
     this.window = new Choice("Window", supports.windowModes, (i) =>
       Display.apply({ windowMode: supports.windowModes[i] }),
     );
-    const column = new Column({ gap: 12, align: "stretch" }, [this.window]);
+    const column = new Column({ gap: 12 }, [this.window]);
     if (supports.modes) {
       const labels = modes.map(label);
       const now = current.mode ? labels.indexOf(label(current.mode)) : 0;
@@ -1702,7 +1702,7 @@ The width and height must be finite and above 0. The tint is a `Color` and defau
 | `ui_back` | Escape | East (B) |
 | `pause` | Escape | Start |
 
-- The direction actions move the focus to the nearest control in that direction. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
+- The direction actions move the focus to the nearest control in that direction. The distance is the gap between the edges of the two controls, so a wide or tall control is as near as a narrow control at the same gap. A control that overlaps the focused control across the direction is nearer than one at the side. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
 - A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
 - For a tap inside one frame, `onUpdate()` sees `Press.WasPressed` in that frame and `Press.WasReleased` in the next frame. `onFixedUpdate()` sees them in two fixed steps. See [Input in Each Phase](#input-in-each-phase). A quick tap can move the focus or press a button. In a browser, a gamepad tap must last until the next frame. The browser reads the gamepads once in each frame.
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
