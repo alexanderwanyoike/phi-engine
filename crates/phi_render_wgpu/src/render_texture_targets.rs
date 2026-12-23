@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_render::{RenderLevel, RenderTextureDesc};
 use phi_scene::RenderTextureId;
@@ -91,6 +91,8 @@ impl RenderTextureTarget {
 
 pub(crate) struct RenderTextureTargets {
     targets: HashMap<RenderTextureId, RenderTextureTarget>,
+    /// The scaled textures that are smaller than their scale asks, so that each warns once.
+    limited: HashSet<RenderTextureId>,
     sampler: wgpu::Sampler,
 }
 
@@ -104,6 +106,7 @@ impl RenderTextureTargets {
         });
         Self {
             targets: HashMap::new(),
+            limited: HashSet::new(),
             sampler,
         }
     }
@@ -125,7 +128,7 @@ impl RenderTextureTargets {
     ) -> Result<(), RenderError> {
         let max = device.limits().max_texture_dimension_2d;
         for desc in descriptions {
-            let (width, height) = desc.pixel_size(output_size);
+            let (width, height) = desc.size_within(output_size, max);
             if width == 0 || height == 0 || width > max || height > max {
                 return Err(RenderError::RenderTextureSize {
                     name: desc.name.clone(),
@@ -137,8 +140,11 @@ impl RenderTextureTargets {
         }
         self.targets
             .retain(|id, _| descriptions.iter().any(|desc| desc.id == *id));
+        self.limited
+            .retain(|id| descriptions.iter().any(|desc| desc.id == *id));
         for desc in descriptions {
-            let size = desc.pixel_size(output_size);
+            let size = desc.size_within(output_size, max);
+            self.warn_if_limited(desc, desc.pixel_size(output_size), size, max);
             if self
                 .targets
                 .get(&desc.id)
@@ -152,6 +158,28 @@ impl RenderTextureTargets {
             self.targets.insert(desc.id, target);
         }
         Ok(())
+    }
+
+    fn warn_if_limited(
+        &mut self,
+        desc: &RenderTextureDesc,
+        wanted: (u32, u32),
+        used: (u32, u32),
+        max: u32,
+    ) {
+        if wanted == used {
+            self.limited.remove(&desc.id);
+        } else if self.limited.insert(desc.id) {
+            tracing::warn!(
+                "Render texture {:?} needs {} by {}, but this GPU permits at most {max} pixels on \
+                 each axis. It draws at {} by {}",
+                desc.name,
+                wanted.0,
+                wanted.1,
+                used.0,
+                used.1,
+            );
+        }
     }
 
     pub(crate) fn get(&self, id: RenderTextureId) -> Result<&RenderTextureTarget, RenderError> {

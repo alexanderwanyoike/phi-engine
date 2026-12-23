@@ -5,7 +5,6 @@ use std::sync::Arc;
 use phi_core::App;
 use phi_input::{Cursor, CursorState};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-#[cfg(target_arch = "wasm32")]
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
@@ -18,10 +17,6 @@ use phi_render::{RenderLevel, RenderSettings};
 use phi_render_cpu::CpuWindowRenderer;
 #[cfg(all(target_arch = "wasm32", feature = "basic"))]
 use phi_render_cpu::{CpuCanvasRenderer, CpuRenderError};
-#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-use phi_render_wgpu::RenderError;
-#[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
-use phi_render_wgpu::SurfaceFrameError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 #[cfg(not(target_arch = "wasm32"))]
@@ -53,6 +48,7 @@ use crate::cursor_grab::CursorGrab;
 use crate::display_clock::DisplayClock;
 use crate::focus_pause::FocusPause;
 use crate::frame_error_log::FrameErrorLog;
+use crate::frame_error_stops::frame_error_stops;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
@@ -97,7 +93,6 @@ pub(crate) struct WindowedHost<L: HostListener> {
     listener: L,
     window: Option<Arc<Window>>,
     renderer: Option<ActiveRenderer>,
-    #[cfg(target_arch = "wasm32")]
     first_frame_submitted: bool,
     #[cfg(target_arch = "wasm32")]
     pointer_lock: Option<WebPointerLock>,
@@ -155,7 +150,6 @@ impl<L: HostListener> WindowedHost<L> {
             listener,
             window: None,
             renderer: None,
-            #[cfg(target_arch = "wasm32")]
             first_frame_submitted: false,
             #[cfg(target_arch = "wasm32")]
             pointer_lock: None,
@@ -602,34 +596,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                 renderer.record_frame_timing(interval, cpu_time);
                                 self.app.world.insert_resource(renderer.stats());
                             }
-                            #[cfg(target_arch = "wasm32")]
                             if outcome == FramePresentation::Submitted
                                 && !self.first_frame_submitted
                             {
                                 self.first_frame_submitted = true;
+                                // The desktop reports its start when the renderer is ready.
+                                #[cfg(target_arch = "wasm32")]
                                 self.listener.started();
                             }
                         }
                         Err(err) => {
-                            let fatal = match &err {
-                                // wgpu reports Lost after the WebGPU canvas rejects configuration.
-                                #[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
-                                HostError::Graphics(RenderError::NoSurfaceFrame(
-                                    SurfaceFrameError::Lost,
-                                )) => !self.first_frame_submitted,
-                                #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-                                HostError::Graphics(error) => matches!(
-                                    error,
-                                    RenderError::DeviceLost(_)
-                                        | RenderError::SurfaceConfiguration(_)
-                                        | RenderError::GpuValidation(_)
-                                        | RenderError::GpuInternal(_)
-                                        | RenderError::GpuOutOfMemory(_)
-                                ),
-                                #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
-                                HostError::CpuGraphics(_) => true,
-                                _ => false,
-                            };
+                            let fatal = frame_error_stops(&err, self.first_frame_submitted);
                             if fatal {
                                 self.handle_graphics_failure(event_loop, err);
                                 return;

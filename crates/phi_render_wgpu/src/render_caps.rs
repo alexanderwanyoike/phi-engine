@@ -43,6 +43,7 @@ impl RenderCaps {
         stats.msaa4_available = self.msaa4_available;
         stats.ambient_occlusion_available =
             crate::ambient_occlusion::available(self.level, &self.limits);
+        stats.max_texture_size = Some(self.limits.max_texture_dimension_2d);
         stats
     }
 
@@ -110,6 +111,22 @@ pub(crate) fn supports_msaa4(
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_stats_give_the_texture_limit_of_the_device() {
+        let caps = RenderCaps {
+            level: RenderLevel::Standard,
+            limits: wgpu::Limits {
+                max_texture_dimension_2d: 4096,
+                ..wgpu::Limits::downlevel_webgl2_defaults()
+            },
+            available_features: wgpu::Features::empty(),
+            adapter: "test adapter".to_owned(),
+            msaa4_available: false,
+        };
+
+        assert_eq!(caps.frame_stats().max_texture_size, Some(4096));
+    }
 
     #[test]
     fn full_needs_a_dynamic_storage_joint_binding_in_the_vertex_stage() {
