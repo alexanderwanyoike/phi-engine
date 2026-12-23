@@ -20,7 +20,8 @@ pub enum ColliderShape2D {
     Polygon { points: Vec<Vec2> },
 }
 
-// A sprite with an image goes from -1 to 1 at a scale of 1, so the default shapes cover it.
+// A sprite with an image goes from -1 to 1 at a scale of 1, so the default
+// rectangle covers it and the default circle touches its edges.
 fn default_half_extents() -> Vec2 {
     Vec2::ONE
 }
