@@ -134,6 +134,40 @@ fn a_mode_that_the_player_keeps_in_a_later_run_removes_the_file() {
     assert!(!folder.path().join(FILE).exists());
 }
 
+/// The scripts of the first frame run before the first update of the window.
+#[test]
+fn the_first_frame_after_a_killed_start_already_has_borderless() {
+    let folder = tempfile::tempdir().unwrap();
+    killed_start(folder.path());
+    let guard = guard(folder.path());
+    let values = saved(HD_ITEM);
+    let mut game = Game::open(FakeDisplay::new(), values, WindowMode::Borderless, guard);
+    assert_eq!(game.window_mode(), WindowMode::Borderless);
+    assert_eq!(game.display.kept(), &saved(HD_ITEM));
+
+    game.apply(to_window_mode(WindowMode::Windowed));
+    game.wait(15_000);
+
+    assert_eq!(game.system.last_shown(), Some(ShownWindow::Borderless));
+}
+
+/// A script of the first frame puts the game in a window, and the saved mode comes later.
+#[test]
+fn a_saved_mode_that_comes_after_the_first_update_has_a_file_too() {
+    let folder = tempfile::tempdir().unwrap();
+    let system = FakeDisplay::new();
+    system.system().ignores_changes = true;
+    let guard = guard(folder.path());
+    let mut game = Game::open(system, saved(HD_ITEM), WindowMode::Borderless, guard);
+
+    game.apply(to_window_mode(WindowMode::Windowed));
+    assert!(!folder.path().join(FILE).exists());
+    game.wait(15_000);
+
+    assert_eq!(game.system.last_shown(), Some(ShownWindow::Exclusive(HD)));
+    assert!(folder.path().join(FILE).exists());
+}
+
 #[test]
 fn no_saved_mode_starts_after_a_killed_start_and_the_file_does_not_change() {
     let folder = tempfile::tempdir().unwrap();
