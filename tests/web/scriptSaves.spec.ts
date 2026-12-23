@@ -49,6 +49,7 @@ test('a script saves and loads in a page where the browser blocks the storage', 
 
 test('a script error stops the game in a page, and the saves of that step stay', async ({
   page,
+  pageErrors,
 }) => {
   await openTestPage(page, { hooks: true });
   const errors = await page.evaluate(
@@ -70,6 +71,8 @@ test('a script error stops the game in a page, and the saves of that step stay',
     gameFiles('FailedStep', {}),
   );
   expect(errors.join()).toContain('This step fails.');
+  expect(pageErrors).toEqual([expect.stringContaining('This step fails.')]);
+  pageErrors.splice(0);
 
   const next = await playTwoFrames(page, 0);
 
