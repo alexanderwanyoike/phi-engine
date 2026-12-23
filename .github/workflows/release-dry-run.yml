@@ -1,7 +1,7 @@
 name: Release dry run
 
 # ci.yml calls this workflow. It builds the release files with the same dist settings as a release,
-# and it publishes nothing.
+# and it publishes nothing. The web-engine job of ci.yml gives the engine files.
 on:
   workflow_call:
 
@@ -9,9 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  web-engine:
-    uses: ./.github/workflows/web-engine.yml
-
   plan:
     runs-on: ubuntu-22.04
     outputs:
@@ -39,7 +36,7 @@ jobs:
 
   build:
     name: build (${{ join(matrix.targets, ', ') }})
-    needs: [plan, web-engine]
+    needs: plan
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.manifest).ci.github.artifacts_matrix }}

@@ -356,6 +356,12 @@ jobs:
           path: tests/web/test-results
           retention-days: 7
 
+  # One engine build for each CI run. release-build and release-dry-run use it.
+  web-engine:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.release == 'true')
+    uses: ./.github/workflows/web-engine.yml
+
   # The release workflow runs only on a tag, so this job is its only check before a release tag.
   workflows:
     needs: changes
@@ -396,14 +402,13 @@ jobs:
         run: cargo bench --locked -p phi_engine --bench hud_frame_time
 
   release-build:
-    needs: changes
+    needs: [changes, web-engine]
     if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/web-build-tools
-      - name: Build the web engine files
-        run: scripts/build-web-engine.sh crates/phi_cli/web-engine
+      - uses: ./.github/actions/download-web-engine
       - run: cargo build --workspace --release --locked --features phi_cli/prebuilt-web-engine
 
   # The release tag publishes the SDK, so a release PR must have an SDK version that npm does not have yet.
@@ -430,7 +435,7 @@ jobs:
 
   # A release PR, or a PR that changes the release files, builds the release files on all targets.
   release-dry-run:
-    needs: changes
+    needs: [changes, web-engine]
     if: needs.changes.outputs.release == 'true'
     uses: ./.github/workflows/release-dry-run.yml
 
@@ -476,7 +481,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && always() && (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
-    needs: [changes, release-source, check-and-test, workspace-tests, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
+    needs: [changes, release-source, check-and-test, workspace-tests, render-screenshots, typescript, web, web-engine, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -492,6 +497,7 @@ jobs:
           RENDER_SCREENSHOTS: ${{ needs.render-screenshots.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
+          WEB_ENGINE: ${{ needs.web-engine.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
           HUD_FRAME_TIME: ${{ needs.hud-frame-time.result }}
           BUILD: ${{ needs.release-build.result }}
@@ -532,6 +538,12 @@ jobs:
           expect hud-frame-time "$HUD_FRAME_TIME" "$full_job"
           expect release-build "$BUILD" "$full_job"
           expect npm-package "$NPM_PACKAGE" "$full_job"
+          case "$RELEASE" in
+            true) engine_job=$code_job ;;
+            false) engine_job=$full_job ;;
+            *) echo "::error::The release file change result is missing."; exit 1 ;;
+          esac
+          expect web-engine "$WEB_ENGINE" "$engine_job"
           case "$RELEASE" in
             true)
               expect release-dry-run "$RELEASE_DRY_RUN" success
