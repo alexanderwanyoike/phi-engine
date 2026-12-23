@@ -17,7 +17,7 @@ const DT: f32 = 1.0 / 60.0;
 /// A scene with one entity that has the script `component` with `props`.
 fn scene(component: &str, props: &Value) -> String {
     json!({
-        "version": 22,
+        "version": 23,
         "entities": [{
             "name": "Vibration",
             "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
