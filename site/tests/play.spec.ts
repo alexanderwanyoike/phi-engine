@@ -77,7 +77,7 @@ test('one Play opens Lampwarden in a frame with the focus, and the game starts i
 
   const frame = gameFrame(page);
   await expect(frame).toBeFocused();
-  await expect(frame).toHaveAttribute('allow', 'gamepad');
+  await expect(frame).toHaveAttribute('allow', 'gamepad; fullscreen');
   await expect(frame).toHaveAttribute('src', `${GAME_PATH}?play`);
   await expect(playButton(page)).toHaveCount(0);
 
