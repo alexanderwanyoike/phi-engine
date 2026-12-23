@@ -96,8 +96,9 @@ impl<W: DisplayWindow> WindowModes<W> {
             windowed_monitor: None,
         };
         display.use_window_host(desktop_display(modes.window.has_exclusive_fullscreen()));
-        let lists = modes.lists(display.current().monitor.as_deref());
-        display.show_start_monitors(lists.unwrap_or_default());
+        if let Some(lists) = modes.lists(display.current().monitor.as_deref()) {
+            display.show_start_monitors(lists);
+        }
         modes.applied = AppliedWindow {
             window_mode,
             fullscreen_mode: None,
