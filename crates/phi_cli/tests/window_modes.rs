@@ -18,6 +18,8 @@ use serde_json::{json, Value};
 mod fixture_copy;
 #[path = "support/fixture_files.rs"]
 mod fixture_files;
+#[path = "window_modes/requests_before_renderer.rs"]
+mod requests_before_renderer;
 #[path = "support/running.rs"]
 mod running;
 #[path = "support/virtual_screen.rs"]
