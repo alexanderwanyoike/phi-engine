@@ -9,6 +9,12 @@ import type { DisplaySupport } from './DisplaySupport';
 export interface DisplayService {
   readonly supports: DisplaySupport;
   readonly monitors: readonly DisplayMonitor[];
+  /**
+   * The `id` of the item of `monitors` that has the window, also when the player selected no
+   * monitor. `null` when the display gives no list of monitors, as in a browser, or when the
+   * system gives no monitor of the list for the window.
+   */
+  readonly windowMonitor: string | null;
   /** The video modes of the monitor of the window, largest first. */
   readonly modes: readonly DisplayMode[];
   /** The values that the display uses now, also while a change waits. */
