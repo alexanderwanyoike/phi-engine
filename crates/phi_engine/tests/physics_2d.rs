@@ -151,6 +151,27 @@ fn each_shape_rests_at_the_height_that_its_scale_gives() {
     }
 }
 
+/// The polygon is a right triangle with its lowest edge at y = -0.5. A mirror also turns the order
+/// of its points around.
+#[test]
+fn a_polygon_rests_on_a_floor_for_each_order_of_its_points() {
+    let points = [[-0.5, -0.5], [1.0, -0.5], [-0.5, 0.5]];
+    let mut clockwise = points;
+    clockwise.reverse();
+    for points in [points, clockwise] {
+        for (scale, height) in [([1.0, 1.0], 0.5), ([2.0, 3.0], 1.5), ([-1.0, 1.0], 0.5)] {
+            let polygon = json!({"polygon": {"points": points}});
+            let mut app = build_app(json!([floor(), falling([0.0, 3.0], scale, polygon)]), "");
+            app.step_frames(240, FIXED_DT);
+            let y = falling_transform(&app).position.y;
+            assert!(
+                (y - height).abs() < 0.02,
+                "{points:?} with the scale {scale:?} rests at {y}"
+            );
+        }
+    }
+}
+
 /// The rectangle is 1 wide and 0.5 high, with its centre at 2 on its own x axis.
 #[test]
 fn a_rectangle_with_an_offset_is_at_the_correct_place() {
