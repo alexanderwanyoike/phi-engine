@@ -16,6 +16,7 @@ import type { InputSnapshotWire } from './InputSnapshotWire';
 import type { SettingsSaveState } from '../settings/SettingsSaveState';
 import type { PauseReason } from '../game/PauseReason';
 import type { ViewportWire } from './ViewportWire';
+import type { VibrationWire } from './VibrationWire';
 import type { UiEventWire } from './UiEventWire';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 import { type ImageSizesWire } from './ImageSizes';
@@ -71,6 +72,7 @@ export interface StepInputWire {
   saves?: SavesWire;
   /** The state of the last save of the settings. */
   settings_save: SettingsSaveState;
+  vibration: VibrationWire;
   /** Only in the first step, after a change and after a step that failed. */
   display?: DisplayWire;
   /** The current data of the entities that the scripts have not accepted, in tree order. */

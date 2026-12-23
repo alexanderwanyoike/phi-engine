@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, EntityHashMap, PauseReason, Time, World};
-use phi_input::InputSnapshot;
+use phi_input::{stop_vibration, InputSnapshot};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
@@ -39,6 +39,7 @@ use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::read_marker_events;
 use crate::wire_particles::{read_particles_updates, AcceptedParticles};
 use crate::wire_physics_event::read_physics_events;
+use crate::wire_vibration::WireVibration;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost, SoundPaths};
 
@@ -113,6 +114,7 @@ impl ScriptSession {
     /// Removes what the scripts of this session made in the world.
     pub fn stop(self, world: &mut World) {
         self.sounds.stop_all(world);
+        stop_vibration(world);
         let spawned: HashSet<_> = self.script_spawned.iter().copied().collect();
         for &entity in &self.script_spawned {
             let children = world
@@ -163,6 +165,8 @@ impl ScriptSession {
             }
         })?;
         let ended = self.step(world, ScriptPhase::EndScene);
+        // After `onDestroy()`, so that a pulse of the old scene does not play in the new one.
+        stop_vibration(world);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.
         world.remove_resource::<SceneChange>();
@@ -337,6 +341,7 @@ impl ScriptSession {
                 audio: audio.as_ref(),
                 saves: self.saves.changes(world),
                 settings_save: script_settings::save_state(world),
+                vibration: WireVibration::of(world),
                 display: is_new_display.then(|| WireDisplay::new(&display)),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
