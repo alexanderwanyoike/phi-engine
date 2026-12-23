@@ -64,8 +64,10 @@ fn a_scaled_texture_above_the_limit_draws_smaller_and_warns_once_until_it_fits_a
 
     let warnings: Vec<_> = log.lines().filter(|line| line.contains("WARN")).collect();
     assert_eq!(warnings.len(), 2, "{log}");
-    for text in ["\"feed\"", "100 by 50", "64 by 32", "64"] {
-        assert!(warnings[0].contains(text), "{text} is not in {log}");
+    for warning in warnings {
+        for text in ["\"feed\"", "100 by 50", "at most 64 pixels", "64 by 32"] {
+            assert!(warning.contains(text), "{text} is not in {log}");
+        }
     }
 }
 
