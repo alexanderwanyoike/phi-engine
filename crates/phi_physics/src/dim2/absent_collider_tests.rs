@@ -1,0 +1,158 @@
+use phi_core::{Entity, Transform2D, Vec2, World};
+use phi_scene::{
+    Body, BodyImpulse2D, BodyImpulses2D, BodyKind, Collider2D, ColliderShape2D, PhysicsEventKind,
+    PhysicsEvents,
+};
+
+use crate::{PhysicsSettings, PhysicsWorld2D, QueryOptions2D, ShapeOverlapQuery2D};
+
+fn polygon() -> Collider2D {
+    Collider2D {
+        shape: ColliderShape2D::Polygon {
+            points: vec![Vec2::new(-0.5, 0.0), Vec2::new(0.5, 0.0), Vec2::Y],
+        },
+        ..Default::default()
+    }
+}
+
+/// A world without gravity that has one dynamic body.
+fn world_with(collider: Collider2D) -> (World, Entity) {
+    let mut world = World::new();
+    world.insert_resource(PhysicsSettings {
+        gravity_2d: Vec2::ZERO,
+        ..Default::default()
+    });
+    let entity = world.spawn();
+    world.insert_component(entity, Transform2D::default());
+    world.insert_component(entity, collider);
+    world.insert_component(
+        entity,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Default::default()
+        },
+    );
+    (world, entity)
+}
+
+fn velocity_after_an_impulse(
+    world: &mut World,
+    physics: &mut PhysicsWorld2D,
+    entity: Entity,
+) -> f32 {
+    let before = physics.body(entity).map_or(0.0, |body| body.linvel().x);
+    world.insert_resource(BodyImpulses2D(vec![BodyImpulse2D {
+        entity,
+        impulse: Vec2::X,
+    }]));
+    physics.step(world);
+    physics.body(entity).unwrap().linvel().x - before
+}
+
+#[test]
+fn only_the_colliders_that_exist_give_a_body_its_mass() {
+    let (mut world, entity) = world_with(polygon());
+    let mut physics = PhysicsWorld2D::default();
+    let absent = velocity_after_an_impulse(&mut world, &mut physics, entity);
+    assert!((absent - 1.0).abs() < 1e-5, "a mass of 1: {absent}");
+
+    // A square of 1 by 1 with a density of 4 has a mass of 4.
+    world.insert_component(
+        entity,
+        Collider2D {
+            density: 4.0,
+            ..Default::default()
+        },
+    );
+    let square = velocity_after_an_impulse(&mut world, &mut physics, entity);
+    assert!((square - 0.25).abs() < 1e-5, "a mass of 4: {square}");
+
+    world.insert_component(entity, polygon());
+    let absent = velocity_after_an_impulse(&mut world, &mut physics, entity);
+    assert!((absent - 1.0).abs() < 1e-5, "a mass of 1 again: {absent}");
+}
+
+#[test]
+fn a_collider_that_does_not_exist_gives_one_warning_until_the_fault_goes_away() {
+    let (mut world, entity) = world_with(polygon());
+    let mut physics = PhysicsWorld2D::default();
+    let mut steps = |world: &mut World, collider: Collider2D| {
+        world.insert_component(entity, collider);
+        for _ in 0..60 {
+            physics.prepare_step(world);
+            physics.step(world);
+        }
+    };
+
+    let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
+        steps(&mut world, polygon());
+        steps(&mut world, Collider2D::default());
+        steps(&mut world, polygon());
+    });
+
+    assert_eq!(log.matches("cannot make its shape").count(), 2, "{log}");
+}
+
+/// The sensor changes to a polygon and back. A second body is inside it all the time.
+#[test]
+fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_directions() {
+    let (mut world, sensor) = world_with(Collider2D {
+        sensor: true,
+        ..Default::default()
+    });
+    let visitor = world.spawn();
+    world.insert_component(visitor, Transform2D::from_xy(0.25, 0.0));
+    world.insert_component(visitor, Collider2D::default());
+    let mut physics = PhysicsWorld2D::default();
+    let mut step = |world: &mut World, collider: Option<Collider2D>| {
+        if let Some(collider) = collider {
+            world.insert_component(sensor, collider);
+        }
+        physics.prepare_step(world);
+        physics.step(world);
+        physics.prepare_queries(world);
+        let hits = physics
+            .intersect_shape(&ShapeOverlapQuery2D {
+                shape: ColliderShape2D::Circle { radius: 0.1 },
+                position: Vec2::new(-0.4, 0.0),
+                options: QueryOptions2D {
+                    include_sensors: true,
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+        let mass = physics.body(sensor).unwrap().mass();
+        let events: Vec<_> = world
+            .get_resource::<PhysicsEvents>()
+            .unwrap()
+            .0
+            .iter()
+            .map(|event| event.kind)
+            .collect();
+        (mass, hits, events)
+    };
+    let square = |density| Collider2D {
+        sensor: true,
+        density,
+        ..Default::default()
+    };
+    let absent = Collider2D {
+        sensor: true,
+        ..polygon()
+    };
+
+    assert_eq!(
+        step(&mut world, Some(square(4.0))),
+        (4.0, vec![sensor], vec![PhysicsEventKind::TriggerEnter])
+    );
+    assert_eq!(step(&mut world, None), (4.0, vec![sensor], vec![]));
+    assert_eq!(
+        step(&mut world, Some(absent)),
+        (1.0, vec![], vec![PhysicsEventKind::TriggerExit])
+    );
+    assert_eq!(step(&mut world, None), (1.0, vec![], vec![]));
+    assert_eq!(
+        step(&mut world, Some(square(4.0))),
+        (4.0, vec![sensor], vec![PhysicsEventKind::TriggerEnter])
+    );
+}

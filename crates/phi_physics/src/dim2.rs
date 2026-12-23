@@ -25,6 +25,9 @@ mod shape_query;
 #[path = "shared/trigger_collector.rs"]
 mod trigger_collector;
 
+#[cfg(test)]
+mod absent_collider_tests;
+
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};
 pub use physics_plugin::PhysicsPlugin;
 pub use physics_world::PhysicsWorld;
