@@ -41,6 +41,8 @@ pub(crate) const DIRECTION_EXAMPLE: &str = "(1, 0, 0)";
 pub(crate) const VELOCITY_EXAMPLE: &str = "(0, 1, 0)";
 pub(crate) const VALID_ROTATION: &str = "a unit rotation, such as (0, 0, 0, 1)";
 
+/// The shared files must use this function. In 2D a rotation is one angle, so `rotation * vector`
+/// also compiles there, but it multiplies the vector by the angle.
 pub(crate) fn rotate(rotation: Rot, vector: Vect) -> Vect {
     rotation * vector
 }
