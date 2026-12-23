@@ -4,7 +4,7 @@ use phi_scene::{
 };
 use rapier3d::geometry::ColliderHandle;
 
-use super::PhysicsWorld3D;
+use crate::PhysicsWorld3D;
 use crate::{PhysicsSettings, QueryOptions3D, RayQuery3D};
 
 fn spawn(world: &mut World, position: Vec3) -> Entity {

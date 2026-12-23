@@ -1,34 +1,47 @@
 mod body;
+mod body_3d_above;
 mod body_impulse;
+mod body_impulse_2d;
+mod body_pose_2d;
 mod body_pose_3d;
 mod character_body;
 mod collider2d;
 mod collider3d;
 mod collision_layer_names;
+mod dimension;
 mod events;
 mod fields;
+mod interpolated_body;
 mod interpolated_pose_2d;
 mod interpolated_pose_3d;
 mod interpolation_enabled;
+mod node_parts;
 mod validation;
 pub use validation::validate_collider_shape_3d;
 
 pub use body::{Body, BodyKind};
+pub(crate) use body_3d_above::{check_prefab_bodies, visit_with_body_above, Body3DAbove};
 pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};
+pub use body_impulse_2d::{BodyImpulse2D, BodyImpulses2D};
+pub use body_pose_2d::{BodyPose2D, BodyPoses2D};
 pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
 pub use character_body::{CharacterBody, CharacterSettingsError};
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
 pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
+pub use dimension::{physics_dimension, PhysicsDimension};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
-pub use interpolated_pose_2d::InterpolatedPose2D;
-pub(crate) use interpolated_pose_3d::{can_render_interpolated_body_3d, reset_interpolation};
-pub use interpolated_pose_3d::{
-    has_interpolated_body_3d, has_root_body_3d, InterpolatedPose3D, PhysicsTeleport3D,
+pub(crate) use interpolated_body::{
+    can_render_interpolated_body_2d, can_render_interpolated_body_3d,
 };
+pub use interpolated_body::{has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_3d};
+pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};
+pub(crate) use interpolated_pose_3d::reset_interpolation;
+pub use interpolated_pose_3d::{InterpolatedPose3D, PhysicsTeleport3D};
 pub use interpolation_enabled::PhysicsInterpolationEnabled;
+pub(crate) use node_parts::NodeParts;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
     validate_attachment_body, validate_collision_layers, validate_entity_layers,

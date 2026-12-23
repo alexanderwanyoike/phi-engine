@@ -9,7 +9,7 @@ use serde_json::{
     Value,
 };
 
-use crate::physics::{validate_entity_layers, validate_physics_entity};
+use crate::physics::{check_prefab_bodies, validate_entity_layers, validate_physics_entity};
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
 use crate::scene_upgrade::{
@@ -209,7 +209,8 @@ impl PrefabDocument {
                 }
             }
             validate_physics_entity(entity, path)
-        })
+        })?;
+        check_prefab_bodies(self, None, None)
     }
 
     fn visit_entities<E>(

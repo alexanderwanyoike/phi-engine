@@ -218,9 +218,29 @@ A scene file with physics fields must declare version 7. It can give an entity a
 
 A character body needs a collider and cannot share an entity with a body. An entity can have a collider in only one dimension. The collider must match the dimension of the transform when the entity has one transform. Physics values must be finite. Shape sizes must be positive. Collider material values, body damping and the character step and snap lengths can be zero or greater. The character safe margin must be positive. The maximum floor angle is from 0 to pi/2. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights. A capsule needs a height at least equal to its diameter.
 
+Each entity is in one physics world at most. `physics_dimension` gives this world:
+
+| Entity | World |
+| --- | --- |
+| `collider2d`, with `transform2d` or no transform | 2D |
+| `collider3d`, with `transform3d` or no transform | 3D |
+| `collider2d`, with only `transform3d` | None. The loader refuses it. |
+| `collider3d`, with only `transform2d` | None. The loader refuses it. |
+| `collider2d` and `collider3d` | None. The loader and `scene.spawn` refuse it. |
+| One collider and both transforms | The dimension of the collider. Physics does not touch the other transform. |
+| A body with no collider and `transform3d` | 3D, also when it has both transforms |
+| A body with no collider and only `transform2d` | 2D |
+| A body with no collider and no transform | None |
+
+Here, a body is a `body` or a `character_body`. `scene.spawn` gives each collider the transform of its dimension, so an entity with one collider and only the other transform gets both transforms. If Rust code or a tool makes a refused mix at run time, physics ignores the entity. The engine has no 2D physics world yet.
+
+A `collider2d` without its own body belongs to the nearest body above it in its chain of 2D transforms. It cannot join a 3D body. So the loader refuses a prefab or a scene in which this nearest body is 3D, for example because it has both transforms. The check of a scene sees the prefabs as the scene places them, because a placement can add a transform to the root. The error names the child and the body, and for a prefab also the file. A script or a tool can still make this mix at run time, and `scene.export` then writes a file that the loader refuses. At run time, physics passes over the 3D body, so the child joins the next 2D body above it. Without such a body, the child is a static collider of its own.
+
 The loader checks each collider's layer list and mask against `CollisionLayerNames`. `CollisionLayerNames::new` and the project loader reject invalid names with the same rules. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
 
 ## Fixed-Step Physics (`phi_physics`)
+
+The files in `src/shared` have no dimension. They use the neutral names of a module `dim`, for example `Vect` and `Collider`, and never name `rapier3d` or a 3D type. `src/dim/dim_3d.rs` is this module for 3D. It has all that differs between 2D and 3D: the types, the Rapier crate, the shapes, the maths of the transform chain, and the call names in errors. `src/dim3.rs` compiles the shared files with it and has the 3D unit tests. The project settings are one file for the crate. `lib.rs` gives the public types their 3D names, for example `PhysicsWorld3D`, `Physics3DPlugin` and `RayHit3D`. The 2D physics will compile the same files with its own `dim`.
 
 The project loader adds `Physics3DPlugin` before the scripts on the desktop and in the browser.
 Before and after `FixedUpdate`, the plugin collects entities with `Collider3D`, `Body` or `CharacterBody`. It reads each candidate once and uses the current parent chain. It inserts bodies into Rapier in entity index order.
@@ -238,7 +258,7 @@ The same call slot runs Rapier's kinematic character controller during a fixed s
 
 
 A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
-A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
+A scene load clears the 2D and 3D body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml
 [physics]
@@ -250,7 +270,7 @@ Gravity defaults to the value above. A root with a 3D collider is fixed by defau
 The entity scale changes the collision shape. A negative 3D scale is a mirror. It also mirrors the collider offset, and the position and the turn of each entity below it, so a 3D collider stays at the place of its mesh. A shape cannot have a shear, so with a shear the collider is only near its mesh. A 3D body that turns keeps its collider if each entity above it has the same scale on its three axes. Below a parent with different scales on its axes, a turn of the body, or of an entity between the body and that parent, changes the shape of the body. A turn of only that parent does not. Then the body gets a new collider in each step of the turn and loses its contacts, so it possibly does not come to rest. Give such a scale to the entity with the mesh and the collider, and not to a parent of a body that turns. A 3D dynamic body without a collider has unit mass.
 The names in `layers` select up to 32 bits in order. The default is `["default"]`.
 Rapier uses a symmetric collision rule. The mask of each collider must include a layer of the other collider.
-Sensors enable all active collision types and collision events. Rapier's `ChannelEventCollector` gives the events of each fixed step. Phi keeps old collider handles until Rapier gives the exit events, maps them to live entities, and sorts by kind and entity index. `PhysicsEvents` holds the resulting events. The script plugin calls its physics phase in `FixedPostUpdate` only when that resource has events. It sends each event to the two entities. A scene load clears the event resource and the collector.
+Sensors enable all active collision types and collision events. Rapier's `ChannelEventCollector` gives the events of each fixed step. Phi keeps old collider handles until Rapier gives the exit events, maps them to live entities, and sorts by kind and entity index. `PhysicsEvents` holds the resulting events. The physics plugin clears it in `FixedUpdate` and only adds events in its step, so an event that another system adds between the two stays for that step. The script plugin calls its physics phase in `FixedPostUpdate` only when that resource has events. It sends each event to the two entities. A scene load clears the event resource and the collector.
 See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
 
 ## Render texture and view layer declarations

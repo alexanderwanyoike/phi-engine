@@ -3,7 +3,7 @@ use std::path::Path;
 
 use phi_core::{App, Entity, Name, Transform3D, Vec3};
 use phi_engine::LoadedProject;
-use phi_scene::{Body, BodyKind, Collider3D, PrefabInstance};
+use phi_scene::{Body, BodyImpulse3D, BodyImpulses3D, BodyKind, Collider3D, PrefabInstance};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -79,6 +79,23 @@ fn set_x(app: &mut App, name: &str, x: f32) {
         .x = x;
 }
 
+fn set_scale(app: &mut App, name: &str, scale: f32) {
+    let id = entity(app, name);
+    app.world
+        .get_component_mut::<Transform3D>(id)
+        .unwrap()
+        .scale = Vec3::splat(scale);
+}
+
+/// A 1, then the digit of each script that got an enter, and its digit plus 4 for an exit.
+fn callback_order(app: &App) -> f32 {
+    app.world
+        .get_component::<Transform3D>(entity(app, "Witness"))
+        .unwrap()
+        .scale
+        .x
+}
+
 fn witness(app: &App) -> Vec3 {
     app.world
         .get_component::<Transform3D>(entity(app, "Witness"))
@@ -144,6 +161,167 @@ fn removing_a_collider_still_gives_the_exit_to_both_live_entities() {
 }
 
 #[test]
+fn a_collider_that_gets_a_new_size_inside_a_sensor_gives_no_event() {
+    for resized in [&["Player"][..], &["Sensor"], &["Sensor", "Player"]] {
+        for player_kind in ["static", "kinematic", "dynamic"] {
+            let mut document = scene("static", &[("Player", "player")]);
+            document["entities"][1]["body"]["kind"] = json!(player_kind);
+            let mut app = build_app(document);
+            set_x(&mut app, "Player", 0.0);
+            step(&mut app);
+            assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+
+            for scale in [1.5, 0.8] {
+                for name in resized {
+                    set_scale(&mut app, name, scale);
+                }
+                step(&mut app);
+                assert_eq!(
+                    callback_order(&app),
+                    112.0,
+                    "{resized:?} of a {player_kind} player got the scale {scale}"
+                );
+            }
+
+            set_x(&mut app, "Player", 5.0);
+            step(&mut app);
+            assert_eq!(callback_order(&app), 11256.0, "the player leaves one time");
+        }
+    }
+}
+
+#[test]
+fn a_new_size_inside_a_sensor_keeps_the_events_of_the_other_entities() {
+    let mut app = app(
+        "static",
+        &[
+            ("PlayerA", "player"),
+            ("PlayerB", "player"),
+            ("PlayerC", "player"),
+        ],
+    );
+    set_x(&mut app, "PlayerA", 0.0);
+    set_x(&mut app, "PlayerB", 0.0);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 11213.0, "A and B start inside");
+
+    // A longer list of digits is not exact in an f32.
+    set_scale(&mut app, "Witness", 1.0);
+    set_scale(&mut app, "PlayerA", 1.5);
+    let player_b = entity(&app, "PlayerB");
+    app.world.remove_component::<Collider3D>(player_b);
+    set_x(&mut app, "PlayerC", 0.0);
+    step(&mut app);
+    assert_eq!(
+        callback_order(&app),
+        11457.0,
+        "C enters and B exits, and A gives no event"
+    );
+}
+
+#[test]
+fn a_new_size_that_leaves_the_sensor_gives_an_exit_and_one_that_reaches_it_gives_an_enter() {
+    let mut app = app("static", &[("Player", "player")]);
+    set_x(&mut app, "Player", 1.4);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+    set_scale(&mut app, "Player", 0.2);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 11256.0, "the small player is outside");
+    set_scale(&mut app, "Player", 1.0);
+    step(&mut app);
+    assert_eq!(
+        callback_order(&app),
+        1125612.0,
+        "the large player is inside"
+    );
+}
+
+#[test]
+fn a_fast_body_that_crosses_a_thin_sensor_in_one_step_gives_an_enter_and_then_an_exit() {
+    for ccd in [false, true] {
+        let mut document = scene("static", &[("Player", "player")]);
+        document["entities"][0]["transform3d"] = transform(0.0, [0.02, 2.0, 2.0]);
+        document["entities"][1]["transform3d"] = transform(2.0, [1.0; 3]);
+        document["entities"][1]["body"] = json!({"kind": "dynamic", "ccd": ccd});
+        let mut app = build_app(document);
+        step(&mut app);
+        assert_eq!(witness(&app), Vec3::ZERO);
+
+        let player = entity(&app, "Player");
+        app.world
+            .resource_or_default::<BodyImpulses3D>()
+            .0
+            .push(BodyImpulse3D {
+                entity: player,
+                impulse: Vec3::new(-240.0, 0.0, 0.0),
+            });
+        step(&mut app);
+
+        let x = app
+            .world
+            .get_component::<Transform3D>(player)
+            .unwrap()
+            .position
+            .x;
+        assert!(x < -1.0, "the player is behind the sensor: {x}");
+        assert_eq!(callback_order(&app), 11256.0, "ccd: {ccd}");
+    }
+}
+
+#[test]
+fn a_sensor_that_no_longer_detects_the_player_after_an_edit_gives_an_exit() {
+    for becomes_solid in [false, true] {
+        let mut app = app("static", &[("Player", "player")]);
+        set_x(&mut app, "Player", 0.0);
+        step(&mut app);
+        assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+        let sensor = entity(&app, "Sensor");
+        let collider = app.world.get_component_mut::<Collider3D>(sensor).unwrap();
+        if becomes_solid {
+            collider.sensor = false;
+        } else {
+            collider.mask = Some(vec!["ghost".to_owned()]);
+        }
+        step(&mut app);
+        assert_eq!(
+            callback_order(&app),
+            11256.0,
+            "becomes solid: {becomes_solid}"
+        );
+    }
+}
+
+#[test]
+fn one_part_of_a_body_leaves_a_sensor_while_another_part_reaches_it() {
+    let mut document = scene("static", &[("PlayerA", "player"), ("PlayerB", "player")]);
+    let mut parts = [
+        document["entities"][1].take(),
+        document["entities"][2].take(),
+    ];
+    for part in &mut parts {
+        part.as_object_mut().unwrap().remove("body");
+    }
+    document["entities"][1] = json!({
+        "name": "Holder",
+        "transform3d": transform(0.0, [1.0; 3]),
+        "body": {"kind": "kinematic"},
+        "children": parts,
+    });
+    document["entities"].as_array_mut().unwrap().remove(2);
+    let mut app = build_app(document);
+    set_x(&mut app, "PlayerA", 0.0);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 112.0, "part A starts inside");
+
+    let part = entity(&app, "PlayerA");
+    app.world.remove_component::<Collider3D>(part);
+    set_x(&mut app, "PlayerB", 0.0);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 1121356.0, "B enters and A exits");
+}
+
+#[test]
 fn a_removed_entity_does_not_receive_trigger_events() {
     let mut app = app("static", &[("Player", "player")]);
     step(&mut app);
@@ -187,14 +365,9 @@ fn events_of_different_kinds_are_sorted_before_the_entities() {
     set_x(&mut app, "PlayerA", 5.0);
     set_x(&mut app, "PlayerB", 0.0);
     step(&mut app);
-    let order = app
-        .world
-        .get_component::<Transform3D>(entity(&app, "Witness"))
-        .unwrap()
-        .scale
-        .x;
     assert_eq!(
-        order, 1121356.0,
+        callback_order(&app),
+        1121356.0,
         "enter callbacks precede exit callbacks in one step"
     );
 }

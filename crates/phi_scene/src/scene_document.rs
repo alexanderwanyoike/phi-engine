@@ -14,7 +14,7 @@ use phi_json::error_at;
 
 use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
-use crate::physics::{validate_collision_layers, validate_physics_fields};
+use crate::physics::{validate_collision_layers, validate_physics_fields, visit_with_body_above};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_images::PreparedImages;
@@ -23,10 +23,10 @@ use crate::prepared_models::PreparedModels;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, MarkerFile, MarkerSource,
-    PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError,
-    SceneRevision, SkyFile, SkyLightFile,
+    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses2D, BodyImpulses3D,
+    BodyPoses2D, BodyPoses3D, ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform,
+    MarkerFile, MarkerSource, PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError,
+    SceneNode, ScenePhysicsError, SceneRevision, SkyFile, SkyLightFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -222,13 +222,15 @@ impl SceneDocument {
         textures: &crate::RenderTextures,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
-        for (_, node) in self.nodes() {
+        visit_with_body_above(&self.entities, |node, path, above| {
             if let SceneNode::Prefab(instance) = node {
                 let prefab = prepare_prefab(library, instance, Some(layers))?;
                 prefab.validate_texture_links(textures)?;
+                prefab.check_joined_bodies(instance, path, above)?;
                 prefabs.push(prefab);
             }
-        }
+            Ok(())
+        })?;
         Ok(prefabs)
     }
 
@@ -426,7 +428,9 @@ fn load_prepared_scene(
     }
 
     world.remove_resource::<crate::SceneSourcePath>();
+    world.remove_resource::<BodyImpulses2D>();
     world.remove_resource::<BodyImpulses3D>();
+    world.remove_resource::<BodyPoses2D>();
     world.remove_resource::<BodyPoses3D>();
     world.remove_resource::<PhysicsEvents>();
     world.remove_resource::<crate::MarkerEvents>();

@@ -1,5 +1,9 @@
 use phi_core::{Transform2D, Vec2};
 
+/// Marks an explicit teleport until physics consumes the new pose.
+#[derive(Debug, Clone, Copy)]
+pub struct PhysicsTeleport2D;
+
 /// Render-only pose history follows Godot physics interpolation (MIT). The local pose stays authoritative.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InterpolatedPose2D {
