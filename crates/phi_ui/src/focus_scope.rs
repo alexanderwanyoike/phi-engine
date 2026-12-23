@@ -95,6 +95,7 @@ impl FocusScope {
         let across_direction = along_direction.perp();
         self.targets
             .iter()
+            .filter(|target| target.id != from)
             .filter_map(|target| {
                 let (near, _) = span(&target.rect, along_direction);
                 let (_, far) = span(&start, along_direction);
