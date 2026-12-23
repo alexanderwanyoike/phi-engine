@@ -311,28 +311,66 @@ jobs:
           -p phi_core -p phi_names -p phi_asset -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_storage -p phi_engine -p phi_web --features phi_web/webgl
       - name: Clippy for WebAssembly (strict, with the web rules)
         run: scripts/clippy-web.sh
+
+  # One engine build for each CI run. browser-tests, release-build and release-dry-run use it.
+  web-engine:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.release == 'true')
+    uses: ./.github/workflows/web-engine.yml
+
+  # The engines with test hooks compile at the same time as web-engine, on a separate runner.
+  web-test-engines:
+    needs: changes
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-build-tools
       - uses: actions/setup-node@v4
-        if: needs.changes.outputs.full == 'true'
+        with:
+          node-version: 22
+      - name: Build the engines with test hooks
+        run: yarn test:web:hooks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-test-engines
+          path: tests/web/page/hooks
+          if-no-files-found: error
+
+  browser-tests:
+    needs: [changes, web-engine, web-test-engines]
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    env:
+      # The values of check-and-test, so that its cache has the build of phi for this job.
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-build-tools
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: check-and-test
+          save-if: false
+      - uses: ./.github/actions/download-web-engine
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-test-engines
+          path: tests/web/page/hooks
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: yarn
           cache-dependency-path: yarn.lock
       - name: Install the workspace packages
-        if: needs.changes.outputs.full == 'true'
         run: yarn install --frozen-lockfile
       - name: Install Chromium for Playwright
-        if: needs.changes.outputs.full == 'true'
         run: yarn playwright install --with-deps chromium
       - name: Install desktop reference rendering tools
-        if: needs.changes.outputs.full == 'true'
         run: sudo apt-get install -y mesa-vulkan-drivers webp
-      # The test projects use the engine files of this commit, as a release phi has them, so
-      # that each project build does not make the same engine files again.
-      - name: Build the web engine files
-        if: needs.changes.outputs.full == 'true'
-        run: scripts/build-web-engine.sh crates/phi_cli/web-engine
+      # The test projects use the engine files of web-engine, as a release phi has them, so that
+      # each project build does not make the same engine files again.
       - name: Build the web test projects and report download sizes
-        if: needs.changes.outputs.full == 'true'
         shell: bash
         env:
           PHI_CLI_FEATURES: prebuilt-web-engine
@@ -344,23 +382,18 @@ jobs:
             yarn --silent test:web:build
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the web unit tests
+        run: yarn test:web:unit
       - name: Run the browser tests
-        if: needs.changes.outputs.full == 'true'
-        run: yarn test:web:browser
+        run: yarn test:web:playwright
       # The captures of a failed test, so the browser picture can be compared with the desktop.
       - name: Keep the browser test results
-        if: failure() && needs.changes.outputs.full == 'true'
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: browser-test-results
           path: tests/web/test-results
           retention-days: 7
-
-  # One engine build for each CI run. release-build and release-dry-run use it.
-  web-engine:
-    needs: changes
-    if: needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.release == 'true')
-    uses: ./.github/workflows/web-engine.yml
 
   # The release workflow runs only on a tag, so this job is its only check before a release tag.
   workflows:
@@ -481,7 +514,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && always() && (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
-    needs: [changes, release-source, check-and-test, workspace-tests, render-screenshots, typescript, web, web-engine, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
+    needs: [changes, release-source, check-and-test, workspace-tests, render-screenshots, typescript, web, web-engine, web-test-engines, browser-tests, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -498,6 +531,8 @@ jobs:
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
           WEB_ENGINE: ${{ needs.web-engine.result }}
+          WEB_TEST_ENGINES: ${{ needs.web-test-engines.result }}
+          BROWSER_TESTS: ${{ needs.browser-tests.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
           HUD_FRAME_TIME: ${{ needs.hud-frame-time.result }}
           BUILD: ${{ needs.release-build.result }}
@@ -536,6 +571,8 @@ jobs:
           expect web "$WEB" "$code_job"
           expect workflows "$WORKFLOWS" "$code_job"
           expect hud-frame-time "$HUD_FRAME_TIME" "$full_job"
+          expect web-test-engines "$WEB_TEST_ENGINES" "$full_job"
+          expect browser-tests "$BROWSER_TESTS" "$full_job"
           expect release-build "$BUILD" "$full_job"
           expect npm-package "$NPM_PACKAGE" "$full_job"
           case "$RELEASE" in
