@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_core::{App, Name};
+use phi_core::{App, Name, PauseReason, Time};
 use phi_engine::LoadedProject;
 use phi_input::{
     InputState, LoggedPulse, MotorLevels, Vibration, VibrationStatus, VibrationStrength,
@@ -85,6 +85,11 @@ fn a_pulse_of_a_script_is_in_the_log_with_its_step_and_the_level_for_both_motors
     }
 
     assert_eq!(script_error(&app), None);
+    assert_eq!(
+        pulse_step,
+        Some(3),
+        "PulseOnce plays in the third fixed step"
+    );
     assert_eq!(
         log(&app),
         [LoggedPulse {
@@ -190,6 +195,7 @@ fn each_wrong_value_of_a_pulse_gives_its_error_at_the_call_with_a_correct_exampl
                 "TypeError: Input.vibrate() needs one strength or a low and a high level, not \
                  both, such as {strength} or {levels}."
             ),
+            seconds(strength, "1e-60"),
         ])
     );
     assert_eq!(log(&app), []);
@@ -263,4 +269,59 @@ fn the_same_replay_gives_the_same_log_two_times() {
 
     assert_eq!(first.len(), 3, "{first:?}");
     assert_eq!(replay(&presses), first);
+}
+
+#[test]
+fn a_pulse_in_on_start_of_the_new_scene_plays_after_a_scene_change() {
+    let mut app = start_scenes(&[
+        (
+            "scenes/main.scn",
+            scene("SceneChange", &json!({ "next": "scenes/next.scn" })),
+        ),
+        ("scenes/next.scn", scene("PulseOnStart", &json!({}))),
+    ]);
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    app.step_frames(6, DT);
+
+    assert_eq!(script_error(&app), None);
+    let levels: Vec<f32> = log(&app).iter().map(|pulse| pulse.low).collect();
+    assert_eq!(levels, [0.5, 0.3, 0.4]);
+    assert_eq!(motors(&app), MotorLevels::new(0.4, 0.4).unwrap());
+}
+
+#[test]
+fn a_scene_change_stops_the_pulses_also_when_on_destroy_throws() {
+    let mut app = start_scenes(&[
+        (
+            "scenes/main.scn",
+            scene("ThrowingDestroy", &json!({ "next": "scenes/next.scn" })),
+        ),
+        ("scenes/next.scn", scene("ReadStatus", &json!({}))),
+    ]);
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    app.step_frames(2, DT);
+    assert_ne!(motors(&app), MotorLevels::ZERO);
+
+    app.step_frames(12, DT);
+
+    // A throw in onDestroy() goes to the log and does not stop the scripts.
+    assert_eq!(script_error(&app), None);
+    assert_eq!(motors(&app), MotorLevels::ZERO);
+    assert_eq!(
+        report(&app, "statuses"),
+        json!(["ready"]),
+        "the next scene runs"
+    );
+}
+
+#[test]
+fn a_script_that_runs_when_paused_plays_a_pulse_in_a_paused_game() {
+    let mut app = start("PausedPulse");
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    app.step_frames(5, DT);
+
+    assert_eq!(script_error(&app), None);
+    let time = app.world.get_resource::<Time>().unwrap();
+    assert_eq!(time.paused, Some(PauseReason::Game));
+    assert_eq!(motors(&app), MotorLevels::new(0.6, 0.6).unwrap());
 }
