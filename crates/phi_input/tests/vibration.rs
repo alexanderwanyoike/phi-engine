@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use phi_core::{Time, World};
 use phi_input::{
-    vibrate, InputState, MotorCommand, MotorLevels, Pulse, PulseGate, Vibration, VibrationStatus,
+    stop_vibration, vibrate, InputState, MotorCommand, MotorLevels, Pulse, PulseGate, Vibration, VibrationStatus,
 };
 
 /// A world with the time, the input and a vibration with a ready gamepad.
@@ -103,4 +103,29 @@ fn a_pulse_in_a_mix_with_the_same_levels_and_a_longer_time_gives_a_change() {
     vibrate(&mut world, strength(1.0, 1.0));
 
     assert_command(advance(&mut world, 0.1), change(1.0, 1.0, 1.0));
+}
+
+#[test]
+fn a_stop_ends_all_pulses_with_one_stop_command() {
+    let mut world = world();
+    vibrate(&mut world, strength(0.5, 1.0));
+    vibrate(&mut world, strength(0.2, 2.0));
+    advance(&mut world, 0.1);
+
+    stop_vibration(&mut world);
+
+    assert_command(advance(&mut world, 0.1), Some(MotorCommand::Stop));
+    assert_command(advance(&mut world, 0.1), None);
+}
+
+#[test]
+fn a_stop_with_no_live_pulse_gives_no_command() {
+    let mut world = world();
+    vibrate(&mut world, strength(0.5, 0.1));
+    advance(&mut world, 0.1);
+    advance(&mut world, 0.1);
+
+    stop_vibration(&mut world);
+
+    assert_command(advance(&mut world, 0.1), None);
 }
