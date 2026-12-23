@@ -1,15 +1,25 @@
 use crate::host_error::HostError;
 
-/// Logs the render errors that do not stop the game.
+/// Logs the render errors that do not stop the game, each one once and not on each frame, as
+/// `UiStatus::report_text_error` does.
 #[derive(Default)]
-pub(crate) struct FrameErrorLog;
+pub(crate) struct FrameErrorLog {
+    last: Option<String>,
+}
 
 impl FrameErrorLog {
     pub(crate) fn report(&mut self, error: &HostError) {
-        tracing::warn!(%error, "Frame render error");
+        let text = error.to_string();
+        if self.last.as_deref() != Some(text.as_str()) {
+            tracing::warn!(error = %text, "Frame render error");
+            self.last = Some(text);
+        }
     }
 
-    pub(crate) fn clear(&mut self) {}
+    /// Forgets the last error after a good frame, so that the error logs again if it comes back.
+    pub(crate) fn clear(&mut self) {
+        self.last = None;
+    }
 }
 
 #[cfg(test)]

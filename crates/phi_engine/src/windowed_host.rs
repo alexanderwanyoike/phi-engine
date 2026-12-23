@@ -596,6 +596,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     });
                     match drawn {
                         Ok((outcome, cpu_work)) => {
+                            self.frame_errors.clear();
                             self.app.world.insert_resource(renderer.material_states());
                             if let Some((interval, cpu_time)) =
                                 self.presentation_clock
