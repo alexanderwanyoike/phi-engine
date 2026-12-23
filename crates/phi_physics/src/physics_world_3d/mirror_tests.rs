@@ -1,5 +1,7 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
-use phi_scene::{set_parent, world_transform_3d, Body, Collider3D, ColliderShape3D, KeepTransform};
+use phi_scene::{
+    set_parent, world_transform_3d, Body, BodyKind, Collider3D, ColliderShape3D, KeepTransform,
+};
 use rapier3d::geometry::Collider;
 
 use super::PhysicsWorld3D;
@@ -153,6 +155,49 @@ fn a_turned_child_below_a_mirrored_parent_is_at_its_mesh() {
                 let case = format!("{name} with a turn about {axis} below {signs}");
                 assert_collider_is_at_mesh(&physics, &world, entity, &case);
             }
+        }
+    }
+}
+
+#[test]
+fn a_dynamic_child_below_a_mirrored_parent_stays_at_its_mesh() {
+    for (axis, rotation) in turns() {
+        for spin in [Vec3::ZERO, Vec3::new(1.0, 2.0, 3.0)] {
+            let mut world = world();
+            let parent = spawn(
+                &mut world,
+                mirrored(rotation, Vec3::new(-1.0, 1.0, 1.0)),
+                None,
+            );
+            let child = spawn_box(&mut world, turned(rotation), Some(parent));
+            world.insert_component(
+                child,
+                Body {
+                    kind: BodyKind::Dynamic,
+                    ..Default::default()
+                },
+            );
+            let mut physics = PhysicsWorld3D::default();
+            physics.prepare_queries(&world);
+            let handle = physics.bodies[&child.index].handle;
+            physics.rapier.bodies[handle].set_angvel(crate::rapier_math::vector(spin), true);
+            let before = mesh_corners(&world, child);
+
+            for _ in 0..30 {
+                physics.step(&mut world);
+            }
+
+            let case = format!("a turn about {axis} and the spin {spin}");
+            assert_collider_is_at_mesh(&physics, &world, child, &case);
+            let moved = !mesh_corners(&world, child)
+                .iter()
+                .zip(before)
+                .all(|(now, before)| now.abs_diff_eq(before, 1e-4));
+            assert_eq!(
+                moved,
+                spin != Vec3::ZERO,
+                "{case}: the mesh moves only with a spin"
+            );
         }
     }
 }
