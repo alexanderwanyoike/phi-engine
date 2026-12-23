@@ -1,16 +1,18 @@
 use phi_core::Entity;
 
-use super::PhysicsWorld3D;
+use super::PhysicsWorld;
 use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::query::ShapeCastOptions;
+use crate::dim::rapier_math;
 use crate::dim::{self, validate_shape, Vect};
-use crate::{dim::rapier_math, PhysicsQueryError, RayHit3D, ShapeCastQuery3D, ShapeOverlapQuery3D};
+use crate::ray_query_3d::{PhysicsQueryError, RayHit};
+use crate::shape_query_3d::{ShapeCastQuery, ShapeOverlapQuery};
 
-impl PhysicsWorld3D {
+impl PhysicsWorld {
     pub fn cast_shape(
         &mut self,
-        query: &ShapeCastQuery3D,
-    ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
+        query: &ShapeCastQuery,
+    ) -> Result<Option<RayHit>, PhysicsQueryError> {
         let call = dim::CAST_SHAPE;
         let direction = query.ray.unit_direction(call)?;
         validate_shape(call, &query.shape)?;
@@ -28,7 +30,7 @@ impl PhysicsWorld3D {
                         ..Default::default()
                     },
                 )
-                .map(|(handle, hit)| RayHit3D {
+                .map(|(handle, hit)| RayHit {
                     entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
                     point: Vect::from_array(hit.witness1.to_array()),
                     normal: Vect::from_array(hit.normal1.to_array()),
@@ -39,7 +41,7 @@ impl PhysicsWorld3D {
 
     pub fn intersect_shape(
         &mut self,
-        query: &ShapeOverlapQuery3D,
+        query: &ShapeOverlapQuery,
     ) -> Result<Vec<Entity>, PhysicsQueryError> {
         let call = dim::INTERSECT_SHAPE;
         if !query.position.is_finite() {

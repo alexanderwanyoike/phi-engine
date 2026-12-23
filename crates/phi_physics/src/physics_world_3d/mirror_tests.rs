@@ -4,9 +4,9 @@ use phi_scene::{
 };
 use rapier3d::geometry::Collider;
 
-use super::PhysicsWorld3D;
 use crate::dim_3d::rapier_math;
 use crate::PhysicsSettings;
+use crate::PhysicsWorld3D;
 
 const HALF_EXTENTS: Vec3 = Vec3::new(0.5, 0.25, 0.125);
 const OFFSET: Vec3 = Vec3::new(1.0, 2.0, 0.5);

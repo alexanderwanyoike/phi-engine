@@ -12,7 +12,7 @@ use crate::dim::rapier::pipeline::{
     DebugColor, DebugRenderBackend, DebugRenderMode, DebugRenderObject, DebugRenderPipeline,
     DebugRenderStyle,
 };
-use crate::physics_world_3d::PhysicsWorld3D;
+use crate::physics_world_3d::PhysicsWorld;
 use crate::{
     dim::{self, rapier_math},
     PhysicsSettings,
@@ -27,7 +27,7 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     // An edit can change the scene before Rapier takes another step.
     let mut bodies = RigidBodySet::new();
     let mut colliders = ColliderSet::new();
-    let physics = world.get_resource::<PhysicsWorld3D>();
+    let physics = world.get_resource::<PhysicsWorld>();
     let mut inputs: BTreeMap<_, _> = world
         .entities()
         .into_iter()

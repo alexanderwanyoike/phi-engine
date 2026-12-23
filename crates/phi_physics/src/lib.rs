@@ -16,10 +16,15 @@ mod trigger_collector_3d;
 use dim_3d as dim;
 
 pub use character_move_3d::{
-    CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
+    CharacterMove as CharacterMove3D, CharacterMoveError, CharacterMovement as CharacterMovement3D,
+    SlideCollision as SlideCollision3D,
 };
-pub use physics_3d_plugin::Physics3DPlugin;
+pub use physics_3d_plugin::PhysicsPlugin as Physics3DPlugin;
 pub use physics_settings::PhysicsSettings;
-pub use physics_world_3d::PhysicsWorld3D;
-pub use ray_query_3d::{PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
-pub use shape_query_3d::{ShapeCastQuery3D, ShapeOverlapQuery3D};
+pub use physics_world_3d::PhysicsWorld as PhysicsWorld3D;
+pub use ray_query_3d::{
+    PhysicsQueryError, QueryOptions as QueryOptions3D, RayHit as RayHit3D, RayQuery as RayQuery3D,
+};
+pub use shape_query_3d::{
+    ShapeCastQuery as ShapeCastQuery3D, ShapeOverlapQuery as ShapeOverlapQuery3D,
+};

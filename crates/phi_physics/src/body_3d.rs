@@ -76,7 +76,7 @@ impl<'a> BodyInput<'a> {
     }
 }
 
-pub(crate) struct Body3D {
+pub(crate) struct PhysicsBody {
     pub entity: Entity,
     pub handle: RigidBodyHandle,
     pub is_character: bool,
@@ -97,7 +97,7 @@ struct CharacterTarget {
     world_rotation: Rot,
 }
 
-impl Body3D {
+impl PhysicsBody {
     pub fn insert(
         entity: Entity,
         input: &BodyInput<'_>,

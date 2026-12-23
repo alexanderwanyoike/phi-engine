@@ -3,7 +3,7 @@ use phi_core::Entity;
 use crate::dim::{Vect, DIRECTION_EXAMPLE, POSITION_EXAMPLE};
 
 #[derive(Debug, Default)]
-pub struct QueryOptions3D {
+pub struct QueryOptions {
     /// None selects all layers. An empty list selects none.
     pub mask: Option<Vec<String>>,
     pub exclude: Vec<Entity>,
@@ -11,15 +11,15 @@ pub struct QueryOptions3D {
 }
 
 #[derive(Debug)]
-pub struct RayQuery3D {
+pub struct RayQuery {
     pub from: Vect,
     pub direction: Vect,
     pub max_distance: f32,
-    pub options: QueryOptions3D,
+    pub options: QueryOptions,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RayHit3D {
+pub struct RayHit {
     pub entity: Entity,
     pub point: Vect,
     pub normal: Vect,
@@ -44,7 +44,7 @@ pub enum PhysicsQueryError {
     Shape(#[from] phi_scene::ScenePhysicsError),
 }
 
-impl RayQuery3D {
+impl RayQuery {
     pub(crate) fn unit_direction(&self, call: &'static str) -> Result<Vect, PhysicsQueryError> {
         if !self.from.is_finite() {
             return Err(PhysicsQueryError::Origin {

@@ -1,13 +1,14 @@
 use phi_core::{Entity, World};
 
-use super::PhysicsWorld3D;
+use super::PhysicsWorld;
 use crate::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
 use crate::dim::rapier::parry::partitioning::Bvh;
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
+use crate::dim::rapier_math;
 use crate::dim::{Vect, INTERSECT_RAY};
-use crate::{dim::rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
+use crate::ray_query_3d::{PhysicsQueryError, QueryOptions, RayHit, RayQuery};
 
-impl PhysicsWorld3D {
+impl PhysicsWorld {
     /// Synchronizes scene edits before scripts can query them.
     pub fn prepare_queries(&mut self, world: &World) {
         self.sync(world, crate::body_3d::KinematicSync::Teleport);
@@ -16,10 +17,7 @@ impl PhysicsWorld3D {
             .propagate_modified_body_positions_to_colliders(&mut self.rapier.colliders);
     }
 
-    pub fn intersect_ray(
-        &mut self,
-        query: &RayQuery3D,
-    ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
+    pub fn intersect_ray(&mut self, query: &RayQuery) -> Result<Option<RayHit>, PhysicsQueryError> {
         let direction = query.unit_direction(INTERSECT_RAY)?;
         self.with_query(&query.options, INTERSECT_RAY, |pipeline| {
             let ray = Ray::new(
@@ -28,7 +26,7 @@ impl PhysicsWorld3D {
             );
             pipeline
                 .cast_ray_and_get_normal(&ray, query.max_distance, true)
-                .map(|(handle, hit)| RayHit3D {
+                .map(|(handle, hit)| RayHit {
                     entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
                     point: query.from + direction * hit.time_of_impact,
                     normal: Vect::from_array(hit.normal.to_array()),
@@ -39,7 +37,7 @@ impl PhysicsWorld3D {
 
     pub(super) fn with_query<T>(
         &mut self,
-        options: &QueryOptions3D,
+        options: &QueryOptions,
         call: &'static str,
         run: impl FnOnce(QueryPipeline<'_>) -> T,
     ) -> Result<T, PhysicsQueryError> {
@@ -94,7 +92,7 @@ impl PhysicsWorld3D {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::QueryOptions3D;
+    use crate::{PhysicsWorld3D, QueryOptions3D, RayQuery3D};
     use phi_core::{Transform3D, Vec3};
     use phi_scene::Collider3D;
 

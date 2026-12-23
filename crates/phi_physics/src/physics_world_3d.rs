@@ -5,7 +5,7 @@ use phi_scene::{
     ancestors, Body, CharacterBody, CollisionLayerNames, PhysicsEvents, SceneRevision,
 };
 
-use crate::body_3d::{Body3D, BodyInput, KinematicSync};
+use crate::body_3d::{BodyInput, KinematicSync, PhysicsBody};
 use crate::dim::rapier::dynamics::RigidBody;
 use crate::dim::rapier::parry::partitioning::Bvh;
 use crate::dim::RapierWorld;
@@ -13,15 +13,15 @@ use crate::dim::{
     self, has_interpolated_body, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport,
 };
-use crate::trigger_collector_3d::TriggerCollector3D;
+use crate::trigger_collector_3d::TriggerCollector;
 use crate::{compound_colliders_3d::collect_parts, dim::rapier_math, PhysicsSettings};
 
 #[derive(Default)]
-pub struct PhysicsWorld3D {
+pub struct PhysicsWorld {
     rapier: RapierWorld,
-    bodies: BTreeMap<u32, Body3D>,
+    bodies: BTreeMap<u32, PhysicsBody>,
     scene_revision: SceneRevision,
-    triggers: TriggerCollector3D,
+    triggers: TriggerCollector,
     query_bvh: Option<Bvh>,
     query_layers: CollisionLayerNames,
     /// The bodies under a singular parent in the last sync, so that each logs once.
@@ -47,7 +47,7 @@ fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
         .chain(bodies.chain(characters).filter(without_collider))
 }
 
-impl PhysicsWorld3D {
+impl PhysicsWorld {
     pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) {
         self.reset_on_scene_load(world);
         self.query_layers = world
@@ -104,7 +104,7 @@ impl PhysicsWorld3D {
                 }
                 Entry::Vacant(entry) => {
                     self.query_bvh = None;
-                    entry.insert(Body3D::insert(
+                    entry.insert(PhysicsBody::insert(
                         entity,
                         &input,
                         &parts,
@@ -233,7 +233,7 @@ impl PhysicsWorld3D {
             self.scene_revision = revision;
             self.rapier = RapierWorld::default();
             self.bodies.clear();
-            self.triggers = TriggerCollector3D::default();
+            self.triggers = TriggerCollector::default();
             self.query_bvh = None;
         }
     }

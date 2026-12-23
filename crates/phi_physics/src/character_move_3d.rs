@@ -4,7 +4,7 @@ use phi_scene::{CharacterBody, CharacterSettingsError};
 use crate::dim::{Rot, Vect, MOVE_AND_SLIDE, POSITION_EXAMPLE, VALID_ROTATION, VELOCITY_EXAMPLE};
 
 #[derive(Debug)]
-pub struct CharacterMove3D {
+pub struct CharacterMove {
     pub entity: Entity,
     /// The local pose of the character in the script mirror.
     pub position: Vect,
@@ -16,21 +16,21 @@ pub struct CharacterMove3D {
 }
 
 #[derive(Debug)]
-pub struct SlideCollision3D {
+pub struct SlideCollision {
     pub entity: Entity,
     pub point: Vect,
     pub normal: Vect,
 }
 
 #[derive(Debug)]
-pub struct CharacterMovement3D {
+pub struct CharacterMovement {
     /// The new local position. Velocity and collision facts are in world space.
     pub position: Vect,
     pub velocity: Vect,
     pub floor_normal: Option<Vect>,
     pub wall_normal: Option<Vect>,
     pub on_ceiling: bool,
-    pub collisions: Vec<SlideCollision3D>,
+    pub collisions: Vec<SlideCollision>,
 }
 
 #[derive(Debug, thiserror::Error)]

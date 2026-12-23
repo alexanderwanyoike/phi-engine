@@ -4,8 +4,8 @@ use phi_scene::{
     KeepTransform,
 };
 
-use super::PhysicsWorld3D;
 use crate::dim_3d::rapier_math;
+use crate::PhysicsWorld3D;
 use crate::{CharacterMove3D, PhysicsSettings, QueryOptions3D, RayQuery3D};
 
 fn world() -> World {

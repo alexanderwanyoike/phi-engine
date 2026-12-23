@@ -1,23 +1,24 @@
 use phi_core::Entity;
 
-use super::PhysicsWorld3D;
+use super::PhysicsWorld;
+use crate::character_move_3d::{
+    CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
+};
 use crate::dim::rapier::control::{CharacterAutostep, CharacterLength};
 use crate::dim::rapier::geometry::{ContactManifold, Shape};
 use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::bounding_volume::BoundingVolume;
 use crate::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
+use crate::dim::rapier_math;
 use crate::dim::{is_valid_rotation, CharacterController, Transform, Vect};
-use crate::{
-    dim::rapier_math, CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
-};
 
-impl PhysicsWorld3D {
+impl PhysicsWorld {
     /// Computes character movement against the current query snapshot.
     pub fn move_and_slide(
         &mut self,
-        request: &CharacterMove3D,
-    ) -> Result<CharacterMovement3D, CharacterMoveError> {
+        request: &CharacterMove,
+    ) -> Result<CharacterMovement, CharacterMoveError> {
         if !request.position.is_finite() {
             return Err(CharacterMoveError::InvalidPosition(request.position));
         }
@@ -78,7 +79,7 @@ impl PhysicsWorld3D {
             .exclude_rigid_body(body.handle)
             .groups(collider.collision_groups());
         let pipeline = self.query_pipeline(filter);
-        let mut output = CharacterMovement3D {
+        let mut output = CharacterMovement {
             position: world_position,
             velocity: request.velocity,
             floor_normal: None,
@@ -108,7 +109,7 @@ impl PhysicsWorld3D {
                 if !(floor && grounded_move) {
                     slide_velocity(&mut output.velocity, normal);
                 }
-                output.collisions.push(SlideCollision3D {
+                output.collisions.push(SlideCollision {
                     entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
                     point: Vect::from_array(collision.hit.witness1.to_array()),
                     normal,
