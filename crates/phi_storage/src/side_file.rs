@@ -3,6 +3,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use crate::folder_sync::sync_folder;
+use crate::locked_file_retry::LockedFileRetry;
 use crate::new_file::NewFile;
 
 /// A small text file next to the settings file, for the engine and not for the player. Each
@@ -35,7 +36,7 @@ impl SideFile {
 
     /// Does nothing if there is no file.
     pub fn remove(&self) -> io::Result<()> {
-        match fs::remove_file(&self.path) {
+        match LockedFileRetry::run(|| fs::remove_file(&self.path)) {
             Ok(()) => {
                 sync_folder(self.folder());
                 Ok(())
