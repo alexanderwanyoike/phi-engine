@@ -67,8 +67,11 @@ export class SettingsMenu {
     this.layer.visible = true;
   }
 
+  /** Closes and saves the settings, if they are open. */
   close(): void {
+    if (!this.isOpen) return;
     this.layer.visible = false;
     this.menu.visible = true;
+    Settings.save();
   }
 }
