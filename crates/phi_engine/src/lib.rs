@@ -21,6 +21,7 @@ mod fetch_reader;
 mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
+mod frame_error_log;
 #[cfg(not(target_arch = "wasm32"))]
 mod frame_pacer;
 mod frame_requests;

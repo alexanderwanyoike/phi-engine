@@ -366,3 +366,36 @@ fn a_query_finds_a_kinematic_child_after_its_moving_parent_stops() {
     assert!(ray.from.y > 1.0);
     assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
 }
+
+#[test]
+fn a_singular_parent_logs_once_for_each_time_that_it_becomes_singular() {
+    let mut world = world();
+    let parent = spawn(
+        &mut world,
+        Transform3D {
+            scale: Vec3::ZERO,
+            ..Default::default()
+        },
+    );
+    let child = spawn(&mut world, Transform3D::default());
+    attach(&mut world, child, parent);
+    world.insert_component(child, Collider3D::default());
+    let mut physics = PhysicsWorld3D::default();
+    let mut steps = |world: &mut World, scale: Vec3, count: usize| {
+        world
+            .get_component_mut::<Transform3D>(parent)
+            .unwrap()
+            .scale = scale;
+        for _ in 0..count {
+            physics.step(world);
+        }
+    };
+
+    let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
+        steps(&mut world, Vec3::ZERO, 60);
+        steps(&mut world, Vec3::ONE, 5);
+        steps(&mut world, Vec3::ZERO, 60);
+    });
+
+    assert_eq!(log.matches("singular parent transform").count(), 2, "{log}");
+}

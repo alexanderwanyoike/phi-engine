@@ -554,7 +554,7 @@ flowchart LR
 
 A `SpotLight` entity points along its negative Z axis in world space. Its `inner_angle` and `outer_angle` are cone half-angles in radians. Spot intensity has the same units and distance falloff as a point light. The light has full angular intensity inside the inner angle, fades to zero at the outer angle, and gives no light beyond its range. The cone uses Bevy 0.18.1's squared angular attenuation between both angle cosines. Phi tests the cone boundaries before division so a narrow cone still gets full intensity inside the inner angle. An equal-angle cone has a hard edge. Scene load, RPC and script updates in the engine limit the outer half-angle to 0 through pi/2 and the inner half-angle to 0 through the outer angle. The SDK throws a `RangeError` at a call that sets an angle outside these limits. Scene and RPC JSON and the script protocol require finite numbers. During frame extraction and before a script reads a native Rust component, a non-finite angle becomes zero and the engine limits both angles.
 
-Full and Standard use the same forward light loop with its fixed bound. Basic uses the same cone with Lambert lighting. The optional `shadows` field defaults to false and does not affect the picture yet.
+Full and Standard use the same forward light loop with its fixed bound. Basic uses the same cone with Lambert lighting. The optional `shadows` field defaults to false. See [Spot light shadows](#spot-light-shadows).
 
 Scene files store the component as `spot_light`. Scripts and RPC can create and change it. See [Scripting](SCRIPTING.md#spot-lights) and [MCP tools](MCP_SPEC.md#available-mcp-tools-v01).
 
@@ -868,7 +868,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 `SkyMaterialPipelines` in `sky_pass/sky_material.rs` keeps the pipeline of the sky material of the frame. It makes the pipeline again when the handle or the version of the material changes, and packs the params again when the scene params or the render textures change.
 
-**Errors.** A sky that is loading or that failed draws the gradient. The renderer logs the error once, and `MaterialStates` holds it under the path of the material:
+**Errors.** A sky that is loading or that failed draws the gradient. The renderer logs the error once, and `MaterialStates` holds it under the path of the material. A script that sets the same wrong param in each frame also gives one line. A new line comes only when the error changes:
 
 - A WGSL error gives the file, line and message of the composer diagnostics, for example `assets/shaders/space.wesl: in fn sky (line 4): ...`.
 - A param name that no shader of the material has gives the material file and the known names: `assets/materials/space-sky.mat: no shader of this material has a parameter "starDensty". Its parameters are planetDirection, starDensity`. The renderer checks the names of the file params and of the scene params.

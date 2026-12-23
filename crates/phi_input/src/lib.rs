@@ -13,10 +13,20 @@ mod gamepad;
 mod input_device;
 mod input_phase;
 mod input_snapshot;
+mod logged_pulse;
+mod motor_command;
+mod motor_levels;
+mod pulse;
+mod pulse_gate;
+mod pulse_log;
 mod state;
 mod step_buttons;
 mod stick_direction;
 mod synthetic_actions;
+mod vibration;
+mod vibration_error;
+mod vibration_status;
+mod vibration_strength;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use button_record::ButtonRecord;
@@ -28,8 +38,20 @@ pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
 pub use input_phase::InputPhase;
 pub use input_snapshot::InputSnapshot;
+pub use logged_pulse::LoggedPulse;
+pub use motor_command::MotorCommand;
+pub use motor_levels::MotorLevels;
+pub use pulse::Pulse;
+pub use pulse_gate::PulseGate;
+pub use pulse_log::PulseLog;
 pub use state::InputState;
 pub use stick_direction::StickDirection;
+pub use vibration::{stop_vibration, vibrate, Vibration};
+pub use vibration_error::VibrationError;
+pub use vibration_status::VibrationStatus;
+pub use vibration_strength::VibrationStrength;
+
+use std::time::Duration;
 
 use phi_core::{App, Plugin, Stage, Time};
 
@@ -87,6 +109,17 @@ impl Plugin for InputPlugin {
         app.add_system(Stage::PostUpdate, |world| {
             if let Some(input) = world.get_resource_mut::<InputState>() {
                 input.end_frame();
+            }
+        });
+
+        app.insert_resource(Vibration::default());
+        // A headless app has no window host to measure the real time, so the frame time moves
+        // the pulses on. A test with a fixed frame time then always gets the same result.
+        app.add_system(Stage::PostUpdate, |world| {
+            let gate = PulseGate::of(world);
+            let delta = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
+            if let Some(vibration) = world.get_resource_mut::<Vibration>() {
+                vibration.advance(Duration::from_secs_f32(delta), gate);
             }
         });
     }
