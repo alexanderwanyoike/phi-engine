@@ -15,6 +15,8 @@ use crate::monitor_lists::MonitorLists;
 use crate::window_mode::WindowMode;
 use crate::window_size::WindowSize;
 
+mod page;
+
 /// The display of the game: what the host supports, the live values and the kept values.
 ///
 /// A change of the window waits for a confirm, and the old values come back if nobody gives
