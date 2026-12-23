@@ -181,3 +181,48 @@ fn a_strength_out_of_its_range_is_an_error() {
         assert!(VibrationStrength::new(strength).is_err(), "{strength}");
     }
 }
+
+fn motors(world: &World) -> MotorLevels {
+    world.get_resource::<Vibration>().unwrap().motors()
+}
+
+#[test]
+fn a_gamepad_that_cannot_vibrate_plays_no_pulse_and_gives_its_status() {
+    for pad in [
+        VibrationStatus::Unsupported,
+        VibrationStatus::NoGamepad,
+        VibrationStatus::NoMotors,
+    ] {
+        let mut world = world();
+        world.get_resource_mut::<Vibration>().unwrap().set_pad(pad);
+
+        vibrate(&mut world, strength(1.0, 1.0));
+
+        assert_command(advance(&mut world, 0.1), None);
+        assert_eq!(status(&world), pad);
+    }
+}
+
+#[test]
+fn a_lost_gamepad_ends_all_pulses_with_no_command() {
+    let mut world = world();
+    vibrate(&mut world, strength(1.0, 1.0));
+    advance(&mut world, 0.1);
+
+    world.get_resource_mut::<Vibration>().unwrap().pad_lost();
+
+    assert_command(advance(&mut world, 0.1), None);
+    assert_eq!(motors(&world), MotorLevels::ZERO);
+}
+
+#[test]
+fn the_motors_have_the_levels_of_the_mix_after_the_strength() {
+    let mut world = world();
+    set_strength(&mut world, 0.5);
+    vibrate(&mut world, pulse(1.0, 0.4, 0.2));
+    advance(&mut world, 0.1);
+
+    assert_eq!(motors(&world), MotorLevels::new(0.5, 0.2).unwrap());
+    advance(&mut world, 0.2);
+    assert_eq!(motors(&world), MotorLevels::ZERO);
+}
