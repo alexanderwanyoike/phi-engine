@@ -6,14 +6,14 @@ use phi_scene::{
 /// The immediate parent space used by physics. It comes from the current entity tree,
 /// not from the render pass. The inverse writeback follows Avian's physics transform sync (MIT).
 #[derive(Clone, Copy)]
-pub(crate) struct ParentSpace3D {
+pub(crate) struct ParentSpace {
     pub entity: Entity,
     global: GlobalTransform3D,
     rotation: Quat,
     signs: Vec3,
 }
 
-impl ParentSpace3D {
+impl ParentSpace {
     /// A transform chain with a singular parent cannot map a physics pose back to local space.
     pub fn read(world: &World, entity: Entity) -> Result<Option<Self>, SingularParentTransform3D> {
         let Some((parent, global)) = invertible_parent_transform_3d(world, entity)? else {
@@ -43,18 +43,6 @@ impl ParentSpace3D {
             rotation: rotation.normalize(),
             signs,
         }))
-    }
-
-    pub fn to_world(self, local: Transform3D) -> Transform3D {
-        let affine = self.global.0 * GlobalTransform3D::from(local).0;
-        Transform3D {
-            position: affine.translation.into(),
-            rotation: self.world_rotation(local.rotation),
-            scale: signed_scale(
-                GlobalTransform3D(affine),
-                self.signs * scale_signs(local.scale),
-            ),
-        }
     }
 
     pub fn world_position(self, position: Vec3) -> Vec3 {

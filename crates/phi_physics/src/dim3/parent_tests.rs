@@ -4,7 +4,8 @@ use phi_scene::{
     KeepTransform,
 };
 
-use super::PhysicsWorld3D;
+use super::dim::rapier_math;
+use crate::PhysicsWorld3D;
 use crate::{CharacterMove3D, PhysicsSettings, QueryOptions3D, RayQuery3D};
 
 fn world() -> World {
@@ -154,7 +155,7 @@ fn a_dynamic_parent_writes_its_new_pose_before_its_dynamic_child() {
     physics.step(&mut world);
     let initial = world_position(&world, child);
     let handle = physics.bodies[&parent.index].handle;
-    physics.rapier.bodies[handle].set_linvel(crate::rapier_math::vector(Vec3::X * 60.0), true);
+    physics.rapier.bodies[handle].set_linvel(rapier_math::vector(Vec3::X * 60.0), true);
 
     physics.step(&mut world);
 
@@ -320,8 +321,7 @@ fn a_kinematic_child_keeps_motion_from_a_simulated_parent_between_phases() {
     physics.step(&mut world);
     let parent_handle = physics.bodies[&parent.index].handle;
     let platform_handle = physics.bodies[&platform.index].handle;
-    physics.rapier.bodies[parent_handle]
-        .set_linvel(crate::rapier_math::vector(Vec3::X * 12.0), true);
+    physics.rapier.bodies[parent_handle].set_linvel(rapier_math::vector(Vec3::X * 12.0), true);
 
     for _ in 0..5 {
         physics.prepare_queries(&world);
@@ -351,13 +351,12 @@ fn a_query_finds_a_kinematic_child_after_its_moving_parent_stops() {
     physics.step(&mut world);
     let parent_handle = physics.bodies[&parent.index].handle;
     // One step moves the parent far enough that the child leaves its old tree box.
-    physics.rapier.bodies[parent_handle]
-        .set_linvel(crate::rapier_math::vector(Vec3::Y * 600.0), true);
+    physics.rapier.bodies[parent_handle].set_linvel(rapier_math::vector(Vec3::Y * 600.0), true);
     physics.prepare_queries(&world);
     physics.step(&mut world);
     physics.prepare_queries(&world);
     let _ = physics.intersect_ray(&ray).unwrap();
-    physics.rapier.bodies[parent_handle].set_linvel(crate::rapier_math::vector(Vec3::ZERO), true);
+    physics.rapier.bodies[parent_handle].set_linvel(rapier_math::vector(Vec3::ZERO), true);
 
     physics.step(&mut world);
     physics.prepare_queries(&world);

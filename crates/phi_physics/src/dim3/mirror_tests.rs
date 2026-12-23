@@ -4,8 +4,9 @@ use phi_scene::{
 };
 use rapier3d::geometry::Collider;
 
-use super::PhysicsWorld3D;
+use super::dim::rapier_math;
 use crate::PhysicsSettings;
+use crate::PhysicsWorld3D;
 
 const HALF_EXTENTS: Vec3 = Vec3::new(0.5, 0.25, 0.125);
 const OFFSET: Vec3 = Vec3::new(1.0, 2.0, 0.5);
@@ -69,7 +70,7 @@ fn collider_corners(physics: &PhysicsWorld3D, entity: Entity) -> Vec<Vec3> {
     let half = collider.shape().as_cuboid().unwrap().half_extents;
     all_signs()
         .map(|signs| {
-            let corner = crate::rapier_math::vector(signs * Vec3::from_array(half.to_array()));
+            let corner = rapier_math::vector(signs * Vec3::from_array(half.to_array()));
             Vec3::from_array((*collider.position() * corner).to_array())
         })
         .collect()
@@ -180,7 +181,7 @@ fn a_dynamic_child_below_a_mirrored_parent_stays_at_its_mesh() {
             let mut physics = PhysicsWorld3D::default();
             physics.prepare_queries(&world);
             let handle = physics.bodies[&child.index].handle;
-            physics.rapier.bodies[handle].set_angvel(crate::rapier_math::vector(spin), true);
+            physics.rapier.bodies[handle].set_angvel(rapier_math::vector(spin), true);
             let before = mesh_corners(&world, child);
 
             for _ in 0..30 {
@@ -265,21 +266,23 @@ fn a_part_keeps_its_exact_pose_when_its_body_turns_below_a_mirrored_parent() {
 
 /// A turn of 90 degrees swaps two axes, so the unequal lengths of the parent give no shear.
 #[test]
-fn a_compound_part_is_at_its_mesh_when_its_body_turns_below_unequal_lengths() {
+fn the_colliders_of_a_body_are_at_their_meshes_when_it_turns_below_unequal_lengths() {
     for signs in all_signs() {
         let mut world = world();
         let stretched = Transform3D::default().with_scale(signs * Vec3::new(1.0, 2.0, 3.0));
         let parent = spawn(&mut world, stretched, None);
         let quarter_turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
         let turned = Transform3D::from_xyz(1.0, 2.0, 3.0).with_rotation(quarter_turn);
-        let body = spawn(&mut world, turned, Some(parent));
+        let body = spawn_box(&mut world, turned, Some(parent));
         world.insert_component(body, Body::default());
         let part = spawn_box(&mut world, Transform3D::from_xyz(1.0, 2.0, 3.0), Some(body));
 
         let mut physics = PhysicsWorld3D::default();
         physics.prepare_queries(&world);
 
-        assert_collider_is_at_mesh(&physics, &world, part, &format!("below {signs}"));
+        for entity in [body, part] {
+            assert_collider_is_at_mesh(&physics, &world, entity, &format!("below {signs}"));
+        }
     }
 }
 

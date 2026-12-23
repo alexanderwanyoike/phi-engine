@@ -26,6 +26,7 @@ pub struct Vibration {
     gate: PulseGate,
     /// The pulses ended before their time, and the gamepad still has the last command.
     stop_pending: bool,
+    window_host: bool,
 }
 
 #[derive(Debug)]
@@ -37,6 +38,15 @@ struct LivePulse {
 }
 
 impl Vibration {
+    /// A window host moves the pulses on with the real time and plays them on the gamepads.
+    pub fn use_window_host(&mut self) {
+        self.window_host = true;
+    }
+
+    pub fn uses_window_host(&self) -> bool {
+        self.window_host
+    }
+
     /// The status of the active gamepad, from the gamepad backend or a test. It is never `Off`.
     pub fn set_pad(&mut self, status: VibrationStatus) {
         self.pad = status;

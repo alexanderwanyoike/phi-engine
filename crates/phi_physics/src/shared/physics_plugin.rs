@@ -1,17 +1,18 @@
 use phi_core::{App, Plugin, Stage, World};
 use phi_scene::{DebugLineSource, PhysicsInterpolationEnabled};
 
-use crate::collider_debug_3d::collect;
-use crate::physics_world_3d::PhysicsWorld3D;
+use super::collider_debug::collect;
+use super::dim::PLUGIN_NAME;
+use super::physics_world::PhysicsWorld;
 use crate::PhysicsSettings;
 
-/// Runs the 3D simulation once after each fixed script update.
+/// Runs the simulation once after each fixed script update.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct Physics3DPlugin;
+pub struct PhysicsPlugin;
 
-impl Plugin for Physics3DPlugin {
+impl Plugin for PhysicsPlugin {
     fn name(&self) -> &'static str {
-        "phi_physics_3d"
+        PLUGIN_NAME
     }
 
     fn build(&self, app: &mut App) {
@@ -22,14 +23,14 @@ impl Plugin for Physics3DPlugin {
             .layers
             .clone();
         app.insert_resource(layers)
-            .insert_resource(PhysicsWorld3D::default())
+            .insert_resource(PhysicsWorld::default())
             .insert_resource(DebugLineSource(collect))
             .add_system(Stage::PreUpdate, sync_interpolation_setting)
             .add_system(Stage::FixedUpdate, |world| {
-                with_physics_world(world, PhysicsWorld3D::prepare_step);
+                with_physics_world(world, PhysicsWorld::prepare_step);
             })
             .add_system(Stage::FixedPostUpdate, |world| {
-                with_physics_world(world, PhysicsWorld3D::step);
+                with_physics_world(world, PhysicsWorld::step);
             })
             .add_system(Stage::PostUpdate, |world| {
                 with_physics_world(world, |physics, world| physics.reset_on_scene_load(world));
@@ -43,9 +44,9 @@ fn sync_interpolation_setting(world: &mut World) {
     world.resource_or_default::<PhysicsInterpolationEnabled>().0 = enabled;
 }
 
-fn with_physics_world(world: &mut World, step: impl FnOnce(&mut PhysicsWorld3D, &mut World)) {
+fn with_physics_world(world: &mut World, step: impl FnOnce(&mut PhysicsWorld, &mut World)) {
     let mut physics = world
-        .remove_resource::<PhysicsWorld3D>()
+        .remove_resource::<PhysicsWorld>()
         .expect("the physics plugin owns its world");
     step(&mut physics, world);
     world.insert_resource(physics);
