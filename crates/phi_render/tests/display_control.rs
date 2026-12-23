@@ -438,6 +438,11 @@ fn a_value_that_the_display_does_not_have_is_an_error_with_the_values_that_it_ha
         width: 0,
         height: 600,
     };
+    let too_large = WindowSize {
+        width: 16385,
+        height: 600,
+    };
+    let size_error = "a window size must have a width and a height of 1 to 16384 pixels";
     for (patch, expected) in [
         (
             to_mode(unknown_mode),
@@ -448,10 +453,8 @@ fn a_value_that_the_display_does_not_have_is_an_error_with_the_values_that_it_ha
             to_monitor("DP-9"),
             "the display has no monitor \"DP-9\". It has headless-1, headless-2",
         ),
-        (
-            to_size(empty),
-            "a window size must have a width and a height of 1 pixel or more",
-        ),
+        (to_size(empty), size_error),
+        (to_size(too_large), size_error),
     ] {
         assert_eq!(refusal(DisplayControl::default(), patch), expected);
     }

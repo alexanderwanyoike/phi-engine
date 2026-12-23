@@ -48,7 +48,7 @@ struct FileVersion {
 impl PlayerSettings {
     /// Each release that adds a name to the file adds 1. An older game then sees the file as
     /// newer and not as damaged.
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 
     fn parse(text: &[u8]) -> Result<Self, SettingsFault> {
         let damaged = |reason: String| SettingsFault::Damaged { reason };
@@ -81,10 +81,8 @@ impl PlayerSettings {
 
     /// Changes the settings in the world, which come from `phi.toml`.
     fn apply(&self, world: &mut World) {
-        let mut display = world
-            .resource_or_default::<DisplayControl>()
-            .current()
-            .settings;
+        let control = world.resource_or_default::<DisplayControl>();
+        let mut display = control.kept().clone();
         self.display.apply(&mut display);
         world.insert_resource(DisplayControl::new(display));
         self.graphics
@@ -107,7 +105,7 @@ impl From<&World> for PlayerSettings {
         Self {
             version: Self::VERSION,
             display: display
-                .map(|display| display.kept().settings)
+                .map(|display| display.kept().clone())
                 .unwrap_or_default()
                 .into(),
             graphics: graphics.copied().unwrap_or_default().into(),

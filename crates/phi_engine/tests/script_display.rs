@@ -419,8 +419,8 @@ fn a_wrong_change_gives_an_error_at_the_call_and_changes_nothing() {
         ),
         (
             json!({ "size": { "width": 0, "height": 360 } }),
-            "RangeError: Display.apply needs a size with a width and a height of 1 pixel or more, \
-             such as { width: 1280, height: 720 }.",
+            "RangeError: Display.apply needs a size with a width and a height of 1 to 16384 \
+             pixels, such as { width: 1280, height: 720 }.",
         ),
         (
             json!({ "windowmode": "windowed" }),

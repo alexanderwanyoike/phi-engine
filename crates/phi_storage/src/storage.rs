@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::back_end::BackEnd;
@@ -28,6 +30,8 @@ use crate::settings_fault::SettingsFault;
 use crate::settings_folder::SettingsFolder;
 use crate::settings_job::{SettingsCheck, SettingsJob};
 use crate::settings_state::SettingsState;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::side_file::SideFile;
 use crate::slot_id::SlotId;
 use crate::slot_state::SlotState;
 use crate::storage_error::StorageError;
@@ -54,6 +58,9 @@ pub struct Storage {
     refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
     settings: StoredSettings,
     settings_write: WriteState,
+    /// `None` for a store that has no files.
+    #[cfg(not(target_arch = "wasm32"))]
+    settings_folder: Option<PathBuf>,
 }
 
 impl Default for Storage {
@@ -66,7 +73,9 @@ impl Default for Storage {
 impl Storage {
     /// Reads the settings and all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
-        Self::with_saves(match target {
+        #[cfg(not(target_arch = "wasm32"))]
+        let settings_folder = target.settings_folder(game);
+        let saves = match target {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
             #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::Folders { config, data } => FileSaves::open(
@@ -81,7 +90,12 @@ impl Storage {
             StorageTarget::NoUserFolder => OpenedSaves::empty(NoFolderSaves),
             #[cfg(target_arch = "wasm32")]
             StorageTarget::Browser => BrowserSaves::open(Box::new(PageStore), game),
-        })
+        };
+        Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            settings_folder,
+            ..Self::with_saves(saves)
+        }
     }
 
     pub(crate) fn with_saves(saves: OpenedSaves) -> Self {
@@ -108,6 +122,8 @@ impl Storage {
             refused: BTreeMap::new(),
             settings,
             settings_write: WriteState::Idle,
+            #[cfg(not(target_arch = "wasm32"))]
+            settings_folder: None,
         }
     }
 
@@ -358,6 +374,13 @@ impl Storage {
             start_fault,
         });
         Ok(())
+    }
+
+    /// The file with this name next to the settings file. A store with no files has none.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn side_file(&self, name: &str) -> Option<SideFile> {
+        let folder = self.settings_folder.as_ref()?;
+        Some(SideFile::new(folder.join(name)))
     }
 
     /// The state of the last save of the settings.
