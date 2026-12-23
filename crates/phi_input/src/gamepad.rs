@@ -29,7 +29,7 @@ impl GamepadBackend {
         Self::of(GilrsDevices::new().map(|devices| Box::new(devices) as Box<dyn GamepadDevices>))
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn with_devices(devices: impl GamepadDevices + 'static) -> Self {
         Self::of(Some(Box::new(devices)))
     }
@@ -100,7 +100,8 @@ impl GamepadBackend {
     }
 }
 
-#[cfg(test)]
+// The tests check the desktop motors. The page motors have their own tests.
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;

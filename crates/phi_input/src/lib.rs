@@ -14,7 +14,7 @@ mod cursor_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_motors;
 mod devices;
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod fake_devices;
 mod fixed_step_input;
 mod gamepad;
