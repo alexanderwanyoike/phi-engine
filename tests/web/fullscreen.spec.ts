@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
 import type { ReplayInput } from './replayRecording';
 import { scriptGame, serveScripts } from './scriptGame';
+import { installTestGamepad, type TestGamepad } from './testGamepad';
 import type { HookedGame } from './testPage';
 
 declare global {
@@ -40,16 +41,17 @@ async function step(page: Page, input: ReplayInput = {}): Promise<DisplayState> 
 }
 
 /**
- * Runs three frames with no action of the player.
+ * Runs some frames with no action of the player that the browser sees. The test gamepad can press
+ * its south button in them.
  *
  * Playwright gives the page a user activation with each evaluation, as a click does. So this
  * waits in the page until the activation is over, and one evaluation does everything.
  */
 async function stepWithNoPlayer(
   page: Page,
-  input: ReplayInput = {},
+  { pressesGamepad = false }: { pressesGamepad?: boolean } = {},
 ): Promise<DisplayState & { fullscreen: boolean }> {
-  const { names, fullscreen } = await page.evaluate(async (stepInput) => {
+  const { names, fullscreen } = await page.evaluate(async (presses) => {
     const nextFrame = () => new Promise(requestAnimationFrame);
     await new Promise<void>((resolve) => {
       const timer = setInterval(() => {
@@ -60,14 +62,20 @@ async function stepWithNoPlayer(
     });
     const game = window.fullscreenGame;
     await game.stepFixed({});
-    await game.stepFixed(stepInput);
+    if (presses) {
+      const { testGamepad } = globalThis as unknown as { testGamepad: TestGamepad };
+      testGamepad.buttons[0] = { pressed: true, value: 1 };
+      await game.stepFixed({});
+      testGamepad.buttons[0] = { pressed: false, value: 0 };
+    }
+    await game.stepFixed({});
     await nextFrame();
     await game.stepFixed({});
     return {
       names: Object.keys((await game.state()).positions),
       fullscreen: document.fullscreenElement !== null,
     };
-  }, input);
+  }, pressesGamepad);
   return { ...lastDisplay(names), fullscreen };
 }
 
@@ -88,6 +96,11 @@ const fullscreenElement = async (page: Page): Promise<string | undefined> =>
 test.beforeEach(async ({ page }) => serveScripts(page, FIXTURE));
 
 const WAITING = { change: { state: 'waiting' }, windowMode: 'fullscreen' };
+const WAITING_IN_THE_PAGE = {
+  change: { state: 'waiting' },
+  windowMode: 'windowed',
+  fullscreen: false,
+};
 
 /** Clicks the button of the game, and lets the game run a frame after each part of the click. */
 async function clickButton(page: Page): Promise<void> {
@@ -116,13 +129,7 @@ for (const { name, press } of [
   test(`a request with no click starts at the next ${name}`, async ({ page }) => {
     await startGame(page, { asksAtStart: true });
     await page.locator('canvas').focus();
-    // A gamepad gives the game an action, but the browser gets no key press.
-    const before = await stepWithNoPlayer(page, { actions: { ui_accept: true } });
-    expect(before).toMatchObject({
-      change: { state: 'waiting' },
-      windowMode: 'windowed',
-      fullscreen: false,
-    });
+    expect(await stepWithNoPlayer(page)).toMatchObject(WAITING_IN_THE_PAGE);
 
     await press(page);
 
@@ -130,6 +137,21 @@ for (const { name, press } of [
     await expect.poll(() => step(page)).toMatchObject(WAITING);
   });
 }
+
+test('a gamepad press on the button does not count for the browser', async ({ page }) => {
+  await installTestGamepad(page);
+  await startGame(page);
+  await page.locator('canvas').focus();
+  await step(page);
+  // The first press of a direction gives the button its focus.
+  await step(page, { actions: { ui_down: true } });
+
+  const pressed = await stepWithNoPlayer(page, { pressesGamepad: true });
+
+  expect(pressed).toMatchObject(WAITING_IN_THE_PAGE);
+  await page.mouse.click(5, 5);
+  await expect.poll(() => fullscreenElement(page)).toBe('game');
+});
 
 test('the end of the time leaves fullscreen', async ({ page }) => {
   await startGame(page, { confirmSeconds: 5 });
