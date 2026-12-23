@@ -72,6 +72,12 @@ impl GamepadBackend {
         }
     }
 
+    /// True while the backend keeps the effect of a mix, also after the mix ended at its time.
+    /// gilrs can still play that effect until a `Stop` drops it.
+    pub fn holds_mix(&self) -> bool {
+        self.mix_pad.is_some()
+    }
+
     /// Gives the status of the active pad and a lost pad of the mix to a window host.
     pub(crate) fn sync_vibration(&mut self, vibration: &mut Vibration) {
         if std::mem::take(&mut self.mix_pad_lost) {
@@ -445,5 +451,17 @@ mod tests {
         }
 
         assert_eq!(presses, 1);
+    }
+
+    #[test]
+    fn the_backend_holds_a_mix_from_its_start_to_its_stop_also_after_its_time() {
+        let (mut backend, _pads) = two_pads(A);
+        assert!(!backend.holds_mix());
+
+        backend.apply(start(0.5, 0.5, 0.1));
+        assert!(backend.holds_mix());
+
+        backend.apply(MotorCommand::Stop);
+        assert!(!backend.holds_mix());
     }
 }
