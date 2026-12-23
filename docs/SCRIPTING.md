@@ -97,12 +97,14 @@ export class ModelRoomBuilder extends Component {
   }
 
   override onFixedUpdate(): void {
-    if (!this.spawned && Assets.isReady('prefabs/model-room.pfb')) {
-      const room = this.scene.spawnPrefab('prefabs/model-room.pfb');
-      const body = room.findChild('body');
-      if (body) body.transform3d.y = 2;
-      this.spawned = true;
-    }
+    if (this.spawned) return;
+    const load = Assets.state('prefabs/model-room.pfb');
+    if (load.state === 'failed') throw new Error(`The room did not load: ${load.reason}`);
+    if (load.state !== 'ready') return;
+    const room = this.scene.spawnPrefab('prefabs/model-room.pfb');
+    const body = room.findChild('body');
+    if (body) body.transform3d.y = 2;
+    this.spawned = true;
   }
 }
 ```
@@ -659,7 +661,7 @@ export class RiftGate extends Component {
 | `clear()` | Removes the live particles at once |
 | `emitter(name)` | The `ParticleEmitter` with that name in the effect file |
 | `reset()` | Removes the emitter values of this entity, also for emitter names that the effect does not have. Each emitter has the values of the effect file again. The live particles stay |
-| `error` | The load error of the effect file, or else the first emitter patch of this entity that the effect refused at the last step, or null. A saved effect file that does not parse gives its error with the file and the JSON path. The effect plays with the last good file until a save fixes the file, and then the error clears. Rust checks the patches at each step, so the error clears at the next step when no patch is refused. For an emitter name that the effect does not have, only `reset()` of the `Particles` clears it, because `emitter(name)` refuses the name. For a refused value of a known emitter, `reset()` of the `Particles` or of the emitter clears it, and so does a `set(patch)` that makes the values valid |
+| `error` | The load error of the effect file, or else of the first image of the effect, in path order, that did not load, or else the first emitter patch of this entity that the effect refused at the last step, or null. A saved effect file that does not parse gives its error with the file and the JSON path. The effect plays with the last good file until a save fixes the file, and then the error clears. A missing image gives the error of the image with its path, for each entity that plays the effect, and a save of a good image clears it. Rust checks the patches at each step, so the error clears at the next step when no patch is refused. For an emitter name that the effect does not have, only `reset()` of the `Particles` clears it, because `emitter(name)` refuses the name. For a refused value of a known emitter, `reset()` of the `Particles` or of the emitter clears it, and so does a `set(patch)` that makes the values valid |
 
 `ParticleEmitter` has `name`, `count` (the live particles) and `emitting`. Set `emitting` to start or stop one emitter. `burst(count)` spawns particles at the next step, also when the emitter does not emit. `set(patch)` changes the values of the emitter for this entity only. `reset()` gives the emitter the values of the effect file again, `emitting` too.
 
@@ -717,7 +719,7 @@ The mesh keeps its normal lighting when it stops casting shadows. To stop it fro
 
 ## Preload assets
 
-`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds, effect files, material files and `.ktx2` cube files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A material file (`.mat`) holds its shaders and the images of its params, so a sky material draws at once when a script sets it. A failed file ends its hold but is not ready.
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds, effect files, material files and `.ktx2` cube files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A material file (`.mat`) holds its shaders and the images of its params, so a sky material draws at once when a script sets it. A failed file ends its hold, but it is not ready until a save fixes it. So a script that waits for `isReady` also checks `Assets.state(path)` for `failed`.
 
 Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
 
@@ -742,7 +744,7 @@ export class RoomLoader extends Component {
 
 The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
 
-To find out why a file does not become ready, use `Assets.state(path)`. It gives the state at the start of the current script step, as `isReady` does. The state is `unknown` before Phi starts to load the file, then `loading`, then `ready` or `failed`. A failed state has a `reason`, for example that the file is not in the project or is not a valid image. A prefab is `loading` until all its files are ready, also before a preload. It fails with the reason of one of its failed files.
+To find out why a file does not become ready, use `Assets.state(path)`. It gives the state at the start of the current script step, as `isReady` does. The state is `unknown` before Phi starts to load the file, then `loading`, then `ready` or `failed`. A failed state has a `reason`, for example that the file is not in the project or is not a valid image. A prefab is `loading` until all its files are ready, also before a preload. It fails with the reason of one of its failed files. In the same way, a material file or an effect file is `loading` until its images are ready, and fails with the reason of a failed image, for example `assets/images/spark.png: the file is not in the project`. A save of a good image makes it `ready`. Until then, an image that loaded before keeps its last good version in the picture. A script that gives an image path to `Mesh3D` or to an emitter patch reads the load of that image with `Assets.state(path)`.
 
 ```ts
 const load = Assets.state('prefabs/room.pfb');
@@ -773,7 +775,7 @@ Many constructors take an options object, such as `new Sprite2D({ ... })` or `ne
 
 ### Image sprites
 
-A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape.
+A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape. An image is 2 units wide and high at a scale of 1, and a quad or a circle without an image is about 0.82 as wide and high.
 
 An invalid image path or a path to a different file type gives an error at the assignment. A missing file with valid path syntax gives an asset load error. A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
 
@@ -1947,7 +1949,7 @@ export class Crate extends Component {
 }
 ```
 
-Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic 3D body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
+Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. Without a shape, a 2D collider is a rectangle with half extents of 1, which covers a sprite with an image. A 3D collider is a box with half extents of 0.5, which covers a cube. An impulse needs a dynamic 3D body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. All its parts move with that body, but a ray gives the entity of the collider part that it hits. A character uses its own collider for `moveAndSlide()`. Other attached parts still take part in Rapier collisions.
 

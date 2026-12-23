@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::AssetServer;
-use crate::{AssetError, AssetPath};
+use crate::{AssetError, AssetPath, LoadState};
 
 impl AssetServer {
     pub fn hold(&mut self, paths: impl IntoIterator<Item = AssetPath>) {
@@ -40,6 +40,38 @@ impl AssetServer {
             }
         }
         Ok(handles)
+    }
+
+    /// The state of the file together with the assets that it links, at each depth, as a hold
+    /// of the file waits for them. The first failure in link order gives the state, else a load
+    /// of one of them. A file with no request gives `None`.
+    pub fn linked_state(&self, path: &AssetPath) -> Option<LoadState> {
+        let mut state = LoadState::Ready;
+        for path in self.with_links(path)? {
+            match self.state(&path) {
+                Some(LoadState::Ready) => {}
+                Some(LoadState::Failed(error)) => return Some(LoadState::Failed(error.clone())),
+                Some(LoadState::Loading) | None => state = LoadState::Loading,
+            }
+        }
+        Some(state)
+    }
+
+    /// The load error of the file, or else the first load error of an asset that it links, at
+    /// each depth. As with `load_error`, a retry keeps the error until its load is ready.
+    pub fn linked_load_error(&self, path: &AssetPath) -> Option<AssetError> {
+        self.with_links(path)?.iter().find_map(|path| {
+            self.entries
+                .get(path)
+                .and_then(|entry| entry.load_error().cloned())
+        })
+    }
+
+    fn with_links(&self, path: &AssetPath) -> Option<Vec<AssetPath>> {
+        self.entries.get(path)?;
+        let mut paths = vec![path.clone()];
+        self.include_asset_links(&mut paths);
+        Some(paths)
     }
 
     fn hold_requested(&mut self, path: AssetPath) {

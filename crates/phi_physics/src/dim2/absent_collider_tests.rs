@@ -4,6 +4,7 @@ use phi_scene::{
     KeepTransform, PhysicsEventKind, PhysicsEvents,
 };
 
+use super::unit_square::unit_square;
 use crate::{PhysicsSettings, PhysicsWorld2D, QueryOptions2D, ShapeOverlapQuery2D};
 
 fn polygon() -> Collider2D {
@@ -61,7 +62,7 @@ fn only_the_colliders_that_exist_give_a_body_its_mass() {
         entity,
         Collider2D {
             density: 4.0,
-            ..Default::default()
+            ..unit_square()
         },
     );
     let square = velocity_after_an_impulse(&mut world, &mut physics, entity);
@@ -89,7 +90,7 @@ fn a_collider_that_does_not_exist_gives_one_warning_until_the_fault_goes_away() 
 
     let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
         steps(&mut world, Some(polygon()));
-        steps(&mut world, Some(Collider2D::default()));
+        steps(&mut world, Some(unit_square()));
         steps(&mut world, Some(polygon()));
         steps(&mut world, None);
         steps(&mut world, Some(polygon()));
@@ -103,11 +104,11 @@ fn a_collider_that_does_not_exist_gives_one_warning_until_the_fault_goes_away() 
 fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_directions() {
     let (mut world, sensor) = world_with(Collider2D {
         sensor: true,
-        ..Default::default()
+        ..unit_square()
     });
     let visitor = world.spawn();
     world.insert_component(visitor, Transform2D::from_xy(0.25, 0.0));
-    world.insert_component(visitor, Collider2D::default());
+    world.insert_component(visitor, unit_square());
     let mut physics = PhysicsWorld2D::default();
     let mut step = |world: &mut World, collider: Option<Collider2D>| {
         if let Some(collider) = collider {
@@ -139,7 +140,7 @@ fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_direction
     let square = |density| Collider2D {
         sensor: true,
         density,
-        ..Default::default()
+        ..unit_square()
     };
     let absent = Collider2D {
         sensor: true,
@@ -164,7 +165,7 @@ fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_direction
 
 #[test]
 fn a_new_part_with_the_index_of_an_old_part_gives_its_own_warning() {
-    let (mut world, body) = world_with(Collider2D::default());
+    let (mut world, body) = world_with(unit_square());
     let mut physics = PhysicsWorld2D::default();
     let mut spawn_part = |world: &mut World| {
         let part = world.spawn();
