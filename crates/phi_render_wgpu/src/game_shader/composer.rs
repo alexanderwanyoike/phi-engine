@@ -8,6 +8,7 @@ use phi_render::{MaterialShaderLayout, RenderLevel};
 use phi_scene::GameShaderSource;
 use wesl::sourcemap::{BasicSourceMap, SourceMap};
 use wesl::syntax::{Attribute, Function, GlobalDeclaration, TranslationUnit};
+use wgsl_parse::SyntaxNode;
 
 use super::diagnostics::{syntax_error, ShaderDiagnostics};
 use super::engine_modules::{module_path, ShaderResolver};
@@ -182,6 +183,7 @@ pub fn compose_game_shader(
     let mut composed = compiler
         .compile_module(&module_path("phi", &["material", template]))
         .map_err(|error| diagnostics.composition_error(error))?;
+    order_declarations(&mut composed.syntax);
     let mut wgsl = composed.to_string();
     let map = composed.sourcemap.as_ref();
     let (mut module, mut info) = checked_module(&wgsl, map, &diagnostics)?;
@@ -205,6 +207,20 @@ pub fn compose_game_shader(
     };
     ComposedShader::reflect(wgsl, symbols, use_, &module, &info)
         .map_err(|error| diagnostics.declaration_error(&error.declaration, None, error.message))
+}
+
+/// wesl 0.6.0 links the declarations in the order of its `HashMap`s, which changes from one
+/// map to the next (wesl-rs issue #292). WGSL allows any order of module-scope declarations, so an
+/// order by the mangled name gives the same text each time. Declarations with no name, such as
+/// `const_assert`, keep their place before the named ones.
+fn order_declarations(syntax: &mut TranslationUnit) {
+    syntax
+        .global_declarations
+        .sort_by_cached_key(|declaration| {
+            declaration
+                .ident()
+                .map(|ident| ident.name().as_str().to_owned())
+        });
 }
 
 fn checked_module(
