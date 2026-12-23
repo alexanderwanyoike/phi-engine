@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_core::App;
+use phi_core::{App, Name};
 use phi_engine::LoadedProject;
-use phi_input::{InputState, LoggedPulse, Vibration, VibrationStatus};
+use phi_input::{InputState, LoggedPulse, Vibration, VibrationStatus, VibrationStrength};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -80,5 +80,45 @@ fn a_pulse_of_a_script_is_in_the_log_with_its_step_and_the_level_for_both_motors
             seconds: 0.1,
             status: VibrationStatus::NoGamepad,
         }]
+    );
+}
+
+fn vibration(app: &mut App) -> &mut Vibration {
+    app.world.get_resource_mut::<Vibration>().unwrap()
+}
+
+/// The names of the entities in the world.
+fn names(app: &App) -> Vec<String> {
+    app.world
+        .entities()
+        .into_iter()
+        .filter_map(|entity| app.world.get_component::<Name>(entity))
+        .map(|name| name.0.clone())
+        .collect()
+}
+
+/// The value that a script reported in the name of an entity, after `label`.
+fn report(app: &App, label: &str) -> Value {
+    let prefix = format!("{label} ");
+    let json = names(app)
+        .into_iter()
+        .find_map(|name| name.strip_prefix(&prefix).map(str::to_owned))
+        .unwrap_or_else(|| panic!("no report {label} in {:?}", names(app)));
+    serde_json::from_str(&json).unwrap()
+}
+
+#[test]
+fn a_script_reads_the_status_of_the_vibration_from_the_start_of_its_step() {
+    let mut app = start("ReadStatus");
+    app.step_frames(2, DT);
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    app.step_frames(3, DT);
+    vibration(&mut app).set_strength(VibrationStrength::new(0.0).unwrap());
+    app.step_frames(4, DT);
+
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        report(&app, "statuses"),
+        json!(["no-gamepad", "ready", "off"])
     );
 }
