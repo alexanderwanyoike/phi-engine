@@ -36,6 +36,17 @@ const MODES: [(&str, &str); 3] = [
     (SMALL, "74.25 1280 1390 1430 1650 720 725 730 750"),
 ];
 
+/// Two modes of a real laptop panel of 144 Hz. winit gives them 288 Hz and 72 Hz, because it does
+/// not read their flags.
+const DOUBLE_SCAN: (&str, &str) = (
+    "1440x810",
+    "364.724 1440 1464 1480 1520 810 811 814 833 DoubleScan",
+);
+const INTERLACE: (&str, &str) = (
+    "1024x768",
+    "74.367 1024 1032 1208 1264 768 768 776 817 Interlace",
+);
+
 /// A game window on a virtual screen that has a list of video modes.
 struct Window {
     project: PathBuf,
@@ -51,12 +62,8 @@ impl Window {
     fn open_with(test: &str, variables: &[(&str, &Path)]) -> Self {
         let project = fresh_copy(GAME, test);
         let screen = VirtualScreen::start(test, &format!("{DESKTOP}x24"));
-        for (size, timing) in MODES {
-            let name = mode_name(size);
-            let mut new_mode = vec!["--newmode", &name];
-            new_mode.extend(timing.split(' '));
-            xrandr(&screen, &new_mode);
-            xrandr(&screen, &["--addmode", "screen", &name]);
+        for mode in MODES {
+            add_mode(&screen, mode);
         }
         let desktop = mode_name(DESKTOP);
         xrandr(&screen, &["--output", "screen", "--mode", &desktop]);
@@ -139,6 +146,24 @@ fn mode_name(size: &str) -> String {
     format!("phi-{size}")
 }
 
+fn add_mode(screen: &VirtualScreen, (size, timing): (&str, &str)) {
+    let name = mode_name(size);
+    let mut new_mode = vec!["--newmode", &name];
+    new_mode.extend(timing.split(' '));
+    xrandr(screen, &new_mode);
+    xrandr(screen, &["--addmode", "screen", &name]);
+}
+
+/// The number of a mode, as `0x3b1`. xrandr finds a mode with DoubleScan only by its number.
+fn mode_number(screen: &VirtualScreen, size: &str) -> String {
+    let modes = xrandr(screen, &["--current", "--verbose"]);
+    let name = mode_name(size);
+    let line = modes.lines().find(|line| line.contains(&name));
+    let number = line.and_then(|line| line.split_whitespace().nth(1));
+    let number = number.expect("the screen has the mode");
+    number.trim_matches(['(', ')']).to_owned()
+}
+
 fn xrandr(screen: &VirtualScreen, arguments: &[&str]) -> String {
     let output = screen.command("xrandr").args(arguments).output();
     let output = output.expect("xrandr runs");
@@ -182,6 +207,48 @@ fn a_player_goes_to_a_small_mode_and_back_and_keeps_all_modes() {
         window.go_to(size);
         assert_eq!(window.modes(), all, "after {size}");
     }
+}
+
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_mode_with_double_scan_or_interlace_is_not_in_the_list() {
+    let window = Window::open("modes_with_flags");
+    let mut expected = window.modes();
+    add_mode(&window.screen, DOUBLE_SCAN);
+    add_mode(&window.screen, INTERLACE);
+    // The last new mode shows that the game read the list after all the changes.
+    let last = ("800x600", "40 800 840 968 1056 600 601 605 628");
+    add_mode(&window.screen, last);
+
+    // The host reads the modes before each change of the window.
+    window.go_to(SMALL);
+
+    let list = expected.as_array_mut().expect("the list of modes");
+    list.push(json!({ "width": 800, "height": 600, "refresh_rate": 60 }));
+    assert_eq!(window.modes(), expected);
+}
+
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_desktop_that_uses_a_double_scan_mode_gets_borderless_fullscreen_and_no_list() {
+    let window = Window::open("modes_double_scan_desktop");
+    add_mode(&window.screen, DOUBLE_SCAN);
+    let (size, _) = DOUBLE_SCAN;
+    let mode = mode_number(&window.screen, size);
+    let same_screen = ["--fb", DESKTOP, "--output", "screen", "--mode", &mode];
+    xrandr(&window.screen, &same_screen);
+
+    window.change(&["window-mode", "fullscreen", "--keep"]);
+
+    let state = window.display().expect("the state of the display");
+    assert_eq!(state["modes"], json!([]), "{state}");
+    assert_eq!(state["supports"]["modes"], false);
+    let output = window.screen.game_output();
+    assert!(
+        output.contains("the window uses borderless fullscreen"),
+        "{output}"
+    );
+    assert_eq!(window.screen_mode(), size);
 }
 
 /// The guard for `x11_monitor_events.rs` of `phi_engine`.
