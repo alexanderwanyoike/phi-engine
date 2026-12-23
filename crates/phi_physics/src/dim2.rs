@@ -31,6 +31,8 @@ mod angle_tests;
 #[cfg(test)]
 mod part_tests;
 #[cfg(test)]
+mod polygon_tests;
+#[cfg(test)]
 mod unit_square;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};
