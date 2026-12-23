@@ -41,7 +41,7 @@ pub use pulse::Pulse;
 pub use pulse_gate::PulseGate;
 pub use state::InputState;
 pub use stick_direction::StickDirection;
-pub use vibration::{vibrate, Vibration};
+pub use vibration::{stop_vibration, vibrate, Vibration};
 pub use vibration_error::VibrationError;
 pub use vibration_status::VibrationStatus;
 

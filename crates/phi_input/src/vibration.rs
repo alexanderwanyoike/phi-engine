@@ -16,6 +16,8 @@ pub struct Vibration {
     pad: VibrationStatus,
     /// The levels of the last command and the time that is left of it.
     sent: Option<(MotorLevels, Duration)>,
+    /// The pulses ended before their time, and the gamepad still has the last command.
+    stop_pending: bool,
 }
 
 #[derive(Debug)]
@@ -43,10 +45,11 @@ impl Vibration {
             }
         }
         self.live.retain(|pulse| !pulse.left.is_zero());
+        let stop_pending = std::mem::take(&mut self.stop_pending);
         let Some(longest) = self.live.iter().map(|pulse| pulse.left).max() else {
-            // The effect on the gamepad ends at the same time, so it needs no stop.
+            // After a natural end, the effect on the gamepad ends at the same time.
             self.sent = None;
-            return None;
+            return stop_pending.then_some(MotorCommand::Stop);
         };
         let levels = self.mix();
         let command = match self.sent {
@@ -77,6 +80,12 @@ impl Vibration {
         MotorLevels::clamped(low, high)
     }
 
+    /// Ends all pulses before their time.
+    fn end_all(&mut self) {
+        self.live.clear();
+        self.stop_pending |= self.sent.take().is_some();
+    }
+
     fn play(&mut self, pulse: Pulse) {
         if self.pad == VibrationStatus::Ready {
             self.live.push(LivePulse {
@@ -92,5 +101,12 @@ impl Vibration {
 pub fn vibrate(world: &mut World, pulse: Pulse) {
     if let Some(vibration) = world.get_resource_mut::<Vibration>() {
         vibration.play(pulse);
+    }
+}
+
+/// Ends all pulses on the gamepad.
+pub fn stop_vibration(world: &mut World) {
+    if let Some(vibration) = world.get_resource_mut::<Vibration>() {
+        vibration.end_all();
     }
 }
