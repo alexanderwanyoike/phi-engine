@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::f32::consts::FRAC_PI_2;
 
-use phi_core::Vec2;
+use phi_core::{Transform2D, Vec2};
 use serde_json::{json, Value};
 
 #[path = "support/physics_2d_app.rs"]
@@ -93,24 +93,32 @@ fn each_shape_rests_at_the_height_that_its_scale_gives() {
 }
 
 /// The polygon is a right triangle with its lowest edge at y = -0.5. A mirror also turns the order
-/// of its points around.
+/// of its points around. The body can turn, so a wrong edge below it tips it over.
 #[test]
-fn a_polygon_rests_on_a_floor_for_each_order_of_its_points() {
+fn a_polygon_rests_level_on_a_floor_for_each_order_of_its_points() {
     let points = [[-0.5, -0.5], [1.0, -0.5], [-0.5, 0.5]];
     let mut clockwise = points;
     clockwise.reverse();
     for points in [points, clockwise] {
         for (scale, height) in [([1.0, 1.0], 0.5), ([2.0, 3.0], 1.5), ([-1.0, 1.0], 0.5)] {
-            let polygon = json!({"polygon": {"points": points}});
-            let mut app = build_app(json!([floor(), falling([0.0, 3.0], scale, polygon)]), "");
-            app.step_frames(240, FIXED_DT);
-            let y = falling_transform(&app).position.y;
-            assert!(
-                (y - height).abs() < 0.02,
-                "{points:?} with the scale {scale:?} rests at {y}"
-            );
+            assert_rests_level(&points, scale, height);
         }
     }
+}
+
+fn assert_rests_level(points: &[[f32; 2]], scale: [f32; 2], height: f32) {
+    let mut body = falling([0.0, 3.0], scale, json!({"polygon": {"points": points}}));
+    body["body"]["lock_rotation"] = json!(false);
+    let mut app = build_app(json!([floor(), body]), "");
+    app.step_frames(240, FIXED_DT);
+    let Transform2D {
+        position, rotation, ..
+    } = falling_transform(&app);
+    assert!(
+        (position.y - height).abs() < 0.02 && rotation.abs() < 0.02,
+        "{points:?} with the scale {scale:?} rests at {} with the angle {rotation}",
+        position.y
+    );
 }
 
 /// The rectangle is 1 wide and 0.5 high, with its centre at 2 on its own x axis.
