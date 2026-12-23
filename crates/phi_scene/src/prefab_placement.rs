@@ -3,13 +3,15 @@ use crate::model_placement::spawn_prepared_model;
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::physics::{
-    validate_entity_layers, validate_physics_dimensions, validate_physics_entity,
+    check_prefab_bodies, validate_entity_layers, validate_physics_dimensions,
+    validate_physics_entity, Body3DAbove, NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
@@ -120,6 +122,21 @@ impl PreparedPrefab {
                 path: self.path.as_str().to_owned(),
                 source,
             })
+    }
+
+    /// Checks the prefab as this placement gives it, below the 3D body `above` of the scene.
+    pub(crate) fn check_joined_bodies(
+        &self,
+        instance: &PrefabInstanceNode,
+        path: &str,
+        above: Option<&Rc<Body3DAbove>>,
+    ) -> Result<(), PrefabPlacementError> {
+        check_prefab_bodies(&self.prefab, Some((instance, path)), above).map_err(|source| {
+            PrefabPlacementError::Physics {
+                path: self.path.as_str().to_owned(),
+                source: Box::new(source),
+            }
+        })
     }
 
     pub(crate) fn prepare_attachments(
@@ -318,15 +335,8 @@ pub(crate) fn prepare_prefab(
         Some(Box::new(effective))
     };
     if let Some(effective) = overridden_root.as_deref().or(root) {
-        validate_physics_dimensions(
-            effective,
-            "root",
-            effective.transform2d.is_some()
-                || instance.transform2d.is_some_and(|patch| !patch.is_empty()),
-            effective.transform3d.is_some()
-                || instance.transform3d.is_some_and(|patch| !patch.is_empty()),
-        )
-        .map_err(physics_error)?;
+        validate_physics_dimensions(&NodeParts::placed(effective, instance), "root")
+            .map_err(physics_error)?;
     }
     Ok(PreparedPrefab {
         path,

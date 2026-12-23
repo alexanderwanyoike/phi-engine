@@ -14,7 +14,7 @@ use phi_json::error_at;
 
 use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
-use crate::physics::{validate_collision_layers, validate_physics_fields};
+use crate::physics::{validate_collision_layers, validate_physics_fields, visit_with_body_above};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_images::PreparedImages;
@@ -222,13 +222,15 @@ impl SceneDocument {
         textures: &crate::RenderTextures,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
-        for (_, node) in self.nodes() {
+        visit_with_body_above(&self.entities, |node, path, above| {
             if let SceneNode::Prefab(instance) = node {
                 let prefab = prepare_prefab(library, instance, Some(layers))?;
                 prefab.validate_texture_links(textures)?;
+                prefab.check_joined_bodies(instance, path, above)?;
                 prefabs.push(prefab);
             }
-        }
+            Ok(())
+        })?;
         Ok(prefabs)
     }
 

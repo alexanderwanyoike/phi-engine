@@ -1,7 +1,10 @@
 use phi_core::Vec2;
 use thiserror::Error;
 
-use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames};
+use super::dimension::DimensionParts;
+use super::{
+    visit_with_body_above, ColliderShape2D, ColliderShape3D, CollisionLayerNames, NodeParts,
+};
 use crate::scene_nodes::visit_scene_entities;
 use crate::{EntityNode, SceneNode};
 
@@ -34,7 +37,13 @@ impl ScenePhysicsError {
 }
 
 pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
-    visit_scene_entities(entities, "entities", validate_physics_entity)
+    visit_scene_entities(entities, "entities", validate_physics_entity)?;
+    visit_with_body_above(entities, |node, path, above| {
+        match (node.as_entity(), above) {
+            (Some(entity), Some(body)) => body.check(&NodeParts::new(entity), path),
+            _ => Ok(()),
+        }
+    })
 }
 
 pub(crate) fn validate_physics_entity(
@@ -86,12 +95,7 @@ pub(crate) fn validate_physics_entity(
         })?;
     }
 
-    validate_physics_dimensions(
-        entity,
-        path,
-        entity.transform2d.is_some(),
-        entity.transform3d.is_some() || entity.bone_attachment.is_some(),
-    )?;
+    validate_physics_dimensions(&NodeParts::new(entity), path)?;
     if let Some(collider) = &entity.collider2d {
         check_nonnegative_fields(
             path,
@@ -139,11 +143,12 @@ pub(crate) fn validate_attachment_body(
 }
 
 pub(crate) fn validate_physics_dimensions(
-    entity: &EntityNode,
+    node: &NodeParts<'_>,
     path: &str,
-    has_2d: bool,
-    has_3d: bool,
 ) -> Result<(), ScenePhysicsError> {
+    let entity = node.entity;
+    let has_2d = node.has_transform_2d();
+    let has_3d = node.has_transform_3d();
     if entity.bone_attachment.is_some() && has_2d {
         return Err(ScenePhysicsError::new(
             path,

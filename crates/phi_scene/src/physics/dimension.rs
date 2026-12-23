@@ -9,25 +9,68 @@ pub enum PhysicsDimension {
     Three,
 }
 
-/// The one physics world of `entity`, or `None` when physics ignores the entity. The loader
-/// refuses both colliders, and a collider with only a transform of the other dimension.
-pub fn physics_dimension(world: &World, entity: Entity) -> Option<PhysicsDimension> {
-    let collider_2d = world.get_component::<Collider2D>(entity).is_some();
-    let collider_3d = world.get_component::<Collider3D>(entity).is_some();
+/// The components that select the physics world of an entity or of a node in a file.
+pub(crate) trait DimensionParts {
+    fn has_collider_2d(&self) -> bool;
+    fn has_collider_3d(&self) -> bool;
+    fn has_transform_2d(&self) -> bool;
+    fn has_transform_3d(&self) -> bool;
+    fn has_body(&self) -> bool;
+
     // Physics calls this for each body in each step, so it reads a transform only when it needs it.
-    let transform_2d = || world.get_component::<Transform2D>(entity).is_some();
-    let transform_3d = || world.get_component::<Transform3D>(entity).is_some();
-    match (collider_2d, collider_3d) {
-        (true, true) => None,
-        (true, false) => (transform_2d() || !transform_3d()).then_some(PhysicsDimension::Two),
-        (false, true) => (transform_3d() || !transform_2d()).then_some(PhysicsDimension::Three),
-        (false, false) if !has_body(world, entity) => None,
-        (false, false) if transform_3d() => Some(PhysicsDimension::Three),
-        (false, false) => transform_2d().then_some(PhysicsDimension::Two),
+    fn dimension(&self) -> Option<PhysicsDimension> {
+        match (self.has_collider_2d(), self.has_collider_3d()) {
+            (true, true) => None,
+            (true, false) => (self.has_transform_2d() || !self.has_transform_3d())
+                .then_some(PhysicsDimension::Two),
+            (false, true) => (self.has_transform_3d() || !self.has_transform_2d())
+                .then_some(PhysicsDimension::Three),
+            (false, false) if !self.has_body() => None,
+            (false, false) if self.has_transform_3d() => Some(PhysicsDimension::Three),
+            (false, false) => self.has_transform_2d().then_some(PhysicsDimension::Two),
+        }
     }
 }
 
+struct LiveEntity<'a> {
+    world: &'a World,
+    entity: Entity,
+}
+
+impl LiveEntity<'_> {
+    fn has<T: 'static>(&self) -> bool {
+        self.world.get_component::<T>(self.entity).is_some()
+    }
+}
+
+impl DimensionParts for LiveEntity<'_> {
+    fn has_collider_2d(&self) -> bool {
+        self.has::<Collider2D>()
+    }
+
+    fn has_collider_3d(&self) -> bool {
+        self.has::<Collider3D>()
+    }
+
+    fn has_transform_2d(&self) -> bool {
+        self.has::<Transform2D>()
+    }
+
+    fn has_transform_3d(&self) -> bool {
+        self.has::<Transform3D>()
+    }
+
+    fn has_body(&self) -> bool {
+        self.has::<Body>() || self.has::<CharacterBody>()
+    }
+}
+
+/// The one physics world of `entity`, or `None` when physics ignores the entity. The loader
+/// refuses both colliders, and a collider with only a transform of the other dimension.
+pub fn physics_dimension(world: &World, entity: Entity) -> Option<PhysicsDimension> {
+    LiveEntity { world, entity }.dimension()
+}
+
 pub(crate) fn has_body(world: &World, entity: Entity) -> bool {
-    world.get_component::<Body>(entity).is_some()
-        || world.get_component::<CharacterBody>(entity).is_some()
+    LiveEntity { world, entity }.has_body()
 }
