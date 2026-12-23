@@ -50,7 +50,7 @@ A wrong video mode can give a black screen, and then the player cannot go back i
 - `Display.change` has the state and the time that is left. The time also runs while the game is paused.
 - Keep calls `Display.confirm()` and then `Settings.save()`. A save before the confirm writes the old window.
 - Revert and Escape call `Display.revert()`.
-- The prompt is modal and over the menu, so the player answers it before Back.
+- The prompt is in the place of the page, so the player answers it before Back.
 
 ## Know the rules of a browser
 
