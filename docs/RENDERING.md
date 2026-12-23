@@ -198,6 +198,9 @@ flowchart TD
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can have no sun shadow outside the main view cascades.
 - Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
+- The largest size of a texture depends on the GPU of the player. WebGL2 permits at least 2048 pixels on each axis, and WebGPU permits at least 8192. So a fixed size of at most 2048 by 2048 works on each device. `render.stats` gives the limit of the active GPU as `max_texture_size`.
+- A fixed size above the limit stops the game at the first frame, on the desktop and in the browser: `render texture "feed" in phi.toml has size 32768 by 32768, but this GPU permits at most 8192 pixels on each axis`. A headless run and `render.capture` give the same error. Another render level cannot fix the file, so the browser page shows the error and does not try a lower level.
+- A scaled size above the limit follows the window, so the game does not stop. The texture gets one smaller scale for both axes and keeps its aspect ratio, and the log gives one warning with the wanted and the used size. A new warning comes only after the texture fitted and then became too large again. Texture cameras, sprites, interface images, captures and `render.textures` use the used size.
 - Basic ignores texture views and draws only the main view.
 
 ### Clip a texture view at a plane

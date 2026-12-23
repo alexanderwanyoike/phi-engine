@@ -20,6 +20,9 @@ pub struct FrameStats {
     pub ambient_occlusion_available: bool,
     /// Render pipeline creations observed after initial warm-up.
     pub pipelines_made_during_play: u64,
+    /// The largest width or height of a texture on the GPU. Basic has no GPU textures.
+    #[serde(default)]
+    pub max_texture_size: Option<u32>,
 }
 
 impl FrameStats {
@@ -37,6 +40,7 @@ impl FrameStats {
             msaa4_available: false,
             ambient_occlusion_available: false,
             pipelines_made_during_play: 0,
+            max_texture_size: None,
         }
     }
 

@@ -196,6 +196,8 @@ mod sun_projection;
 mod particle_batch_tests;
 #[cfg(test)]
 mod prepared_particles_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod render_texture_targets_tests;
 #[cfg(test)]
 mod shadow_atlas_tests;
 #[cfg(test)]
