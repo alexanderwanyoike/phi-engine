@@ -3,8 +3,9 @@ use std::sync::mpsc::{self, Receiver};
 
 use phi_core::{Entity, World};
 use phi_scene::{PhysicsEvent, PhysicsEventKind};
-use rapier3d::geometry::{ColliderHandle, CollisionEvent};
-use rapier3d::pipeline::{ChannelEventCollector, PhysicsWorld};
+
+use crate::dim::rapier::geometry::{ColliderHandle, CollisionEvent};
+use crate::dim::rapier::pipeline::{ChannelEventCollector, PhysicsWorld};
 
 pub(crate) struct TriggerCollector3D {
     handler: ChannelEventCollector,

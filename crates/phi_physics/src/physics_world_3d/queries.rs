@@ -1,10 +1,10 @@
 use phi_core::{Entity, Vec3, World};
-use rapier3d::geometry::{Collider, ColliderHandle, Ray};
-use rapier3d::parry::partitioning::Bvh;
-use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
-use crate::{dim_3d::rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
+use crate::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
+use crate::dim::rapier::parry::partitioning::Bvh;
+use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
+use crate::{dim::rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
 
 impl PhysicsWorld3D {
     /// Synchronizes scene edits before scripts can query them.

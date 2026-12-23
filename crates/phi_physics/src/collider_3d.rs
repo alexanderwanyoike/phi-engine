@@ -1,11 +1,11 @@
 use phi_core::{Entity, Vec3};
 use phi_scene::{Collider3D, CollisionLayerNames};
-use rapier3d::geometry::{
+
+use crate::dim::rapier::geometry::{
     ActiveCollisionTypes, ColliderBuilder, Group, InteractionGroups, InteractionTestMode,
 };
-use rapier3d::pipeline::ActiveEvents;
-
-use crate::dim_3d::shapes::shape_3d;
+use crate::dim::rapier::pipeline::ActiveEvents;
+use crate::dim::shapes::shape_3d;
 
 pub(crate) fn collider(
     entity: Entity,

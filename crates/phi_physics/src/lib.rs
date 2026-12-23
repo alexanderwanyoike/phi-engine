@@ -13,6 +13,8 @@ mod ray_query_3d;
 mod shape_query_3d;
 mod trigger_collector_3d;
 
+use dim_3d as dim;
+
 pub use character_move_3d::{
     CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
 };

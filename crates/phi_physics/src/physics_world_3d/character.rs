@@ -1,14 +1,16 @@
 use phi_core::{Entity, Transform3D, Vec3};
-use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
-use rapier3d::geometry::{ContactManifold, Shape};
-use rapier3d::math::Pose;
-use rapier3d::parry::bounding_volume::BoundingVolume;
-use rapier3d::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
-use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
+use crate::dim::rapier::control::{
+    CharacterAutostep, CharacterLength, KinematicCharacterController,
+};
+use crate::dim::rapier::geometry::{ContactManifold, Shape};
+use crate::dim::rapier::math::Pose;
+use crate::dim::rapier::parry::bounding_volume::BoundingVolume;
+use crate::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
+use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
 use crate::{
-    dim_3d::rapier_math, CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
+    dim::rapier_math, CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
 };
 
 impl PhysicsWorld3D {

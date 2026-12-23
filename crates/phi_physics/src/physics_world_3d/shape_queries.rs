@@ -1,11 +1,11 @@
 use phi_core::{Entity, Vec3};
 use phi_scene::validate_collider_shape_3d;
-use rapier3d::math::Pose;
-use rapier3d::parry::query::ShapeCastOptions;
 
 use super::PhysicsWorld3D;
+use crate::dim::rapier::math::Pose;
+use crate::dim::rapier::parry::query::ShapeCastOptions;
 use crate::{
-    dim_3d::{rapier_math, shapes::shape_3d},
+    dim::{rapier_math, shapes::shape_3d},
     PhysicsQueryError, RayHit3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
 };
 

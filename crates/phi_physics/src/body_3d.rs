@@ -3,14 +3,14 @@ use phi_scene::{
     Body, BodyKind, BodyPose3D, CharacterBody, Collider2D, Collider3D, CollisionLayerNames,
     PhysicsTeleport3D, SingularParentTransform3D,
 };
-use rapier3d::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
-use rapier3d::geometry::ColliderHandle;
-use rapier3d::math::Vector;
-use rapier3d::pipeline::PhysicsWorld;
 
+use crate::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
+use crate::dim::rapier::geometry::ColliderHandle;
+use crate::dim::rapier::math::Vector;
+use crate::dim::rapier::pipeline::PhysicsWorld;
 use crate::{
     compound_colliders_3d::{ColliderBindings, ColliderPart},
-    dim_3d::{parent_space::ParentSpace3D, rapier_math},
+    dim::{parent_space::ParentSpace3D, rapier_math},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]

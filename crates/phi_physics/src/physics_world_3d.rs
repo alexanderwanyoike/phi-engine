@@ -6,13 +6,13 @@ use phi_scene::{
     Collider3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D,
     SceneRevision,
 };
-use rapier3d::dynamics::RigidBody;
-use rapier3d::parry::partitioning::Bvh;
-use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
+use crate::dim::rapier::dynamics::RigidBody;
+use crate::dim::rapier::parry::partitioning::Bvh;
+use crate::dim::rapier::pipeline::PhysicsWorld;
 use crate::trigger_collector_3d::TriggerCollector3D;
-use crate::{compound_colliders_3d::collect_parts, dim_3d::rapier_math, PhysicsSettings};
+use crate::{compound_colliders_3d::collect_parts, dim::rapier_math, PhysicsSettings};
 
 #[derive(Default)]
 pub struct PhysicsWorld3D {

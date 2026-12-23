@@ -2,17 +2,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use phi_core::{Entity, Transform3D, World};
 use phi_scene::{ancestors, Body, CharacterBody, Collider3D, CollisionLayerNames};
-use rapier3d::{
+
+use crate::dim::rapier::{
     dynamics::RigidBodyHandle,
     geometry::{ColliderBuilder, ColliderHandle},
     math::Pose,
     pipeline::PhysicsWorld,
 };
-
 use crate::{
     body_3d::BodyInput,
     collider_3d::collider,
-    dim_3d::{
+    dim::{
         compound_transforms::{body_stretch, own_transform, relative_transform},
         rapier_math,
     },

@@ -2,18 +2,18 @@ use std::collections::BTreeMap;
 
 use phi_core::{Color, Vec3, World};
 use phi_scene::{DebugLine3D, DebugLines};
-use rapier3d::dynamics::{RigidBodyBuilder, RigidBodySet};
-use rapier3d::geometry::ColliderSet;
-use rapier3d::math::Vector;
-use rapier3d::pipeline::{
-    DebugColor, DebugRenderBackend, DebugRenderMode, DebugRenderObject, DebugRenderPipeline,
-    DebugRenderStyle,
-};
 
 use crate::body_3d::{body_type, BodyInput};
 use crate::compound_colliders_3d::collect_parts;
+use crate::dim::rapier::dynamics::{RigidBodyBuilder, RigidBodySet};
+use crate::dim::rapier::geometry::ColliderSet;
+use crate::dim::rapier::math::Vector;
+use crate::dim::rapier::pipeline::{
+    DebugColor, DebugRenderBackend, DebugRenderMode, DebugRenderObject, DebugRenderPipeline,
+    DebugRenderStyle,
+};
 use crate::physics_world_3d::PhysicsWorld3D;
-use crate::{dim_3d::rapier_math, PhysicsSettings};
+use crate::{dim::rapier_math, PhysicsSettings};
 
 pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     let settings = world.get_resource::<PhysicsSettings>()?;
