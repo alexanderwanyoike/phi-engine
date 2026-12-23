@@ -115,13 +115,40 @@ fn a_mode_that_the_player_keeps_in_a_later_run_removes_the_file() {
 }
 
 #[test]
-fn a_different_saved_mode_can_start() {
+fn no_saved_mode_starts_after_a_killed_start_and_the_file_does_not_change() {
     let folder = tempfile::tempdir().unwrap();
     killed_start(folder.path());
+    let text = fs::read_to_string(folder.path().join(FILE)).unwrap();
 
-    let game = start(folder.path(), FakeDisplay::new(), saved(QHD_ITEM));
+    for (mode, monitor) in [(QHD_ITEM, 0), (HD_ITEM, 1)] {
+        let system = FakeDisplay::new();
+        system.system().window_monitor = monitor;
+        let mut game = start(folder.path(), system, saved(mode));
+        game.wait(1000);
 
-    assert_eq!(game.system.last_shown(), Some(ShownWindow::Exclusive(QHD)));
+        assert_eq!(game.system.last_shown(), None, "{mode} on {monitor}");
+        assert_eq!(fs::read_to_string(folder.path().join(FILE)).unwrap(), text);
+    }
+}
+
+/// The saved mode can be absent for some time, for example because its monitor is not connected.
+#[test]
+fn fullscreen_at_the_mode_of_the_desktop_does_not_remove_the_file_of_a_killed_start() {
+    let folder = tempfile::tempdir().unwrap();
+    killed_start(folder.path());
+    let system = FakeDisplay::new();
+    system.system().modes.retain(|mode| *mode != HD);
+
+    let mut game = start(folder.path(), system, saved(HD_ITEM));
+    game.wait(1000);
+    game.window.close();
+
+    assert!(game
+        .system
+        .system()
+        .shown
+        .contains(&ShownWindow::Exclusive(QHD)));
+    assert!(folder.path().join(FILE).exists());
 }
 
 #[test]
