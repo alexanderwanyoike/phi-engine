@@ -53,14 +53,14 @@ impl WindowStart {
         default_size: LogicalSize<u32>,
         monitor: Option<MonitorArea>,
     ) -> WindowAttributes {
-        let attributes = self.with_size(attributes);
         let Some(monitor) = monitor else {
-            return attributes;
+            return self.with_size(attributes);
         };
         let size = self
             .size
             .unwrap_or_else(|| window_size(default_size.to_physical(monitor.scale)));
-        attributes.with_position(MiddlePlace::on(monitor, size).winit_position())
+        let (position, size) = MiddlePlace::on(monitor, size).for_winit();
+        attributes.with_position(position).with_inner_size(size)
     }
 
     fn with_size(&self, attributes: WindowAttributes) -> WindowAttributes {
@@ -73,9 +73,12 @@ impl WindowStart {
 
 #[cfg(test)]
 mod tests {
-    use phi_render::{DisplayControl, DisplayValues};
+    use phi_render::{DisplayControl, DisplayValues, WindowSize};
+    use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+    use winit::window::WindowAttributes;
 
     use super::WindowStart;
+    use crate::window_modes::{MiddlePlace, MonitorArea};
 
     #[test]
     fn the_window_opens_on_the_saved_monitor_before_the_display_control_has_the_real_list() {
@@ -88,5 +91,36 @@ mod tests {
         let start = WindowStart::of(&display);
 
         assert_eq!(start.monitor, monitor);
+    }
+
+    #[test]
+    fn the_attributes_have_the_size_of_the_player_in_the_middle_of_the_saved_monitor() {
+        let monitor = MonitorArea {
+            position: PhysicalPosition::new(2560, 0),
+            size: PhysicalSize::new(3840, 2160),
+            scale: 1.5,
+        };
+        let small = size(640, 360);
+        // The size of `phi.toml` gets the scale of the monitor.
+        for (saved, expected) in [(Some(small), small), (None, size(1920, 1200))] {
+            let start = WindowStart::of(&DisplayControl::new(DisplayValues {
+                window_size: saved,
+                ..DisplayValues::default()
+            }));
+
+            let attributes = start.in_window(
+                WindowAttributes::default(),
+                LogicalSize::new(1280, 800),
+                Some(monitor),
+            );
+
+            let (position, size) = MiddlePlace::on(monitor, expected).for_winit();
+            assert_eq!(attributes.position, Some(position));
+            assert_eq!(attributes.inner_size, Some(size));
+        }
+    }
+
+    fn size(width: u32, height: u32) -> WindowSize {
+        WindowSize { width, height }
     }
 }

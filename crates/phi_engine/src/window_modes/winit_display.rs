@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use phi_render::WindowSize;
-use winit::dpi::{LogicalSize, PhysicalSize};
+use winit::dpi::{LogicalSize, PhysicalSize, Size};
 use winit::monitor::{MonitorHandle, VideoModeHandle};
 #[cfg(target_os = "macos")]
 use winit::platform::macos::MonitorHandleExtMacOS;
@@ -41,6 +41,11 @@ impl WinitDisplay {
 
     fn monitor(&self, monitor_id: &str) -> Option<MonitorHandle> {
         find_monitor(self.window.available_monitors(), monitor_id)
+    }
+
+    fn request_size(&self, size: Size) {
+        // The answer is only the size of now, and an event gives each new size.
+        let _ = self.window.request_inner_size(size);
     }
 
     fn raw_handle(&self) -> Option<RawWindowHandle> {
@@ -138,13 +143,13 @@ impl DisplayWindow for WinitDisplay {
     }
 
     fn set_size(&self, size: WindowSize) {
-        // The answer is only the size of now, and an event gives each new size.
-        let _ = self.window.request_inner_size(winit_size(size));
+        self.request_size(winit_size(size));
     }
 
     fn move_to(&self, place: MiddlePlace) {
-        self.set_size(place.size);
-        self.window.set_outer_position(place.winit_position());
+        let (position, size) = place.for_winit();
+        self.request_size(size);
+        self.window.set_outer_position(position);
     }
 
     fn is_fullscreen(&self) -> bool {
