@@ -14,6 +14,8 @@ mod tests;
 mod windows_mode_test;
 mod winit_display;
 #[cfg(target_os = "linux")]
+mod x11_library;
+#[cfg(target_os = "linux")]
 mod x11_monitor_events;
 
 use phi_render::{
