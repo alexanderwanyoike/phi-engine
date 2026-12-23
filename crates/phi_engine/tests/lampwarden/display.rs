@@ -1,6 +1,7 @@
 //! The display page of the settings, and the prompt that asks the player to keep a new window.
 
 use phi_core::PauseReason;
+use phi_engine::ui::{ElementId, UiRect};
 use phi_input::{GamepadButton, KeyCode};
 use phi_render::{
     DisplayControl, DisplayMode, DisplayMonitor, DisplaySupport, MonitorLists, WindowMode,
@@ -30,15 +31,24 @@ fn shows_prompt(game: &Game) -> bool {
     game.button("Keep").is_some()
 }
 
+/// The right arrow of a choice, which is at the end of its value part.
+fn right_arrow(game: &Game, choice: ElementId) -> UiRect {
+    let part = game.layout().part(choice).unwrap();
+    let width = part.height / 2.0;
+    UiRect::new(part.x + part.width - width, part.y, width, part.height)
+}
+
 /// Selects the option after the present one of the choice with this label.
 fn select_next(game: &mut Game, label: &str, device: Device) {
     let choice = game.choice(label).unwrap();
-    if device == Device::Gamepad {
-        game.focus(choice, device);
-        game.tap_gamepad(GamepadButton::DPadRight);
-    } else {
-        game.focus(choice, Device::Keyboard);
-        game.tap_key(KeyCode::Right);
+    if device == Device::Mouse {
+        game.click(right_arrow(game, choice));
+        return;
+    }
+    game.focus(choice, device);
+    match device {
+        Device::Gamepad => game.tap_gamepad(GamepadButton::DPadRight),
+        _ => game.tap_key(KeyCode::Right),
     }
 }
 
