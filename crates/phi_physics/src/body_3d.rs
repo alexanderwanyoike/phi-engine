@@ -10,8 +10,7 @@ use rapier3d::pipeline::PhysicsWorld;
 
 use crate::{
     compound_colliders_3d::{ColliderBindings, ColliderPart},
-    parent_space_3d::ParentSpace3D,
-    rapier_math,
+    dim_3d::{parent_space::ParentSpace3D, rapier_math},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]

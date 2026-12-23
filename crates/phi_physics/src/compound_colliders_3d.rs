@@ -14,8 +14,10 @@ use rapier3d::{
 use crate::{
     body_3d::BodyInput,
     collider_3d::collider,
-    parent_space_3d::{mirrored_rotation, scale_signs, signed_scale},
-    rapier_math,
+    dim_3d::{
+        parent_space::{mirrored_rotation, scale_signs, signed_scale},
+        rapier_math,
+    },
 };
 
 pub(crate) struct ColliderPart<'a> {

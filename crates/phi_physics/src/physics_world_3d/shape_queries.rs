@@ -5,7 +5,7 @@ use rapier3d::parry::query::ShapeCastOptions;
 
 use super::PhysicsWorld3D;
 use crate::{
-    collider_3d::shape_3d, rapier_math, PhysicsQueryError, RayHit3D, ShapeCastQuery3D,
+    collider_3d::shape_3d, dim_3d::rapier_math, PhysicsQueryError, RayHit3D, ShapeCastQuery3D,
     ShapeOverlapQuery3D,
 };
 

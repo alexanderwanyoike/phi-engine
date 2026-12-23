@@ -8,7 +8,7 @@ use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
 use crate::{
-    rapier_math, CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
+    dim_3d::rapier_math, CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
 };
 
 impl PhysicsWorld3D {

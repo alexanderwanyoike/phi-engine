@@ -13,7 +13,7 @@ use rapier3d::pipeline::{
 use crate::body_3d::{body_type, BodyInput};
 use crate::compound_colliders_3d::collect_parts;
 use crate::physics_world_3d::PhysicsWorld3D;
-use crate::{rapier_math, PhysicsSettings};
+use crate::{dim_3d::rapier_math, PhysicsSettings};
 
 pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     let settings = world.get_resource::<PhysicsSettings>()?;

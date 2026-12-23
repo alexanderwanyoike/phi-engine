@@ -4,7 +4,7 @@ use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
-use crate::{rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
+use crate::{dim_3d::rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
 
 impl PhysicsWorld3D {
     /// Synchronizes scene edits before scripts can query them.

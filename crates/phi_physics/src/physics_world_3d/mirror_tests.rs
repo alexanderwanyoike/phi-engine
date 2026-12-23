@@ -5,6 +5,7 @@ use phi_scene::{
 use rapier3d::geometry::Collider;
 
 use super::PhysicsWorld3D;
+use crate::dim_3d::rapier_math;
 use crate::PhysicsSettings;
 
 const HALF_EXTENTS: Vec3 = Vec3::new(0.5, 0.25, 0.125);
@@ -69,7 +70,7 @@ fn collider_corners(physics: &PhysicsWorld3D, entity: Entity) -> Vec<Vec3> {
     let half = collider.shape().as_cuboid().unwrap().half_extents;
     all_signs()
         .map(|signs| {
-            let corner = crate::rapier_math::vector(signs * Vec3::from_array(half.to_array()));
+            let corner = rapier_math::vector(signs * Vec3::from_array(half.to_array()));
             Vec3::from_array((*collider.position() * corner).to_array())
         })
         .collect()
@@ -180,7 +181,7 @@ fn a_dynamic_child_below_a_mirrored_parent_stays_at_its_mesh() {
             let mut physics = PhysicsWorld3D::default();
             physics.prepare_queries(&world);
             let handle = physics.bodies[&child.index].handle;
-            physics.rapier.bodies[handle].set_angvel(crate::rapier_math::vector(spin), true);
+            physics.rapier.bodies[handle].set_angvel(rapier_math::vector(spin), true);
             let before = mesh_corners(&world, child);
 
             for _ in 0..30 {
