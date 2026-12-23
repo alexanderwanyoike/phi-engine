@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use phi_core::{App, Entity, Name, Transform3D, Vec3, World};
-use phi_engine::LoadedProject;
+use phi_engine::{LoadedProject, RunOptions};
 use phi_input::GamepadBackend;
 use phi_scene::ScriptComponents;
 use serde_json::Value;
@@ -18,12 +18,14 @@ pub fn project_dir() -> PathBuf {
 
 /// An app of the project that starts in this scene, or in the entry scene of `phi.toml`. It
 /// reads no gamepad of the computer, so the gamepad state is the state that a test gives.
-pub fn app_in(scene: Option<&str>) -> App {
+pub fn app_in(scene: Option<&str>, options: &RunOptions) -> App {
     let mut project = LoadedProject::load(project_dir()).expect("the project loads");
     if let Some(scene) = scene {
         project.manifest.project.entry_scene = scene.to_owned();
     }
-    let mut app = project.build_app(true).expect("the scene loads");
+    let mut app = project
+        .build_headless_app(options)
+        .expect("the scene loads");
     app.world.remove_resource::<GamepadBackend>();
     app
 }

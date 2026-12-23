@@ -3,6 +3,7 @@
 #[cfg(feature = "live_tools")]
 mod agent;
 mod audio;
+mod display;
 mod game;
 mod hud;
 mod journey;
@@ -10,6 +11,7 @@ mod pause;
 mod project;
 mod replay;
 mod screens;
+mod settings;
 #[path = "../support/mod.rs"]
 mod support;
 mod title;

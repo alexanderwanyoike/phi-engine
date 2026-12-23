@@ -46,8 +46,8 @@ The Settings button opens a second menu in the place of the pause menu:
 
 - A `Choice` selects one option of a list. Left and right change the option.
 - `Settings.textScale` is the text size of the player, from 1 to 2. All text grows by this scale. It stays when the scene changes.
-- A `Slider` sets the volume of the music bus and of the effects bus. See [Add music and sound effects](./audio#give-the-player-a-slider-for-each-bus).
-- `Back` and Escape close the settings and show the pause menu again.
+- `busSlider()` makes a `Slider` for the volume of the music bus and of the effects bus. See [Add music and sound effects](./audio#give-the-player-a-slider-for-each-bus).
+- `Back` and Escape save the settings, close them and show the pause menu again. See [Keep the settings of the player](./settings), which also has the display page.
 
 ## Do it in your project
 
