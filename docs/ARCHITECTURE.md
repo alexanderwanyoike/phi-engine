@@ -252,7 +252,6 @@ The 2D physics is not complete:
 - `Physics.applyImpulse()` and `Physics.resetPhysicsInterpolation()` refuse a 2D body.
 - `scene.update` does not reset the interpolation of a 2D body. So the picture goes from the old place to the new place during one step, and it stays at the old place while the game is paused.
 - The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
-- The debug view does not draw the 2D colliders.
 
 A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. The default rectangle is 1 unit wide and high at a scale of 1, but a sprite with an image is 2 units wide and high. So the collider of such a sprite needs `half_extents` of `[1.0, 1.0]`.
 

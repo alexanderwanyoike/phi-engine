@@ -472,9 +472,14 @@ Turn on the view in the project manifest.
 debug_view = true
 ```
 
-The physics plugin reads collider shapes and poses from the current scene in `PostUpdate`. A live capture refreshes the lines before it extracts the frame. Both paths use Rapier to draw the collider shapes without advancing the simulation.
+The view shows the colliders of the 3D world and of the 2D world, with the same colours. Each physics plugin reads the collider shapes and poses of its world from the current scene in `PostUpdate`, and adds them to `DebugLines::lines_3d` or `DebugLines::lines_2d`. A live capture refreshes the lines before it extracts the frame. Both paths use Rapier to draw the collider shapes without advancing the simulation.
 
-Full and Standard draw the lines over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures.
+`phi_render::debug_line_vertices` changes both kinds of line into clip space for the size of the target:
+
+- A 3D line uses the view projection of the main 3D camera.
+- A 2D line uses the main 2D camera, with `(p - position) / (half_height * aspect, half_height)`. The `z` of a 2D entity has no effect. `half_height` has the lower limit of the main 2D view, 0.5, as the sprite pass has (`Camera2DDesc::drawn_half_height`).
+
+Full and Standard draw both kinds over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures. Basic draws no collider lines yet.
 
 The debug renderer uses Rapier's default collider style. It converts the [HSL colour](https://www.w3.org/TR/css-color-4/#hsl-to-rgb) to linear RGB for the frame.
 
