@@ -34,7 +34,7 @@ impl BrowserSettings {
                 place: self.key.clone(),
             },
             Err(reason) => {
-                tracing::error!(place = self.key, %reason, "Cannot read the settings of the player");
+                tracing::warn!(place = self.key, %reason, "Cannot read the settings of the player");
                 StoredSettings::Unreadable { reason }
             }
         }

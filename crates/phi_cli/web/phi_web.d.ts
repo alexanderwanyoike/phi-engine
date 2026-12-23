@@ -36,5 +36,11 @@ export function start(
   callbacks: GameCallbacks,
 ): Promise<GameHandle>;
 
+/**
+ * Shows the lines of the engine down to this level: `warn` (the default), `info`, `debug` or
+ * `trace`. An unknown name gives a warning, and the level does not change.
+ */
+export function setLogLevel(name: string): void;
+
 /** Compiles the engine from the bytes of phi_web_bg.wasm. */
 export default function init(options: { module_or_path: BufferSource }): Promise<unknown>;

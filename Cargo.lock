@@ -3080,7 +3080,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]
@@ -3133,6 +3132,7 @@ dependencies = [
  "js-sys",
  "phi_engine",
  "serde_json",
+ "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

@@ -45,6 +45,7 @@ test('a scene props error gives the entity, component and JSON path in the brows
 
 test('a script props error gives the registered name and key in a minified browser bundle', async ({
   page,
+  pageErrors,
 }) => {
   const fixture = join(
     import.meta.dirname,
@@ -79,10 +80,13 @@ test('a script props error gives the registered name and key in a minified brows
     "entity.addComponent(): Component 'Target' cannot set engine member 'entity'",
   );
   expect(error).toContain('such as { speed: 2 }');
+  expect(pageErrors).toEqual([expect.stringContaining("cannot set engine member 'entity'")]);
+  pageErrors.splice(0);
 });
 
 test('an unknown scene prop names the scene, entity, component and nearest field', async ({
   page,
+  pageErrors,
 }) => {
   const fixture = join(
     import.meta.dirname,
@@ -119,6 +123,8 @@ test('an unknown scene prop names the scene, entity, component and nearest field
   expect(error).toContain("Entity 'lamp', component 'Target'");
   expect(error).toContain('speeed');
   expect(error).toContain("Did you mean 'speed'?");
+  expect(pageErrors).toEqual([expect.stringContaining("has no field 'speeed'")]);
+  pageErrors.splice(0);
 });
 
 test('a cleanup prop error gives the source scene path and lets browser scripts continue', async ({

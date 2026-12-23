@@ -38,9 +38,17 @@ export async function serveScripts(page: Page, entry: string): Promise<void> {
   );
 }
 
-/** Loads the page, runs two frames of a game and gives the report of its script. */
-export async function playGame(page: Page, files: GameFiles, label: string): Promise<unknown> {
-  await openTestPage(page, { hooks: true });
+/**
+ * Loads the page, runs two frames of a game and gives the report of its script. The page asks
+ * for the log level `log`, if it is set.
+ */
+export async function playGame(
+  page: Page,
+  files: GameFiles,
+  label: string,
+  log?: string,
+): Promise<unknown> {
+  await openTestPage(page, { hooks: true, log });
   const names = await page.evaluate(async (gameToStart) => {
     const game = await window.phi.startStepped(window.phi.canvas, gameToStart, {
       onError: (error) => {

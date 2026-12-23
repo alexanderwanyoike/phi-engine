@@ -112,6 +112,12 @@ Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game st
 
 On desktop Linux the page starts with Standard when WebGL2 is available. Select **Enable WebGPU** to save a preference for Full in this browser. Add `?level=full` to try it for one session. Use `?level=standard` or `?level=basic` to set a lower limit. The level in `phi.toml` also limits the choice.
 
+### See the log of the engine
+
+The engine writes its warnings and errors to the console of the browser, for example when a save or the saved settings are damaged. Open the developer tools of the browser to see them. Each line starts with the part of the engine that wrote it.
+
+Add `?log=<level>` to the address to set the level: `warn` (the default), `info`, `debug` or `trace`. For example, `http://127.0.0.1:8080/?log=debug` also shows the info and debug lines. A normal game writes no line at the default level. The lines of wgpu and naga do not come to the console, because they use a different log library.
+
 ## What the player sees
 
 - On a phone or a tablet with no mouse, the page shows the picture and says that the game needs a keyboard or a gamepad. It does not show Play.

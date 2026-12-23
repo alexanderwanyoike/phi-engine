@@ -395,3 +395,25 @@ fn a_storage_that_the_browser_blocks_later_keeps_the_old_save() {
     assert_eq!(load(&storage), "[2]");
     assert_eq!(page.values(), old_values);
 }
+
+#[test]
+fn a_damaged_save_gives_one_warning_also_when_each_save_over_it_fails() {
+    let page = FakePage::new();
+    page.put(MAIN_KEY, &"x".repeat(1000));
+
+    let log = phi_test_log::log_text(|| {
+        let mut storage = open(&page, GAME);
+        page.set_free_bytes(1000);
+        for json in ["[1]", "[2]"] {
+            assert!(matches!(
+                save(&mut storage, json),
+                WriteState::Failed { .. }
+            ));
+        }
+    });
+
+    let warnings = log
+        .lines()
+        .filter(|line| line.contains("The save is damaged"));
+    assert_eq!(warnings.count(), 1, "{log}");
+}
