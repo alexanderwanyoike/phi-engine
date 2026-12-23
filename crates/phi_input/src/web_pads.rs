@@ -88,18 +88,30 @@ impl BrowserPads for WebPads {
             Reflect::set(&params, &key.into(), &value.into())
                 .expect("a new object takes each field");
         }
-        handle(actuator.play_effect("dual-rumble", &params));
+        report("playEffect", actuator.play_effect("dual-rumble", &params));
     }
 
     fn reset(&self, actuator: &Actuator) {
-        handle(actuator.reset());
+        report("reset", actuator.reset());
     }
 }
 
-fn handle(started: Result<Promise, JsValue>) {
-    if let Ok(promise) = started {
-        spawn_local(async move {
-            let _ = JsFuture::from(promise).await;
-        });
-    }
+/// Gives one debug line for a result other than `complete` or `preempted`, so that a refused
+/// effect gives no page error.
+fn report(call: &'static str, started: Result<Promise, JsValue>) {
+    let promise = match started {
+        Ok(promise) => promise,
+        Err(error) => return tracing::debug!(call, ?error, "The gamepad refused the vibration"),
+    };
+    spawn_local(async move {
+        match JsFuture::from(promise).await {
+            Ok(result) => {
+                let result = result.as_string().unwrap_or_default();
+                if result != "complete" && result != "preempted" {
+                    tracing::debug!(call, %result, "The gamepad refused the vibration");
+                }
+            }
+            Err(error) => tracing::debug!(call, ?error, "The gamepad refused the vibration"),
+        }
+    });
 }
