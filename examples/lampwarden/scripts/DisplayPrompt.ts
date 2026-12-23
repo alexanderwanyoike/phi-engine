@@ -1,4 +1,4 @@
-import { Display, Settings } from 'phi-engine/settings';
+import { Display, type DisplayPatch, Settings, type WindowMode } from 'phi-engine/settings';
 import { type Anchor, Button, type Layer, Text } from 'phi-engine/ui';
 import { menuLayer } from './menuLayer';
 
@@ -6,12 +6,16 @@ import { menuLayer } from './menuLayer';
 export class DisplayPrompt {
   readonly layer: Layer;
 
+  private readonly question = new Text('');
+
   private readonly secondsLeft = new Text('');
+
+  private windowMode: WindowMode | undefined;
 
   constructor(anchor: Anchor) {
     this.layer = menuLayer(
       [
-        new Text('Keep these settings?'),
+        this.question,
         this.secondsLeft,
         new Button('Keep', () => {
           Display.confirm();
@@ -27,14 +31,28 @@ export class DisplayPrompt {
     return this.layer.visible;
   }
 
+  /** Changes the window, and asks the player to keep the change. */
+  apply(patch: DisplayPatch): void {
+    this.windowMode = patch.windowMode;
+    Display.apply(patch);
+  }
+
   update(): void {
     const { change } = Display;
     this.layer.visible = change.state === 'waiting';
     if (change.state !== 'waiting') return;
+    this.question.text = this.waitsForInput
+      ? 'Click or press a key to start fullscreen'
+      : 'Keep these settings?';
     this.secondsLeft.text = `Revert in ${Math.ceil(change.secondsLeft)} s`;
   }
 
   hide(): void {
     this.layer.visible = false;
+  }
+
+  /** A browser does not start fullscreen from the press of a gamepad. */
+  private get waitsForInput(): boolean {
+    return this.windowMode === 'fullscreen' && Display.current.windowMode === 'windowed';
   }
 }

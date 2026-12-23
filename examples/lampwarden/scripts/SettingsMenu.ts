@@ -1,5 +1,13 @@
 import { Settings } from 'phi-engine/settings';
-import { type Anchor, Button, Choice, type ComponentUi, type Layer, Text } from 'phi-engine/ui';
+import {
+  type Anchor,
+  Button,
+  Choice,
+  type ComponentUi,
+  type Element,
+  type Layer,
+  Text,
+} from 'phi-engine/ui';
 import { busSlider, sliderValue } from './busSlider';
 import { DisplayMenu } from './DisplayMenu';
 import { menuLayer } from './menuLayer';
@@ -30,19 +38,17 @@ export class SettingsMenu {
 
   constructor(ui: ComponentUi, menu: Layer, anchor: Anchor = 'center') {
     this.menu = menu;
-    this.layer = ui.add(
-      menuLayer(
-        [
-          new Text('Settings', { size: 'title' }),
-          this.textSize,
-          this.music,
-          this.effects,
-          new Button('Display', () => this.display.open()),
-          new Button('Back', () => this.close()),
-        ],
-        { anchor, order: 2, visible: false },
-      ),
-    );
+    const items: Element[] = [
+      new Text('Settings', { size: 'title' }),
+      this.textSize,
+      this.music,
+      this.effects,
+    ];
+    if (DisplayMenu.isSupported) {
+      items.push(new Button('Display', () => this.display.open()));
+    }
+    items.push(new Button('Back', () => this.close()));
+    this.layer = ui.add(menuLayer(items, { anchor, order: 2, visible: false }));
     this.display = new DisplayMenu(ui, this.layer, anchor);
   }
 

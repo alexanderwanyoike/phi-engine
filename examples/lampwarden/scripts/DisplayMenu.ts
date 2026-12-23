@@ -6,6 +6,11 @@ import { menuLayer } from './menuLayer';
 
 /** The settings of the window, with a row for each one that this computer or browser supports. */
 export class DisplayMenu {
+  /** Whether the player can change the window here. */
+  static get isSupported(): boolean {
+    return Display.supports.windowModes.length > 1;
+  }
+
   private readonly settings: Layer;
 
   private readonly rows = new Column({ gap: 16, align: 'stretch' });
@@ -66,6 +71,6 @@ export class DisplayMenu {
     if (values === this.shown) return;
     this.shown = values;
     [...this.rows.children].forEach((row) => this.rows.remove(row));
-    displayRows((patch) => Display.apply(patch)).forEach((row) => this.rows.add(row));
+    displayRows((patch) => this.prompt.apply(patch)).forEach((row) => this.rows.add(row));
   }
 }
