@@ -30,6 +30,8 @@ mod collider_debug_tests;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+mod dimension_tests;
+#[cfg(test)]
 mod floor_tests;
 #[cfg(test)]
 mod layer_tests;

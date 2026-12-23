@@ -218,6 +218,22 @@ A scene file with physics fields must declare version 7. It can give an entity a
 
 A character body needs a collider and cannot share an entity with a body. An entity can have a collider in only one dimension. The collider must match the dimension of the transform when the entity has one transform. Physics values must be finite. Shape sizes must be positive. Collider material values, body damping and the character step and snap lengths can be zero or greater. The character safe margin must be positive. The maximum floor angle is from 0 to pi/2. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights. A capsule needs a height at least equal to its diameter.
 
+Each entity is in one physics world at most. `physics_dimension` gives this world:
+
+| Entity | World |
+| --- | --- |
+| `collider2d`, with `transform2d` or no transform | 2D |
+| `collider3d`, with `transform3d` or no transform | 3D |
+| `collider2d`, with only `transform3d` | None. The loader refuses it. |
+| `collider3d`, with only `transform2d` | None. The loader refuses it. |
+| `collider2d` and `collider3d` | None. The loader and `scene.spawn` refuse it. |
+| One collider and both transforms | The dimension of the collider. Physics does not touch the other transform. |
+| A body with no collider and `transform3d` | 3D, also when it has both transforms |
+| A body with no collider and only `transform2d` | 2D |
+| A body with no collider and no transform | None |
+
+Here, a body is a `body` or a `character_body`. `scene.spawn` gives each collider the transform of its dimension, so an entity with one collider and only the other transform gets both transforms. If Rust code or a tool makes a refused mix at run time, physics ignores the entity. The engine has no 2D physics world yet.
+
 The loader checks each collider's layer list and mask against `CollisionLayerNames`. `CollisionLayerNames::new` and the project loader reject invalid names with the same rules. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
 
 ## Fixed-Step Physics (`phi_physics`)
@@ -240,7 +256,7 @@ The same call slot runs Rapier's kinematic character controller during a fixed s
 
 
 A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
-A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
+A scene load clears the 2D and 3D body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml
 [physics]

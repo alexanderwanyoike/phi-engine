@@ -1,5 +1,5 @@
 use phi_core::{Entity, World};
-use phi_scene::{Body, BodyKind, CharacterBody, CollisionLayerNames};
+use phi_scene::{physics_dimension, Body, BodyKind, CharacterBody, CollisionLayerNames};
 
 use super::compound_colliders::{ColliderBindings, ColliderPart};
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
@@ -29,22 +29,16 @@ pub(crate) struct BodyInput<'a> {
 
 impl<'a> BodyInput<'a> {
     pub fn read(world: &'a World, entity: Entity) -> Result<Option<Self>, SingularParentTransform> {
-        if dim::is_of_other_dimension(world, entity) {
+        if physics_dimension(world, entity) != Some(dim::DIMENSION) {
             return Ok(None);
         }
         let collider = world.get_component::<Collider>(entity);
-        let Some(local) = world
+        let local = world
             .get_component::<Transform>(entity)
             .copied()
-            .or_else(|| collider.map(|_| Transform::default()))
-        else {
-            return Ok(None);
-        };
+            .unwrap_or_default();
         let settings = world.get_component::<Body>(entity);
         let is_character = world.get_component::<CharacterBody>(entity).is_some();
-        if collider.is_none() && settings.is_none() && !is_character {
-            return Ok(None);
-        }
         let mut settings = settings.copied().unwrap_or_default();
         if is_character {
             settings.kind = BodyKind::Kinematic;

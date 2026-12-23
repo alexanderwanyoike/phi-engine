@@ -1,10 +1,11 @@
 //! Tests how a scene load clears the world and fills it again.
 
 use glam::{Vec2, Vec3A};
-use phi_core::{Transform2D, Transform3D, World};
+use phi_core::{Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    export_scene, load_scene_into_world, set_parent, Children, GlobalTransform2D,
-    GlobalTransform3D, KeepTransform,
+    export_scene, load_scene_into_world, set_parent, BodyImpulse2D, BodyImpulse3D, BodyImpulses2D,
+    BodyImpulses3D, BodyPose2D, BodyPose3D, BodyPoses2D, BodyPoses3D, Children, GlobalTransform2D,
+    GlobalTransform3D, InterpolatedPose2D, KeepTransform, PhysicsTeleport2D,
 };
 
 #[test]
@@ -41,4 +42,47 @@ fn a_load_gives_each_entity_its_world_transform_before_the_first_frame() {
         .unwrap();
     assert_eq!(world_2d.affine.translation, Vec2::new(4.0, 5.0));
     assert_eq!(world_2d.z, 2.0);
+}
+
+#[test]
+fn a_load_removes_the_physics_data_of_the_old_scene_in_2d_and_3d() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert_component(entity, InterpolatedPose2D::new(Transform2D::default()));
+    world.insert_component(entity, PhysicsTeleport2D);
+    world.insert_resource(BodyImpulses2D(vec![BodyImpulse2D {
+        entity,
+        impulse: Vec2::ONE,
+    }]));
+    world.insert_resource(BodyImpulses3D(vec![BodyImpulse3D {
+        entity,
+        impulse: Vec3::ONE,
+    }]));
+    world.insert_resource(BodyPoses2D(vec![BodyPose2D {
+        entity,
+        position: Vec2::ONE,
+        rotation: 1.0,
+        linear_velocity: Vec2::ZERO,
+        angular_velocity: 0.0,
+    }]));
+    world.insert_resource(BodyPoses3D(vec![BodyPose3D {
+        entity,
+        position: Vec3::ONE,
+        rotation: Default::default(),
+        linear_velocity: Vec3::ZERO,
+        angular_velocity: Vec3::ZERO,
+    }]));
+    let empty_scene = export_scene(&World::new()).unwrap();
+
+    load_scene_into_world(&mut world, &empty_scene).unwrap();
+
+    assert!(world.query::<InterpolatedPose2D>().is_empty());
+    assert!(world.query::<PhysicsTeleport2D>().is_empty());
+    assert!(world.get_resource::<BodyImpulses3D>().is_none());
+    assert!(world.get_resource::<BodyPoses3D>().is_none());
+    assert!(
+        world.get_resource::<BodyImpulses2D>().is_none(),
+        "2D impulses"
+    );
+    assert!(world.get_resource::<BodyPoses2D>().is_none(), "2D poses");
 }

@@ -23,10 +23,10 @@ use crate::prepared_models::PreparedModels;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, MarkerFile, MarkerSource,
-    PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError,
-    SceneRevision, SkyFile, SkyLightFile,
+    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses2D, BodyImpulses3D,
+    BodyPoses2D, BodyPoses3D, ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform,
+    MarkerFile, MarkerSource, PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError,
+    SceneNode, ScenePhysicsError, SceneRevision, SkyFile, SkyLightFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -426,7 +426,9 @@ fn load_prepared_scene(
     }
 
     world.remove_resource::<crate::SceneSourcePath>();
+    world.remove_resource::<BodyImpulses2D>();
     world.remove_resource::<BodyImpulses3D>();
+    world.remove_resource::<BodyPoses2D>();
     world.remove_resource::<BodyPoses3D>();
     world.remove_resource::<PhysicsEvents>();
     world.remove_resource::<crate::MarkerEvents>();

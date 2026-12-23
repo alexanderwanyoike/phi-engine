@@ -1,8 +1,10 @@
 use glam::Affine3A;
-use phi_core::{Entity, Transform3D, World};
+use phi_core::{Entity, Transform2D, Transform3D, World};
 use phi_scene::{
-    propagate_transforms, render_world_transform_3d, set_parent, world_transform_3d, Body,
-    BodyKind, GlobalTransform3D, InterpolatedPose3D, KeepTransform, PhysicsInterpolationEnabled,
+    has_interpolated_body_2d, has_interpolated_body_3d, propagate_transforms,
+    render_world_transform_2d, render_world_transform_3d, set_parent, world_transform_3d, Body,
+    BodyKind, CharacterBody, GlobalTransform3D, InterpolatedPose2D, InterpolatedPose3D,
+    KeepTransform, PhysicsInterpolationEnabled,
 };
 
 fn spawn_with(world: &mut World, local: Transform3D) -> Entity {
@@ -77,4 +79,60 @@ fn a_nested_interpolated_body_moves_its_mesh_child_with_its_local_history() {
     attach(&mut world, body, new_parent);
     propagate_transforms(&mut world);
     assert_eq!(global_3d(&world, mesh).translation.x, 60.0);
+}
+
+#[test]
+fn only_a_moving_2d_body_uses_its_2d_history() {
+    let mut world = World::new();
+    let current = Transform2D::from_xy(8.0, 0.0);
+    let entity = world.spawn();
+    world.insert_component(entity, current);
+    let mut pose = InterpolatedPose2D::new(Transform2D::from_xy(3.0, 0.0));
+    pose.advance(current, true);
+    world.insert_component(entity, pose);
+    let rendered_x = |world: &World| {
+        render_world_transform_2d(world, entity)
+            .unwrap()
+            .affine
+            .translation
+            .x
+    };
+
+    assert_eq!(rendered_x(&world), 8.0, "no body");
+    for (kind, x) in [
+        (BodyKind::Static, 8.0),
+        (BodyKind::Kinematic, 3.0),
+        (BodyKind::Dynamic, 3.0),
+    ] {
+        world.insert_component(
+            entity,
+            Body {
+                kind,
+                ..Body::default()
+            },
+        );
+        assert_eq!(rendered_x(&world), x, "{kind:?}");
+        assert_eq!(
+            has_interpolated_body_2d(&world, entity),
+            kind != BodyKind::Static
+        );
+        assert!(!has_interpolated_body_3d(&world, entity));
+    }
+
+    world.insert_component(entity, Transform3D::default());
+    assert_eq!(rendered_x(&world), 8.0, "a 3D body with both transforms");
+    assert!(!has_interpolated_body_2d(&world, entity));
+    world.remove_component::<Transform3D>(entity);
+
+    world.remove_component::<Body>(entity);
+    world.insert_component(entity, CharacterBody::default());
+    assert_eq!(rendered_x(&world), 3.0, "a 2D character");
+    assert!(has_interpolated_body_2d(&world, entity));
+
+    let parent = world.spawn();
+    attach(&mut world, entity, parent);
+    assert!(
+        !has_interpolated_body_2d(&world, entity),
+        "physics writes a history only for a root body"
+    );
 }

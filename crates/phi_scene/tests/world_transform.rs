@@ -6,8 +6,9 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 use glam::{Affine2, Affine3A, Vec2, Vec3};
 use phi_core::{App, Entity, Quat, Stage, Transform2D, Transform3D, World};
 use phi_scene::{
-    propagate_transforms, set_parent, world_transform_2d, world_transform_3d, ChildOf, Children,
-    GlobalTransform2D, GlobalTransform3D, HierarchyError, KeepTransform, ScenePlugin,
+    invertible_parent_transform_2d, propagate_transforms, set_parent, world_transform_2d,
+    world_transform_3d, ChildOf, Children, GlobalTransform2D, GlobalTransform3D, HierarchyError,
+    KeepTransform, ScenePlugin,
 };
 
 const EPSILON: f32 = 1e-5;
@@ -99,6 +100,41 @@ fn a_3d_child_follows_the_rotation_and_the_non_uniform_scale_of_its_parent() {
             Vec3::new(1.0, 2.0, 3.0),
         )
     );
+}
+
+#[test]
+fn a_2d_child_finds_the_transform_of_its_parent_and_the_parent_that_has_no_inverse() {
+    let mut world = World::new();
+    let [root, plain] = [world.spawn(), world.spawn()];
+    let child = spawn_with(&mut world, Transform2D::default());
+    assert!(invertible_parent_transform_2d(&world, child)
+        .unwrap()
+        .is_none());
+    attach(&mut world, child, plain);
+    assert!(
+        invertible_parent_transform_2d(&world, child)
+            .unwrap()
+            .is_none(),
+        "the parent has no 2D transform"
+    );
+
+    let parent = spawn_with(&mut world, rotated_scaled_parent_2d());
+    world.insert_component(root, Transform2D::from_xy(3.0, 0.0));
+    attach(&mut world, parent, root);
+    attach(&mut world, child, parent);
+    let (found, global) = invertible_parent_transform_2d(&world, child)
+        .unwrap()
+        .unwrap();
+    assert_eq!(found, parent);
+    assert_eq!(Some(global), world_transform_2d(&world, parent));
+
+    world
+        .get_component_mut::<Transform2D>(root)
+        .unwrap()
+        .scale
+        .x = 0.0;
+    let error = invertible_parent_transform_2d(&world, child).unwrap_err();
+    assert_eq!(error.parent, parent);
 }
 
 #[test]
