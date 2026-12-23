@@ -4,8 +4,9 @@ use std::path::Path;
 
 use phi_engine::storage::Storage;
 use phi_input::KeyCode;
+use phi_ui::UiViewport;
 
-use crate::audio::{assert_near, bus};
+use crate::audio::{assert_near, bus, set_bus};
 use crate::game::{Device, Game, SCENE_CHANGE};
 
 /// A way to open the settings from the title scene, with its name.
@@ -58,4 +59,34 @@ fn the_text_size_and_the_volumes_stay_after_a_restart() {
         assert_eq!(game.slider_value(game.slider("Music").unwrap()), 40.0);
         assert_eq!(game.slider_value(game.slider("Effects").unwrap()), 90.0);
     }
+}
+
+/// Sets the text scale as a tool does.
+fn set_text_scale(game: &mut Game, scale: f32) {
+    let viewport = game.app.world.get_resource_mut::<UiViewport>().unwrap();
+    viewport.set_text_scale(scale).unwrap();
+}
+
+#[test]
+fn the_settings_show_the_nearest_option_of_a_value_from_a_tool_and_do_not_change_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut game = Game::from_title_in(folder.path());
+    // The menu reads the values each time that it opens, so the second time has new values.
+    for (scale, option) in [(1.9, "200%"), (1.4, "150%")] {
+        set_text_scale(&mut game, scale);
+        set_bus(&mut game, "music", 0.45);
+        set_bus(&mut game, "effects", 1.2);
+
+        game.press("Settings", Device::Keyboard);
+        let text_size = game.choice("Text size").unwrap();
+        assert_eq!(game.selected_option(text_size), option);
+        assert_eq!(game.slider_value(game.slider("Music").unwrap()), 45.0);
+        assert_eq!(game.slider_value(game.slider("Effects").unwrap()), 100.0);
+        game.press("Back", Device::Keyboard);
+    }
+
+    let game = restart(game, folder.path());
+    assert_near(game.text_scale(), 1.4, "the text scale");
+    assert_near(bus(&game, "music"), 0.45, "music");
+    assert_near(bus(&game, "effects"), 1.2, "effects");
 }
