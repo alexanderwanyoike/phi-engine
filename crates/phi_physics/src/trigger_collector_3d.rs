@@ -5,7 +5,8 @@ use phi_core::{Entity, World};
 use phi_scene::{PhysicsEvent, PhysicsEventKind};
 
 use crate::dim::rapier::geometry::{ColliderHandle, CollisionEvent};
-use crate::dim::rapier::pipeline::{ChannelEventCollector, PhysicsWorld};
+use crate::dim::rapier::pipeline::ChannelEventCollector;
+use crate::dim::RapierWorld;
 
 pub(crate) struct TriggerCollector3D {
     handler: ChannelEventCollector,
@@ -31,7 +32,7 @@ impl TriggerCollector3D {
         !self.known.is_empty()
     }
 
-    pub fn step(&mut self, physics: &mut PhysicsWorld, world: &World) -> Vec<PhysicsEvent> {
+    pub fn step(&mut self, physics: &mut RapierWorld, world: &World) -> Vec<PhysicsEvent> {
         // Keep removed handles until Rapier emits the corresponding exit.
         self.known.extend(
             physics

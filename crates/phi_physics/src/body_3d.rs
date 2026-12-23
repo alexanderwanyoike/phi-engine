@@ -4,7 +4,7 @@ use phi_scene::{Body, BodyKind, CharacterBody, Collider2D, CollisionLayerNames};
 use crate::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use crate::dim::rapier::geometry::ColliderHandle;
 use crate::dim::rapier::math::Vector;
-use crate::dim::rapier::pipeline::PhysicsWorld;
+use crate::dim::RapierWorld;
 use crate::dim::{
     self, BodyPose, Collider, ParentSpace, PhysicsTeleport, Rot, SingularParentTransform,
     Transform, Vect,
@@ -102,7 +102,7 @@ impl Body3D {
         entity: Entity,
         input: &BodyInput<'_>,
         parts: &[ColliderPart<'_>],
-        rapier: &mut PhysicsWorld,
+        rapier: &mut RapierWorld,
         layers: &CollisionLayerNames,
     ) -> Self {
         let mut rigid_body = RigidBodyBuilder::new(body_type(input.settings.kind))
@@ -131,7 +131,7 @@ impl Body3D {
         &mut self,
         input: &BodyInput<'_>,
         parts: &[ColliderPart<'_>],
-        rapier: &mut PhysicsWorld,
+        rapier: &mut RapierWorld,
         layers: &CollisionLayerNames,
         motion: KinematicSync,
     ) -> bool {
@@ -214,7 +214,7 @@ impl Body3D {
         self.colliders.sync(rapier, self.handle, layers, parts) || pose_changed || pending_move
     }
 
-    pub fn moved_in_step(&self, rapier: &PhysicsWorld) -> bool {
+    pub fn moved_in_step(&self, rapier: &RapierWorld) -> bool {
         self.settings.kind == BodyKind::Dynamic
             && *rapier.bodies[self.handle].position() != rapier_math::pose(self.world_pose)
     }
@@ -295,7 +295,7 @@ impl Body3D {
         local_position
     }
 
-    pub fn write_pose(&mut self, rapier: &PhysicsWorld, world: &mut World) -> Option<BodyPose> {
+    pub fn write_pose(&mut self, rapier: &RapierWorld, world: &mut World) -> Option<BodyPose> {
         if !self.needs_writeback() {
             return None;
         }

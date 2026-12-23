@@ -8,7 +8,7 @@ use phi_scene::{
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
 use crate::dim::rapier::dynamics::RigidBody;
 use crate::dim::rapier::parry::partitioning::Bvh;
-use crate::dim::rapier::pipeline::PhysicsWorld;
+use crate::dim::RapierWorld;
 use crate::dim::{
     self, has_interpolated_body, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport,
@@ -18,7 +18,7 @@ use crate::{compound_colliders_3d::collect_parts, dim::rapier_math, PhysicsSetti
 
 #[derive(Default)]
 pub struct PhysicsWorld3D {
-    rapier: PhysicsWorld,
+    rapier: RapierWorld,
     bodies: BTreeMap<u32, Body3D>,
     scene_revision: SceneRevision,
     triggers: TriggerCollector3D,
@@ -231,7 +231,7 @@ impl PhysicsWorld3D {
             .unwrap_or_default();
         if self.scene_revision != revision {
             self.scene_revision = revision;
-            self.rapier = PhysicsWorld::default();
+            self.rapier = RapierWorld::default();
             self.bodies.clear();
             self.triggers = TriggerCollector3D::default();
             self.query_bvh = None;

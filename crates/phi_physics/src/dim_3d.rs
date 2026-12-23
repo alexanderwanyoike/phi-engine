@@ -22,6 +22,7 @@ pub(crate) use phi_scene::{
 };
 pub(crate) use rapier3d as rapier;
 pub(crate) use rapier3d::control::KinematicCharacterController as CharacterController;
+pub(crate) use rapier3d::pipeline::PhysicsWorld as RapierWorld;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
 pub(crate) use parent_space::ParentSpace;

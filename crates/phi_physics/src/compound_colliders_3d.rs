@@ -7,9 +7,10 @@ use crate::dim::rapier::{
     dynamics::RigidBodyHandle,
     geometry::{ColliderBuilder, ColliderHandle},
     math::Pose,
-    pipeline::PhysicsWorld,
 };
-use crate::dim::{body_stretch, own_transform, relative_transform, rotate, Collider, Transform};
+use crate::dim::{
+    body_stretch, own_transform, relative_transform, rotate, Collider, RapierWorld, Transform,
+};
 use crate::{body_3d::BodyInput, collider_3d::collider, dim::rapier_math};
 
 pub(crate) struct ColliderPart<'a> {
@@ -90,7 +91,7 @@ pub(crate) struct ColliderBindings(BTreeMap<u32, BoundCollider>);
 impl ColliderBindings {
     pub fn sync(
         &mut self,
-        rapier: &mut PhysicsWorld,
+        rapier: &mut RapierWorld,
         body: RigidBodyHandle,
         layers: &CollisionLayerNames,
         parts: &[ColliderPart<'_>],
