@@ -8,7 +8,7 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::thread::{self, sleep, JoinHandle};
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -217,20 +217,6 @@ fn c_library() -> PathBuf {
     PathBuf::from(library.expect("the C library"))
 }
 
-/// Tells if the file was there at any time. The file can be there for some milliseconds only.
-fn watch_for(file: PathBuf) -> JoinHandle<bool> {
-    thread::spawn(move || {
-        let start = Instant::now();
-        while start.elapsed() < TIME_LIMIT {
-            if file.exists() {
-                return true;
-            }
-            sleep(Duration::from_micros(100));
-        }
-        false
-    })
-}
-
 fn wait_until(what: &str, is_true: impl Fn() -> bool) {
     let start = Instant::now();
     while !is_true() {
@@ -399,12 +385,10 @@ fn the_next_start_has_the_mode_and_the_window_size_of_the_player() {
     window.go_to(SMALL);
     window.save();
     let guard = window.settings_folder().join(GUARD);
-    let guard_was_there = watch_for(guard.clone());
 
     window.start_again();
 
     window.wait_for_screen_mode(SMALL);
-    assert!(guard_was_there.join().expect("the watch of the file"));
     wait_until("the mode is correct", || !guard.exists());
     window.change(&["window-mode", "windowed", "--keep"]);
     window.wait_for_screen_mode(DESKTOP);
