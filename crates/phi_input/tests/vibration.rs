@@ -391,3 +391,58 @@ fn a_new_pulse_after_the_end_of_the_mix_in_the_same_update_starts_a_new_mix() {
 
     assert_command(advance(&mut world, 0.12), start(0.8, 0.8, 0.3));
 }
+
+#[test]
+fn the_mix_limits_the_sum_to_1_and_then_multiplies_it_by_the_strength() {
+    let mut world = world();
+    set_strength(&mut world, 0.5);
+    vibrate(&mut world, strength(0.8, 1.0));
+    vibrate(&mut world, strength(0.8, 1.0));
+
+    assert_command(advance(&mut world, 0.1), start(0.5, 0.5, 1.0));
+}
+
+#[test]
+fn a_pulse_with_a_closed_gate_has_the_status_of_the_gamepad_in_the_log_and_does_not_play() {
+    let mut world = world();
+    world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_focused(false);
+
+    vibrate(&mut world, strength(0.5, 0.2));
+
+    let vibration = world.get_resource::<Vibration>().unwrap();
+    let statuses: Vec<_> = vibration.log().iter().map(|pulse| pulse.status).collect();
+    assert_eq!(statuses, [VibrationStatus::Ready]);
+    assert_command(advance(&mut world, 0.1), None);
+}
+
+#[test]
+fn the_strength_0_keeps_the_status_of_a_gamepad_that_cannot_vibrate() {
+    let mut world = world();
+    world
+        .get_resource_mut::<Vibration>()
+        .unwrap()
+        .set_pad(VibrationStatus::NoGamepad);
+
+    set_strength(&mut world, 0.0);
+
+    assert_eq!(status(&world), VibrationStatus::NoGamepad);
+}
+
+#[test]
+fn a_mix_goes_on_when_the_status_of_the_active_gamepad_changes() {
+    let mut world = world();
+    vibrate(&mut world, strength(0.5, 1.0));
+    advance(&mut world, 0.1);
+
+    world
+        .get_resource_mut::<Vibration>()
+        .unwrap()
+        .set_pad(VibrationStatus::NoMotors);
+    vibrate(&mut world, strength(0.5, 1.0));
+
+    assert_command(advance(&mut world, 0.1), None);
+    assert_eq!(motors(&world), MotorLevels::new(0.5, 0.5).unwrap());
+}
