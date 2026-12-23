@@ -4,12 +4,15 @@ use crate::devices::{GamepadAxis, GamepadButton};
 use crate::gamepad_devices::GamepadDevices;
 use crate::motor_levels::MotorLevels;
 use crate::pad_event::PadEvent;
+use crate::rumble_effect::RumbleEffect;
 
 /// The gamepads of the computer, through gilrs.
 pub(crate) struct GilrsDevices {
     gilrs: gilrs::Gilrs,
     /// The pads that were connected before the first event.
     connected_at_start: VecDeque<PadEvent>,
+    /// gilrs stops an effect when its last handle drops.
+    effect: Option<gilrs::ff::Effect>,
 }
 
 impl GilrsDevices {
@@ -24,6 +27,7 @@ impl GilrsDevices {
                 Some(Self {
                     gilrs,
                     connected_at_start,
+                    effect: None,
                 })
             }
             Err(err) => {
@@ -74,9 +78,35 @@ impl GamepadDevices for GilrsDevices {
             .is_some_and(|gamepad| gamepad.is_ff_supported())
     }
 
-    fn play(&mut self, _pad: usize, _levels: MotorLevels, _seconds: f32) {}
+    fn play(&mut self, pad: usize, levels: MotorLevels, seconds: f32) {
+        let Some(id) = self.gamepad(pad).map(|gamepad| gamepad.id()) else {
+            self.effect = None;
+            return;
+        };
+        let rumble = RumbleEffect::new(levels, seconds);
+        let mut builder = gilrs::ff::EffectBuilder::new();
+        for part in rumble.parts {
+            builder.add_effect(part);
+        }
+        let effect = builder
+            .repeat(rumble.repeat)
+            .gamepads(&[id])
+            .finish(&mut self.gilrs)
+            .and_then(|effect| effect.play().map(|()| effect));
+        match effect {
+            // The old effect drops after the new one plays. The gilrs thread reads both in this
+            // order, so the pad has no tick with no level.
+            Ok(effect) => self.effect = Some(effect),
+            Err(err) => {
+                tracing::debug!(%err, "The gamepad does not vibrate");
+                self.effect = None;
+            }
+        }
+    }
 
-    fn stop(&mut self) {}
+    fn stop(&mut self) {
+        self.effect = None;
+    }
 }
 
 const STICK_AXES: [(gilrs::Axis, GamepadAxis); 4] = [

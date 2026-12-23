@@ -38,6 +38,7 @@ impl GamepadBackend {
     }
 
     /// The gamepad that the player used last.
+    #[cfg(test)]
     pub(crate) fn active_pad(&self) -> Option<usize> {
         self.active.active()
     }

@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use gilrs::ff::{BaseEffect, BaseEffectType, Repeat, Replay, Ticks};
+use gilrs::ff::{BaseEffect, BaseEffectType, Envelope, Repeat, Replay, Ticks};
 
 use crate::motor_levels::MotorLevels;
 
@@ -22,12 +22,38 @@ pub(crate) struct RumbleEffect {
 
 impl RumbleEffect {
     /// A `Strong` part for the low motor and a `Weak` part for the high motor.
-    pub(crate) fn new(_levels: MotorLevels, _seconds: f32) -> Self {
+    pub(crate) fn new(levels: MotorLevels, seconds: f32) -> Self {
+        let time = Ticks::from(Duration::from_secs_f32(seconds));
+        // A part plays again from its start after `play_for + with_delay`, and gilrs stops the
+        // effect one tick after `Repeat::For`, where it still calculates the level. A delay of
+        // two ticks keeps the level 0 in that tick.
+        let scheduling = Replay {
+            after: Ticks::from_ms(0),
+            play_for: time,
+            with_delay: Ticks::from_ms(2 * GILRS_TICK_MS),
+        };
+        let part = |kind| BaseEffect {
+            kind,
+            scheduling,
+            envelope: Envelope::default(),
+        };
         Self {
-            parts: [BaseEffect::default(), BaseEffect::default()],
-            repeat: Repeat::Infinitely,
+            parts: [
+                part(BaseEffectType::Strong {
+                    magnitude: magnitude(levels.low()),
+                }),
+                part(BaseEffectType::Weak {
+                    magnitude: magnitude(levels.high()),
+                }),
+            ],
+            repeat: Repeat::For(time),
         }
     }
+}
+
+/// A level from 0 to 1 as a gilrs magnitude.
+fn magnitude(level: f32) -> u16 {
+    (level * f32::from(u16::MAX)) as u16
 }
 
 #[cfg(test)]
