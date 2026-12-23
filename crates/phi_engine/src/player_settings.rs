@@ -1,6 +1,7 @@
 mod player_display_settings;
 mod player_render_settings;
 mod player_ui_settings;
+mod short_form;
 mod start_settings;
 #[cfg(test)]
 mod tests;
