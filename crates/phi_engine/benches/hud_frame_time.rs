@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use phi_engine::core::{App, Vec3, World};
 use phi_engine::script::ScriptRuntime;
 use phi_engine::ui::{ElementProps, UiDrawList, UiFocus, UiFonts, UiLayout, UiTree, UiViewport};
-use phi_engine::ReplayInput;
+use phi_engine::{ReplayInput, RunOptions};
 
 use project::{app_in, position, set_property, GAME_SCENE};
 
@@ -79,7 +79,7 @@ fn main() -> ExitCode {
 /// Lampwarden in the game scene with no Glooms, so that no loss replaces the HUD with a result
 /// screen during the measurement.
 fn lampwarden_without_glooms() -> App {
-    let mut app = app_in(Some(GAME_SCENE));
+    let mut app = app_in(Some(GAME_SCENE), &RunOptions::default());
     set_property(&mut app, "Night", "glooms", 0.into());
     set_property(&mut app, "Night", "extraGloomsEachNight", 0.into());
     // A lamp that takes a minute to light keeps its prompt and the moving bar on the screen

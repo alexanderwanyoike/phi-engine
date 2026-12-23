@@ -60,16 +60,21 @@ impl SaveFolder {
                 let file = file.clone();
                 slots
                     .entry(SlotId { file, slot })
-                    .or_insert_with_key(|id| self.read_slot(id));
+                    .or_insert_with_key(|id| self.slot(id, read_copy_with_log));
             }
         }
         (slots, folders)
     }
 
+    /// Reads the files of a slot again, with no log. The start of the game logged each fault.
     pub(crate) fn read_slot(&self, id: &SlotId) -> SaveSlot {
+        self.slot(id, read_copy)
+    }
+
+    fn slot(&self, id: &SlotId, read: fn(&Path) -> StoredCopy) -> SaveSlot {
         SaveSlot {
-            main: read_copy(&self.main_file(id)),
-            backup: read_copy(&self.backup_file(id)),
+            main: read(&self.main_file(id)),
+            backup: read(&self.backup_file(id)),
             write: WriteState::Idle,
             ..SaveSlot::default()
         }
@@ -124,7 +129,17 @@ fn slot_name(file: &str) -> Option<SaveName> {
 
 fn read_copy(path: &Path) -> StoredCopy {
     match read_text(path) {
-        Ok(text) => StoredCopy::from_text(&text, path.display()),
+        Ok(text) => StoredCopy::from_text(&text),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => StoredCopy::Absent,
+        Err(error) => StoredCopy::Unreadable {
+            reason: error.kind(),
+        },
+    }
+}
+
+fn read_copy_with_log(path: &Path) -> StoredCopy {
+    match read_text(path) {
+        Ok(text) => StoredCopy::from_text_with_log(&text, path.display()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => StoredCopy::Absent,
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "Cannot read the save file");
@@ -150,3 +165,6 @@ fn entries(folder: &Path) -> io::Result<Vec<(String, PathBuf)>> {
 fn log_list_error(folder: &Path, error: &io::Error) {
     tracing::error!(path = %folder.display(), %error, "Cannot list the save folder");
 }
+
+#[cfg(test)]
+mod tests;

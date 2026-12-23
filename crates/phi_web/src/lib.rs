@@ -16,6 +16,8 @@ compile_error!("phi_web needs exactly one renderer feature: webgl, webgpu or bas
 
 #[cfg(any(target_arch = "wasm32", test))]
 mod captured_keys;
+#[cfg(target_arch = "wasm32")]
+mod console_log;
 #[cfg(any(target_arch = "wasm32", test))]
 mod dom_key_codes;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -43,6 +45,8 @@ mod test_hooks;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_storage;
 
+#[cfg(target_arch = "wasm32")]
+pub use console_log::set_log_level;
 #[cfg(target_arch = "wasm32")]
 pub use start::start;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]

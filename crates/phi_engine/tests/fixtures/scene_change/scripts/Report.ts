@@ -1,5 +1,6 @@
 import { Component } from 'phi-engine/scene';
-import { Layer, Settings, Text } from 'phi-engine/ui';
+import { Settings } from 'phi-engine/settings';
+import { Layer, Text } from 'phi-engine/ui';
 import { destroyCounts } from './lifecycle';
 
 /**

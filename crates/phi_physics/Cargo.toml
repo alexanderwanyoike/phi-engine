@@ -13,3 +13,6 @@ tracing.workspace = true
 thiserror.workspace = true
 libm = "0.2"
 rapier3d = { version = "=0.36.1", default-features = false, features = ["dim3", "f32", "std", "enhanced-determinism", "debug-render"] }
+
+[dev-dependencies]
+phi_test_log.workspace = true

@@ -24,6 +24,7 @@ const files: GameFiles = {
 
 test('half of an emoji in a text does not stop the other commands of the step', async ({
   page,
+  pageErrors,
 }) => {
   const fixture = join(
     import.meta.dirname,
@@ -56,4 +57,9 @@ test('half of an emoji in a text does not stop the other commands of the step', 
   }, files);
   expect(state.positions2d?.half).toEqual([1, 0]);
   expect(state.texts).toEqual(['Half \uFFFD']);
+  // The sky material of the fixture is not in the project.
+  expect(pageErrors).toEqual([
+    expect.stringMatching(/^phi_asset::server: path=assets\/materials\/sky\.mat error=/),
+  ]);
+  pageErrors.splice(0);
 });

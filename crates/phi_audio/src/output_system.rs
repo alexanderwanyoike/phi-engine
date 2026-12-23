@@ -62,16 +62,16 @@ fn warn_late(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<S
     }
 }
 
+/// phi_asset logs the error of a file that does not load, so a play of it gives no second line.
 fn warn_failed(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<Sound>) {
+    if matches!(server.handle_state(sound), Some(LoadState::Failed(_))) {
+        return;
+    }
     let Some(path) = server.path(sound).map(ToString::to_string) else {
         return;
     };
-    if !warnings.first_failed(&path) {
-        return;
-    }
-    match server.handle_state(sound) {
-        Some(LoadState::Failed(error)) => tracing::warn!(%path, %error, "Cannot play sound"),
-        _ => tracing::warn!(%path, "Cannot play sound. The sound data is not available."),
+    if warnings.first_failed(&path) {
+        tracing::warn!(%path, "Cannot play sound. The sound data is not available.");
     }
 }
 
@@ -87,25 +87,26 @@ mod tests {
     use crate::{AudioPlugin, SoundId};
 
     #[test]
-    fn a_load_error_logs_one_warning_for_each_path() {
+    fn a_sound_that_does_not_load_gives_one_log_line() {
         let path = "assets/sounds/broken.wav";
         let reader = MemoryReader::default();
         reader.insert(path, vec![1, 2, 3]).unwrap();
         let mut app = App::new();
         app.insert_resource(AssetServer::new(reader))
             .add_plugin(AudioPlugin { headless: true });
-        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-        let sound = server.load::<Sound>(path).unwrap();
-        let wait = server.wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2));
-        assert!(wait.is_err());
 
-        let warnings = warning_paths(|| {
+        let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
+            let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+            let sound = server.load::<Sound>(path).unwrap();
+            let ready = [AssetPath::new(path).unwrap()];
+            assert!(server.wait_ready(&ready, Duration::from_secs(2)).is_err());
             for id in 1..=3 {
                 play(&mut app.world, SoundId::new(id), sound, true);
                 app.tick(1.0 / 60.0);
             }
         });
-        assert_eq!(warnings, [path]);
+        let lines = log.lines().filter(|line| line.contains(path)).count();
+        assert_eq!(lines, 1, "{log}");
         assert!(!crate::is_sound_active(&app.world, SoundId::new(3)));
     }
 

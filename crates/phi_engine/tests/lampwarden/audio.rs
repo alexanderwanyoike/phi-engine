@@ -159,7 +159,7 @@ fn each_effect_of_a_night_plays_on_the_effects_bus() {
     );
 }
 
-fn assert_near(actual: f32, expected: f32, at: &str) {
+pub fn assert_near(actual: f32, expected: f32, at: &str) {
     assert!(
         (actual - expected).abs() < 1e-4,
         "{at}: {actual} is not {expected}"
@@ -172,15 +172,15 @@ fn track(game: &Game, music: SoundId) -> f32 {
     mixer.sound_volume(music).expect("the music plays")
 }
 
-fn bus(game: &Game, name: &str) -> f32 {
+pub fn bus(game: &Game, name: &str) -> f32 {
     let mixer = game.app.world.get_resource::<AudioMixer>().unwrap();
     mixer.bus_volume(&BusName::new(name).unwrap()).unwrap()
 }
 
-/// Sets the music bus as the settings sliders do.
-fn set_music_bus(game: &mut Game, volume: f32) {
+/// Sets the bus as the settings sliders do.
+pub fn set_bus(game: &mut Game, name: &str, volume: f32) {
     let command = AudioCommand::SetBus(SetBusArgs {
-        bus: BusName::new("music").unwrap(),
+        bus: BusName::new(name).unwrap(),
         volume: Some(Volume::new(volume).unwrap()),
         muted: None,
         seconds: FadeSeconds::ZERO,
@@ -203,7 +203,7 @@ fn a_pause_fades_the_music_track_to_0_3_a_close_fades_it_back_and_the_bus_keeps_
     ];
     for (close, close_menu) in closes {
         let mut game = Game::start_without_glooms();
-        set_music_bus(&mut game, 0.2);
+        set_bus(&mut game, "music", 0.2);
         game.run(FADE_IN);
         let music = music_loop(&game, close);
         assert_near(track(&game, music), 1.0, close);
@@ -232,7 +232,7 @@ fn a_pause_fades_the_music_track_to_0_3_a_close_fades_it_back_and_the_bus_keeps_
 #[test]
 fn two_opens_and_closes_of_the_pause_menu_in_its_fades_end_the_track_at_1_and_keep_the_bus() {
     let mut game = Game::start_without_glooms();
-    set_music_bus(&mut game, 0.2);
+    set_bus(&mut game, "music", 0.2);
     game.run(FADE_IN);
     let music = music_loop(&game, "the courtyard");
 
@@ -293,7 +293,7 @@ fn the_music_and_effects_sliders_change_the_volumes_of_their_buses() {
 #[test]
 fn the_sliders_show_a_bus_volume_that_a_tool_set_while_the_settings_were_closed() {
     let mut game = Game::from_title();
-    set_music_bus(&mut game, 0.5);
+    set_bus(&mut game, "music", 0.5);
     game.run(FRAME);
 
     game.press("Settings", Device::Keyboard);

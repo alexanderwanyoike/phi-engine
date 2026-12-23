@@ -28,7 +28,7 @@ fn scene() -> FrameDesc {
     FrameDesc::extract(&world)
 }
 
-fn prepare(
+pub(super) fn prepare(
     frame: &FrameDesc,
     store: &MeshStore,
     projection: CameraProjection,

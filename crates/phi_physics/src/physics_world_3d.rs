@@ -1,4 +1,4 @@
-use std::collections::{btree_map::Entry, BTreeMap};
+use std::collections::{btree_map::Entry, BTreeMap, HashSet};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
@@ -22,6 +22,8 @@ pub struct PhysicsWorld3D {
     triggers: TriggerCollector3D,
     query_bvh: Option<Bvh>,
     query_layers: CollisionLayerNames,
+    /// The bodies under a singular parent in the last sync, so that each logs once.
+    singular: HashSet<Entity>,
     #[cfg(test)]
     input_reads: usize,
     #[cfg(test)]
@@ -51,6 +53,8 @@ impl PhysicsWorld3D {
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
+        let was_singular = std::mem::take(&mut self.singular);
+        let singular = &mut self.singular;
         let candidates = physics_entities(world);
         #[cfg(test)]
         let candidates = candidates.inspect(|_| self.input_reads += 1);
@@ -58,11 +62,14 @@ impl PhysicsWorld3D {
             .filter_map(|entity| match BodyInput::read(world, entity) {
                 Ok(input) => input.map(|input| (entity.index, (entity, input))),
                 Err(error) => {
-                    tracing::warn!(
-                        ?entity,
-                        %error,
-                        "Physics body disabled by a singular parent transform"
-                    );
+                    if !was_singular.contains(&entity) {
+                        tracing::warn!(
+                            ?entity,
+                            %error,
+                            "Physics body disabled by a singular parent transform"
+                        );
+                    }
+                    singular.insert(entity);
                     None
                 }
             })
@@ -238,6 +245,8 @@ mod shape_queries;
 
 #[cfg(test)]
 mod layer_tests;
+#[cfg(test)]
+mod mirror_tests;
 #[cfg(test)]
 mod parent_tests;
 #[cfg(test)]
