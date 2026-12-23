@@ -59,3 +59,28 @@ test('a pulse calls playEffect one time with dual-rumble, its milliseconds and i
   await stepFixed(page, 2);
   expect(await actuatorCalls(page)).toEqual(played);
 });
+
+/** The engine keeps the levels as 32-bit numbers, so the magnitudes are close to the levels. */
+const dualRumble = (pad: number, duration: number, strong: number, weak: number) => ({
+  pad,
+  call: 'playEffect',
+  type: 'dual-rumble',
+  params: {
+    duration,
+    strongMagnitude: expect.closeTo(strong, 6),
+    weakMagnitude: expect.closeTo(weak, 6),
+  },
+});
+
+test('Input.stopVibration resets the actuator of the mix', async ({ page }) => {
+  await installTestGamepad(page, { actuator: true });
+  await startGame(page, 'StopLater');
+
+  // StopLater plays { low: 0.6, high: 0.2, seconds: 2 } in its first frame and stops it in its
+  // fourth frame.
+  await stepFixed(page, 5);
+
+  await expect
+    .poll(() => actuatorCalls(page))
+    .toEqual([dualRumble(0, 2000, 0.6, 0.2), { pad: 0, call: 'reset' }]);
+});
