@@ -54,10 +54,12 @@ Startup (runs once at boot)
 │      FixedLast runs last in each fixed step.     │
 │  3. Update:      Scripts, UI events and sampled  │
 │                  render animation poses          │
-│  4. PostUpdate:  End the input frame, the UI     │
-│                  layout and draw list, the world │
-│                  transforms, audio, the          │
-│                  particles and the extract step  │
+│  4. PostUpdate:  End the input frame, move the   │
+│                  vibration pulses on (headless), │
+│                  the UI layout and draw list,    │
+│                  the world transforms, audio,    │
+│                  the particles and the extract   │
+│                  step                            │
 │  5. Render:      No system of the engine yet     │
 └──────────────────────────────────────────────────┘
    │
@@ -561,7 +563,11 @@ An `AxisConfig` can map a gamepad axis to a named input axis. `invert_gamepad_ax
 
 The `Cursor` resource in `phi_input` keeps the requested mode and the actual state. It stays across scene changes and script reloads. By default, headless games confirm a lock without a window. A window host can take a lock request once and then report the result. The state gives `free` while a modal menu is open if the game enables that rule. In `PreUpdate`, `UiPlugin` gives the cursor the modal state of the same focus scope that keeps the game input back. The desktop window tries a locked grab and then a confined grab. If neither works, it hides the cursor and keeps raw motion available. A pending lock does not accept device movement. A player press that starts a lock holds back the actions and axes that were held or queued at that time. Later presses can reach the game after the player releases the held-back input. The next frame does not get mouse movement. Escape and a lost focus end the desktop lock. The host releases the actual grab at once. A new click or key press is necessary to confirm the lock again. `InputSnapshot::of` reads both the input and cursor resources for each script step and RPC response.
 
-### Vibration (`phi_input`)
+On the web, `WebFullscreen` keeps the request for fullscreen until the browser permits it, and `DisplayControl::follow_page` follows the real state (see [RENDERING.md](RENDERING.md#fullscreen-in-a-browser)). `WebPointerLock` listens for player input on the canvas and lock events on its document. It asks for raw movement and retries without that option if the browser does not support it. The host confirms the lock through `HostEvent::PointerLock`. A focused, visible canvas gives one Escape tap when a lock ends without a release request. The host drops Escape key events while locked and in the frame where the lock ends. A lost focus gives only the focus pause. See [ADR 0015](adr/0015-browser-pointer-lock.md).
+
+On the web, winit prevents the default action of all keys on the canvas, and that includes Tab. The web start turns this off with `with_prevent_default(false)`. `loader.js` of the web build then prevents the default action only for the keys that `capturedKeys()` gives, so the game keys do not scroll the page and Tab still leaves the canvas. This filter is only in `loader.js`. The test page in `tests/web` does not have it.
+
+## Vibration (`phi_input`)
 
 The `Vibration` resource keeps the rules of the gamepad vibration: the live pulses, the strength of the player, the status of the active gamepad and a log. It has no device, so a test can check each rule with no gamepad. A test calls `set_pad(VibrationStatus::Ready)`, plays pulses and reads the commands of `advance`, `motors()` and `log()`. `InputPlugin` adds it.
 
@@ -574,10 +580,6 @@ The `Vibration` resource keeps the rules of the gamepad vibration: the live puls
 `PulseGate::of(world)` gives the gate from `Time` and `InputState::is_focused()`. `Open` permits all pulses. `GamePause` (a game pause) ends the pulses from before the pause, and a new pulse, for example of a pause menu, plays to its end also after the game resumes. `Closed` (no focus, a focus pause or a held load, also in a game pause) ends all pulses, and none starts. `Time::paused` keeps the reason `Game` when a load starts in a game pause, so the gate also reads `Time::loading_held`. `Vibration` keeps the last gate, and `vibrate` and `advance` first compare it with the present gate. Thus in one step, a pulse before `Game.pause()` ends and a pulse after it plays.
 
 A headless app has no window host, so a `PostUpdate` system of `InputPlugin` calls `advance` with `Time::delta`. A test with a fixed frame time thus always gets the same result. No output sends the commands to a gamepad yet.
-
-On the web, `WebFullscreen` keeps the request for fullscreen until the browser permits it, and `DisplayControl::follow_page` follows the real state (see [RENDERING.md](RENDERING.md#fullscreen-in-a-browser)). `WebPointerLock` listens for player input on the canvas and lock events on its document. It asks for raw movement and retries without that option if the browser does not support it. The host confirms the lock through `HostEvent::PointerLock`. A focused, visible canvas gives one Escape tap when a lock ends without a release request. The host drops Escape key events while locked and in the frame where the lock ends. A lost focus gives only the focus pause. See [ADR 0015](adr/0015-browser-pointer-lock.md).
-
-On the web, winit prevents the default action of all keys on the canvas, and that includes Tab. The web start turns this off with `with_prevent_default(false)`. `loader.js` of the web build then prevents the default action only for the keys that `capturedKeys()` gives, so the game keys do not scroll the page and Tab still leaves the canvas. This filter is only in `loader.js`. The test page in `tests/web` does not have it.
 
 ## Browser Start (`phi_web`)
 
