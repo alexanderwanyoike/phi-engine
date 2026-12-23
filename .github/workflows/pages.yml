@@ -20,6 +20,9 @@ on:
       - "package.json"
       - "yarn.lock"
       - ".github/actions/web-build-tools/**"
+      - ".github/actions/apt-install/**"
+      - "scripts/with-time-limit.sh"
+      - ".github/actions/playwright-chromium/**"
       - ".github/workflows/pages.yml"
   push:
     branches: [main]
@@ -40,6 +43,9 @@ on:
       - "package.json"
       - "yarn.lock"
       - ".github/actions/web-build-tools/**"
+      - ".github/actions/apt-install/**"
+      - "scripts/with-time-limit.sh"
+      - ".github/actions/playwright-chromium/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -76,7 +82,9 @@ jobs:
       # The build fails if a Markdown path or code sample is missing.
       - run: yarn build
       - name: Install Chromium for Playwright
-        run: yarn playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-chromium
+        with:
+          working-directory: site
       - name: Play Lampwarden on the built site
         run: yarn test
       - if: github.event_name != 'pull_request'

@@ -1,0 +1,29 @@
+name: Install apt packages
+description: >-
+  Installs Ubuntu packages. The package list update and the download have a time limit and one
+  new try (scripts/with-time-limit.sh). The install itself has no time limit, because a stop
+  during an install can leave dpkg in a bad state.
+
+inputs:
+  packages:
+    description: The arguments of apt-get install, for example the package names.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download the packages
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      # The time limit runs as root, so that it can stop apt-get.
+      run: >-
+        sudo "$GITHUB_WORKSPACE/scripts/with-time-limit.sh" 300
+        sh -c "apt-get update && apt-get install -y --download-only $PACKAGES"
+    - name: Install the packages
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        # shellcheck disable=SC2086 # The input is a list of arguments.
+        sudo apt-get install -y $PACKAGES
