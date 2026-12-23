@@ -1433,7 +1433,8 @@ export class DisplayMenu extends Component {
 | :--- | :--- |
 | `supports` | What `apply()` can change here: `windowModes` (a list), `modes`, `sizes`, `monitors`, `vsync` and `frameLimit`. A menu shows only these options. |
 | `monitors` | The monitors, each with `id`, `width`, `height` and `primary`. The `id` is not a name for the player. Show the position in the list and the size, such as `Monitor 1 (2560 x 1440)`. |
-| `modes` | The video modes for exclusive fullscreen, largest first. |
+| `windowMonitor` | The `id` of the item of `monitors` that has the window, also when the player selected no monitor. It is `null` when the display gives no list of monitors, as in a browser or on Wayland, or when the system does not give the monitor of the window. After `apply({ monitor })`, `current.monitor` has the new monitor at once, and `windowMonitor` has the old one until the window moved. When the window moves, the next step has the new value. The game does not save it. |
+| `modes` | The video modes for exclusive fullscreen, largest first. When the window moves to another monitor, `windowMonitor` and `modes` change in the same step. |
 | `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. When the player moves or resizes the window, `monitor` and `size` follow it. When the monitor goes away, `monitor` is `null` until the player selects it again. |
 | `apply(patch, options)` | Changes the values of the patch. The other values stay. |
 | `confirm()` | Keeps the change that waits. Call `Settings.save()` after it to save the change. |
