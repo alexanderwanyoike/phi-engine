@@ -370,4 +370,53 @@ mod tests {
         );
         assert_eq!(backend.active_pad(), Some(B));
     }
+
+    #[test]
+    fn a_stop_with_no_mix_and_a_change_after_a_lost_pad_play_nothing() {
+        let (mut backend, pads) = two_pads(A);
+        backend.apply(MotorCommand::Stop);
+        backend.apply(start(0.5, 0.5, 1.0));
+
+        poll(
+            &mut backend,
+            &pads,
+            &[PadEvent::Disconnected(A), PadEvent::Connected(A)],
+        );
+        backend.apply(change(0.9, 0.9, 0.8));
+
+        assert_eq!(
+            pads.borrow().calls,
+            [Call::Play(A, levels(0.5, 0.5), 1.0), Call::Stop]
+        );
+    }
+
+    #[test]
+    fn a_start_on_the_same_pad_after_a_mix_that_ended_by_itself_stops_nothing() {
+        let (mut backend, pads) = two_pads(A);
+        backend.apply(start(0.5, 0.5, 0.1));
+
+        backend.apply(start(0.3, 0.3, 0.2));
+
+        assert_eq!(
+            pads.borrow().calls,
+            [
+                Call::Play(A, levels(0.5, 0.5), 0.1),
+                Call::Play(A, levels(0.3, 0.3), 0.2),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_window_host_with_no_gamepad_backend_gets_no_gamepad() {
+        let mut backend = GamepadBackend::of(None);
+        let mut vibration = window_vibration();
+        vibration.set_pad(VibrationStatus::Ready);
+
+        backend.sync_vibration(&mut vibration);
+
+        assert_eq!(
+            vibration.status(),
+            on_this_system(VibrationStatus::NoGamepad)
+        );
+    }
 }
