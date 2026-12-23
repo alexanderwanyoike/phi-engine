@@ -2,23 +2,30 @@
 //! per-game `InputMap` action/axis bindings (Godot/Unity style), and synthetic playtest overrides.
 
 mod action_map;
+mod active_pad;
 mod button_record;
 mod button_states;
 mod cursor;
 mod cursor_mode;
 mod cursor_state;
 mod devices;
+#[cfg(test)]
+mod fake_devices;
 mod fixed_step_input;
 mod gamepad;
+mod gamepad_devices;
+mod gilrs_devices;
 mod input_device;
 mod input_phase;
 mod input_snapshot;
 mod logged_pulse;
 mod motor_command;
 mod motor_levels;
+mod pad_event;
 mod pulse;
 mod pulse_gate;
 mod pulse_log;
+mod rumble_effect;
 mod state;
 mod step_buttons;
 mod stick_direction;
@@ -93,6 +100,11 @@ impl Plugin for InputPlugin {
                     input.evaluate_frame();
                 }
             }
+            if let (Some(b), Some(vibration)) =
+                (backend.as_mut(), world.get_resource_mut::<Vibration>())
+            {
+                b.sync_vibration(vibration);
+            }
             if let Some(b) = backend {
                 world.insert_resource(b);
             }
@@ -119,7 +131,9 @@ impl Plugin for InputPlugin {
             let gate = PulseGate::of(world);
             let delta = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
             if let Some(vibration) = world.get_resource_mut::<Vibration>() {
-                vibration.advance(Duration::from_secs_f32(delta), gate);
+                if !vibration.uses_window_host() {
+                    vibration.advance(Duration::from_secs_f32(delta), gate);
+                }
             }
         });
     }
