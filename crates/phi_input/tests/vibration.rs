@@ -380,3 +380,14 @@ fn a_pulse_out_of_its_range_is_an_error() {
     }
     assert!(Pulse::new(levels, Pulse::MAX_SECONDS).is_ok());
 }
+
+#[test]
+fn a_new_pulse_after_the_end_of_the_mix_in_the_same_update_starts_a_new_mix() {
+    let mut world = world();
+    vibrate(&mut world, strength(0.5, 0.1));
+    assert_command(advance(&mut world, 0.02), start(0.5, 0.5, 0.1));
+
+    vibrate(&mut world, strength(0.8, 0.3));
+
+    assert_command(advance(&mut world, 0.12), start(0.8, 0.8, 0.3));
+}
