@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{self, Receiver};
 
 use phi_core::{Entity, World};
@@ -41,7 +41,7 @@ impl TriggerCollector {
                 .map(|(handle, collider)| (handle, Entity::from_u64(collider.user_data as u64))),
         );
         physics.step_with_events(&(), &self.handler);
-        let mut events: Vec<PhysicsEvent> = self
+        let events = self
             .receiver
             .try_iter()
             .filter_map(|event| {
@@ -61,13 +61,15 @@ impl TriggerCollector {
                 } else {
                     PhysicsEventKind::TriggerExit
                 };
-                Some(PhysicsEvent {
+                let trigger = PhysicsEvent {
                     kind,
                     first,
                     second,
-                })
+                };
+                Some((trigger, event.removed()))
             })
             .collect();
+        let mut events = without_replaced_colliders(events);
         events.sort_unstable_by_key(|event| {
             (
                 event.kind,
@@ -79,6 +81,32 @@ impl TriggerCollector {
             .retain(|handle, _| physics.colliders.contains(*handle));
         events
     }
+}
+
+/// An edit of a collider, for example a new size, makes it again. If it stays inside a sensor,
+/// Rapier gives an exit for the old collider and an enter for the new one in the same step, but
+/// for the entities nothing changed. Rapier marks only the exit of a removed collider. So a fast
+/// body that crosses a thin sensor in one step keeps its enter and its exit.
+fn without_replaced_colliders(events: Vec<(PhysicsEvent, bool)>) -> Vec<PhysicsEvent> {
+    let pair = |event: &PhysicsEvent| (event.first, event.second);
+    let is_enter = |event: &PhysicsEvent| event.kind == PhysicsEventKind::TriggerEnter;
+    let entered: HashSet<_> = events
+        .iter()
+        .filter(|(event, _)| is_enter(event))
+        .map(|(event, _)| pair(event))
+        .collect();
+    let replaced: HashSet<_> = events
+        .iter()
+        .filter(|(event, removed)| *removed && entered.contains(&pair(event)))
+        .map(|(event, _)| pair(event))
+        .collect();
+    events
+        .into_iter()
+        .filter(|(event, removed)| {
+            !(replaced.contains(&pair(event)) && (*removed || is_enter(event)))
+        })
+        .map(|(event, _)| event)
+        .collect()
 }
 
 fn entity_key(entity: Entity) -> (u32, u32) {
