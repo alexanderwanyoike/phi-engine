@@ -5,7 +5,6 @@ use std::sync::Arc;
 use phi_core::App;
 use phi_input::{Cursor, CursorState};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-#[cfg(target_arch = "wasm32")]
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
@@ -18,10 +17,6 @@ use phi_render::{RenderLevel, RenderSettings};
 use phi_render_cpu::CpuWindowRenderer;
 #[cfg(all(target_arch = "wasm32", feature = "basic"))]
 use phi_render_cpu::{CpuCanvasRenderer, CpuRenderError};
-#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-use phi_render_wgpu::RenderError;
-#[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
-use phi_render_wgpu::SurfaceFrameError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 #[cfg(not(target_arch = "wasm32"))]
@@ -53,6 +48,7 @@ use crate::cursor_grab::CursorGrab;
 use crate::display_clock::DisplayClock;
 use crate::focus_pause::FocusPause;
 use crate::frame_error_log::FrameErrorLog;
+use crate::frame_error_stops::frame_error_stops;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
@@ -97,7 +93,6 @@ pub(crate) struct WindowedHost<L: HostListener> {
     listener: L,
     window: Option<Arc<Window>>,
     renderer: Option<ActiveRenderer>,
-    #[cfg(target_arch = "wasm32")]
     first_frame_submitted: bool,
     #[cfg(target_arch = "wasm32")]
     pointer_lock: Option<WebPointerLock>,
@@ -155,7 +150,6 @@ impl<L: HostListener> WindowedHost<L> {
             listener,
             window: None,
             renderer: None,
-            #[cfg(target_arch = "wasm32")]
             first_frame_submitted: false,
             #[cfg(target_arch = "wasm32")]
             pointer_lock: None,
@@ -223,8 +217,7 @@ impl<L: HostListener> WindowedHost<L> {
         self.listener
     }
 
-    /// Lets the RPC server answer its requests when they come and before each frame, with no
-    /// focus pause.
+    /// Lets the RPC server answer its requests when they come, with no focus pause.
     #[cfg(feature = "live_tools")]
     pub(crate) fn control_remotely(&mut self, mut rpc_server: RpcTcpServer) {
         let proxy = self.proxy.clone();
@@ -346,7 +339,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             HostEvent::RendererReady(Err(err)) => {
                 self.handle_graphics_failure(event_loop, err.into());
             }
-            // A hidden window draws no frames, so the host answers each request when it comes.
+            // On X11, winit gives the events of the window first, so the answer uses them. An
+            // answer after the wait for the frame limit would not know the events of this wait.
             #[cfg(feature = "live_tools")]
             HostEvent::RpcRequest => self.answer_rpc_requests(event_loop),
             #[cfg(target_arch = "wasm32")]
@@ -551,8 +545,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
                 #[cfg(feature = "live_tools")]
-                self.answer_requests();
-                #[cfg(feature = "live_tools")]
                 if self.apply_render_level(event_loop) {
                     return;
                 }
@@ -604,34 +596,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                 renderer.record_frame_timing(interval, cpu_time);
                                 self.app.world.insert_resource(renderer.stats());
                             }
-                            #[cfg(target_arch = "wasm32")]
                             if outcome == FramePresentation::Submitted
                                 && !self.first_frame_submitted
                             {
                                 self.first_frame_submitted = true;
+                                // The desktop reports its start when the renderer is ready.
+                                #[cfg(target_arch = "wasm32")]
                                 self.listener.started();
                             }
                         }
                         Err(err) => {
-                            let fatal = match &err {
-                                // wgpu reports Lost after the WebGPU canvas rejects configuration.
-                                #[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
-                                HostError::Graphics(RenderError::NoSurfaceFrame(
-                                    SurfaceFrameError::Lost,
-                                )) => !self.first_frame_submitted,
-                                #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-                                HostError::Graphics(error) => matches!(
-                                    error,
-                                    RenderError::DeviceLost(_)
-                                        | RenderError::SurfaceConfiguration(_)
-                                        | RenderError::GpuValidation(_)
-                                        | RenderError::GpuInternal(_)
-                                        | RenderError::GpuOutOfMemory(_)
-                                ),
-                                #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
-                                HostError::CpuGraphics(_) => true,
-                                _ => false,
-                            };
+                            let fatal = frame_error_stops(&err, self.first_frame_submitted);
                             if fatal {
                                 self.handle_graphics_failure(event_loop, err);
                                 return;
@@ -805,17 +780,13 @@ impl<L: HostListener> WindowedHost<L> {
         if self.renderer.is_none() {
             return;
         }
-        self.answer_requests();
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
+        }
         if quit_requested(&self.app.world) {
             event_loop.exit();
         } else {
             self.apply_render_level(event_loop);
-        }
-    }
-
-    fn answer_requests(&mut self) {
-        if let Some(rpc) = self.rpc_server.as_mut() {
-            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
         }
     }
 
