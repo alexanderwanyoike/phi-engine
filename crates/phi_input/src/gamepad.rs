@@ -1,3 +1,6 @@
+#[cfg(target_arch = "wasm32")]
+use crate::browser_motors::BrowserMotors;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::desktop_motors::DesktopMotors;
 use crate::gamepad_devices::GamepadDevices;
 use crate::gilrs_devices::GilrsDevices;
@@ -5,12 +8,20 @@ use crate::motor_command::MotorCommand;
 use crate::pad_event::PadEvent;
 use crate::state::InputState;
 use crate::vibration::Vibration;
+#[cfg(target_arch = "wasm32")]
+use crate::web_pads::WebPads;
+
+#[cfg(not(target_arch = "wasm32"))]
+type Motors = DesktopMotors;
+/// gilrs has no vibration on a page, so the Gamepad API of the page plays the commands.
+#[cfg(target_arch = "wasm32")]
+type Motors = BrowserMotors<WebPads>;
 
 /// The resource that reads the gamepads of the computer in each frame. An app without it reads
 /// no gamepad, so a test can give the gamepad state itself.
 pub struct GamepadBackend {
     devices: Option<Box<dyn GamepadDevices>>,
-    motors: DesktopMotors,
+    motors: Motors,
 }
 
 impl GamepadBackend {
@@ -26,7 +37,10 @@ impl GamepadBackend {
     fn of(devices: Option<Box<dyn GamepadDevices>>) -> Self {
         Self {
             devices,
+            #[cfg(not(target_arch = "wasm32"))]
             motors: DesktopMotors::default(),
+            #[cfg(target_arch = "wasm32")]
+            motors: BrowserMotors::new(WebPads),
         }
     }
 
@@ -38,9 +52,12 @@ impl GamepadBackend {
 
     /// Plays a command of `Vibration` on the gamepads.
     pub fn apply(&mut self, command: MotorCommand) {
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(devices) = self.devices.as_deref_mut() {
             self.motors.apply(command, devices);
         }
+        #[cfg(target_arch = "wasm32")]
+        self.motors.apply(command);
     }
 
     /// True while the backend keeps the effect of a mix, also after the mix ended at its time.
@@ -55,7 +72,11 @@ impl GamepadBackend {
             vibration.pad_lost();
         }
         if vibration.uses_window_host() {
-            vibration.set_pad(self.motors.status(self.devices.as_deref()));
+            #[cfg(not(target_arch = "wasm32"))]
+            let status = self.motors.status(self.devices.as_deref());
+            #[cfg(target_arch = "wasm32")]
+            let status = self.motors.status();
+            vibration.set_pad(status);
         }
     }
 
@@ -70,6 +91,7 @@ impl GamepadBackend {
                 let (buttons, axes) = devices.state();
                 input.set_waiting_gamepad_state(buttons, axes);
             }
+            #[cfg(not(target_arch = "wasm32"))]
             self.motors.event(event, devices.as_mut());
         }
 

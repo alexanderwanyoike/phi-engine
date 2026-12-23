@@ -2842,10 +2842,13 @@ version = "0.15.0"
 dependencies = [
  "gilrs",
  "glam 0.29.3",
+ "js-sys",
  "phi_core",
  "serde",
  "serde_json",
  "tracing",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]

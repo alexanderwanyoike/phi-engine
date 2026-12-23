@@ -2,12 +2,16 @@
 //! per-game `InputMap` action/axis bindings (Godot/Unity style), and synthetic playtest overrides.
 
 mod action_map;
+#[cfg(not(target_arch = "wasm32"))]
 mod active_pad;
+#[cfg(target_arch = "wasm32")]
+mod browser_motors;
 mod button_record;
 mod button_states;
 mod cursor;
 mod cursor_mode;
 mod cursor_state;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_motors;
 mod devices;
 #[cfg(test)]
@@ -26,6 +30,7 @@ mod pad_event;
 mod pulse;
 mod pulse_gate;
 mod pulse_log;
+#[cfg(not(target_arch = "wasm32"))]
 mod rumble_effect;
 mod state;
 mod step_buttons;
@@ -35,6 +40,8 @@ mod vibration;
 mod vibration_error;
 mod vibration_status;
 mod vibration_strength;
+#[cfg(target_arch = "wasm32")]
+mod web_pads;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use button_record::ButtonRecord;
