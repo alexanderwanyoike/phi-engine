@@ -1,6 +1,7 @@
 import { Color } from "phi-engine/math";
 import { Component } from "phi-engine/scene";
-import { Layer, Settings, Text } from "phi-engine/ui";
+import { Settings } from "phi-engine/settings";
+import { Layer, Text } from "phi-engine/ui";
 
 /**
  * Makes a layer with an order that is not whole, or a text with a colour that is not a number,

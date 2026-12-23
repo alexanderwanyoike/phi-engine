@@ -122,6 +122,10 @@ impl InputState {
         }
     }
 
+    pub fn is_focused(&self) -> bool {
+        !self.unfocused
+    }
+
     pub fn set_gamepad_state(
         &mut self,
         buttons: HashSet<GamepadButton>,

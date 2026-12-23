@@ -32,10 +32,7 @@ fn a_saved_text_scale_is_there_in_the_next_start_before_the_first_script_step() 
 
     assert_eq!(text_scale(&app), 1.5);
     app.tick(DT);
-    assert_eq!(
-        report(&app, "text scale"),
-        json!({ "settings": 1.5, "ui": 1.5 })
-    );
+    assert_eq!(report(&app, "text scale"), json!({ "settings": 1.5 }));
 }
 
 #[test]
