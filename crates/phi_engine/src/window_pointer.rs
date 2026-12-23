@@ -128,8 +128,8 @@ mod tests {
         assert_eq!(input(&app).mouse_moves(), 1);
     }
 
-    /// Only X11 sends a position after the focus. On the other systems the next position comes
-    /// from a real move, in a later batch of events.
+    /// Only X11 sends a position after the focus. On the other systems the next position after
+    /// the focus comes from a real move, in a later batch of events.
     #[test]
     fn a_position_in_a_later_batch_of_events_is_a_move() {
         let mut app = App::new();
