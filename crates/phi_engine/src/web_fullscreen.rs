@@ -7,8 +7,8 @@ use web_sys::{Document, Element, HtmlCanvasElement};
 use winit::event_loop::EventLoopProxy;
 
 use crate::{
-    fullscreen_sync::FullscreenRequest, host_event::HostEvent, user_activation::has_user_activation, web_listener::WebListener,
-    HostError,
+    fullscreen_sync::FullscreenRequest, host_event::HostEvent,
+    user_activation::has_user_activation, web_listener::WebListener, HostError,
 };
 
 #[wasm_bindgen]

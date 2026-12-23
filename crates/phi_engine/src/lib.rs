@@ -56,7 +56,7 @@ mod names_file;
 mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 mod page_display;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_files;
