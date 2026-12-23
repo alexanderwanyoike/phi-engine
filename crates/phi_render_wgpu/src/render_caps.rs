@@ -112,6 +112,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_stats_give_the_texture_limit_of_the_device() {
+        let caps = RenderCaps {
+            level: RenderLevel::Standard,
+            limits: wgpu::Limits {
+                max_texture_dimension_2d: 4096,
+                ..wgpu::Limits::downlevel_webgl2_defaults()
+            },
+            available_features: wgpu::Features::empty(),
+            adapter: "test adapter".to_owned(),
+            msaa4_available: false,
+        };
+
+        assert_eq!(caps.frame_stats().max_texture_size, Some(4096));
+    }
+
+    #[test]
     fn full_needs_a_dynamic_storage_joint_binding_in_the_vertex_stage() {
         let limits = wgpu::Limits::default();
         let flags = wgpu::DownlevelFlags::VERTEX_STORAGE;
