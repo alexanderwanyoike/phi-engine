@@ -1,26 +1,26 @@
 //! The 3D physics. It compiles the shared files with the 3D module `dim`.
 
-#[path = "body_3d.rs"]
+#[path = "shared/body.rs"]
 mod body;
-#[path = "character_move_3d.rs"]
+#[path = "shared/character_move.rs"]
 mod character_move;
-#[path = "collider_3d.rs"]
+#[path = "shared/collider.rs"]
 mod collider;
-#[path = "collider_debug_3d.rs"]
+#[path = "shared/collider_debug.rs"]
 mod collider_debug;
-#[path = "compound_colliders_3d.rs"]
+#[path = "shared/compound_colliders.rs"]
 mod compound_colliders;
-#[path = "dim_3d.rs"]
+#[path = "dim/dim_3d.rs"]
 mod dim;
-#[path = "physics_3d_plugin.rs"]
+#[path = "shared/physics_plugin.rs"]
 mod physics_plugin;
-#[path = "physics_world_3d.rs"]
+#[path = "shared/physics_world.rs"]
 mod physics_world;
-#[path = "ray_query_3d.rs"]
+#[path = "shared/ray_query.rs"]
 mod ray_query;
-#[path = "shape_query_3d.rs"]
+#[path = "shared/shape_query.rs"]
 mod shape_query;
-#[path = "trigger_collector_3d.rs"]
+#[path = "shared/trigger_collector.rs"]
 mod trigger_collector;
 
 #[cfg(test)]
