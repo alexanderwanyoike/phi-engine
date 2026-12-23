@@ -7,7 +7,7 @@ use web_sys::{Document, Element, HtmlCanvasElement};
 use winit::event_loop::EventLoopProxy;
 
 use crate::{
-    host_event::HostEvent, user_activation::has_user_activation, web_listener::WebListener,
+    fullscreen_sync::FullscreenRequest, host_event::HostEvent, user_activation::has_user_activation, web_listener::WebListener,
     HostError,
 };
 
@@ -62,13 +62,15 @@ impl WebFullscreen {
     pub(crate) fn is_permitted(&self) -> bool {
         self.shared.document.fullscreen_enabled()
     }
+}
 
-    pub(crate) fn is_active(&self) -> bool {
+impl FullscreenRequest for WebFullscreen {
+    fn is_active(&self) -> bool {
         self.shared.has_fullscreen() && !self.shared.state.get().leaves
     }
 
-    /// Asks for fullscreen now if the browser permits it, or else at the next click or key press.
-    pub(crate) fn set_wanted(&self, is_wanted: bool) {
+    /// A request starts now if the browser permits it, or else at the next click or key press.
+    fn set_wanted(&self, is_wanted: bool) {
         self.shared.set_wanted(is_wanted);
     }
 }

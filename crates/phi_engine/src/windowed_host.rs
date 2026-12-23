@@ -55,6 +55,8 @@ use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
+#[cfg(target_arch = "wasm32")]
+use crate::fullscreen_sync::sync_fullscreen;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -921,13 +923,9 @@ impl<L: HostListener> WindowedHost<L> {
         self.fullscreen = Some(fullscreen);
     }
 
-    /// The display control follows the browser first, so that a fullscreen that the player left
-    /// does not start again.
     fn sync_web_fullscreen(&mut self) {
         if let Some(fullscreen) = &self.fullscreen {
-            let display = self.app.world.resource_or_default::<DisplayControl>();
-            display.follow_page(fullscreen.is_active());
-            fullscreen.set_wanted(display.wants_page_fullscreen());
+            sync_fullscreen(self.app.world.resource_or_default(), fullscreen);
         }
     }
 
