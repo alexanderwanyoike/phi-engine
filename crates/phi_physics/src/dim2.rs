@@ -30,6 +30,8 @@ mod absent_collider_tests;
 mod angle_tests;
 #[cfg(test)]
 mod part_tests;
+#[cfg(test)]
+mod unit_square;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};
 pub use physics_plugin::PhysicsPlugin;

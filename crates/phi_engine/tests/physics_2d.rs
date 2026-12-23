@@ -15,11 +15,15 @@ fn transform(position: [f32; 2], rotation: f32, scale: [f32; 2]) -> Value {
     json!({"position": position, "rotation": rotation, "scale": scale, "z": 3})
 }
 
+fn unit_square() -> Value {
+    json!({"rectangle": {"half_extents": [0.5, 0.5]}})
+}
+
 fn floor() -> Value {
     json!({
         "name": "Floor",
         "transform2d": transform([0.0, -0.5], 0.0, [8.0, 1.0]),
-        "collider2d": {}
+        "collider2d": {"shape": unit_square()}
     })
 }
 
@@ -70,7 +74,7 @@ fn falling_transform(app: &App) -> Transform2D {
 
 #[test]
 fn a_2d_box_falls_and_rests_on_a_floor_and_keeps_its_z_and_its_scale() {
-    let rectangle = json!({"rectangle": {}});
+    let rectangle = unit_square();
     let mut app = build_app(
         json!([floor(), falling([2.0, 4.0], [2.0, 1.0], rectangle)]),
         "",
@@ -96,7 +100,7 @@ fn a_2d_box_falls_and_rests_on_a_floor_and_keeps_its_z_and_its_scale() {
 #[test]
 fn each_shape_rests_at_the_height_that_its_scale_gives() {
     for (shape, scale, height) in [
-        (json!({"rectangle": {}}), [1.0, 3.0], 1.5),
+        (unit_square(), [1.0, 3.0], 1.5),
         // The larger scale gives the radius of a circle.
         (json!({"circle": {"radius": 0.5}}), [2.0, 1.0], 1.0),
         (json!({"circle": {"radius": 0.5}}), [1.0, 3.0], 1.5),
@@ -180,7 +184,7 @@ fn a_body_in_which_no_collider_exists_falls_as_a_body_without_a_collider() {
 
 #[test]
 fn the_project_can_set_the_2d_gravity_on_each_axis() {
-    let rectangle = json!({"rectangle": {}});
+    let rectangle = unit_square();
     let settings = "[physics]\ngravity = [0.0, 50.0, 0.0]\ngravity_2d = [9.81, 0.0]\n";
     let mut app = build_app(
         json!([falling([0.0, 4.0], [1.0, 1.0], rectangle)]),
