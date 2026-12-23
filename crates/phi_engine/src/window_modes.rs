@@ -193,6 +193,13 @@ impl<W: DisplayWindow> WindowModes<W> {
         let Some((old, place)) = self.watch.player_change(&self.window, now) else {
             return;
         };
+        let monitors = self.window.monitors();
+        let is_there = |id: &String| monitors.iter().any(|monitor| monitor.id == *id);
+        if old.monitor.as_ref().is_some_and(|id| !is_there(id)) {
+            // The system moved the window, and it can still change its size.
+            self.watch.host_changed();
+            return;
+        }
         if place.size != old.size && self.applied.window_mode == WindowMode::Windowed {
             self.applied.window_size = Some(place.size);
             display.follow_window_size(place.size);
