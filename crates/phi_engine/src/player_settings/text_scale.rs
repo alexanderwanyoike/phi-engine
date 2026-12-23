@@ -1,6 +1,8 @@
 use phi_ui::{TextScaleError, UiViewport};
 use serde::{Deserialize, Serialize};
 
+use super::short_form::short_form;
+
 /// A text scale that the player can select.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "f32", into = "f64")]
@@ -16,8 +18,7 @@ impl TryFrom<f32> for TextScale {
 }
 
 impl From<TextScale> for f64 {
-    /// Gives the short form, so that a file has `1.1` and not `1.100000023841858`.
     fn from(TextScale(scale): TextScale) -> Self {
-        scale.to_string().parse().unwrap_or(Self::from(scale))
+        short_form(scale)
     }
 }
