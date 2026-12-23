@@ -6,7 +6,7 @@ pub(crate) fn display_tool_definitions() -> Vec<Value> {
         json!({
             "name": "render_display",
             "rpcMethod": "render.display",
-            "description": "Read the display of the game: what the target supports, the monitors, the video modes of the monitor of the window, the current values and the state of the last change. A change that is waiting gives the seconds that are left. A target with no list of monitors or modes gives an empty list.",
+            "description": "Read the display of the game: what the target supports, the monitors, window_monitor (the id of the monitor that has the window, also when the player selected none), the video modes of that monitor, the current values and the state of the last change. A change that is waiting gives the seconds that are left. A target with no list of monitors or modes gives an empty list and a window_monitor of null.",
             "inputSchema": no_arguments()
         }),
         json!({
