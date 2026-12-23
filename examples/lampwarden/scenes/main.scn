@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 23,
   "camera3d": {
     "position": [0.0, 13.0, 12.3],
     "target": [0.0, 0.0, 1.3],
@@ -31,7 +31,9 @@
     "exposure": 1.0,
     "saturation": 1.02,
     "vibrance": 0.05,
-    "contrast": 1.02
+    "contrast": 1.02,
+    "tonemap": "aces",
+    "vignette": 0.14
   },
   "entities": [
     {
