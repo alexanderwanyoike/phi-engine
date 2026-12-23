@@ -14,6 +14,8 @@ use crate::vibration_status::VibrationStatus;
 pub struct Vibration {
     live: Vec<LivePulse>,
     pad: VibrationStatus,
+    /// The levels of the last command and the time that is left of it.
+    sent: Option<(MotorLevels, Duration)>,
 }
 
 #[derive(Debug)]
@@ -30,7 +32,8 @@ impl Vibration {
         self.pad = status;
     }
 
-    /// Moves the pulses on by the real time. It gives a command only when the output must change.
+    /// Moves the pulses on by the real time. It gives a command only when the levels change or
+    /// the longest time becomes longer.
     pub fn advance(&mut self, elapsed: Duration, _gate: PulseGate) -> Option<MotorCommand> {
         for pulse in &mut self.live {
             if pulse.is_new {
@@ -40,11 +43,38 @@ impl Vibration {
             }
         }
         self.live.retain(|pulse| !pulse.left.is_zero());
-        let longest = self.live.iter().map(|pulse| pulse.left).max()?;
-        Some(MotorCommand::Start {
-            levels: self.live[0].levels,
-            seconds: longest.as_secs_f32(),
-        })
+        let Some(longest) = self.live.iter().map(|pulse| pulse.left).max() else {
+            // The effect on the gamepad ends at the same time, so it needs no stop.
+            self.sent = None;
+            return None;
+        };
+        let levels = self.mix();
+        let command = match self.sent {
+            None => Some(MotorCommand::Start {
+                levels,
+                seconds: longest.as_secs_f32(),
+            }),
+            Some((sent, left)) => {
+                let left = left.saturating_sub(elapsed);
+                self.sent = Some((sent, left));
+                (sent != levels || longest > left).then_some(MotorCommand::Change {
+                    levels,
+                    seconds: longest.as_secs_f32(),
+                })
+            }
+        };
+        if command.is_some() {
+            self.sent = Some((levels, longest));
+        }
+        command
+    }
+
+    /// The sum of the live pulses for each motor, up to 1.
+    fn mix(&self) -> MotorLevels {
+        let (low, high) = self.live.iter().fold((0.0, 0.0), |(low, high), pulse| {
+            (low + pulse.levels.low(), high + pulse.levels.high())
+        });
+        MotorLevels::clamped(low, high)
     }
 
     fn play(&mut self, pulse: Pulse) {
