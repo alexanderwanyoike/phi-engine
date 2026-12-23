@@ -50,6 +50,10 @@ impl GamepadDevices for GilrsDevices {
         read_state(&self.gilrs)
     }
 
+    fn has_motors(&self, _pad: usize) -> bool {
+        false
+    }
+
     fn play(&mut self, _pad: usize, _levels: MotorLevels, _seconds: f32) {}
 
     fn stop(&mut self) {}

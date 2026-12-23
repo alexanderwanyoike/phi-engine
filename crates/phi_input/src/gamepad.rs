@@ -4,6 +4,7 @@ use crate::gilrs_devices::GilrsDevices;
 use crate::motor_command::MotorCommand;
 use crate::pad_event::PadEvent;
 use crate::state::InputState;
+use crate::vibration::Vibration;
 
 /// The resource that reads the gamepads of the computer in each frame. An app without it reads
 /// no gamepad, so a test can give the gamepad state itself.
@@ -66,6 +67,9 @@ impl GamepadBackend {
         }
     }
 
+    /// Gives the status of the active pad and a lost pad of the mix to a window host.
+    pub(crate) fn sync_vibration(&mut self, _vibration: &mut Vibration) {}
+
     pub(crate) fn poll(&mut self, input: &mut InputState) {
         let Some(devices) = self.devices.as_mut() else {
             return;
@@ -95,7 +99,13 @@ mod tests {
     use crate::motor_command::MotorCommand;
     use crate::motor_levels::MotorLevels;
     use crate::pad_event::PadEvent;
+    use std::time::Duration;
+
+    use crate::pulse::Pulse;
+    use crate::pulse_gate::PulseGate;
     use crate::state::InputState;
+    use crate::vibration::Vibration;
+    use crate::vibration_status::VibrationStatus;
 
     const A: usize = 0;
     const B: usize = 1;
@@ -250,5 +260,84 @@ mod tests {
         backend.apply(start(0.5, 0.5, 1.0));
 
         assert_eq!(pads.borrow().calls, []);
+    }
+
+    fn window_vibration() -> Vibration {
+        let mut vibration = Vibration::default();
+        vibration.use_window_host();
+        vibration
+    }
+
+    /// macOS has no motor output in gilrs.
+    fn on_this_system(status: VibrationStatus) -> VibrationStatus {
+        if cfg!(target_os = "macos") {
+            VibrationStatus::Unsupported
+        } else {
+            status
+        }
+    }
+
+    #[test]
+    fn a_window_host_gets_the_status_of_the_active_pad() {
+        let (mut backend, pads) = two_pads(B);
+        pads.borrow_mut().no_motors.insert(A);
+        let mut vibration = window_vibration();
+
+        backend.sync_vibration(&mut vibration);
+        assert_eq!(vibration.status(), on_this_system(VibrationStatus::Ready));
+
+        poll(&mut backend, &pads, &[PadEvent::Pressed(A)]);
+        backend.sync_vibration(&mut vibration);
+        assert_eq!(
+            vibration.status(),
+            on_this_system(VibrationStatus::NoMotors)
+        );
+
+        poll(
+            &mut backend,
+            &pads,
+            &[PadEvent::Disconnected(A), PadEvent::Disconnected(B)],
+        );
+        backend.sync_vibration(&mut vibration);
+        assert_eq!(
+            vibration.status(),
+            on_this_system(VibrationStatus::NoGamepad)
+        );
+    }
+
+    #[test]
+    fn a_real_pad_does_not_change_the_status_with_no_window_host() {
+        let (mut backend, _pads) = two_pads(B);
+        let mut vibration = Vibration::default();
+        vibration.set_pad(VibrationStatus::NoMotors);
+
+        backend.sync_vibration(&mut vibration);
+
+        assert_eq!(vibration.status(), VibrationStatus::NoMotors);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_disconnect_of_the_pad_of_the_mix_ends_the_pulses_with_no_error() {
+        let frame = Duration::from_millis(16);
+        let (mut backend, pads) = two_pads(A);
+        let mut vibration = window_vibration();
+        backend.sync_vibration(&mut vibration);
+        let mut world = phi_core::World::new();
+        world.insert_resource(vibration);
+        crate::vibration::vibrate(&mut world, Pulse::new(levels(0.5, 0.5), 1.0).unwrap());
+        let vibration = world.get_resource_mut::<Vibration>().unwrap();
+        backend.apply(vibration.advance(frame, PulseGate::Open).unwrap());
+
+        poll(&mut backend, &pads, &[PadEvent::Disconnected(A)]);
+        backend.sync_vibration(vibration);
+
+        assert_eq!(vibration.motors(), MotorLevels::ZERO);
+        assert_eq!(vibration.advance(frame, PulseGate::Open), None);
+        assert_eq!(
+            pads.borrow().calls,
+            [Call::Play(A, levels(0.5, 0.5), 1.0), Call::Stop]
+        );
+        assert_eq!(backend.active_pad(), Some(B));
     }
 }

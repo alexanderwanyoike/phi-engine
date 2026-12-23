@@ -12,6 +12,7 @@ use crate::pad_event::PadEvent;
 pub(crate) struct FakePads {
     pub(crate) events: VecDeque<PadEvent>,
     pub(crate) calls: Vec<Call>,
+    pub(crate) no_motors: HashSet<usize>,
 }
 
 /// A call to the motors of the fake gamepads.
@@ -31,6 +32,10 @@ impl GamepadDevices for FakeDevices {
 
     fn state(&self) -> (HashSet<GamepadButton>, HashMap<GamepadAxis, f32>) {
         (HashSet::new(), HashMap::new())
+    }
+
+    fn has_motors(&self, pad: usize) -> bool {
+        !self.0.borrow().no_motors.contains(&pad)
     }
 
     fn play(&mut self, pad: usize, levels: MotorLevels, seconds: f32) {

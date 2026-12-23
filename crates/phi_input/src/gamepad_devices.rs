@@ -13,6 +13,9 @@ pub(crate) trait GamepadDevices {
     /// The buttons that are down and the axes of all connected gamepads.
     fn state(&self) -> (HashSet<GamepadButton>, HashMap<GamepadAxis, f32>);
 
+    /// True when `pad` is connected and has motors.
+    fn has_motors(&self, pad: usize) -> bool;
+
     /// Plays these levels on `pad` for this time. They replace the levels that play now.
     fn play(&mut self, pad: usize, levels: MotorLevels, seconds: f32);
 

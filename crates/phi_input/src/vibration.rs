@@ -37,6 +37,9 @@ struct LivePulse {
 }
 
 impl Vibration {
+    /// A window host moves the pulses on with the real time and plays them on the gamepads.
+    pub fn use_window_host(&mut self) {}
+
     /// The status of the active gamepad, from the gamepad backend or a test. It is never `Off`.
     pub fn set_pad(&mut self, status: VibrationStatus) {
         self.pad = status;
