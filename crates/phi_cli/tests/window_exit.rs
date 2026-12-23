@@ -1,7 +1,8 @@
 //! A game that saves in its last frame keeps the save on each way out of the window host, and a
-//! game that cannot draw its first frame goes out with its error. winit needs a display, so each test starts a virtual X11 screen of its own. The tests need Xvfb,
-//! metacity and wmctrl, so `cargo test` runs them only on request. CI and a Linux computer run
-//! them with `cargo test --workspace --test window_exit -- --ignored --test-threads=1`.
+//! game that cannot draw its first frame goes out with its error. winit needs a display, so each
+//! test starts a virtual X11 screen of its own. The tests need Xvfb, metacity and wmctrl, so
+//! `cargo test` runs them only on request. CI and a Linux computer run them with
+//! `cargo test --workspace --test window_exit -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
 
 use std::fs;
