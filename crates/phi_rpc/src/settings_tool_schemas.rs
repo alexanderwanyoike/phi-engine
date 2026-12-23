@@ -6,13 +6,13 @@ pub(crate) fn settings_tool_definitions() -> Vec<Value> {
         json!({
             "name": "settings_state",
             "rpcMethod": "settings.state",
-            "description": "Read the settings of the player. settings has the values that settings.save writes: version (of the file), display, graphics, render and ui. A display change that waits for a confirm is not in them. save_state gives the state of the last save in this run: none, saving, saved or failed with a reason.",
+            "description": "Read the settings of the player. settings has the values that settings.save writes: version (of the file), display, graphics, render, audio and ui. A display change that waits for a confirm is not in them. save_state gives the state of the last save in this run: none, saving, saved or failed with a reason.",
             "inputSchema": no_arguments()
         }),
         json!({
             "name": "settings_set",
             "rpcMethod": "settings.set",
-            "description": "Set the text scale of the player. It changes no file, so call settings.save to keep it. The scripts and the picture get the value in the next step of the game. render.set_display, render.set_graphics and render.level change the other settings. Gives the fields of settings.state.",
+            "description": "Set the text scale of the player. It changes no file, so call settings.save to keep it. The scripts and the picture get the value in the next step of the game. render.set_display, render.set_graphics, render.level, audio.set_volume and audio.set_bus change the other settings. Gives the fields of settings.state.",
             "inputSchema": {
                 "type": "object",
                 "required": ["text_scale"],
