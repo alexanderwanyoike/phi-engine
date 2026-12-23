@@ -176,3 +176,37 @@ test('a browser with no vibrationActuator on its gamepads is unsupported', async
 
   expect(await lastStatus(page)).toBe('unsupported');
 });
+
+test('an effect that the browser refuses gives one debug line and no page error', async ({
+  page,
+}) => {
+  await installTestGamepad(page, { actuator: true });
+  await page.addInitScript(() => {
+    const { testGamepad } = globalThis as unknown as { testGamepad: TestGamepad };
+    const actuator = testGamepad.vibrationActuator;
+    if (actuator === null) return;
+    actuator.playEffect = () => Promise.resolve('invalid-parameter');
+    actuator.reset = () => Promise.reject(new Error('the gamepad is gone'));
+  });
+  const lines: { type: string; text: string }[] = [];
+  page.on('console', (message) => lines.push({ type: message.type(), text: message.text() }));
+  await serveScripts(page, FIXTURE);
+  await openTestPage(page, { hooks: true, log: 'debug' });
+  await page.evaluate(
+    async (files: GameFiles) => {
+      window.vibrationGame = await window.phi.startStepped(window.phi.canvas, files, {
+        onError: (error) => {
+          throw error;
+        },
+      });
+    },
+    scriptGame('Vibration check', 'StopLater', {}),
+  );
+
+  await stepFixed(page, 5);
+
+  const refused = () =>
+    lines.filter(({ text }) => text.includes('invalid-parameter') || text.includes('is gone'));
+  await expect.poll(() => refused().length).toBe(2);
+  expect(refused().map(({ type }) => type)).toEqual(['debug', 'debug']);
+});
