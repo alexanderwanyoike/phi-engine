@@ -23,7 +23,10 @@ pub(crate) struct RumbleEffect {
 impl RumbleEffect {
     /// A `Strong` part for the low motor and a `Weak` part for the high motor.
     pub(crate) fn new(levels: MotorLevels, seconds: f32) -> Self {
-        let time = Ticks::from(Duration::from_secs_f32(seconds));
+        // `Ticks::from(Duration)` cuts the time to whole milliseconds, and a part of 0 ticks fails a
+        // debug check of gilrs in its own thread. Microseconds keep 0.2 s at 200 ms.
+        let millis = Duration::from_secs_f32(seconds).as_micros().div_ceil(1000);
+        let time = Ticks::from_ms(u32::try_from(millis).unwrap_or(u32::MAX).max(1));
         // A part plays again from its start after `play_for + with_delay`, and gilrs stops the
         // effect one tick after `Repeat::For`, where it still calculates the level. A delay of
         // two ticks keeps the level 0 in that tick.
