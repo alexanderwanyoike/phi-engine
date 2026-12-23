@@ -285,6 +285,32 @@ mod tests {
     }
 
     #[test]
+    fn a_path_has_the_named_ancestors_with_no_value_and_not_the_unnamed_ones() {
+        let mut world = World::new();
+        for (stand, x) in [("StandA", 2.0), ("StandB", 3.0)] {
+            let top = world.spawn();
+            world.insert_component(top, Name(stand.to_owned()));
+            let holder = world.spawn();
+            world.insert_component(holder, Transform3D::from_xyz(x, 0.0, 0.0));
+            phi_scene::set_parent(
+                &mut world,
+                holder,
+                Some(top),
+                phi_scene::KeepTransform::Local,
+            )
+            .unwrap();
+            named(&mut world, "Part", 1.0, Some(holder));
+        }
+
+        let state = serde_json::to_value(GameState::of(&world)).unwrap();
+
+        assert_eq!(
+            state["positions"],
+            json!({ "StandA/Part": [3.0, 0.0, 0.0], "StandB/Part": [4.0, 0.0, 0.0] })
+        );
+    }
+
+    #[test]
     fn the_lights_of_two_parts_with_one_name_have_the_paths_as_keys() {
         let mut world = World::new();
         for (stand, intensity) in [("StandA", 2.0), ("StandB", 3.0)] {
