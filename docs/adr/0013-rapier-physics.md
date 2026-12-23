@@ -68,7 +68,7 @@ The owner approved the four PRD recommendations on 2026-12-06:
 
 ## Consequences
 
-- Each web build grows by up to about 790 kB with gzip. A small test build on 2026-12-06 gave 790.1 kB for both crates together (466.4 kB and 377.8 kB for each crate alone). The cards report the real numbers. The 2D world added 318 to 324 kB to each web build on 2026-12-23.
+- Each web build grows by up to about 790 kB with gzip. A small test build on 2026-12-06 gave 790.1 kB for both crates together (466.4 kB and 377.8 kB for each crate alone). The cards report the real numbers. The 2D world added about 320 kB to each web build on 2026-12-23.
 - `scripts/check-web-dependencies.sh` requires `enhanced-determinism` of `rapier2d` and `rapier3d` in each web build and refuses `rayon` and `simd8`.
 - Rapier changes its API often. Version 0.32 moved from nalgebra to glam, 0.35 changed sleeping, and 0.36 broke old snapshots. The version is exact, and each upgrade is its own Tech Debt card. Snapshots are out of scope.
 - Rapier 0.36 uses glam 0.33 through `glamx`, and Phi uses glam 0.29. `phi_physics` copies plain `f32` values at the boundary and does no maths there. A later Tech Debt card can move Phi to glam 0.33.
