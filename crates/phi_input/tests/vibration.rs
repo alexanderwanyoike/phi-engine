@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use phi_core::{PauseReason, Time, World};
 use phi_input::{
-    stop_vibration, vibrate, InputState, MotorCommand, MotorLevels, Pulse, PulseGate, Vibration,
-    VibrationStatus, VibrationStrength,
+    stop_vibration, vibrate, InputState, LoggedPulse, MotorCommand, MotorLevels, Pulse, PulseGate,
+    PulseLog, Vibration, VibrationStatus, VibrationStrength,
 };
 
 /// A world with the time, the input and a vibration with a ready gamepad.
@@ -323,4 +323,46 @@ fn the_gates_come_from_the_pause_the_load_and_the_focus() {
         .set_focused(false);
     assert_eq!(PulseGate::of(&world), PulseGate::Closed);
     assert!(!world.get_resource::<InputState>().unwrap().is_focused());
+}
+
+#[test]
+fn the_log_has_each_pulse_with_its_step_and_status_also_with_no_gamepad() {
+    let mut world = world();
+    world
+        .get_resource_mut::<Vibration>()
+        .unwrap()
+        .set_pad(VibrationStatus::NoGamepad);
+    set_strength(&mut world, 0.5);
+    let input = world.get_resource_mut::<InputState>().unwrap();
+    input.begin_fixed_step();
+    input.begin_fixed_step();
+
+    vibrate(&mut world, pulse(0.8, 0.3, 0.2));
+
+    let vibration = world.get_resource::<Vibration>().unwrap();
+    let logged: Vec<_> = vibration.log().iter().copied().collect();
+    assert_eq!(
+        logged,
+        [LoggedPulse {
+            step: 2,
+            low: 0.8,
+            high: 0.3,
+            seconds: 0.2,
+            status: VibrationStatus::NoGamepad,
+        }]
+    );
+}
+
+#[test]
+fn the_log_keeps_the_last_256_pulses() {
+    let mut world = world();
+    for index in 1..=300_u16 {
+        vibrate(&mut world, strength(0.5, f32::from(index) / 100.0));
+    }
+
+    let log = world.get_resource::<Vibration>().unwrap().log();
+    let seconds: Vec<f32> = log.iter().map(|pulse| pulse.seconds).collect();
+    assert_eq!(seconds.len(), PulseLog::CAPACITY);
+    assert_eq!(seconds[0], 0.45);
+    assert_eq!(seconds[255], 3.0);
 }
