@@ -43,6 +43,7 @@ impl RenderCaps {
         stats.msaa4_available = self.msaa4_available;
         stats.ambient_occlusion_available =
             crate::ambient_occlusion::available(self.level, &self.limits);
+        stats.max_texture_size = Some(self.limits.max_texture_dimension_2d);
         stats
     }
 
