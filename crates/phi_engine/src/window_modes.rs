@@ -66,8 +66,8 @@ pub(crate) struct WindowModes<W: DisplayWindow> {
     check: Option<ModeCheck>,
     watch: WindowWatch,
     guard: StartGuard,
-    /// No update came yet, so a change to a video mode is a change to the saved one.
-    is_start: bool,
+    /// The host did not go to a saved video mode yet.
+    needs_guard: bool,
     /// The monitor that the system selected, for the time after a monitor of the player.
     system_monitor: Option<String>,
     /// The monitor of the last time that the window was not fullscreen. The system puts it there
@@ -98,13 +98,20 @@ impl<W: DisplayWindow> WindowModes<W> {
             check: None,
             watch: WindowWatch::default(),
             guard,
-            is_start: true,
+            needs_guard: true,
             system_monitor: None,
             windowed_monitor: None,
         };
         display.use_window_host(desktop_display(modes.window.has_exclusive_fullscreen()));
         if let Some(lists) = modes.lists(display.current().monitor.as_deref()) {
             display.show_start_monitors(lists);
+        }
+        // The scripts run before the first update, so they must see the block now.
+        let values = display.current();
+        let is_fullscreen = values.settings.window_mode == WindowMode::Fullscreen;
+        let saved = values.fullscreen_mode.filter(|_| is_fullscreen);
+        if saved.is_some_and(|mode| modes.guard.blocks(mode)) {
+            display.block_saved_fullscreen();
         }
         modes.applied = AppliedWindow {
             window_mode,
@@ -115,19 +122,20 @@ impl<W: DisplayWindow> WindowModes<W> {
         modes
     }
 
-    /// winit can end the game when the system refuses a mode, so a saved mode needs the guard.
-    fn guard_start(&mut self, display: &mut DisplayControl) {
-        let values = display.current();
-        if values.settings.window_mode != WindowMode::Fullscreen {
-            return;
+    /// winit can end the game when the system refuses a mode, so the first change to a mode of an
+    /// earlier run needs the guard. A mode that the player selects now is not a saved mode yet.
+    fn guard_allows(&mut self, wanted: &AppliedWindow, change: DisplayChange) -> bool {
+        let is_selected = matches!(change, DisplayChange::Waiting { .. } | DisplayChange::Kept);
+        if !self.needs_guard || is_selected || wanted.window_mode != WindowMode::Fullscreen {
+            return true;
         }
-        let monitor = values.monitor.clone().or_else(|| self.window.monitor_id());
-        let Some((monitor, mode)) = monitor.zip(values.fullscreen_mode) else {
-            return;
+        let target = self.target(wanted.monitor.as_ref());
+        let Some((monitor, mode)) = target.zip(wanted.fullscreen_mode) else {
+            return true;
         };
-        if !self.guard.allows(&FullscreenStart { monitor, mode }) {
-            display.block_saved_fullscreen();
-        }
+        self.needs_guard = false;
+        let monitor = monitor.id;
+        self.guard.allows(&FullscreenStart { monitor, mode })
     }
 
     /// Gives the display control the monitors and the modes that the system has now.
@@ -182,14 +190,15 @@ impl<W: DisplayWindow> WindowModes<W> {
     /// Applies a change of the display control, checks the last change of the video mode, and
     /// follows the player.
     pub(crate) fn update(&mut self, display: &mut DisplayControl, clock: impl Fn() -> Instant) {
-        if std::mem::take(&mut self.is_start) {
-            self.guard_start(display);
-        }
         self.check_mode(display, clock());
         while AppliedWindow::from(display.current()) != self.applied {
             // The wanted monitor can be gone.
             self.read_monitors(display);
             let wanted = AppliedWindow::from(display.current());
+            if !self.guard_allows(&wanted, display.change()) {
+                display.block_saved_fullscreen();
+                continue;
+            }
             if self.apply(&wanted, &clock) {
                 self.applied = wanted;
                 self.watch.host_changed();
@@ -207,6 +216,7 @@ impl<W: DisplayWindow> WindowModes<W> {
         }
         self.guard.start_ended();
         if self.exclusive && display.change() == DisplayChange::Kept {
+            self.needs_guard = false;
             self.guard.player_kept_mode();
             display.allow_saved_fullscreen();
         }

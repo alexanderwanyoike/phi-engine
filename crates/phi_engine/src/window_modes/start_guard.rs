@@ -1,5 +1,6 @@
 use std::io;
 
+use phi_render::DisplayMode;
 use phi_storage::SideFile;
 
 use super::fullscreen_start::FullscreenStart;
@@ -40,19 +41,26 @@ impl StartGuard {
         Self { file, state }
     }
 
+    /// Whether an earlier run did not end its change to a saved mode. No saved mode is safe then.
+    pub(super) fn blocks(&self, mode: DisplayMode) -> bool {
+        let is_blocked = self.state == GuardState::Earlier;
+        if is_blocked {
+            tracing::warn!(
+                %mode,
+                "An earlier start did not end the change to a saved video mode, so the window is \
+                 borderless. The player can select the mode again"
+            );
+        }
+        is_blocked
+    }
+
     /// Whether the game can go to the saved mode. The disk has the start before this gives
     /// `true`.
     pub(super) fn allows(&mut self, start: &FullscreenStart) -> bool {
         let Some(file) = &self.file else {
             return true;
         };
-        if self.state != GuardState::NoFile {
-            tracing::warn!(
-                mode = %start.mode,
-                monitor = start.monitor,
-                "An earlier start did not end the change to a saved video mode, so the window is \
-                 borderless. The player can select the mode again"
-            );
+        if self.blocks(start.mode) {
             return false;
         }
         let written = toml::to_string(start)
