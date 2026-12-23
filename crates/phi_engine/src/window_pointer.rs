@@ -19,6 +19,9 @@ impl WindowPointer {
         self.place_next = true;
     }
 
+    /// winit starts a new batch of events.
+    pub(crate) fn new_events(&mut self) {}
+
     /// The window has a new size, so the same pixel has a new place in normalized device
     /// coordinates.
     pub(crate) fn resized(&mut self, world: &mut World, size: PhysicalSize<u32>) {
@@ -114,6 +117,24 @@ mod tests {
         pointer.expect_place();
         pointer.cursor_moved(&mut app.world, PhysicalPosition::new(25.0, 50.0), size);
         assert_eq!(input(&app).mouse_ndc(), Vec2::new(-0.5, 0.0));
+        assert_eq!(input(&app).mouse_moves(), 1);
+    }
+
+    /// Only X11 sends a position after the focus. On the other systems the next position comes
+    /// from a real move, in a later batch of events.
+    #[test]
+    fn a_position_in_a_later_batch_of_events_is_a_move() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        let mut pointer = WindowPointer::default();
+
+        pointer.expect_place();
+        pointer.new_events();
+        pointer.cursor_moved(
+            &mut app.world,
+            PhysicalPosition::new(75.0, 25.0),
+            PhysicalSize::new(100, 100),
+        );
         assert_eq!(input(&app).mouse_moves(), 1);
     }
 
