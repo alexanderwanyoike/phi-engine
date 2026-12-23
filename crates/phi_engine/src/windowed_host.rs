@@ -621,14 +621,14 @@ impl<L: HostListener> WindowedHost<L> {
         self.presentation_clock.reset();
     }
 
-    /// Gives the renderer the size of the window in physical pixels, so that the picture is
-    /// sharp at each display scale. Gives the interface the size and the display scale.
     fn use_scale(&mut self, scale: f64) {
         self.metrics = self.metrics.with_scale(scale);
         self.metrics
             .apply_to(self.app.world.resource_or_default::<UiViewport>());
     }
 
+    /// Gives the renderer the size of the window in physical pixels, so that the picture is
+    /// sharp at each display scale. Gives the interface the size and the display scale.
     fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), HostError> {
         let restored = self.window.as_ref().is_some_and(|window| {
             self.frames
