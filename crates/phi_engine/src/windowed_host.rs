@@ -313,16 +313,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.start_canvas_renderer(event_loop);
     }
 
-    /// Each way out of the event loop comes here: the close button, a quit of the scripts and an
-    /// error.
+    /// Each way out of the event loop comes here: the close button, a quit of the scripts, a quit
+    /// of an RPC tool and an error.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
         self.app
             .world
             .resource_or_default::<DisplayControl>()
             .window_lost();
-        // winit panics if the system refuses the mode of the desktop, and a panic must not lose
-        // a save.
+        // The saves come before the close of the window modes, because winit panics if the
+        // system refuses the mode of the desktop, and a panic must not lose a save.
         #[cfg(not(target_arch = "wasm32"))]
         self.motors.leave(
             &mut self.app.world,
