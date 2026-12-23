@@ -1,7 +1,7 @@
 use phi_core::Entity;
 use phi_scene::{CharacterBody, CharacterSettingsError};
 
-use crate::dim::{Rot, Vect};
+use crate::dim::{Rot, Vect, MOVE_AND_SLIDE, POSITION_EXAMPLE, VALID_ROTATION, VELOCITY_EXAMPLE};
 
 #[derive(Debug)]
 pub struct CharacterMove3D {
@@ -35,24 +35,18 @@ pub struct CharacterMovement3D {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CharacterMoveError {
-    #[error("CharacterBody3D.moveAndSlide needs a character with a collider in physics. Entity {0:?} joins at the next sync.")]
+    #[error("{MOVE_AND_SLIDE} needs a character with a collider in physics. Entity {0:?} joins at the next sync.")]
     MissingCharacter(Entity),
-    #[error(
-        "CharacterBody3D.moveAndSlide needs a finite position, such as (0, 0, 0). It got {0:?}."
-    )]
+    #[error("{MOVE_AND_SLIDE} needs a finite position, such as {POSITION_EXAMPLE}. It got {0:?}.")]
     InvalidPosition(Vect),
-    #[error(
-        "CharacterBody3D.moveAndSlide needs a finite velocity, such as (0, 1, 0). It got {0:?}."
-    )]
+    #[error("{MOVE_AND_SLIDE} needs a finite velocity, such as {VELOCITY_EXAMPLE}. It got {0:?}.")]
     InvalidVelocity(Vect),
-    #[error(
-        "CharacterBody3D.moveAndSlide needs a unit rotation, such as (0, 0, 0, 1). It got {0:?}."
-    )]
+    #[error("{MOVE_AND_SLIDE} needs {VALID_ROTATION}. It got {0:?}.")]
     InvalidRotation(Rot),
-    #[error("CharacterBody3D.moveAndSlide: {0}")]
+    #[error("{MOVE_AND_SLIDE}: {0}")]
     InvalidSettings(#[from] CharacterSettingsError),
-    #[error("CharacterBody3D.moveAndSlide needs a positive fixed step time, such as 0.0167. It got {0}.")]
+    #[error("{MOVE_AND_SLIDE} needs a positive fixed step time, such as 0.0167. It got {0}.")]
     InvalidFixedDt(f32),
-    #[error("CharacterBody3D.moveAndSlide cannot calculate the ground contact of entity {0:?}.")]
+    #[error("{MOVE_AND_SLIDE} cannot calculate the ground contact of entity {0:?}.")]
     UnsupportedGroundContact(Entity),
 }

@@ -4,7 +4,7 @@ use super::PhysicsWorld3D;
 use crate::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
 use crate::dim::rapier::parry::partitioning::Bvh;
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use crate::dim::Vect;
+use crate::dim::{Vect, INTERSECT_RAY};
 use crate::{dim::rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
 
 impl PhysicsWorld3D {
@@ -20,8 +20,8 @@ impl PhysicsWorld3D {
         &mut self,
         query: &RayQuery3D,
     ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
-        let direction = query.unit_direction("Physics.intersectRay")?;
-        self.with_query(&query.options, "Physics.intersectRay", |pipeline| {
+        let direction = query.unit_direction(INTERSECT_RAY)?;
+        self.with_query(&query.options, INTERSECT_RAY, |pipeline| {
             let ray = Ray::new(
                 rapier_math::vector(query.from),
                 rapier_math::vector(direction),

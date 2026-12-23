@@ -27,6 +27,20 @@ pub(crate) use compound_transforms::{body_stretch, own_transform, relative_trans
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use shapes::shape;
 
+pub(crate) const PLUGIN_NAME: &str = "phi_physics_3d";
+
+/// The names of the script calls, for the errors.
+pub(crate) const INTERSECT_RAY: &str = "Physics.intersectRay";
+pub(crate) const CAST_SHAPE: &str = "Physics.castShape";
+pub(crate) const INTERSECT_SHAPE: &str = "Physics.intersectShape";
+pub(crate) const MOVE_AND_SLIDE: &str = "CharacterBody3D.moveAndSlide";
+
+/// The examples of correct values, for the errors.
+pub(crate) const POSITION_EXAMPLE: &str = "(0, 0, 0)";
+pub(crate) const DIRECTION_EXAMPLE: &str = "(1, 0, 0)";
+pub(crate) const VELOCITY_EXAMPLE: &str = "(0, 1, 0)";
+pub(crate) const VALID_ROTATION: &str = "a unit rotation, such as (0, 0, 0, 1)";
+
 pub(crate) fn rotate(rotation: Rot, vector: Vect) -> Vect {
     rotation * vector
 }

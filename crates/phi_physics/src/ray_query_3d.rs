@@ -1,6 +1,6 @@
 use phi_core::Entity;
 
-use crate::dim::Vect;
+use crate::dim::{Vect, DIRECTION_EXAMPLE, POSITION_EXAMPLE};
 
 #[derive(Debug, Default)]
 pub struct QueryOptions3D {
@@ -28,9 +28,11 @@ pub struct RayHit3D {
 
 #[derive(Debug, thiserror::Error)]
 pub enum PhysicsQueryError {
-    #[error("{call} needs a finite origin, such as (0, 0, 0). It got {value:?}.")]
+    #[error("{call} needs a finite origin, such as {POSITION_EXAMPLE}. It got {value:?}.")]
     Origin { call: &'static str, value: Vect },
-    #[error("{call} needs a finite nonzero direction, such as (1, 0, 0). It got {value:?}.")]
+    #[error(
+        "{call} needs a finite nonzero direction, such as {DIRECTION_EXAMPLE}. It got {value:?}."
+    )]
     Direction { call: &'static str, value: Vect },
     #[error("{call} needs a finite nonnegative maxDistance, such as 10. It got {value}.")]
     Distance { call: &'static str, value: f32 },

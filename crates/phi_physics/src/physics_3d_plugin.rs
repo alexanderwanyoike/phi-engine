@@ -2,6 +2,7 @@ use phi_core::{App, Plugin, Stage, World};
 use phi_scene::{DebugLineSource, PhysicsInterpolationEnabled};
 
 use crate::collider_debug_3d::collect;
+use crate::dim::PLUGIN_NAME;
 use crate::physics_world_3d::PhysicsWorld3D;
 use crate::PhysicsSettings;
 
@@ -11,7 +12,7 @@ pub struct Physics3DPlugin;
 
 impl Plugin for Physics3DPlugin {
     fn name(&self) -> &'static str {
-        "phi_physics_3d"
+        PLUGIN_NAME
     }
 
     fn build(&self, app: &mut App) {

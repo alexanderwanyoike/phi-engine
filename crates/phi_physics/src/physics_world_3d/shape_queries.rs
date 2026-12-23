@@ -11,7 +11,7 @@ impl PhysicsWorld3D {
         &mut self,
         query: &ShapeCastQuery3D,
     ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
-        let call = "Physics.castShape";
+        let call = dim::CAST_SHAPE;
         let direction = query.ray.unit_direction(call)?;
         validate_shape(call, &query.shape)?;
         let shape = dim::shape(&query.shape, Vect::ONE);
@@ -41,7 +41,7 @@ impl PhysicsWorld3D {
         &mut self,
         query: &ShapeOverlapQuery3D,
     ) -> Result<Vec<Entity>, PhysicsQueryError> {
-        let call = "Physics.intersectShape";
+        let call = dim::INTERSECT_SHAPE;
         if !query.position.is_finite() {
             return Err(PhysicsQueryError::Origin {
                 call,
