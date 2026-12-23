@@ -1335,8 +1335,6 @@ export class TextSizeMenu extends Component {
 }
 ```
 
-A menu that also shows volumes sets its sliders again in the step after the `reset()` (see [Change the display](#change-the-display) for the values that a script gets after a reset).
-
 | `Settings` member | Use |
 | :--- | :--- |
 | `textScale` | The text size that the player selects, from 1 to 2. See [Text Size](#text-size). |
@@ -1352,6 +1350,7 @@ A menu that also shows volumes sets its sliders again in the step after the `res
 | `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
 
 - **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. A script confirms with `Display.confirm()` (see [Change the display](#change-the-display)).
+- **Values after a `reset()`**: only `textScale` has its start value at once. The volumes and mutes of `Audio`, and the values of `Display`, are new in the next step. So a menu that also shows volumes sets its sliders again in that step.
 - **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
 - `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
 - If a step fails, Phi keeps the changes of the text size and of the volumes of `Audio`, the resets and the saves that the scripts made in it before the error.
@@ -1464,7 +1463,7 @@ export class DisplayMenu extends Component {
 - **Fullscreen in a browser**: the browser permits fullscreen only after a click or a key press of the player. So call `apply({ windowMode: 'fullscreen' })` in the function of a button, and it starts at once. Else it starts at the next click or key press, and `current.windowMode` is `windowed` until then. The press of a gamepad does not count for the browser. The time starts again when fullscreen starts. Escape leaves fullscreen, and during the wait the `change.reason` is `player`. A saved `fullscreen` starts at the first click or key press after a load. `windowModes` has only `windowed` if the page does not permit fullscreen, for example in a frame from a different origin with no `allow="fullscreen"`.
 - **The next start** has the window mode, the mode, the size and the monitor of the last `Settings.save()`, with no wait. [RENDERING.md](RENDERING.md#what-the-next-start-has) tells what happens when a saved value is not there.
 - `apply()`, `confirm()` and `revert()` work only in a game step, as `Settings.save()` does. A read of `Display` before the first step, such as at the top of a module, gives an error.
-- `Display` has the result of a call at once. The window changes at the end of the step. After a `Settings.reset()`, only `Settings.textScale` has its start value at once. `Display` and the volumes and mutes of `Audio` have the new values in the next step.
+- `Display` has the result of a call at once. The window changes at the end of the step. After a `Settings.reset()`, `Display` has the new values in the next step.
 - If a step fails, Phi keeps the display changes that the scripts made in it before the error, so that the window and a save in the same step have the same values.
 
 A pixel art game wants a window that is a multiple of its picture. Where `sizes` is false, the window does not change:
