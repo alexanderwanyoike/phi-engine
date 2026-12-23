@@ -99,6 +99,11 @@ impl Plugin for InputPlugin {
                     input.evaluate_frame();
                 }
             }
+            if let (Some(b), Some(vibration)) =
+                (backend.as_mut(), world.get_resource_mut::<Vibration>())
+            {
+                b.sync_vibration(vibration);
+            }
             if let Some(b) = backend {
                 world.insert_resource(b);
             }
@@ -125,7 +130,9 @@ impl Plugin for InputPlugin {
             let gate = PulseGate::of(world);
             let delta = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
             if let Some(vibration) = world.get_resource_mut::<Vibration>() {
-                vibration.advance(Duration::from_secs_f32(delta), gate);
+                if !vibration.uses_window_host() {
+                    vibration.advance(Duration::from_secs_f32(delta), gate);
+                }
             }
         });
     }

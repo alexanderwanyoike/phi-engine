@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::devices::{GamepadAxis, GamepadButton};
 use crate::gamepad_devices::GamepadDevices;
@@ -8,6 +8,8 @@ use crate::pad_event::PadEvent;
 /// The gamepads of the computer, through gilrs.
 pub(crate) struct GilrsDevices {
     gilrs: gilrs::Gilrs,
+    /// The pads that were connected before the first event.
+    connected_at_start: VecDeque<PadEvent>,
 }
 
 impl GilrsDevices {
@@ -15,7 +17,14 @@ impl GilrsDevices {
         match gilrs::Gilrs::new() {
             Ok(gilrs) => {
                 tracing::info!("Gamepad backend (gilrs) initialized");
-                Some(Self { gilrs })
+                let connected_at_start = gilrs
+                    .gamepads()
+                    .map(|(id, _)| PadEvent::Connected(usize::from(id)))
+                    .collect();
+                Some(Self {
+                    gilrs,
+                    connected_at_start,
+                })
             }
             Err(err) => {
                 tracing::debug!(%err, "No gamepad backend available; keyboard/mouse/synthetic active");
@@ -23,10 +32,20 @@ impl GilrsDevices {
             }
         }
     }
+
+    fn gamepad(&self, pad: usize) -> Option<gilrs::Gamepad<'_>> {
+        self.gilrs
+            .gamepads()
+            .map(|(_, gamepad)| gamepad)
+            .find(|gamepad| usize::from(gamepad.id()) == pad)
+    }
 }
 
 impl GamepadDevices for GilrsDevices {
     fn next_event(&mut self) -> Option<PadEvent> {
+        if let Some(event) = self.connected_at_start.pop_front() {
+            return Some(event);
+        }
         while let Some(event) = self.gilrs.next_event() {
             let pad = usize::from(event.id);
             let event = match event.event {
@@ -50,8 +69,9 @@ impl GamepadDevices for GilrsDevices {
         read_state(&self.gilrs)
     }
 
-    fn has_motors(&self, _pad: usize) -> bool {
-        false
+    fn has_motors(&self, pad: usize) -> bool {
+        self.gamepad(pad)
+            .is_some_and(|gamepad| gamepad.is_ff_supported())
     }
 
     fn play(&mut self, _pad: usize, _levels: MotorLevels, _seconds: f32) {}

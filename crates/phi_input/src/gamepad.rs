@@ -5,6 +5,7 @@ use crate::motor_command::MotorCommand;
 use crate::pad_event::PadEvent;
 use crate::state::InputState;
 use crate::vibration::Vibration;
+use crate::vibration_status::VibrationStatus;
 
 /// The resource that reads the gamepads of the computer in each frame. An app without it reads
 /// no gamepad, so a test can give the gamepad state itself.
@@ -13,6 +14,8 @@ pub struct GamepadBackend {
     active: ActivePad,
     /// The pad of the last mix. A mix stays on it until the mix ends.
     mix_pad: Option<usize>,
+    /// The pad of the mix disconnected since the last sync.
+    mix_pad_lost: bool,
 }
 
 impl GamepadBackend {
@@ -30,6 +33,7 @@ impl GamepadBackend {
             devices,
             active: ActivePad::default(),
             mix_pad: None,
+            mix_pad_lost: false,
         }
     }
 
@@ -68,7 +72,26 @@ impl GamepadBackend {
     }
 
     /// Gives the status of the active pad and a lost pad of the mix to a window host.
-    pub(crate) fn sync_vibration(&mut self, _vibration: &mut Vibration) {}
+    pub(crate) fn sync_vibration(&mut self, vibration: &mut Vibration) {
+        if std::mem::take(&mut self.mix_pad_lost) {
+            vibration.pad_lost();
+        }
+        if vibration.uses_window_host() {
+            vibration.set_pad(self.status());
+        }
+    }
+
+    fn status(&self) -> VibrationStatus {
+        // gilrs has no force feedback on macOS.
+        if cfg!(target_os = "macos") {
+            return VibrationStatus::Unsupported;
+        }
+        match (self.devices.as_ref(), self.active.active()) {
+            (Some(devices), Some(pad)) if devices.has_motors(pad) => VibrationStatus::Ready,
+            (Some(_), Some(_)) => VibrationStatus::NoMotors,
+            _ => VibrationStatus::NoGamepad,
+        }
+    }
 
     pub(crate) fn poll(&mut self, input: &mut InputState) {
         let Some(devices) = self.devices.as_mut() else {
@@ -82,6 +105,13 @@ impl GamepadBackend {
                 input.set_waiting_gamepad_state(buttons, axes);
             }
             self.active.event(event);
+            if let PadEvent::Disconnected(pad) = event {
+                if self.mix_pad == Some(pad) {
+                    self.mix_pad = None;
+                    self.mix_pad_lost = true;
+                    devices.stop();
+                }
+            }
         }
 
         let (buttons, axes) = devices.state();
