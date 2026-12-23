@@ -1,8 +1,9 @@
 use std::f32::consts::FRAC_PI_2;
 
 use phi_core::{Transform2D, Vec2, World};
-use phi_scene::{set_parent, Body, Collider2D, ColliderShape2D, KeepTransform};
+use phi_scene::{set_parent, Body, ColliderShape2D, KeepTransform};
 
+use super::unit_square::unit_square;
 use crate::{PhysicsWorld2D, QueryOptions2D, ShapeOverlapQuery2D};
 
 /// The parent mirrors its x axis, and the body has a quarter turn. So the part is at the place
@@ -17,7 +18,7 @@ fn a_part_of_a_turned_body_below_a_mirror_is_at_its_place() {
     world.insert_component(body, Body::default());
     let part = world.spawn();
     world.insert_component(part, Transform2D::from_xy(3.0, 0.0));
-    world.insert_component(part, Collider2D::default());
+    world.insert_component(part, unit_square());
     for (child, parent) in [(body, mirror), (part, body)] {
         set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
     }

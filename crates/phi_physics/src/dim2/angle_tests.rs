@@ -1,10 +1,9 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use phi_core::{Entity, Transform2D, Vec2, World};
-use phi_scene::{
-    set_parent, world_transform_2d, Body, BodyKind, CharacterBody, Collider2D, KeepTransform,
-};
+use phi_scene::{set_parent, world_transform_2d, Body, BodyKind, CharacterBody, KeepTransform};
 
+use super::unit_square::unit_square;
 use crate::{CharacterMove2D, PhysicsSettings, PhysicsWorld2D};
 
 /// Rapier gives this angle back as -pi / 2.
@@ -26,7 +25,7 @@ fn world(gravity_2d: Vec2) -> World {
 fn spawn(world: &mut World, transform: Transform2D, kind: Option<Body>) -> Entity {
     let entity = world.spawn();
     world.insert_component(entity, transform);
-    world.insert_component(entity, Collider2D::default());
+    world.insert_component(entity, unit_square());
     if let Some(body) = kind {
         world.insert_component(entity, body);
     }

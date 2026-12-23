@@ -10,7 +10,7 @@ pub enum ColliderShape2D {
         half_extents: Vec2,
     },
     Circle {
-        #[serde(default = "super::default_radius")]
+        #[serde(default = "default_radius")]
         radius: f32,
     },
     // The full height follows Godot's CapsuleShape2D convention (MIT).
@@ -20,8 +20,14 @@ pub enum ColliderShape2D {
     Polygon { points: Vec<Vec2> },
 }
 
+// A sprite with an image goes from -1 to 1 at a scale of 1, so the default
+// rectangle covers it and the default circle touches its edges.
 fn default_half_extents() -> Vec2 {
-    Vec2::splat(0.5)
+    Vec2::ONE
+}
+
+fn default_radius() -> f32 {
+    1.0
 }
 
 /// A 2D collision shape and the settings that control its interactions.

@@ -1,0 +1,4 @@
+[project]
+name = "Image load errors"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
