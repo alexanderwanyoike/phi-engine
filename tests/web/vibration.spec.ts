@@ -1,0 +1,61 @@
+import type { Page } from '@playwright/test';
+import { expect, openTestPage, test } from './fixtures';
+import { scriptGame, serveScripts } from './scriptGame';
+import type { GameFiles, HookedGame } from './testPage';
+import { actuatorCalls, installTestGamepad } from './testGamepad';
+
+declare global {
+  interface Window {
+    vibrationGame: HookedGame;
+  }
+}
+
+const FIXTURE = '../../crates/phi_engine/tests/fixtures/script_vibration/scripts/index.ts';
+
+/** Starts a stepped game with one entity that has the script `component`. */
+const startGame = async (page: Page, component: string): Promise<void> => {
+  await serveScripts(page, FIXTURE);
+  await openTestPage(page, { hooks: true });
+  await page.evaluate(
+    async (files: GameFiles) => {
+      window.vibrationGame = await window.phi.startStepped(window.phi.canvas, files, {
+        onError: (error) => {
+          throw error;
+        },
+      });
+    },
+    scriptGame('Vibration check', component, {}),
+  );
+};
+
+const stepFixed = (page: Page, steps: number): Promise<void> =>
+  page.evaluate(async (count) => {
+    const game = window.vibrationGame;
+    await Array.from({ length: count }).reduce<Promise<void>>(
+      (previous) => previous.then(() => game.stepFixed({})),
+      Promise.resolve(),
+    );
+  }, steps);
+
+test('a pulse calls playEffect one time with dual-rumble, its milliseconds and its levels', async ({
+  page,
+}) => {
+  await installTestGamepad(page, { actuator: true });
+  await startGame(page, 'PulseOnce');
+
+  // PulseOnce plays { strength: 0.5, seconds: 0.1 } in its third fixed step. The window host
+  // sends the command after the event of the step, so the call can come after the promise.
+  await stepFixed(page, 4);
+  const played = [
+    {
+      pad: 0,
+      call: 'playEffect',
+      type: 'dual-rumble',
+      params: { duration: 100, strongMagnitude: 0.5, weakMagnitude: 0.5 },
+    },
+  ];
+  await expect.poll(() => actuatorCalls(page)).toEqual(played);
+
+  await stepFixed(page, 2);
+  expect(await actuatorCalls(page)).toEqual(played);
+});
