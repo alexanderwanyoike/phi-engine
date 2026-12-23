@@ -5,6 +5,7 @@ import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
+import { reportScore } from './bestScore';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
@@ -92,6 +93,7 @@ export class PlayerController extends Component {
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
       this.hp = this.maxHp;
+      reportScore(this.score);
       this.score = Math.floor(this.score * 0.5);
     }
   }
