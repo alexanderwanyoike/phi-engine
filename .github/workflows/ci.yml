@@ -315,7 +315,8 @@ jobs:
   # One engine build for each CI run. browser-tests, release-build and release-dry-run use it.
   web-engine:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.release == 'true')
+    # A release PR with only docs changes has no code change, and its dry run needs the engine files.
+    if: (needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true') || needs.changes.outputs.release == 'true'
     uses: ./.github/workflows/web-engine.yml
 
   # The engines with test hooks compile at the same time as web-engine, on a separate runner.
@@ -576,7 +577,7 @@ jobs:
           expect release-build "$BUILD" "$full_job"
           expect npm-package "$NPM_PACKAGE" "$full_job"
           case "$RELEASE" in
-            true) engine_job=$code_job ;;
+            true) engine_job=success ;;
             false) engine_job=$full_job ;;
             *) echo "::error::The release file change result is missing."; exit 1 ;;
           esac
