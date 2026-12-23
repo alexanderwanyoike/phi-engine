@@ -8,7 +8,7 @@ use winit::event_loop::EventLoopProxy;
 
 use crate::{
     fullscreen_sync::FullscreenRequest, host_event::HostEvent,
-    user_activation::has_user_activation, web_listener::WebListener, HostError,
+    user_activation::{has_user_activation, user_activation}, web_listener::WebListener, HostError,
 };
 
 #[wasm_bindgen]
@@ -58,9 +58,11 @@ impl WebFullscreen {
         })
     }
 
-    /// Whether the browser lets this page use fullscreen.
+    /// Whether this page can start fullscreen. It needs the user activation to know the time at
+    /// which the browser accepts a request.
     pub(crate) fn is_permitted(&self) -> bool {
-        self.shared.document.fullscreen_enabled()
+        let document = &self.shared.document;
+        document.fullscreen_enabled() && user_activation(document).is_some()
     }
 }
 
