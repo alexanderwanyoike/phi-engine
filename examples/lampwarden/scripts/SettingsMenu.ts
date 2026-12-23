@@ -2,6 +2,7 @@ import { Audio, type AudioBusName } from 'phi-engine/audio';
 import { Settings } from 'phi-engine/settings';
 import { type Anchor, Button, Choice, type Layer, Slider, Text } from 'phi-engine/ui';
 import { menuLayer } from './menuLayer';
+import { nearestIndex } from './nearestIndex';
 
 /** The text scale of each option of the text size. */
 const TEXT_SCALES = [1, 1.5, 2];
@@ -29,24 +30,24 @@ export class SettingsMenu {
 
   private readonly menu: Layer;
 
+  private readonly textSize = new Choice(
+    'Text size',
+    TEXT_SCALES.map((scale) => `${scale * 100}%`),
+    (index) => {
+      Settings.textScale = TEXT_SCALES[index];
+    },
+  );
+
   private readonly music = busSlider('Music', 'music');
 
   private readonly effects = busSlider('Effects', 'effects');
 
   constructor(menu: Layer, anchor: Anchor = 'center') {
     this.menu = menu;
-    const selected = Math.max(0, TEXT_SCALES.indexOf(Settings.textScale));
     this.layer = menuLayer(
       [
         new Text('Settings', { size: 'title' }),
-        new Choice(
-          'Text size',
-          TEXT_SCALES.map((scale) => `${scale * 100}%`),
-          (index) => {
-            Settings.textScale = TEXT_SCALES[index];
-          },
-          { selected },
-        ),
+        this.textSize,
         this.music,
         this.effects,
         new Button('Back', () => this.close()),
@@ -59,8 +60,9 @@ export class SettingsMenu {
     return this.layer.visible;
   }
 
-  /** A tool or another menu can change a bus while the settings are closed. */
+  /** A tool or another menu can change the settings while this menu is closed. */
   open(): void {
+    this.textSize.selected = nearestIndex(TEXT_SCALES, Settings.textScale);
     this.music.value = sliderValue('music');
     this.effects.value = sliderValue('effects');
     this.menu.visible = false;
