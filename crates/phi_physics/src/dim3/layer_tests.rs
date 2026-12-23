@@ -19,6 +19,7 @@ fn app() -> App {
                 .to_vec(),
         )
         .unwrap(),
+        ..Default::default()
     });
     app.add_plugin(Physics3DPlugin);
     app

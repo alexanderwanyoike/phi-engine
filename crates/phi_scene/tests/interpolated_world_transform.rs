@@ -1,5 +1,5 @@
 use glam::Affine3A;
-use phi_core::{Entity, Transform2D, Transform3D, World};
+use phi_core::{Entity, Transform2D, Transform3D, Vec2, World};
 use phi_scene::{
     has_interpolated_body_2d, has_interpolated_body_3d, propagate_transforms,
     render_world_transform_2d, render_world_transform_3d, set_parent, world_transform_3d, Body,
@@ -135,4 +135,26 @@ fn only_a_moving_2d_body_uses_its_2d_history() {
         !has_interpolated_body_2d(&world, entity),
         "physics writes a history only for a root body"
     );
+}
+
+/// A body keeps an angle such as 3 pi / 2 until it turns. Then physics gives the angle from -pi to
+/// pi, so the two numbers are far apart and the turn is small.
+#[test]
+fn a_2d_body_that_starts_to_turn_is_shown_on_the_short_way() {
+    let start = 3.0 * std::f32::consts::FRAC_PI_2;
+    for turn in [0.02_f32, -0.02] {
+        let before = Transform2D::default().with_rotation(start);
+        let after = before.with_rotation(Vec2::from_angle(start + turn).to_angle());
+        assert!((after.rotation - before.rotation).abs() > 6.0);
+        let mut pose = InterpolatedPose2D::new(before);
+        pose.advance(after, true);
+        for fraction in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let shown = pose.transform(fraction, after).rotation;
+            let moved = Vec2::from_angle(shown - start).to_angle();
+            assert!(
+                (moved - turn * fraction).abs() < 1e-5,
+                "{turn} at {fraction}: {moved}"
+            );
+        }
+    }
 }

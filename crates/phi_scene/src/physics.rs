@@ -17,7 +17,7 @@ mod interpolated_pose_3d;
 mod interpolation_enabled;
 mod node_parts;
 mod validation;
-pub use validation::validate_collider_shape_3d;
+pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
 
 pub use body::{Body, BodyKind};
 pub(crate) use body_3d_above::{check_prefab_bodies, visit_with_body_above, Body3DAbove};
