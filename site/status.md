@@ -45,7 +45,7 @@ Phi is in early development. This page compares the planned engine with the curr
 - The Basic level uses the colour and emissive values of a mesh material. It ignores its maps, its metallic and roughness values and its material file, and draws blended meshes as opaque. It draws the gradient sky in place of a sky material. It has no shadows, texture cameras, screen materials or image-based sky light.
 - A material map of a glTF file must use the first UV set of the mesh. Phi ignores a map that uses a different UV set, and gives a warning.
 - A player can select a screen resolution only for exclusive fullscreen on X11, Windows and macOS. Nobody has tested this on Windows and macOS.
-- Scripts see the changes that other tools make to transforms, sprites, meshes, lights, texture cameras, view layers, bodies, colliders and character bodies. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give the rules.
+- Scripts see the changes that other tools make to transforms, sprites, meshes, lights, texture cameras, view layers, bodies, colliders, character bodies and particles. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give the rules.
 - If a script step fails, Phi sends again only its spawn, parent, move, destroy, entity value and interface changes. All other commands from that step are lost, such as scene changes, impulses, sounds and animation commands.
 - We measured script speed with Lampwarden, which has 174 entities at the start and about 200 during play. We did not measure larger games.
 
