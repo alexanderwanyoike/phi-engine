@@ -152,5 +152,8 @@ fn a_step_that_fails_keeps_the_volumes_that_it_changed() {
     assert_eq!(mixer(&app).volume(), 0.5);
     assert_eq!(buses(&app), [("effects", 1.0, false), ("music", 0.6, true)]);
     let text = settings_file(folder.path());
-    assert!(text.contains("[audio.buses.music]\nvolume = 0.6\n"), "{text}");
+    assert!(
+        text.contains("[audio.buses.music]\nvolume = 0.6\n"),
+        "{text}"
+    );
 }
