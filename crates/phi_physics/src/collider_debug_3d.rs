@@ -41,7 +41,7 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
             continue;
         };
         let mut body = RigidBodyBuilder::new(body_type(input.settings.kind))
-            .pose(rapier_math::pose(input.world_transform))
+            .pose(rapier_math::pose(input.world_pose))
             .build();
         if let Some(simulated) = physics.and_then(|physics| physics.body(entity)) {
             *body.activation_mut() = *simulated.activation();
