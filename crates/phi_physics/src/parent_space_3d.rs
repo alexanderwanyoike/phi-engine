@@ -45,18 +45,6 @@ impl ParentSpace3D {
         }))
     }
 
-    pub fn to_world(self, local: Transform3D) -> Transform3D {
-        let affine = self.global.0 * GlobalTransform3D::from(local).0;
-        Transform3D {
-            position: affine.translation.into(),
-            rotation: self.world_rotation(local.rotation),
-            scale: signed_scale(
-                GlobalTransform3D(affine),
-                self.signs * scale_signs(local.scale),
-            ),
-        }
-    }
-
     pub fn world_position(self, position: Vec3) -> Vec3 {
         self.global.0.transform_point3(position)
     }
