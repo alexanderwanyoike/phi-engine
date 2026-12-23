@@ -86,9 +86,8 @@ pub(crate) fn signed_scale(global: GlobalTransform3D, signs: Vec3) -> Vec3 {
     lengths * signs
 }
 
-/// The rotation that has the same effect outside a mirror as `rotation` has below it, which is
-/// `M R M` for the mirror matrix `M`. The function is its own inverse. Signs of plus one keep
-/// each bit of the rotation.
+/// A rotation `R` below a mirror `M` is the rotation `M R M` above it, because `M` is its own
+/// inverse. So the function is also its own inverse. Signs of plus one keep each bit.
 pub(crate) fn mirrored_rotation(signs: Vec3, rotation: Quat) -> Quat {
     let axis = rotation.xyz() * signs * signs.element_product();
     Quat::from_xyzw(axis.x, axis.y, axis.z, rotation.w)
