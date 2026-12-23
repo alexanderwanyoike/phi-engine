@@ -32,36 +32,88 @@ pub(crate) trait BrowserPads {
 /// Plays the commands of `Vibration` on the gamepads of a page.
 pub(crate) struct BrowserMotors<P: BrowserPads> {
     pads: P,
+    /// The pad of the last mix. A mix stays on it until the mix ends.
+    mix: Option<Mix<P::Actuator>>,
+}
+
+struct Mix<A> {
+    index: u32,
+    actuator: A,
 }
 
 impl<P: BrowserPads> BrowserMotors<P> {
     pub(crate) fn new(pads: P) -> Self {
-        Self { pads }
+        Self { pads, mix: None }
     }
 
     pub(crate) fn status(&self) -> VibrationStatus {
+        if !self.pads.has_vibration() {
+            return VibrationStatus::Unsupported;
+        }
         match self.newest() {
+            None => VibrationStatus::NoGamepad,
+            Some(BrowserPad { actuator: None, .. }) => VibrationStatus::NoMotors,
             Some(BrowserPad {
-                actuator: Some(_), ..
-            }) => VibrationStatus::Ready,
-            _ => VibrationStatus::NoGamepad,
+                dual_rumble: false, ..
+            }) => VibrationStatus::Unsupported,
+            Some(_) => VibrationStatus::Ready,
         }
     }
 
     pub(crate) fn apply(&mut self, command: MotorCommand) {
-        if let MotorCommand::Start { levels, seconds } = command {
-            if let Some(actuator) = self.newest().and_then(|pad| pad.actuator) {
-                self.pads.play(&actuator, levels, milliseconds(seconds));
+        match command {
+            MotorCommand::Start { levels, seconds } => {
+                let target = self.newest().and_then(|pad| match pad {
+                    BrowserPad {
+                        actuator: Some(actuator),
+                        dual_rumble: true,
+                        index,
+                        ..
+                    } => Some(Mix { index, actuator }),
+                    _ => None,
+                });
+                if let Some(old) = self.mix.take() {
+                    if target.as_ref().is_none_or(|mix| mix.index != old.index) {
+                        self.pads.reset(&old.actuator);
+                    }
+                }
+                if let Some(mix) = target {
+                    self.pads.play(&mix.actuator, levels, milliseconds(seconds));
+                    self.mix = Some(mix);
+                }
+            }
+            MotorCommand::Change { levels, seconds } => {
+                if let Some(mix) = &self.mix {
+                    self.pads.play(&mix.actuator, levels, milliseconds(seconds));
+                }
+            }
+            MotorCommand::Stop => {
+                if let Some(mix) = self.mix.take() {
+                    self.pads.reset(&mix.actuator);
+                }
             }
         }
     }
 
+    /// True while a mix can still play on its pad, also after the mix ended at its time.
     pub(crate) fn holds_mix(&self) -> bool {
-        false
+        self.mix.is_some()
     }
 
+    /// True one time after the pad of the mix disconnected.
     pub(crate) fn take_lost(&mut self) -> bool {
-        false
+        let Some(mix) = &self.mix else {
+            return false;
+        };
+        let lost = !self
+            .pads
+            .connected()
+            .iter()
+            .any(|pad| pad.index == mix.index);
+        if lost {
+            self.mix = None;
+        }
+        lost
     }
 
     /// The connected pad with the newest `timestamp`.
