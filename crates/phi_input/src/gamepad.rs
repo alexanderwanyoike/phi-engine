@@ -60,8 +60,8 @@ impl GamepadBackend {
         self.motors.apply(command);
     }
 
-    /// True while the backend keeps the effect of a mix, also after the mix ended at its time.
-    /// gilrs can still play that effect until a `Stop` drops it.
+    /// True while the motors keep a mix, also after the mix ended at its time, so that the exit
+    /// stops it.
     pub fn holds_mix(&self) -> bool {
         self.motors.holds_mix()
     }

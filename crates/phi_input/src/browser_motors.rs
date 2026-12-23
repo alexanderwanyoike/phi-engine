@@ -32,10 +32,10 @@ pub(crate) trait BrowserPads {
 /// Plays the commands of `Vibration` on the gamepads of a page.
 pub(crate) struct BrowserMotors<P: BrowserPads> {
     pads: P,
-    /// The pad of the last mix. A mix stays on it until the mix ends.
     mix: Option<Mix<P::Actuator>>,
 }
 
+/// The pad of the last mix and its actuator.
 struct Mix<A> {
     index: u32,
     actuator: A,
