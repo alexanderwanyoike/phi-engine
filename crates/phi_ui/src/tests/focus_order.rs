@@ -180,6 +180,37 @@ fn a_direction_in_a_grid_goes_to_the_nearest_button_of_the_next_row_or_column() 
 }
 
 #[test]
+fn of_two_buttons_at_the_same_distance_the_one_nearer_the_line_of_the_start_wins() {
+    let mut app = app_with(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                gap: 12.0,
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, button(false)),
+        child(3, bar(400.0, 20.0)),
+        child(
+            2,
+            ElementProps::Row(ContainerProps {
+                gap: 12.0,
+                ..ContainerProps::default()
+            }),
+        ),
+        child(5, button(false)),
+        child(6, bar(100.0, 20.0)),
+        child(5, button(false)),
+        child(8, bar(100.0, 20.0)),
+    ]);
+
+    // Both narrow buttons are under the wide one, and the centre of 8 is nearer its centre.
+    let keys = [KeyCode::Down, KeyCode::Down, KeyCode::Left, KeyCode::Up];
+    assert_eq!(visit(&mut app, &keys), [3, 8, 6, 3].map(Some));
+}
+
+#[test]
 fn a_button_with_no_size_is_not_its_own_neighbour() {
     let ElementProps::Button(props) = button(false) else {
         unreachable!("button gives a button");
