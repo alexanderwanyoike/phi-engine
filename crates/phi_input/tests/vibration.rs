@@ -22,6 +22,44 @@ fn pulse(low: f32, high: f32, seconds: f32) -> Pulse {
     Pulse::new(MotorLevels::new(low, high).unwrap(), seconds).unwrap()
 }
 
+fn strength(strength: f32, seconds: f32) -> Pulse {
+    pulse(strength, strength, seconds)
+}
+
+fn start(low: f32, high: f32, seconds: f32) -> Option<MotorCommand> {
+    let levels = MotorLevels::new(low, high).unwrap();
+    Some(MotorCommand::Start { levels, seconds })
+}
+
+fn change(low: f32, high: f32, seconds: f32) -> Option<MotorCommand> {
+    let levels = MotorLevels::new(low, high).unwrap();
+    Some(MotorCommand::Change { levels, seconds })
+}
+
+/// Checks a command with a small tolerance, because `Duration` keeps nanoseconds and `f32`
+/// cannot show each of them.
+#[track_caller]
+fn assert_command(command: Option<MotorCommand>, expected: Option<MotorCommand>) {
+    let parts = |command| match command {
+        Some(MotorCommand::Start { levels, seconds }) => Some((0, levels, seconds)),
+        Some(MotorCommand::Change { levels, seconds }) => Some((1, levels, seconds)),
+        Some(MotorCommand::Stop) => Some((2, MotorLevels::ZERO, 0.0)),
+        None => None,
+    };
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-5;
+    let same = match (parts(command), parts(expected)) {
+        (Some((kind, levels, seconds)), Some((want_kind, want_levels, want_seconds))) => {
+            kind == want_kind
+                && near(levels.low(), want_levels.low())
+                && near(levels.high(), want_levels.high())
+                && near(seconds, want_seconds)
+        }
+        (None, None) => true,
+        _ => false,
+    };
+    assert!(same, "got {command:?}, expected {expected:?}");
+}
+
 fn advance(world: &mut World, seconds: f32) -> Option<MotorCommand> {
     let vibration = world.get_resource_mut::<Vibration>().unwrap();
     vibration.advance(Duration::from_secs_f32(seconds), PulseGate::Open)
@@ -41,4 +79,28 @@ fn a_new_pulse_loses_no_time_in_its_first_update() {
             seconds: 0.1,
         })
     );
+}
+
+#[test]
+fn two_pulses_add_their_levels_up_to_1_and_the_end_of_the_shorter_one_changes_the_mix() {
+    let mut world = world();
+    vibrate(&mut world, pulse(0.8, 0.2, 0.5));
+    vibrate(&mut world, strength(0.4, 0.1));
+
+    assert_command(advance(&mut world, 0.1), start(1.0, 0.6, 0.5));
+    assert_command(advance(&mut world, 0.05), None);
+    assert_command(advance(&mut world, 0.05), change(0.8, 0.2, 0.4));
+    assert_command(advance(&mut world, 0.2), None);
+    assert_command(advance(&mut world, 0.2), None);
+}
+
+#[test]
+fn a_pulse_in_a_mix_with_the_same_levels_and_a_longer_time_gives_a_change() {
+    let mut world = world();
+    vibrate(&mut world, strength(1.0, 0.2));
+    assert_command(advance(&mut world, 0.1), start(1.0, 1.0, 0.2));
+
+    vibrate(&mut world, strength(1.0, 1.0));
+
+    assert_command(advance(&mut world, 0.1), change(1.0, 1.0, 1.0));
 }
