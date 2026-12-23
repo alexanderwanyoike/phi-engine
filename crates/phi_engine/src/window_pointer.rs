@@ -20,6 +20,9 @@ impl WindowPointer {
         self.place_next = true;
     }
 
+    /// The pointer left the window.
+    pub(crate) fn left(&mut self) {}
+
     /// winit starts a new batch of events.
     pub(crate) fn new_events(&mut self) {
         self.place_next = false;
@@ -159,6 +162,22 @@ mod tests {
             1,
             "only the first position is a move"
         );
+    }
+
+    #[test]
+    fn a_new_window_size_keeps_the_position_of_a_pointer_that_left_the_window() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        let mut pointer = WindowPointer::default();
+        pointer.cursor_moved(
+            &mut app.world,
+            PhysicalPosition::new(75.0, 50.0),
+            PhysicalSize::new(100, 100),
+        );
+
+        pointer.left();
+        pointer.resized(&mut app.world, PhysicalSize::new(200, 100));
+        assert_eq!(input(&app).mouse_ndc(), Vec2::new(0.5, 0.0));
     }
 
     #[test]
