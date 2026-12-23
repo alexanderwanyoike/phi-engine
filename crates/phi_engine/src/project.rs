@@ -9,7 +9,7 @@ use phi_core::App;
 #[cfg(not(target_arch = "wasm32"))]
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
-use phi_physics::{Physics3DPlugin, PhysicsSettings};
+use phi_physics::{Physics2DPlugin, Physics3DPlugin, PhysicsSettings};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
@@ -558,6 +558,7 @@ impl LoadedProject {
             })
             .insert_resource(self.manifest.physics.clone())
             .add_plugin(Physics3DPlugin)
+            .add_plugin(Physics2DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(phi_animation::AnimationPlugin)
             .add_plugin(phi_particles::ParticlesPlugin)
