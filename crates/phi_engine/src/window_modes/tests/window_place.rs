@@ -335,6 +335,22 @@ fn a_window_that_covers_its_monitor_has_no_window_size() {
     assert_eq!(game.display.kept().window_size, Some(LARGE));
 }
 
+/// The settings file cannot have such a size, and then it loses all settings.
+#[test]
+fn a_window_over_many_monitors_has_no_window_size() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.wait(1000);
+    change_window(&mut game, SMALL, 0);
+
+    let too_wide = WindowSize {
+        width: WindowSize::MAX_SIDE + 1,
+        height: 900,
+    };
+    change_window(&mut game, too_wide, 0);
+
+    assert_eq!(game.display.kept().window_size, Some(SMALL));
+}
+
 #[test]
 fn a_maximized_window_keeps_the_last_window_size() {
     let mut game = Game::start(WindowMode::Windowed);
