@@ -1,7 +1,7 @@
 //! A desktop window goes to exclusive fullscreen at a listed video mode, and the desktop gets its
 //! own mode back. Each test starts a virtual X11 screen of its own and changes only that screen.
-//! The tests need Xvfb, xrandr, metacity, wmctrl, xmessage and xdotool, so `cargo test` runs them only on
-//! request. CI and a Linux computer run them with
+//! The tests need Xvfb, xrandr, metacity, wmctrl, xmessage, xdotool and an OpenGL driver, so
+//! `cargo test` runs them only on request. CI and a Linux computer run them with
 //! `cargo test --workspace --test window_modes -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
 
@@ -167,10 +167,8 @@ impl Window {
     /// Waits until the game handled each event that the screen sent before this call. A key that
     /// is down when the game handles the focus is not a new press.
     fn wait_for_sent_events(&self) {
-        // The frame of the first answer can be older than the last event.
-        for _ in 0..2 {
-            self.display().expect("the state of the display");
-        }
+        // On X11, winit gives the game these events before the request.
+        self.display().expect("the state of the display");
     }
 
     /// Runs a program on the virtual screen and tells if it succeeded.
