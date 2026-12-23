@@ -11,6 +11,7 @@ mod camera_2d_resources;
 mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
+mod first_seen_groups;
 mod fragment_uniform;
 mod frame_textures;
 mod frustum;
