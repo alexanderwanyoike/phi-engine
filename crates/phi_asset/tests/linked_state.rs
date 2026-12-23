@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use phi_asset::{
-    AssetDependencies, AssetError, AssetKind, AssetLoader, AssetPath, AssetServer,
-    DependencyBytes, FileReader, LoadContext, LoadState, MemoryReader, ReadResult,
+    AssetDependencies, AssetError, AssetKind, AssetLoader, AssetPath, AssetServer, DependencyBytes,
+    FileReader, LoadContext, LoadState, MemoryReader, ReadResult,
 };
 
 /// A memory disk that keeps the reads of closed paths until the test opens them.
@@ -110,10 +110,7 @@ fn asset(path: &str) -> AssetPath {
 
 fn server(reader: &GateReader, files: &[(&str, &str)]) -> AssetServer {
     for (path, text) in files {
-        reader
-            .files
-            .insert(path, text.as_bytes().to_vec())
-            .unwrap();
+        reader.files.insert(path, text.as_bytes().to_vec()).unwrap();
     }
     let mut server = AssetServer::new(reader.clone());
     server.add_loader(LinksLoader);
@@ -148,8 +145,14 @@ fn a_missing_image_two_links_deep_gives_its_error_to_the_file() {
     );
     load_all(&mut server, &["assets/outer.mat"]);
 
-    assert_eq!(server.state(&asset("assets/outer.mat")), Some(&LoadState::Ready));
-    assert_eq!(error_text(&server, "assets/outer.mat").as_deref(), Some(MISSING));
+    assert_eq!(
+        server.state(&asset("assets/outer.mat")),
+        Some(&LoadState::Ready)
+    );
+    assert_eq!(
+        error_text(&server, "assets/outer.mat").as_deref(),
+        Some(MISSING)
+    );
     assert!(matches!(
         server.linked_state(&asset("assets/outer.mat")),
         Some(LoadState::Failed(error)) if error.to_string() == MISSING
@@ -186,7 +189,10 @@ fn a_ready_file_is_loading_while_a_link_loads() {
     let mut server = server(&reader, &[("assets/material.mat", IMAGE)]);
     load_all(&mut server, &["assets/material.mat"]);
 
-    assert_eq!(server.state(&asset("assets/material.mat")), Some(&LoadState::Ready));
+    assert_eq!(
+        server.state(&asset("assets/material.mat")),
+        Some(&LoadState::Ready)
+    );
     assert_eq!(
         server.linked_state(&asset("assets/material.mat")),
         Some(LoadState::Loading)
@@ -217,4 +223,21 @@ fn the_error_of_the_file_comes_before_the_error_of_a_link() {
         error_text(&server, "assets/material.mat").as_deref(),
         Some("assets/material.mat: the file is not a valid Material: bad material")
     );
+}
+
+#[test]
+fn files_that_link_each_other_give_the_error_of_their_image_once() {
+    let reader = GateReader::default();
+    let mut server = server(
+        &reader,
+        &[
+            ("assets/first.mat", "assets/second.mat"),
+            ("assets/second.mat", &format!("assets/first.mat\n{IMAGE}")),
+        ],
+    );
+    load_all(&mut server, &["assets/first.mat"]);
+
+    for file in ["assets/first.mat", "assets/second.mat"] {
+        assert_eq!(error_text(&server, file).as_deref(), Some(MISSING));
+    }
 }
