@@ -1,5 +1,7 @@
 //! The display page of the settings, and the prompt that asks the player to keep a new window.
 
+use std::time::Duration;
+
 use phi_core::PauseReason;
 use phi_engine::ui::{ElementId, UiRect};
 use phi_input::{GamepadButton, KeyCode};
@@ -322,4 +324,35 @@ fn a_mode_with_no_known_refresh_rate_shows_only_its_size() {
     });
 
     assert_eq!(selected(&game, "Resolution"), "1280 x 720");
+}
+
+/// A way to end the wait for a click, with its name.
+type NoStart = (&'static str, fn(&mut Game));
+
+#[test]
+fn the_window_row_shows_windowed_after_a_fullscreen_that_did_not_start() {
+    let ends: [NoStart; 3] = [
+        ("revert", |game| game.press("Revert", Device::Gamepad)),
+        ("no answer", |game| {
+            let control = game.app.world.resource_or_default::<DisplayControl>();
+            control.advance(Duration::from_secs(15));
+            game.run(FRAME);
+        }),
+        ("a refusal of the browser", |game| {
+            let control = game.app.world.resource_or_default::<DisplayControl>();
+            control.mode_refused();
+            game.run(FRAME);
+        }),
+    ];
+    for (name, end) in ends {
+        let mut game = settings_in_a_page(&[WindowMode::Windowed, WindowMode::Fullscreen]);
+        game.press("Display", Device::Gamepad);
+        select_next(&mut game, "Window", Device::Gamepad);
+        assert!(shows_prompt(&game), "{name}: {}", game.screen());
+
+        end(&mut game);
+
+        assert!(!shows_prompt(&game), "{name}: {}", game.screen());
+        assert_eq!(selected(&game, "Window"), "Windowed", "{name}");
+    }
 }
