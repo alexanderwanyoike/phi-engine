@@ -2,14 +2,14 @@ use std::marker::PhantomData;
 use std::time::Duration;
 
 use phi_core::World;
-use phi_input::{GamepadBackend, MotorCommand, MotorLevels, Vibration};
+use phi_input::{GamepadBackend, MotorCommand};
 use web_time::Instant;
 
 use crate::vibration_clock::VibrationClock;
 
-/// The gilrs thread reads a stop at its next tick, at most 50 ms later, and writes 0 to the pad
-/// in that tick. One more tick is a margin for a late thread. If the process ends before that
-/// write, a motor can stay on, on Windows.
+/// A stop drops the gilrs effect. The gilrs thread reads the drop at its next tick, at most 50 ms
+/// later, and writes 0 to the pad in that tick. One more tick is a margin for a late thread. If
+/// the process ends before that write, a motor can stay on, on Windows.
 pub(crate) const GILRS_STOP_WAIT: Duration = Duration::from_millis(100);
 
 /// The gamepads of a window host. A test gives a fake, so that no test moves a real motor.
@@ -31,8 +31,9 @@ impl Motors for GamepadBackend {
 /// Plays the pulses of a window host on the gamepads, and stops them when the game ends.
 pub(crate) struct MotorOutput<M: Motors = GamepadBackend> {
     clock: VibrationClock,
-    /// The time of the last end of a mix, by a stop or at its time.
-    mix_ended: Option<Instant>,
+    /// The time of the last stop that dropped an effect. gilrs counts the time of an effect in
+    /// its own ticks, so only a stop tells when the effect ends.
+    stopped: Option<Instant>,
     motors: PhantomData<fn() -> M>,
 }
 
@@ -40,25 +41,30 @@ impl<M: Motors> MotorOutput<M> {
     pub(crate) fn new(now: Instant) -> Self {
         Self {
             clock: VibrationClock::new(now),
-            mix_ended: None,
+            stopped: None,
             motors: PhantomData,
         }
     }
 
     /// Moves the pulses on, and sends the command to the gamepads.
     pub(crate) fn play(&mut self, now: Instant, world: &mut World, has_window_focus: bool) {
-        let mix_played = motors(world) != MotorLevels::ZERO;
-        let command = self.clock.advance(now, world, has_window_focus);
-        if mix_played && motors(world) == MotorLevels::ZERO {
-            self.mix_ended = Some(now);
-        }
-        if let (Some(command), Some(motors)) = (command, world.get_resource_mut::<M>()) {
-            motors.apply(command);
+        if let Some(command) = self.clock.advance(now, world, has_window_focus) {
+            self.send(world, command, now);
         }
     }
 
+    fn send(&mut self, world: &mut World, command: MotorCommand, now: Instant) {
+        let Some(motors) = world.get_resource_mut::<M>() else {
+            return;
+        };
+        if command == MotorCommand::Stop && motors.holds_mix() {
+            self.stopped = Some(now);
+        }
+        motors.apply(command);
+    }
+
     /// Stops the motors, finishes the last saves, and then waits for the rest of
-    /// `GILRS_STOP_WAIT` if a mix ended in that time.
+    /// `GILRS_STOP_WAIT` after the last stop that dropped an effect.
     pub(crate) fn leave(
         &mut self,
         world: &mut World,
@@ -66,28 +72,24 @@ impl<M: Motors> MotorOutput<M> {
         finish_saves: impl FnOnce(&mut World),
         sleep: impl FnOnce(Duration),
     ) {
+        let at = now();
         // The closed gate ends the pulses, and `play` sends the stop.
-        self.play(now(), world, false);
-        // The effect of a mix that ended at its time can still play a tick in the gilrs thread.
-        if let Some(motors) = world.get_resource_mut::<M>() {
-            motors.apply(MotorCommand::Stop);
+        self.play(at, world, false);
+        // A mix that ended at its time, or by a stop of the scripts in this frame, can still
+        // have its effect.
+        if world.get_resource::<M>().is_some_and(Motors::holds_mix) {
+            self.send(world, MotorCommand::Stop, at);
         }
         finish_saves(world);
-        sleep(stop_wait(self.mix_ended, now()));
+        sleep(stop_wait(self.stopped, now()));
     }
 }
 
-/// The rest of `GILRS_STOP_WAIT` after a mix that ended at `ended`.
-pub(crate) fn stop_wait(ended: Option<Instant>, now: Instant) -> Duration {
-    ended.map_or(Duration::ZERO, |ended| {
-        GILRS_STOP_WAIT.saturating_sub(now.saturating_duration_since(ended))
+/// The rest of `GILRS_STOP_WAIT` after a stop at `stopped`.
+pub(crate) fn stop_wait(stopped: Option<Instant>, now: Instant) -> Duration {
+    stopped.map_or(Duration::ZERO, |stopped| {
+        GILRS_STOP_WAIT.saturating_sub(now.saturating_duration_since(stopped))
     })
-}
-
-fn motors(world: &World) -> MotorLevels {
-    world
-        .get_resource::<Vibration>()
-        .map_or(MotorLevels::ZERO, Vibration::motors)
 }
 
 #[cfg(test)]
