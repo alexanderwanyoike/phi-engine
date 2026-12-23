@@ -3,7 +3,7 @@ use std::rc::Rc;
 use super::dimension::{DimensionParts, PhysicsDimension};
 use super::node_parts::NodeParts;
 use super::ScenePhysicsError;
-use crate::SceneNode;
+use crate::{PrefabDocument, PrefabInstanceNode, SceneNode};
 
 /// The 3D body that is the nearest body above a node in its chain of 2D transforms. A 2D collider
 /// without its own body wants to join the nearest body, but it cannot join a 3D body.
@@ -94,6 +94,40 @@ pub(crate) fn visit_with_body_above<Error>(
                 .rev()
                 .map(|(index, child)| (child, format!("{path}.children[{index}]"), above.clone())),
         );
+    }
+    Ok(())
+}
+
+/// Checks a prefab file, or the prefab as a scene places it at the given path. `above` is the 3D
+/// body of the scene above the placement.
+pub(crate) fn check_prefab_bodies(
+    prefab: &PrefabDocument,
+    placement: Option<(&PrefabInstanceNode, &str)>,
+    above: Option<&Rc<Body3DAbove>>,
+) -> Result<(), ScenePhysicsError> {
+    let mut above_children: Vec<Option<Rc<Body3DAbove>>> = Vec::new();
+    for node in prefab.nodes() {
+        let above = match node.parent_index {
+            Some(parent) => above_children[parent].as_ref(),
+            None => above,
+        };
+        let Some(entity) = node.node.as_entity() else {
+            above_children.push(None);
+            continue;
+        };
+        let parts = match (node.parent_index, placement) {
+            (None, Some((instance, _))) => NodeParts::placed(entity, instance),
+            _ => NodeParts::new(entity),
+        };
+        if let Some(body) = above {
+            body.check(&parts, &node.path)?;
+        }
+        let place = || match placement {
+            Some((_, path)) => format!("{} of the prefab at {path}", node.path),
+            None => node.path.clone(),
+        };
+        let above = Body3DAbove::of_children(&parts, place, above);
+        above_children.push(above);
     }
     Ok(())
 }

@@ -10,8 +10,8 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::physics::{
-    validate_entity_layers, validate_physics_dimensions, validate_physics_entity, Body3DAbove,
-    NodeParts,
+    check_prefab_bodies, validate_entity_layers, validate_physics_dimensions,
+    validate_physics_entity, Body3DAbove, NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
@@ -131,32 +131,12 @@ impl PreparedPrefab {
         path: &str,
         above: Option<&Rc<Body3DAbove>>,
     ) -> Result<(), PrefabPlacementError> {
-        let mut above_children: Vec<Option<Rc<Body3DAbove>>> = Vec::new();
-        for node in self.prefab.nodes() {
-            let above = match node.parent_index {
-                Some(parent) => above_children[parent].as_ref(),
-                None => above,
-            };
-            let Some(entity) = node.node.as_entity() else {
-                above_children.push(None);
-                continue;
-            };
-            let parts = match node.parent_index {
-                Some(_) => NodeParts::new(entity),
-                None => NodeParts::placed(self.root.as_deref().unwrap_or(entity), instance),
-            };
-            if let Some(body) = above {
-                body.check(&parts, &node.path)
-                    .map_err(|source| PrefabPlacementError::Physics {
-                        path: self.path.as_str().to_owned(),
-                        source: Box::new(source),
-                    })?;
+        check_prefab_bodies(&self.prefab, Some((instance, path)), above).map_err(|source| {
+            PrefabPlacementError::Physics {
+                path: self.path.as_str().to_owned(),
+                source: Box::new(source),
             }
-            let place = || format!("{} of the prefab at {path}", node.path);
-            let above = Body3DAbove::of_children(&parts, place, above);
-            above_children.push(above);
-        }
-        Ok(())
+        })
     }
 
     pub(crate) fn prepare_attachments(
