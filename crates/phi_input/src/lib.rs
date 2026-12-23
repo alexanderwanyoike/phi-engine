@@ -24,6 +24,7 @@ mod synthetic_actions;
 mod vibration;
 mod vibration_error;
 mod vibration_status;
+mod vibration_strength;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use button_record::ButtonRecord;
@@ -44,6 +45,7 @@ pub use stick_direction::StickDirection;
 pub use vibration::{stop_vibration, vibrate, Vibration};
 pub use vibration_error::VibrationError;
 pub use vibration_status::VibrationStatus;
+pub use vibration_strength::VibrationStrength;
 
 use phi_core::{App, Plugin, Stage, Time};
 

@@ -7,6 +7,7 @@ use crate::motor_levels::MotorLevels;
 use crate::pulse::Pulse;
 use crate::pulse_gate::PulseGate;
 use crate::vibration_status::VibrationStatus;
+use crate::vibration_strength::VibrationStrength;
 
 /// The pulses that play, the status of the active gamepad and the commands for the output. It
 /// has no device, so a test can check all rules with no gamepad.
@@ -14,6 +15,7 @@ use crate::vibration_status::VibrationStatus;
 pub struct Vibration {
     live: Vec<LivePulse>,
     pad: VibrationStatus,
+    strength: VibrationStrength,
     /// The levels of the last command and the time that is left of it.
     sent: Option<(MotorLevels, Duration)>,
     /// The pulses ended before their time, and the gamepad still has the last command.
@@ -32,6 +34,23 @@ impl Vibration {
     /// The status of the active gamepad, from the gamepad backend or a test. It is never `Off`.
     pub fn set_pad(&mut self, status: VibrationStatus) {
         self.pad = status;
+    }
+
+    /// The strength of the player. The strength 0 ends all pulses, and a new strength changes
+    /// the live pulses at once.
+    pub fn set_strength(&mut self, strength: VibrationStrength) {
+        self.strength = strength;
+        if strength.get() == 0.0 {
+            self.end_all();
+        }
+    }
+
+    /// Tells if a pulse can play now.
+    pub fn status(&self) -> VibrationStatus {
+        match self.pad {
+            VibrationStatus::Ready if self.strength.get() == 0.0 => VibrationStatus::Off,
+            pad => pad,
+        }
     }
 
     /// Moves the pulses on by the real time. It gives a command only when the levels change or
@@ -72,12 +91,13 @@ impl Vibration {
         command
     }
 
-    /// The sum of the live pulses for each motor, up to 1.
+    /// The sum of the live pulses for each motor, up to 1, multiplied by the strength.
     fn mix(&self) -> MotorLevels {
         let (low, high) = self.live.iter().fold((0.0, 0.0), |(low, high), pulse| {
             (low + pulse.levels.low(), high + pulse.levels.high())
         });
-        MotorLevels::clamped(low, high)
+        let strength = self.strength.get();
+        MotorLevels::clamped(low.min(1.0) * strength, high.min(1.0) * strength)
     }
 
     /// Ends all pulses before their time.
@@ -87,7 +107,7 @@ impl Vibration {
     }
 
     fn play(&mut self, pulse: Pulse) {
-        if self.pad == VibrationStatus::Ready {
+        if self.status() == VibrationStatus::Ready {
             self.live.push(LivePulse {
                 levels: pulse.levels(),
                 left: Duration::from_secs_f32(pulse.seconds()),
