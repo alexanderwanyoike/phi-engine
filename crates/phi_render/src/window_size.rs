@@ -9,7 +9,7 @@ pub struct WindowSize {
 }
 
 impl WindowSize {
-    /// The largest width and height. A GPU of a desktop computer has no larger surface.
+    /// The largest width and height. winit on X11 ends the game above 65535.
     pub const MAX_SIDE: u32 = 16384;
 
     /// Whether a window can have this size.
