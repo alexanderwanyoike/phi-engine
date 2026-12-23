@@ -6,10 +6,10 @@ const GAME = 'Display';
 
 test.beforeEach(async ({ page }) => serveScripts(page, FIXTURE));
 
-test('a page offers no change of the display', async ({ page }) => {
+test('a page offers only a change of the window mode', async ({ page }) => {
   expect(await playGame(page, scriptGame(GAME, 'ReadDisplay', {}), 'display ')).toMatchObject({
     supports: {
-      windowModes: ['windowed'],
+      windowModes: ['windowed', 'fullscreen'],
       modes: false,
       sizes: false,
       monitors: false,
@@ -22,7 +22,15 @@ test('a page offers no change of the display', async ({ page }) => {
   });
 });
 
-test('a page refuses a change of the display at the call', async ({ page }) => {
+test('a page that does not permit fullscreen refuses each change at the call', async ({ page }) => {
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch();
+      const headers = { ...response.headers(), 'permissions-policy': 'fullscreen=()' };
+      await route.fulfill({ response, headers });
+    },
+  );
   const patches = [{ windowMode: 'fullscreen' }, { vsync: false }];
   const frames = [patches.map((patch) => ({ call: 'apply', patch }))];
 
@@ -35,6 +43,16 @@ test('a page refuses a change of the display at the call', async ({ page }) => {
     ],
     change: { state: 'none' },
   });
+});
+
+test('a browser that does not tell about a click offers no fullscreen', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'userActivation', { value: undefined });
+  });
+
+  const report = await playGame(page, scriptGame(GAME, 'ReadDisplay', {}), 'display ');
+
+  expect(report).toMatchObject({ supports: { windowModes: ['windowed'] } });
 });
 
 const APPLY = { call: 'apply', patch: { windowMode: 'windowed' } };

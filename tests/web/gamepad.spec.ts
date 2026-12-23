@@ -1,30 +1,6 @@
-import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { lastStep, startLampwarden } from './lampwardenSteps';
-
-/** The parts of a standard `Gamepad` that the engine reads. */
-interface TestGamepad {
-  axes: number[];
-  buttons: { pressed: boolean; value: number }[];
-}
-
-async function installTestGamepad(page: Page): Promise<void> {
-  // The browser test has no gamepad, so the page gets this test gamepad. Each call gives the
-  // same object, so a change to it is the next state of the gamepad.
-  await page.addInitScript(() => {
-    const gamepad = {
-      id: 'Test gamepad (STANDARD GAMEPAD Vendor: 045e Product: 028e)',
-      index: 0,
-      connected: true,
-      mapping: 'standard',
-      timestamp: 0,
-      axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
-    };
-    (globalThis as unknown as { testGamepad: TestGamepad }).testGamepad = gamepad;
-    navigator.getGamepads = () => [gamepad as unknown as Gamepad];
-  });
-}
+import { installTestGamepad, type TestGamepad } from './testGamepad';
 
 test('the button and the stick of a gamepad give their action and axis to the scripts', async ({
   page,

@@ -15,7 +15,6 @@ mod desktop_display;
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
-#[cfg(not(target_arch = "wasm32"))]
 mod display_clock;
 #[cfg(target_arch = "wasm32")]
 mod fetch_reader;
@@ -25,6 +24,8 @@ mod font_files;
 #[cfg(not(target_arch = "wasm32"))]
 mod frame_pacer;
 mod frame_requests;
+#[cfg(any(target_arch = "wasm32", test))]
+mod fullscreen_sync;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 #[cfg(not(target_arch = "wasm32"))]
@@ -55,7 +56,7 @@ mod names_file;
 mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 mod page_display;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_files;
@@ -89,10 +90,16 @@ mod scene_files;
 mod script_watch;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hook;
+#[cfg(target_arch = "wasm32")]
+mod user_activation;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
 #[cfg(target_arch = "wasm32")]
 mod web_asset_wait;
+#[cfg(target_arch = "wasm32")]
+mod web_fullscreen;
+#[cfg(target_arch = "wasm32")]
+mod web_listener;
 #[cfg(target_arch = "wasm32")]
 mod web_pointer_lock;
 pub mod web_shader;
@@ -104,6 +111,7 @@ mod window_metrics;
 mod window_mode_now;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_modes;
+mod window_pointer;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_start;
 mod windowed_host;

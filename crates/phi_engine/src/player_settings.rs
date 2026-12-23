@@ -1,11 +1,16 @@
+mod player_audio_settings;
+mod player_bus_settings;
 mod player_display_settings;
 mod player_render_settings;
 mod player_ui_settings;
+mod player_volume;
+mod short_form;
 mod start_settings;
 #[cfg(test)]
 mod tests;
 mod text_scale;
 
+use phi_audio::AudioMixer;
 use phi_core::World;
 use phi_render::{DisplayControl, GraphicsPatch, GraphicsSettings, RenderSettings};
 use phi_storage::{SettingsActions, SettingsError, SettingsFault, Storage};
@@ -14,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::render_level_option::player_level;
+use player_audio_settings::PlayerAudioSettings;
 use player_display_settings::PlayerDisplaySettings;
 use player_render_settings::PlayerRenderSettings;
 use player_ui_settings::PlayerUiSettings;
@@ -30,6 +36,9 @@ pub(crate) struct PlayerSettings {
     graphics: GraphicsPatch,
     #[serde(skip_serializing_if = "is_default")]
     render: PlayerRenderSettings,
+    /// It has no value in an app with no mixer.
+    #[serde(skip_serializing_if = "is_default")]
+    audio: PlayerAudioSettings,
     ui: PlayerUiSettings,
 }
 
@@ -69,11 +78,11 @@ impl PlayerSettings {
         }
     }
 
-    /// The values that a page uses. It does not use the display settings, and its loader selects
-    /// the render level.
+    /// The values that a page uses. Its browser gives each frame and has the monitors, and its
+    /// loader selects the render level.
     fn for_page(self) -> Self {
         Self {
-            display: PlayerDisplaySettings::default(),
+            display: self.display.for_page(),
             render: PlayerRenderSettings::default(),
             ..self
         }
@@ -90,6 +99,7 @@ impl PlayerSettings {
         if let Some(level) = self.render.level {
             world.resource_or_default::<RenderSettings>().level = level;
         }
+        self.audio.apply(world);
         self.ui.apply(world.resource_or_default::<UiViewport>());
     }
 }
@@ -101,6 +111,7 @@ impl From<&World> for PlayerSettings {
     fn from(world: &World) -> Self {
         let display = world.get_resource::<DisplayControl>();
         let graphics = world.get_resource::<GraphicsSettings>();
+        let mixer = world.get_resource::<AudioMixer>();
         let viewport = world.get_resource::<UiViewport>();
         Self {
             version: Self::VERSION,
@@ -112,6 +123,7 @@ impl From<&World> for PlayerSettings {
             render: PlayerRenderSettings {
                 level: Some(player_level(world)),
             },
+            audio: mixer.map(PlayerAudioSettings::from).unwrap_or_default(),
             ui: (&viewport.copied().unwrap_or_default()).into(),
         }
     }

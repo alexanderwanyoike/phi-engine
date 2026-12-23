@@ -5,6 +5,7 @@ import { CallDisplayBetweenSteps } from './CallDisplayBetweenSteps';
 import { ChangePatchAfterCall } from './ChangePatchAfterCall';
 import { DisplayMenu } from './DisplayMenu';
 import { DocsDisplayMenu } from './DocsDisplayMenu';
+import { FullscreenGame } from './FullscreenGame';
 import { ReadDisplay } from './ReadDisplay';
 import { WindowScale } from './WindowScale';
 
@@ -15,6 +16,7 @@ registerComponents({
   ChangePatchAfterCall,
   DisplayMenu,
   DocsDisplayMenu,
+  FullscreenGame,
   ReadDisplay,
   WindowScale,
 });

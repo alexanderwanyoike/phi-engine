@@ -80,3 +80,13 @@ fn a_gamepad_button_held_during_a_focus_change_does_not_change_the_last_device()
         assert_eq!(last_device(&input), InputDevice::Keyboard);
     }
 }
+
+#[test]
+fn a_new_place_of_a_mouse_that_did_not_move_does_not_change_the_last_device() {
+    let mut input = InputState::default();
+    input.set_key(KeyCode::A, true);
+
+    input.place_mouse_ndc(Vec2::new(0.5, 0.5));
+    assert_eq!(last_device(&input), InputDevice::Keyboard);
+    assert_eq!(input.mouse_ndc(), Vec2::new(0.5, 0.5));
+}

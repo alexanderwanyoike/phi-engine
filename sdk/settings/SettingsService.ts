@@ -10,13 +10,14 @@ export interface SettingsService {
   /** The state of the last save, such as `saving`. */
   readonly saveState: SettingsSaveState;
   /**
-   * Saves all settings of the player, also the display and the graphics. The next start of the
-   * game uses them. A change with no save is only for this run. In a browser, the page saves the
-   * text size and the graphics, and not the display.
+   * Saves all settings of the player, also the volumes, the display and the graphics. The next
+   * start of the game uses them. A change with no save is only for this run. In a browser, the page
+   * saves only the window mode of the display.
    */
   save(): void;
   /**
    * Gives each setting the value that the game has with no saved settings. It does not save them.
+   * The volumes and the display have the new values in the next step.
    * A new window mode, window size or monitor goes back after 15 seconds with no confirm.
    */
   reset(): void;

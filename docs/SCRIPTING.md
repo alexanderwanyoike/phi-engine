@@ -1197,7 +1197,7 @@ export class LevelMusic extends Component {
 
 ### Audio buses in phi.toml
 
-A project names its audio buses in the `[audio.buses]` table of `phi.toml`. Each bus has a start `volume`, a linear volume where 1 is the level of the file. The default is 1.
+A project names its audio buses in the `[audio.buses]` table of `phi.toml`. Each bus has a start `volume`, a linear volume where 1 is the level of the file. The default is 1. The [saved settings of the player](#save-the-settings-of-the-player) replace the start volumes and the master volume.
 
 ```toml
 [audio.buses]
@@ -1228,7 +1228,7 @@ phi.toml line 8: audio.buses.music: invalid type: floating point `0.8`, expected
 
 ### Buses, the master volume and fades in scripts
 
-`Audio.bus(name)` gives the `AudioBus` of a bus of `[audio.buses]`. Each call with the same name gives the same object. `Audio.volume` is the master volume of all output, and the default is 1. The output volume of a sound is the product of its volume, the volume of its bus and the master volume. A bus at 0.5 and a loop at 0.8 on it give 0.4.
+`Audio.bus(name)` gives the `AudioBus` of a bus of `[audio.buses]`. Each call with the same name gives the same object. `Audio.volume` is the master volume of all output, and its start value is 1. The output volume of a sound is the product of its volume, the volume of its bus and the master volume. A bus at 0.5 and a loop at 0.8 on it give 0.4.
 
 | `AudioBus` member | Use |
 | --- | --- |
@@ -1238,7 +1238,7 @@ phi.toml line 8: audio.buses.music: invalid type: floating point `0.8`, expected
 | `fadeTo(volume, { seconds })` | Fades the volume of the bus from its current value. |
 | `stopAll({ fadeSeconds })` | Stops each sound on this bus, also the sounds of agents. |
 
-The volume of a bus belongs to the player. A game reads and sets bus volumes for the settings of the player, such as a volume slider, and does not change them for its own effects. For an effect, such as quiet music in a pause menu, change the volume of the sound. Then a player who set the music bus to 0.2 still hears it at 0.2 after the menu.
+The volume of a bus belongs to the player. A game reads and sets bus volumes for the settings of the player, such as a volume slider, and does not change them for its own effects. `Settings.save()` also saves them, so an effect on a bus with a slider would change the choice of the player. For an effect, such as quiet music in a pause menu, change the volume of the sound. Then a player who set the music bus to 0.2 still hears it at 0.2 after the menu.
 
 ```ts
 import { Audio, type AudioBusName } from "phi-engine/audio";
@@ -1338,8 +1338,8 @@ export class TextSizeMenu extends Component {
 | `Settings` member | Use |
 | :--- | :--- |
 | `textScale` | The text size that the player selects, from 1 to 2. See [Text Size](#text-size). |
-| `save()` | Saves all settings of the player, which are the text size, the display, the graphics and the render level. A change with no save is only for this run. |
-| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml` and the text size 1. A `reset()` alone does not change the settings file, so call `save()` after it. |
+| `save()` | Saves all settings of the player, which are the text size, the volumes and the mutes of `Audio`, the display, the graphics and the render level. During a fade of a bus, it saves the volume at the end of the fade. A change with no save is only for this run. |
+| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml`, the text size 1, a master volume of 1 and no mute. A `reset()` alone does not change the settings file, so call `save()` after it. |
 | `saveState` | Tells what happened to the last save in this run. |
 
 | `saveState.state` | The last save |
@@ -1350,10 +1350,11 @@ export class TextSizeMenu extends Component {
 | `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
 
 - **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. A script confirms with `Display.confirm()` (see [Change the display](#change-the-display)).
+- **Values after a `reset()`**: only `textScale` has its start value at once. The volumes and mutes of `Audio`, and the values of `Display`, are new in the next step. So a menu that also shows volumes sets its sliders again in that step.
 - **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
 - `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
-- If a step fails, Phi keeps the changes of the text size, the resets and the saves that the scripts made in it before the error.
-- **In a browser**: a page saves the text size and the graphics in its storage, and uses them again after a reload. It does not save the display and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
+- If a step fails, Phi keeps the changes of the text size and of the volumes of `Audio`, the resets and the saves that the scripts made in it before the error.
+- **In a browser**: a page saves the text size, the volumes, the graphics and the window mode in its storage, and uses them again after a reload. It does not save the other display values and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
 - A run with no window keeps the settings only in memory, unless `--saves` gives a folder.
 - `phi-engine/ui` also exports `Settings` for older games. It is the same object. This export is deprecated. The next minor release after the one that adds `phi-engine/settings` removes it, so change the import.
 
@@ -1442,7 +1443,7 @@ export class DisplayMenu extends Component {
 
 | Value of the patch | What it does | Waits for `confirm()` |
 | :--- | :--- | :---: |
-| `windowMode` | `"windowed"`, `"borderless"` (covers the display at its video mode) or `"fullscreen"` (exclusive fullscreen) | Yes |
+| `windowMode` | `"windowed"`, `"borderless"` (covers the display at its video mode) or `"fullscreen"` (exclusive fullscreen, or the full monitor in a browser) | Yes |
 | `mode` | Goes to exclusive fullscreen at this item of `Display.modes` | Yes |
 | `size` | Goes to a window of this size in physical pixels, from 1 to 16384 for each side | Yes |
 | `monitor` | Moves the window to the monitor with this `id` | Yes |
@@ -1454,11 +1455,12 @@ export class DisplayMenu extends Component {
 | `none` | The window did not change in this run, or the last call asked for the values that it had. |
 | `waiting` | The change waits for `confirm()`. `change.secondsLeft` has the time that is left. |
 | `kept` | The player kept the change. |
-| `reverted` | The old window is back. `change.reason` is `player` after `revert()`, `timeout` at the end of the time, `refused` if the system refused the mode, or `window-lost` if the window closed. |
+| `reverted` | The old window is back. `change.reason` is `player` after `revert()`, `timeout` at the end of the time, `refused` if the system or the browser refused the mode, or `window-lost` if the window closed. |
 
 - **The time** is 15 seconds. `Display.apply(patch, { confirmSeconds: 20 })` sets a time from 5 to 60 seconds. It is real time, so it also runs while the game is paused. A second change starts the time again, but the old window stays the one from before the first change.
 - **A wrong change** gives an error at the call and changes nothing, such as `Display.apply cannot use the window mode 'fullscreen' here. Display.supports.windowModes has windowed, borderless.` A patch cannot have a `mode` and a `size`, because one is for fullscreen and the other is for a window.
-- **What works now**: a desktop window can change each value, but no monitor on Wayland. `modes` is empty where the system has no exclusive fullscreen, such as Wayland ([the limits of each system](RENDERING.md#the-limits-of-each-system)). In a browser, `windowModes` has only `windowed`, the game starts in it, and `apply()` can change no other value. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
+- **What works now**: a desktop window can change each value, but no monitor on Wayland. `modes` is empty where the system has no exclusive fullscreen, such as Wayland ([the limits of each system](RENDERING.md#the-limits-of-each-system)). In a browser, the game starts as `windowed`, and `apply()` can change only the window mode. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
+- **Fullscreen in a browser**: the browser permits fullscreen only after a click or a key press of the player. So call `apply({ windowMode: 'fullscreen' })` in the function of a button, and it starts at once. Else it starts at the next click or key press, and `current.windowMode` is `windowed` until then. The press of a gamepad does not count for the browser. The time starts again when fullscreen starts. Escape leaves fullscreen, and during the wait the `change.reason` is `player`. A saved `fullscreen` starts at the first click or key press after a load. `windowModes` has only `windowed` if the page does not permit fullscreen, for example in a frame from a different origin with no `allow="fullscreen"`.
 - **The next start** has the window mode, the mode, the size and the monitor of the last `Settings.save()`, with no wait. [RENDERING.md](RENDERING.md#what-the-next-start-has) tells what happens when a saved value is not there.
 - `apply()`, `confirm()` and `revert()` work only in a game step, as `Settings.save()` does. A read of `Display` before the first step, such as at the top of a module, gives an error.
 - `Display` has the result of a call at once. The window changes at the end of the step. After a `Settings.reset()`, `Display` has the new values in the next step.
@@ -1705,7 +1707,7 @@ The width and height must be finite and above 0. The tint is a `Color` and defau
 - A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
 - For a tap inside one frame, `onUpdate()` sees `Press.WasPressed` in that frame and `Press.WasReleased` in the next frame. `onFixedUpdate()` sees them in two fixed steps. See [Input in Each Phase](#input-in-each-phase). A quick tap can move the focus or press a button. In a browser, a gamepad tap must last until the next frame. The browser reads the gamepads once in each frame.
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
-- When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus.
+- When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus. A new window size under a still mouse is not a move, so a modal layer that shows at that time gives the focus to its first control. On Linux with X11, a new place of the window under a still mouse is not a move either. Windows and Wayland can give a new place of the window as a move, and then the control under the mouse gets the focus. Phi has not checked a new size of the canvas under a still mouse in a browser.
 - While a modal layer is visible, only the controls of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
 - The focused control has a ring with a width of 3 units and a gap of 3 units, in `#F2C46B`. The shape shows the focus, so the player does not need to see its colour.
 - An action can use a direction of a stick in `phi.toml`, as in `{ device = "gamepad_stick", code = "LeftStickUp" }`.
@@ -1862,7 +1864,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 3. Rust sends `dead_ids`: the IDs of the entities that left the world without a script despawn, such as those that another tool removed, and of the spawns that it refused for a reason other than physics. It sends them, sorted, until a step succeeds. The scripts keep the set of IDs that Rust has, and destroy only the entities in `removed_ids`, in their despawn order, and then in `dead_ids`, in creation order. If Rust cannot guarantee that the script tree is current, it confirms the destruction order in the next phase.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. If only transforms changed, the command includes only the changed 2D or 3D transforms. Other changes and incomplete comparisons require a full entity update. It compares only some entities. A change of a transform marks its entity. When `get()` gives a script the engine data of an entity, the runtime compares that entity in each phase from then on. A new entity is compared once. The other entities cost nothing, so a level with many static entities stays fast. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. The saves and deletes of `SaveFile` do not wait for the next step, because a page has none after a script error. Rust gets them with `__phiTakeSaves` directly after the step that failed. The changes of `Settings`, which are the text size, the resets and the saves, do the same. All other commands from that step do not repeat, such as camera, post-process, scene change, pause, sound, animation, impulse and preload commands.
+6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. The saves and deletes of `SaveFile` do not wait for the next step, because a page has none after a script error. Rust gets them with `__phiTakeSaves` directly after the step that failed. The changes of `Settings`, which are the text size, the resets and the saves, do the same, and so do the changes of the master volume and of the volume and the mute of a bus. All other commands from that step do not repeat, such as camera, post-process, scene change, pause, sound, animation, impulse and preload commands.
 7. In protocol 35, `world_links` changes which entities use a world pose. On the first read in a phase, `__phiWorldTransform(id)` gives both transforms. A second read uses the same values. Roots still show their current local edits. A removed child keeps its last phase pose for `onDestroy`. This includes a pose from an update that threw an error. The pose also survives a deferred despawn or a failed scene change step. A surviving child shows the pose at the start of the phase until the runtime clears the old link.
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts. It then applies `entity_updates` (see "Changes from Other Tools").
 

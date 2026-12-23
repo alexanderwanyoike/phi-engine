@@ -42,13 +42,16 @@ import { RuntimeWorld } from './RuntimeWorld';
 
 /**
  * The commands that Rust also applies after a step that failed. A save of the settings writes the
- * values that Rust has, so the changes of the settings and of the display are also here.
+ * values that Rust has, so the changes of the settings, of the volumes and of the display are
+ * also here.
  */
 const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'write_save',
   'delete_save',
   'mark_save_damaged',
   'set_text_scale',
+  'set_audio_volume',
+  'set_bus',
   'reset_settings',
   'save_settings',
   'apply_display',

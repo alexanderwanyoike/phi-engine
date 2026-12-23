@@ -360,3 +360,30 @@ fn a_sky_shader_has_no_mesh_hooks() {
         );
     }
 }
+
+#[test]
+fn a_shader_composes_to_the_same_text_each_time() {
+    let uses = [
+        ShaderUse::Forward { skinned: true },
+        ShaderUse::Depth {
+            pass: DepthPass::AmbientOcclusion,
+            skinned: true,
+        },
+    ];
+    for use_ in uses {
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            if level == RenderLevel::Standard && matches!(use_, ShaderUse::Depth { .. }) {
+                continue;
+            }
+            let first = compose_game_shader(&shader(SURFACE), use_, level).unwrap();
+            for _ in 0..16 {
+                let again = compose_game_shader(&shader(SURFACE), use_, level).unwrap();
+                assert_eq!(
+                    again.wgsl(),
+                    first.wgsl(),
+                    "{use_:?} at {level:?} gave a different text"
+                );
+            }
+        }
+    }
+}

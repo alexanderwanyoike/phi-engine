@@ -2,16 +2,16 @@ use std::{cell::Cell, rc::Rc};
 
 use js_sys::{Object, Promise, Reflect};
 use phi_input::{Cursor, CursorState};
-use wasm_bindgen::{closure::Closure, prelude::wasm_bindgen, JsCast, JsValue};
+use wasm_bindgen::{prelude::wasm_bindgen, JsCast, JsValue};
 use wasm_bindgen_futures::{spawn_local, JsFuture};
-use web_sys::{
-    Document, DomException, Element, Event, EventTarget, HtmlCanvasElement, KeyboardEvent,
-};
+use web_sys::{Document, DomException, Element, HtmlCanvasElement, KeyboardEvent};
 use winit::{event_loop::EventLoopProxy, window::Window};
 
 use crate::{
     host_event::HostEvent,
     pointer_lock_change::{PointerLockChange, ReleaseReason},
+    user_activation::has_user_activation,
+    web_listener::WebListener,
     HostError,
 };
 
@@ -30,7 +30,7 @@ extern "C" {
 /// The DOM owns the actual lock. The cursor resource changes only when the host gets its result.
 pub(crate) struct WebPointerLock {
     shared: Rc<BrowserLock>,
-    _listeners: Vec<Listener>,
+    _listeners: Vec<WebListener>,
     hidden: bool,
 }
 
@@ -41,7 +41,7 @@ impl WebPointerLock {
     ) -> Result<Self, HostError> {
         let document = canvas
             .owner_document()
-            .ok_or_else(|| HostError::PointerLock("the canvas has no document".to_owned()))?;
+            .ok_or_else(|| HostError::Page("the canvas has no document".to_owned()))?;
         let shared = Rc::new(BrowserLock {
             canvas,
             document,
@@ -49,11 +49,11 @@ impl WebPointerLock {
             state: Cell::new(LockState::default()),
         });
         let listeners = vec![
-            Listener::new(&shared.document, "pointerlockchange", {
+            WebListener::new(&shared.document, "pointerlockchange", {
                 let lock = Rc::clone(&shared);
                 move |_| lock.changed()
             })?,
-            Listener::new(&shared.document, "pointerlockerror", {
+            WebListener::new(&shared.document, "pointerlockerror", {
                 let lock = Rc::clone(&shared);
                 move |_| {
                     if !lock.state.get().awaits_promise {
@@ -61,7 +61,7 @@ impl WebPointerLock {
                     }
                 }
             })?,
-            Listener::new(&shared.canvas, "pointerdown", {
+            WebListener::new(&shared.canvas, "pointerdown", {
                 let lock = Rc::clone(&shared);
                 move |event| {
                     if event.is_trusted() {
@@ -69,7 +69,7 @@ impl WebPointerLock {
                     }
                 }
             })?,
-            Listener::new(&shared.canvas, "keydown", {
+            WebListener::new(&shared.canvas, "keydown", {
                 let lock = Rc::clone(&shared);
                 move |event| {
                     if event.is_trusted()
@@ -136,13 +136,7 @@ struct BrowserLock {
 
 impl BrowserLock {
     fn has_activation(&self) -> bool {
-        self.state.get().activated
-            && self.has_focus()
-            && self.document.default_view().is_some_and(|window| {
-                let activation = window.navigator().user_activation();
-                let value: &JsValue = activation.as_ref();
-                !value.is_undefined() && !value.is_null() && activation.is_active()
-            })
+        self.state.get().activated && self.has_focus() && has_user_activation(&self.document)
     }
 
     fn has_focus(&self) -> bool {
@@ -321,47 +315,6 @@ impl BrowserLock {
             .is_err()
         {
             tracing::debug!("The game stopped before the pointer lock changed");
-        }
-    }
-}
-
-struct Listener {
-    target: EventTarget,
-    event: &'static str,
-    handler: Closure<dyn FnMut(Event)>,
-}
-
-impl Listener {
-    fn new(
-        target: &EventTarget,
-        event: &'static str,
-        handler: impl FnMut(Event) + 'static,
-    ) -> Result<Self, HostError> {
-        let handler = Closure::wrap(Box::new(handler) as Box<dyn FnMut(Event)>);
-        target
-            .add_event_listener_with_callback(event, handler.as_ref().unchecked_ref())
-            .map_err(|error| {
-                HostError::PointerLock(format!("cannot listen for {event}: {error:?}"))
-            })?;
-        Ok(Self {
-            target: target.clone(),
-            event,
-            handler,
-        })
-    }
-}
-
-impl Drop for Listener {
-    fn drop(&mut self) {
-        if let Err(error) = self
-            .target
-            .remove_event_listener_with_callback(self.event, self.handler.as_ref().unchecked_ref())
-        {
-            tracing::warn!(
-                ?error,
-                event = self.event,
-                "Cannot remove pointer lock listener"
-            );
         }
     }
 }

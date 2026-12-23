@@ -1,9 +1,12 @@
+use phi_audio::AudioSettings;
 use phi_core::World;
 use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPreference, WindowMode};
 use phi_ui::UiViewport;
 
 use crate::render_level_option::reset_level;
 use crate::ProjectManifest;
+
+use super::player_audio_settings::PlayerAudioSettings;
 
 /// The settings that the game has with no settings file.
 #[derive(Debug, Clone, Copy)]
@@ -23,7 +26,7 @@ impl From<&ProjectManifest> for StartSettings {
     }
 }
 
-/// A page cannot open in fullscreen, so its game starts in the page.
+/// Only the player selects fullscreen on a page, so the mode of `phi.toml` is not used there.
 fn for_target(display: DisplaySettings) -> DisplaySettings {
     if cfg!(target_arch = "wasm32") {
         DisplaySettings {
@@ -48,6 +51,10 @@ impl StartSettings {
             .reset(self.display);
         world.insert_resource(self.graphics);
         reset_level(world, self.level);
+        let audio = world.get_resource::<AudioSettings>();
+        if let Some(audio) = audio.map(PlayerAudioSettings::from) {
+            audio.apply(world);
+        }
         world.resource_or_default::<UiViewport>().text_scale = UiViewport::default().text_scale;
     }
 }

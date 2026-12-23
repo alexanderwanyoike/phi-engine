@@ -1226,7 +1226,7 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 - **Exclusive fullscreen** (`window_modes.rs`) uses the selected mode, or else the mode with the size and the refresh rate of the display now. If more than one mode fits, it uses the mode with the most bits for each pixel. Bevy chooses the current video mode in the same way. If the display has no mode for the values of now, the window uses borderless fullscreen and logs this, but `current` still says `fullscreen`. The match must be exact, so a Retina Mac, where the list of modes often has no HiDPI mode, and a turned display on X11, where the width and the height can change places, can also get borderless fullscreen. On Wayland, winit ignores exclusive fullscreen. There, a game that starts with `"fullscreen"` also gets borderless fullscreen, but a later change to `"fullscreen"` gives an error. `current` is then `borderless` and the kept value stays `fullscreen`, so the same settings file gives fullscreen again on a system that has it. If the player then selects `borderless`, that is the kept value, with no wait. [The limits of each system](#the-limits-of-each-system) has a table.
 - **Window mode at start**: a window for `"borderless"` or `"fullscreen"` opens as borderless fullscreen, so the player sees no window first. Exclusive fullscreen comes after the window opens, because it needs the display of the window. The window opens with the saved size and on the saved monitor (`window_start.rs`). [What the next start has](#what-the-next-start-has) gives the rules.
 - **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplayControl` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
-- **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player. A page starts as `windowed`, also with a different `window_mode` in `phi.toml`. Its `support` has only the window mode `windowed` (`page_display.rs`), so only a change to a different value is an error.
+- **Browser**: a page can change only the window mode, because the browser gives each frame (`requestAnimationFrame`) and has the monitors. Its `support` has `windowed` and `fullscreen`, or only `windowed` if the page or its frame does not permit fullscreen (`page_display.rs`). A page starts as `windowed`, also with a different `window_mode` in `phi.toml`. [Fullscreen in a browser](#fullscreen-in-a-browser) gives the rules.
 
 ### The settings file
 
@@ -1262,16 +1262,24 @@ ambient_occlusion = "high"
 [render]
 level = "standard"
 
+[audio]
+volume = 1.0
+
+[audio.buses.music]
+volume = 0.6
+muted = false
+
 [ui]
 text_scale = 1.5
 ```
 
-- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `text_scale` is the size of the interface text, from 1 to 2. `version` and `text_scale` are only for this file, and they do nothing in `phi.toml`. An unknown name in any table of `phi.toml` stops the game.
+- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `[audio]` has the master volume, and the volume and the mute of each bus of `[audio.buses]`. `text_scale` is the size of the interface text, from 1 to 2. `version`, `text_scale`, the master volume and `muted` are only for this file. An unknown name in any table of `phi.toml` stops the game.
 - **Order at start**: the values of `phi.toml`, then the settings file, then the options of the command line. All of them are in the world before the window opens and before the first step of a script.
 - **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost. If `settings.toml` is a link, the save replaces the link with a normal file.
 - **Values that can be absent**: `monitor`, `window_size` and `fullscreen_mode` are in the file only after the player selected them. Without them, the game uses the monitor that the system selects, the size of `[window]` in `phi.toml` and the current mode of the monitor.
+- **A bus that is not in `phi.toml`**: an update of the game can remove a bus. Phi logs this and does not use the saved volume of that bus, and the next save removes it from the file.
 - **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level. If the tool selects the level of `--render-level` again, a save does not write it.
-- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size` and `fullscreen_mode`.
+- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size`, `fullscreen_mode` and `[audio]`.
 
 A bad file does not stop the game:
 
@@ -1285,7 +1293,7 @@ A person can correct a bad file while the game runs. The game does not have the 
 
 If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). The tools `settings_state`, `settings_set`, `settings_save` and `settings_reset` do the same for an agent (see [MCP_SPEC.md](MCP_SPEC.md#test-the-settings-of-the-player)).
 
-A web build keeps the same text in the storage of the page, under a key of the game (`phi/<game>/settings`). The rules for a bad and a newer text are those of the table, and the kept text gets the key `phi/<game>/settings.bad` or `phi/<game>/settings.newer`. But a page writes no log, so it shows no message for such a text. A page saves only `[graphics]` and `[ui]`. It does not write `[render]` and `[display]`, and it ignores them in the storage. If two tabs of one game save, the last save wins. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-of-a-page) gives the details.
+A web build keeps the same text in the storage of the page, under a key of the game (`phi/<game>/settings`). The rules for a bad and a newer text are those of the table, and the kept text gets the key `phi/<game>/settings.bad` or `phi/<game>/settings.newer`. But a page writes no log, so it shows no message for such a text. A page saves only `[graphics]`, `[audio]`, `[ui]` and the `window_mode` of `[display]`. It does not write `[render]` and the other display values, and it ignores them in the storage. If two tabs of one game save, the last save wins. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-of-a-page) gives the details.
 
 ### Confirm or revert
 
@@ -1347,6 +1355,19 @@ The file also stays when a person or the system kills the game before the monito
 - **X11**: a mode must fit in the X screen, which is the area of all monitors together. winit stops the game for a mode that does not fit, so the list does not have it. The host measures the area only while the desktop has its own mode. If not, the large modes would go away after a change to a small mode.
 - **The check after a change**: winit gives no error when a driver ignores a mode. So the host compares the real mode with the selected mode for at most 1 second. A different mode gives `Refused`, and the old window comes back.
 
+### Fullscreen in a browser
+
+A browser permits fullscreen only a short time after a click or a key press of the player. `WebFullscreen` (`web_fullscreen.rs`) keeps the request of the game and calls `requestFullscreen` on the canvas.
+
+- **The start**: a change from a click on a button of the game starts at once. Without a click or a key press, the request waits for the next one on the canvas. The browser does not see the press of a gamepad as an action of the player, so such a request also waits.
+- **The real state**: `current` has the window mode that the browser shows. While a request waits for a click, `current` is `windowed` and `change` is `Waiting`.
+- **The timer** starts at the change, so a request that never starts also ends. It starts again when the browser enters fullscreen. A hidden page runs no frame, so its wait ends at its next frame.
+- **Escape**: the browser leaves fullscreen. The game cannot prevent it and does not get the key. With a locked cursor, one Escape ends the lock and fullscreen, and the game gets one Escape tap (`BrowserEscape`). During the wait, the change is `Reverted` with the reason `Player`. After a confirm, `windowed` is also the kept value.
+- **A refusal of the browser** gives `Reverted` with the reason `Refused`. The page does not ask again until the game does.
+- **A saved `fullscreen`** starts at the first click or key press after a load, with no confirm. Until then, `current` is `windowed`, and the kept value stays `fullscreen`.
+- **A revert to `fullscreen`** also waits for the next click or key press if the browser does not permit it at once.
+- **A page in a frame** from a different origin has fullscreen only if the frame has `allow="fullscreen"`.
+
 ### The limits of each system
 
 | System | Exclusive fullscreen | The mode of the desktop comes back |
@@ -1355,7 +1376,7 @@ The file also stays when a person or the system kills the game before the monito
 | Linux with Wayland | No. `support.window_modes` has no `fullscreen`, and there is no list of modes. | The mode never changes. |
 | Windows | Yes. Before a change, the host asks Windows with `CDS_TEST` if the monitor can use the mode. | At each end of the process, because Windows does it. |
 | macOS | Yes, if the display uses a mode of its list. | At each end of the process, because macOS does it. |
-| Browser | No (see **Browser** above). | The mode never changes. |
+| Browser | No. `fullscreen` shows the canvas on the full monitor at the mode of the desktop (see [Fullscreen in a browser](#fullscreen-in-a-browser)). | The mode never changes. |
 
 The tests in `crates/phi_cli/tests/window_modes.rs` change the mode of a virtual X11 screen, and CI runs them. The rows for Windows and macOS come from the documentation and the code of winit 0.30.
 

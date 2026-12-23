@@ -4,7 +4,8 @@ use serde_json::Value;
 use crate::settings_error::SettingsError;
 
 /// The settings of the player for a crate that cannot see all of them. `phi_engine` gives this
-/// resource, because only `phi_engine` knows the display, the graphics and the interface together.
+/// resource, because only `phi_engine` knows the display, the graphics, the audio and the
+/// interface together.
 #[derive(Debug, Clone, Copy)]
 pub struct SettingsActions {
     /// The values that `save` writes.

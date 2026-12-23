@@ -7,8 +7,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct PlayerDisplaySettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
     vsync: Option<bool>,
     /// `0` removes the frame limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
     frame_limit: Option<FrameLimit>,
     window_mode: Option<WindowMode>,
     /// The id of a monitor. It is not a name for the player.
@@ -24,6 +26,14 @@ pub(super) struct PlayerDisplaySettings {
 }
 
 impl PlayerDisplaySettings {
+    /// The only value that a page can change.
+    pub(super) fn for_page(self) -> Self {
+        Self {
+            window_mode: self.window_mode,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn apply(&self, values: &mut DisplayValues) {
         let settings = &mut values.settings;
         if let Some(vsync) = self.vsync {
