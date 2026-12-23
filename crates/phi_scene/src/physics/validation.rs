@@ -2,7 +2,9 @@ use phi_core::Vec2;
 use thiserror::Error;
 
 use super::dimension::DimensionParts;
-use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames, NodeParts};
+use super::{
+    visit_with_body_above, ColliderShape2D, ColliderShape3D, CollisionLayerNames, NodeParts,
+};
 use crate::scene_nodes::visit_scene_entities;
 use crate::{EntityNode, SceneNode};
 
@@ -35,7 +37,13 @@ impl ScenePhysicsError {
 }
 
 pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
-    visit_scene_entities(entities, "entities", validate_physics_entity)
+    visit_scene_entities(entities, "entities", validate_physics_entity)?;
+    visit_with_body_above(entities, |node, path, above| {
+        match (node.as_entity(), above) {
+            (Some(entity), Some(body)) => body.check(&NodeParts::new(entity), path),
+            _ => Ok(()),
+        }
+    })
 }
 
 pub(crate) fn validate_physics_entity(
