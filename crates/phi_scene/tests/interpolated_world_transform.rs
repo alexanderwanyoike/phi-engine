@@ -1,9 +1,10 @@
 use glam::Affine3A;
 use phi_core::{Entity, Transform2D, Transform3D, World};
 use phi_scene::{
-    propagate_transforms, render_world_transform_2d, render_world_transform_3d, set_parent,
-    world_transform_3d, Body, BodyKind, GlobalTransform3D, InterpolatedPose2D, InterpolatedPose3D,
-    KeepTransform, PhysicsInterpolationEnabled,
+    has_interpolated_body_2d, has_interpolated_body_3d, propagate_transforms,
+    render_world_transform_2d, render_world_transform_3d, set_parent, world_transform_3d, Body,
+    BodyKind, GlobalTransform3D, InterpolatedPose2D, InterpolatedPose3D, KeepTransform,
+    PhysicsInterpolationEnabled,
 };
 
 fn spawn_with(world: &mut World, local: Transform3D) -> Entity {
@@ -111,5 +112,17 @@ fn only_a_moving_2d_body_uses_its_2d_history() {
             },
         );
         assert_eq!(rendered_x(&world), x, "{kind:?}");
+        assert_eq!(
+            has_interpolated_body_2d(&world, entity),
+            kind != BodyKind::Static
+        );
+        assert!(!has_interpolated_body_3d(&world, entity));
     }
+
+    let parent = world.spawn();
+    attach(&mut world, entity, parent);
+    assert!(
+        !has_interpolated_body_2d(&world, entity),
+        "physics writes a history only for a root body"
+    );
 }
