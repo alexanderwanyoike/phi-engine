@@ -189,6 +189,20 @@ test('a change that the game takes back before the browser answers leaves fullsc
   expect(await step(page)).toEqual({ change: taken.change, windowMode: 'windowed' });
 });
 
+test('a page that cannot leave fullscreen still shows its real window mode', async ({ page }) => {
+  await startGame(page);
+  await clickButton(page);
+  await expect.poll(() => step(page)).toMatchObject(WAITING);
+  await page.evaluate(() => {
+    document.exitFullscreen = () => Promise.reject(new TypeError('Refused.'));
+  });
+
+  await step(page, { actions: { ui_up: true } });
+
+  const end = { change: { state: 'reverted', reason: 'player' }, windowMode: 'fullscreen' };
+  await expect.poll(() => step(page)).toEqual(end);
+});
+
 test('saved fullscreen starts at the first click after a reload', async ({ page }) => {
   await startGame(page);
   await clickButton(page);
