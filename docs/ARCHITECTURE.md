@@ -252,7 +252,7 @@ The 2D physics is not complete:
 - The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
 - The debug view does not draw the 2D colliders.
 
-A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii.
+A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. The default rectangle is 1 unit wide and high at a scale of 1, but a sprite with an image is 2 units wide and high. So the collider of such a sprite needs `half_extents` of `[1.0, 1.0]`.
 
 A 2D body keeps the angle that the game gave until it turns, for example 3 pi / 2. After a turn, physics writes the angle from -pi to pi, so the number can change by a full turn in one step. A difference of up to 1e-4 radians counts as no turn. Most bodies that fall or that something hits do turn a little, so give `lock_rotation` to a body that must keep its angle.
 Before and after `FixedUpdate`, the plugin collects entities with `Collider3D`, `Body` or `CharacterBody`. It reads each candidate once and uses the current parent chain. It inserts bodies into Rapier in entity index order.
