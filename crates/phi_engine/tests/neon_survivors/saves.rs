@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use phi_core::{App, Name};
+use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::scene::ScriptComponents;
 use phi_engine::storage::{Storage, StorageTarget};
 use phi_script::ScriptRuntime;
@@ -40,7 +41,8 @@ fn start_in(folder: &Path, player: Player) -> App {
     app.insert_resource(Storage::open(target, "Neon Survivors"));
     set_player(&mut app, player);
     app.startup();
-    app.step_frames(2, FRAME);
+    // The game time stands still until the effect that the player preloads is ready.
+    step_frames_after_held_loads(&mut app, 2, FRAME).unwrap();
     app
 }
 
