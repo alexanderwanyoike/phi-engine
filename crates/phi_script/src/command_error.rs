@@ -49,6 +49,8 @@ pub enum CommandError {
     Sprite(#[from] SpriteAssetError),
     #[error(transparent)]
     Sound(#[from] SoundCommandError),
+    #[error("the scripts cannot play a pulse: {0}")]
+    Vibration(#[from] phi_input::VibrationError),
     #[error("the scripts cannot change a save: {0}")]
     Save(#[from] SaveCommandError),
     #[error(

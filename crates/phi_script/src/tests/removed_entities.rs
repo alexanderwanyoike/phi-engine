@@ -89,6 +89,7 @@ fn step(
         audio: None,
         saves: None,
         settings_save: phi_storage::SettingsState::None,
+        vibration: crate::wire_vibration::WireVibration::default(),
         display: None,
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),

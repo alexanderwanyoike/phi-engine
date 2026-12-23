@@ -1,9 +1,5 @@
+import { describe } from './describe';
 import { isFiniteF32 } from './isFiniteF32';
-
-/** Quotes a string, so that '0.5' does not look like the number 0.5. */
-export function describe(value: unknown): string {
-  return typeof value === 'string' ? JSON.stringify(value) : String(value);
-}
 
 /**
  * Refuses a value that Rust cannot keep as an f32 of 0 or more. `kind` names the value, such as
