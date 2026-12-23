@@ -26,8 +26,8 @@ function scoreText(): Text {
 // #endregion score
 
 /**
- * Shows the health, the level, the dash, the score and the best score of the player on its entity, and a callout
- * after each level up.
+ * Shows the health, the level, the dash, the score and the best score of the player on its entity,
+ * and a callout after each level up.
  */
 export class PlayerHud extends Component {
   private player!: PlayerController;
