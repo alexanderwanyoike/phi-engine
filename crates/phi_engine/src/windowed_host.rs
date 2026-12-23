@@ -34,7 +34,7 @@ use winit::dpi::LogicalSize;
 use winit::dpi::PhysicalSize;
 #[cfg(not(target_arch = "wasm32"))]
 use winit::event::InnerSizeWriter;
-use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 #[cfg(not(target_arch = "wasm32"))]
 use winit::event_loop::ControlFlow;
@@ -62,7 +62,7 @@ use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::last_saves::finish_last_saves;
-use crate::mouse_motion::{mouse_motion, mouse_position};
+use crate::mouse_motion::mouse_motion;
 #[cfg(target_arch = "wasm32")]
 use crate::page_display::page_display;
 #[cfg(target_arch = "wasm32")]
@@ -83,6 +83,7 @@ use crate::window::WindowConfig;
 use crate::window_metrics::WindowMetrics;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_modes::{StartGuard, WindowModes, WinitDisplay};
+use crate::window_pointer::WindowPointer;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_start::WindowStart;
 
@@ -106,6 +107,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     last_frame: Instant,
     presentation_clock: PresentationClock,
     metrics: WindowMetrics,
+    pointer: WindowPointer,
     focus: FocusPause,
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
@@ -165,6 +167,7 @@ impl<L: HostListener> WindowedHost<L> {
                 size: PhysicalSize::new(config.width, config.height),
                 scale: 1.0,
             },
+            pointer: WindowPointer::default(),
             focus: FocusPause::default(),
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -326,6 +329,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {
+        self.pointer.new_events();
+    }
+
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
         match event {
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -422,6 +429,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::Moved(_) => self.with_window_modes(WindowModes::window_changed),
             WindowEvent::Focused(focused) => {
                 self.focus.set_focused(&mut self.app.world, focused);
+                if focused {
+                    self.pointer.expect_place();
+                }
                 #[cfg(not(target_arch = "wasm32"))]
                 if !focused {
                     self.apply_desktop_cursor();
@@ -519,8 +529,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.retry_desktop_cursor();
                 }
             }
+            WindowEvent::CursorEntered { .. } => self.pointer.expect_place(),
+            WindowEvent::CursorLeft { .. } => self.pointer.left(),
             WindowEvent::CursorMoved { position, .. } => {
-                mouse_position(&mut self.app.world, position, self.metrics.size);
+                self.pointer
+                    .cursor_moved(&mut self.app.world, position, self.metrics.size);
             }
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -675,6 +688,7 @@ impl<L: HostListener> WindowedHost<L> {
         self.metrics = self.metrics.with_size(size);
         self.metrics
             .apply_to(self.app.world.resource_or_default::<UiViewport>());
+        self.pointer.resized(&mut self.app.world, size);
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.resize(size.width, size.height)?;
         }

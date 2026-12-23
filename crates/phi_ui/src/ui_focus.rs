@@ -12,9 +12,8 @@ pub struct UiFocus {
     focused: Option<ElementId>,
     /// The repeat of each direction, in the order of `NavDirection::ALL`.
     repeats: [DirectionRepeat; 4],
-    /// The mouse position of the last frame in normalized device coordinates, which a new
-    /// window size does not change.
-    mouse: Option<Vec2>,
+    /// The value of `InputState::mouse_moves()` that the last frame read.
+    mouse_moves: Option<u64>,
     /// The element and its part under the mouse when the player pressed the left button.
     press_target: Option<(ElementId, ControlPart)>,
 }
@@ -74,8 +73,9 @@ impl UiFocus {
         );
         let under = scope.at(point);
         // The first position is where the mouse was before the game, not a move.
-        let moved = self.mouse.is_some_and(|last| last != ndc);
-        self.mouse = Some(ndc);
+        let moves = input.mouse_moves();
+        let moved = self.mouse_moves.is_some_and(|last| last != moves);
+        self.mouse_moves = Some(moves);
         // The release ends a drag, but the mouse can also move in the frame of the release.
         let released = input.is_mouse_just_released(MouseButton::Left);
         let dragged = match self.press_target {
