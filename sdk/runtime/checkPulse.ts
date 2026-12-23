@@ -34,7 +34,13 @@ export function checkPulse(pulse: Pulse): VibrateWire {
       `${CALL} needs a pulse, such as ${STRENGTH_EXAMPLE}. It got ${describe(value)}.`,
     );
   }
-  if (value.low === undefined && value.high === undefined) {
+  const hasLevels = value.low !== undefined || value.high !== undefined;
+  if (hasLevels && value.strength !== undefined) {
+    throw new TypeError(
+      `${CALL} needs one strength or a low and a high level, not both, such as ${STRENGTH_EXAMPLE} or ${LEVELS_EXAMPLE}.`,
+    );
+  }
+  if (!hasLevels) {
     const strength = checkLevel('a strength', value.strength, STRENGTH_EXAMPLE);
     return {
       low: strength,
