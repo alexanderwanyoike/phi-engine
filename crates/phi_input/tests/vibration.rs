@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use phi_core::{Time, World};
+use phi_core::{PauseReason, Time, World};
 use phi_input::{
     stop_vibration, vibrate, InputState, MotorCommand, MotorLevels, Pulse, PulseGate, Vibration,
     VibrationStatus, VibrationStrength,
@@ -62,8 +62,9 @@ fn assert_command(command: Option<MotorCommand>, expected: Option<MotorCommand>)
 }
 
 fn advance(world: &mut World, seconds: f32) -> Option<MotorCommand> {
+    let gate = PulseGate::of(world);
     let vibration = world.get_resource_mut::<Vibration>().unwrap();
-    vibration.advance(Duration::from_secs_f32(seconds), PulseGate::Open)
+    vibration.advance(Duration::from_secs_f32(seconds), gate)
 }
 
 #[test]
@@ -225,4 +226,101 @@ fn the_motors_have_the_levels_of_the_mix_after_the_strength() {
     assert_eq!(motors(&world), MotorLevels::new(0.5, 0.2).unwrap());
     advance(&mut world, 0.2);
     assert_eq!(motors(&world), MotorLevels::ZERO);
+}
+
+fn time(world: &mut World) -> &mut Time {
+    world.get_resource_mut::<Time>().unwrap()
+}
+
+#[test]
+fn a_game_pause_ends_the_old_pulses_and_plays_a_new_one() {
+    let mut world = world();
+    vibrate(&mut world, strength(1.0, 1.0));
+    advance(&mut world, 0.1);
+
+    time(&mut world).paused = Some(PauseReason::Game);
+    assert_command(advance(&mut world, 0.1), Some(MotorCommand::Stop));
+    vibrate(&mut world, strength(0.5, 0.2));
+
+    assert_command(advance(&mut world, 0.1), start(0.5, 0.5, 0.2));
+}
+
+#[test]
+fn a_pulse_of_the_pause_menu_plays_to_its_end_after_the_game_resumes() {
+    let mut world = world();
+    time(&mut world).paused = Some(PauseReason::Game);
+    vibrate(&mut world, strength(0.5, 0.3));
+    advance(&mut world, 0.1);
+
+    time(&mut world).resume();
+
+    assert_command(advance(&mut world, 0.1), None);
+    assert_eq!(motors(&world), MotorLevels::new(0.5, 0.5).unwrap());
+}
+
+#[test]
+fn in_one_step_a_pulse_before_a_pause_ends_and_a_pulse_after_it_plays() {
+    let mut world = world();
+    vibrate(&mut world, strength(1.0, 1.0));
+    time(&mut world).paused = Some(PauseReason::Game);
+    vibrate(&mut world, strength(0.5, 0.2));
+
+    assert_command(advance(&mut world, 0.1), start(0.5, 0.5, 0.2));
+}
+
+#[test]
+fn a_window_with_no_focus_ends_all_pulses_and_starts_none() {
+    let mut world = world();
+    vibrate(&mut world, strength(1.0, 1.0));
+    advance(&mut world, 0.1);
+
+    world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_focused(false);
+    vibrate(&mut world, strength(1.0, 1.0));
+
+    assert_command(advance(&mut world, 0.1), Some(MotorCommand::Stop));
+    world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_focused(true);
+    assert_command(advance(&mut world, 0.1), None);
+}
+
+#[test]
+fn a_held_load_ends_all_pulses_and_starts_none_also_in_a_game_pause() {
+    for paused in [None, Some(PauseReason::Game)] {
+        let mut world = world();
+        time(&mut world).paused = paused;
+        vibrate(&mut world, strength(1.0, 1.0));
+        advance(&mut world, 0.1);
+
+        time(&mut world).set_loading(true);
+        vibrate(&mut world, strength(1.0, 1.0));
+
+        assert_command(advance(&mut world, 0.1), Some(MotorCommand::Stop));
+        time(&mut world).set_loading(false);
+        assert_command(advance(&mut world, 0.1), None);
+    }
+}
+
+#[test]
+fn the_gates_come_from_the_pause_the_load_and_the_focus() {
+    let mut world = world();
+    assert_eq!(PulseGate::of(&world), PulseGate::Open);
+    time(&mut world).paused = Some(PauseReason::Game);
+    assert_eq!(PulseGate::of(&world), PulseGate::GamePause);
+    time(&mut world).set_loading(true);
+    assert_eq!(PulseGate::of(&world), PulseGate::Closed);
+    time(&mut world).set_loading(false);
+    time(&mut world).paused = Some(PauseReason::Focus);
+    assert_eq!(PulseGate::of(&world), PulseGate::Closed);
+    time(&mut world).resume();
+    world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_focused(false);
+    assert_eq!(PulseGate::of(&world), PulseGate::Closed);
+    assert!(!world.get_resource::<InputState>().unwrap().is_focused());
 }
