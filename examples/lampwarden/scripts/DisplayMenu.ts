@@ -1,4 +1,4 @@
-import { Display } from 'phi-engine/settings';
+import { Display, type DisplayPatch } from 'phi-engine/settings';
 import { type Anchor, Button, Column, type ComponentUi, type Layer, Text } from 'phi-engine/ui';
 import { DisplayPrompt } from './DisplayPrompt';
 import { displayRows } from './displayRows';
@@ -19,8 +19,8 @@ export class DisplayMenu {
 
   private readonly prompt: DisplayPrompt;
 
-  /** The values of the display that the rows show. */
-  private shown = '';
+  /** The values of the display that the rows show, or null if the page needs new rows. */
+  private shown: string | null = null;
 
   constructor(ui: ComponentUi, settings: Layer, anchor: Anchor) {
     this.settings = settings;
@@ -72,6 +72,12 @@ export class DisplayMenu {
     if (values === this.shown) return;
     this.shown = values;
     [...this.rows.children].forEach((row) => this.rows.remove(row));
-    displayRows((patch) => this.prompt.apply(patch)).forEach((row) => this.rows.add(row));
+    displayRows((patch) => this.apply(patch)).forEach((row) => this.rows.add(row));
+  }
+
+  /** The new rows show the real window. In a browser, a new fullscreen possibly never starts. */
+  private apply(patch: DisplayPatch): void {
+    this.prompt.apply(patch);
+    this.shown = null;
   }
 }
