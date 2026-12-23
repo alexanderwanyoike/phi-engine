@@ -2,7 +2,9 @@
 
 use phi_core::PauseReason;
 use phi_input::{GamepadButton, KeyCode};
-use phi_render::{DisplayControl, DisplayMode, DisplayMonitor, MonitorLists, WindowMode};
+use phi_render::{
+    DisplayControl, DisplayMode, DisplayMonitor, DisplaySupport, MonitorLists, WindowMode,
+};
 
 use crate::game::{Device, Game, FRAME};
 use crate::settings::{restart, OPENS};
@@ -237,4 +239,57 @@ fn a_resolution_starts_with_its_button_and_not_with_its_choice() {
     game.press("Settings", Device::Keyboard);
     game.press("Display", Device::Keyboard);
     assert_eq!(selected(&game, "Resolution"), "1280 x 720 at 60 Hz");
+}
+
+/// Starts at the settings of the title in a page that permits these window modes.
+fn settings_in_a_page(window_modes: &[WindowMode]) -> Game {
+    let support = DisplaySupport {
+        window_modes: window_modes.to_vec(),
+        modes: false,
+        sizes: false,
+        monitors: false,
+        vsync: false,
+        frame_limit: false,
+    };
+    let mut game = Game::from_title_with(|app| {
+        app.world
+            .resource_or_default::<DisplayControl>()
+            .use_page_host(support);
+    });
+    game.press("Settings", Device::Keyboard);
+    game
+}
+
+#[test]
+fn a_page_with_no_fullscreen_has_no_display_page() {
+    let game = settings_in_a_page(&[WindowMode::Windowed]);
+
+    assert!(game.button("Back").is_some(), "{}", game.screen());
+    assert!(game.button("Display").is_none(), "{}", game.screen());
+}
+
+/// The press of a gamepad does not start fullscreen in a browser.
+#[test]
+fn the_prompt_asks_for_a_click_or_a_key_while_the_browser_waits_for_it() {
+    const HINT: &str = "Click or press a key to start fullscreen";
+    let mut game = settings_in_a_page(&[WindowMode::Windowed, WindowMode::Fullscreen]);
+    game.press("Display", Device::Gamepad);
+    select_next(&mut game, "Window", Device::Gamepad);
+    let screen = game.screen();
+    assert!(screen.shows(HINT), "{screen}");
+    assert!(!screen.shows("Keep these settings?"), "{screen}");
+
+    let control = game.app.world.resource_or_default::<DisplayControl>();
+    control.follow_page(true);
+    game.run(FRAME);
+    let screen = game.screen();
+    assert!(screen.shows("Keep these settings?"), "{screen}");
+    assert!(!screen.shows(HINT), "{screen}");
+
+    // Escape in the browser leaves fullscreen, which is a revert.
+    let control = game.app.world.resource_or_default::<DisplayControl>();
+    control.follow_page(false);
+    game.run(FRAME);
+    assert!(!shows_prompt(&game), "{}", game.screen());
+    assert_eq!(selected(&game, "Window"), "Windowed");
 }
