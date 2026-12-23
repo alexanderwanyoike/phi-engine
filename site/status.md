@@ -47,7 +47,7 @@ Phi is in early development. This page compares the planned engine with the curr
 - A player can select a screen resolution only for exclusive fullscreen on X11, Windows and macOS. Nobody has tested this on Windows and macOS.
 - Scripts see the changes that other tools make to transforms, sprites, meshes, lights, texture cameras, view layers, bodies, colliders, character bodies and particles. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give the rules.
 - If a script step fails, Phi keeps the changes that the step made to the settings, the volumes, the display and the save files. On the desktop, the next step sends its spawn, parent, move, destroy, entity value and interface changes again. All other commands from that step are lost, such as scene changes, impulses, sounds, particle commands and animation commands. In a browser, there is no next step, because a script error stops the game.
-- We measured script speed with Lampwarden, which has 174 entities at the start and about 200 during play. We did not measure larger games.
+- We measured script speed only with Lampwarden. Its courtyard has about 180 entities at the start and about 200 during play. We did not measure larger games.
 
 ## Not built
 
