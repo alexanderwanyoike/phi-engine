@@ -124,6 +124,11 @@ fn the_player_answers_the_prompt_before_back() {
     game.press("Display", Device::Keyboard);
     select_next(&mut game, "Window", Device::Keyboard);
 
+    assert!(
+        game.button("Back").is_none(),
+        "the prompt is in the place of the page: {}",
+        game.screen()
+    );
     let answers = [game.button("Keep"), game.button("Revert")];
     for key in [KeyCode::Down, KeyCode::Down, KeyCode::Up, KeyCode::Up] {
         game.tap_key(key);
