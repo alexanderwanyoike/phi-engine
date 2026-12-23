@@ -104,6 +104,10 @@ export class RuntimeInput implements InputService {
     this.bus?.vibrate({ low, high, seconds: pulse.seconds });
   }
 
+  stopVibration(): void {
+    this.bus?.stopVibration();
+  }
+
   mousePosition(): Vector2 {
     return new Vector2(this.snap.mouse_ndc[0] ?? 0, this.snap.mouse_ndc[1] ?? 0);
   }

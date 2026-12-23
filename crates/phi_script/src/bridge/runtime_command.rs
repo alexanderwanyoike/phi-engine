@@ -140,6 +140,7 @@ pub enum RuntimeCommand {
         high: f32,
         seconds: f32,
     },
+    StopVibration,
     SetTextScale {
         scale: f32,
     },

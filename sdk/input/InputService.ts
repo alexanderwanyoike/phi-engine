@@ -37,6 +37,8 @@ export interface InputService {
    * It does nothing where vibration is not possible.
    */
   vibrate(pulse: Pulse): void;
+  /** Stops all pulses. */
+  stopVibration(): void;
   /**
    * Tells if a pulse can play. It has the value from the start of the script step. It differs
    * between computers, so use it for menus and not for game rules.
