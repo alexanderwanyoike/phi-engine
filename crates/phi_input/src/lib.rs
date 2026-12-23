@@ -25,6 +25,7 @@ mod pad_event;
 mod pulse;
 mod pulse_gate;
 mod pulse_log;
+mod rumble_effect;
 mod state;
 mod step_buttons;
 mod stick_direction;
