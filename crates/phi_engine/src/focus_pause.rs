@@ -59,8 +59,13 @@ impl FocusPause {
         self.visible && self.focused
     }
 
+    /// The focus for the game. A window that never had the focus counts as focused.
+    fn has_focus(&self) -> bool {
+        self.visible && (self.focused || !self.had_focus)
+    }
+
     fn apply(&self, world: &mut World) {
-        let has_focus = self.visible && (self.focused || !self.had_focus);
+        let has_focus = self.has_focus();
         if let Some(input) = world.get_resource_mut::<InputState>() {
             input.set_focused(has_focus);
         }
