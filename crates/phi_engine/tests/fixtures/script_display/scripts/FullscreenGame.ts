@@ -4,7 +4,10 @@ import { Display, Settings } from 'phi-engine/settings';
 import { Button, Layer } from 'phi-engine/ui';
 import { report } from './report';
 
-/** A game for a browser with a button for fullscreen. The action `ui_back` keeps and saves. */
+/**
+ * A game for a browser with a button for fullscreen. The action `ui_back` keeps and saves, and
+ * `ui_up` goes back.
+ */
 export class FullscreenGame extends Component {
   /** Asks for fullscreen in the first frame, before any click. */
   asksAtStart = false;
@@ -24,6 +27,7 @@ export class FullscreenGame extends Component {
       Display.confirm();
       Settings.save();
     }
+    if (Input.action('ui_up', Press.WasPressed)) Display.revert();
     this.frame += 1;
     const { change, current } = Display;
     report(this, `display ${this.frame}`, { change, windowMode: current.windowMode });

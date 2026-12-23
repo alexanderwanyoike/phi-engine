@@ -17,12 +17,8 @@ interface DisplayState {
   windowMode: string;
 }
 
-/** Runs one frame, and gives the display that its script sees. */
-async function step(page: Page, input: ReplayInput = {}): Promise<DisplayState> {
-  const names = await page.evaluate(async (stepInput) => {
-    await window.fullscreenGame.stepFixed(stepInput);
-    return Object.keys((await window.fullscreenGame.state()).positions);
-  }, input);
+/** The last report of the script, from the names of the entities. */
+function lastDisplay(names: string[]): DisplayState {
   const reports = names.flatMap((name) => {
     const [, frame, state] = /^display (\d+) (.*)$/.exec(name) ?? [];
     return state === undefined ? [] : [{ frame: Number(frame), state }];
@@ -33,7 +29,48 @@ async function step(page: Page, input: ReplayInput = {}): Promise<DisplayState> 
   return JSON.parse(last.state) as DisplayState;
 }
 
-/** Starts the game of the fixture and runs its first frame. */
+/** Runs one frame, and gives the display that its script sees. */
+async function step(page: Page, input: ReplayInput = {}): Promise<DisplayState> {
+  const names = await page.evaluate(async (stepInput) => {
+    await window.fullscreenGame.stepFixed(stepInput);
+    return Object.keys((await window.fullscreenGame.state()).positions);
+  }, input);
+  return lastDisplay(names);
+}
+
+/**
+ * Runs three frames with no action of the player.
+ *
+ * Playwright gives the page a user activation with each evaluation, as a click does. So this
+ * waits in the page until the activation is over, and one evaluation does everything.
+ */
+async function stepWithNoPlayer(
+  page: Page,
+  input: ReplayInput = {},
+): Promise<DisplayState & { fullscreen: boolean }> {
+  const { names, fullscreen } = await page.evaluate(async (stepInput) => {
+    const nextFrame = () => new Promise(requestAnimationFrame);
+    await new Promise<void>((resolve) => {
+      const timer = setInterval(() => {
+        if (navigator.userActivation.isActive) return;
+        clearInterval(timer);
+        resolve();
+      }, 50);
+    });
+    const game = window.fullscreenGame;
+    await game.stepFixed({});
+    await game.stepFixed(stepInput);
+    await nextFrame();
+    await game.stepFixed({});
+    return {
+      names: Object.keys((await game.state()).positions),
+      fullscreen: document.fullscreenElement !== null,
+    };
+  }, input);
+  return { ...lastDisplay(names), fullscreen };
+}
+
+/** Starts the game of the fixture. */
 async function startGame(page: Page, props: object = {}): Promise<void> {
   await openTestPage(page, { hooks: true });
   await page.evaluate(
@@ -42,7 +79,6 @@ async function startGame(page: Page, props: object = {}): Promise<void> {
     },
     scriptGame('Fullscreen', 'FullscreenGame', props),
   );
-  await step(page);
 }
 
 const fullscreenElement = async (page: Page): Promise<string | undefined> =>
@@ -50,22 +86,135 @@ const fullscreenElement = async (page: Page): Promise<string | undefined> =>
 
 test.beforeEach(async ({ page }) => serveScripts(page, FIXTURE));
 
-test('a click on a button of the game puts the canvas in fullscreen', async ({ page }) => {
-  await startGame(page);
-  const { width, height } = (await page.locator('canvas').boundingBox()) ?? { width: 0, height: 0 };
+const WAITING = { change: { state: 'waiting' }, windowMode: 'fullscreen' };
 
+/** Clicks the button of the game, and lets the game run a frame after each part of the click. */
+async function clickButton(page: Page): Promise<void> {
+  const { width, height } = (await page.locator('canvas').boundingBox()) ?? { width: 0, height: 0 };
   await page.mouse.move(width / 2, height / 2);
   await step(page);
   await page.mouse.down();
   await step(page);
   await page.mouse.up();
   await step(page);
+}
+
+test('a click on a button of the game puts the canvas in fullscreen', async ({ page }) => {
+  await startGame(page);
+
+  await clickButton(page);
+
+  await expect.poll(() => fullscreenElement(page)).toBe('game');
+  await expect.poll(() => step(page)).toMatchObject(WAITING);
+});
+
+for (const { name, press } of [
+  { name: 'click', press: (page: Page) => page.mouse.click(5, 5) },
+  { name: 'key press', press: (page: Page) => page.keyboard.press('KeyK') },
+]) {
+  test(`a request with no click starts at the next ${name}`, async ({ page }) => {
+    await startGame(page, { asksAtStart: true });
+    await page.locator('canvas').focus();
+    // A gamepad gives the game an action, but the browser gets no key press.
+    const before = await stepWithNoPlayer(page, { actions: { ui_accept: true } });
+    expect(before).toMatchObject({
+      change: { state: 'waiting' },
+      windowMode: 'windowed',
+      fullscreen: false,
+    });
+
+    await press(page);
+
+    await expect.poll(() => fullscreenElement(page)).toBe('game');
+    await expect.poll(() => step(page)).toMatchObject(WAITING);
+  });
+}
+
+test('the end of the time leaves fullscreen', async ({ page }) => {
+  await startGame(page, { confirmSeconds: 5 });
+  await clickButton(page);
+  await expect.poll(() => fullscreenElement(page)).toBe('game');
+
+  const end = { change: { state: 'reverted', reason: 'timeout' }, windowMode: 'windowed' };
+  await expect.poll(() => step(page), { timeout: 15_000 }).toMatchObject(end);
+  await expect.poll(() => fullscreenElement(page)).toBeUndefined();
+});
+
+test('a player who leaves fullscreen in the wait reverts the change', async ({ page }) => {
+  await startGame(page);
+  await clickButton(page);
+  await expect.poll(() => step(page)).toMatchObject(WAITING);
+
+  // Escape is a key of the browser, and a test can press only the keys of the page.
+  await page.evaluate(() => document.exitFullscreen());
+
+  const end = { change: { state: 'reverted', reason: 'player' }, windowMode: 'windowed' };
+  await expect.poll(() => step(page)).toMatchObject(end);
+});
+
+test('a refused request reverts the change', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLElement.prototype.requestFullscreen = () => Promise.reject(new TypeError('Refused.'));
+  });
+  await startGame(page);
+
+  await clickButton(page);
+
+  const end = { change: { state: 'reverted', reason: 'refused' }, windowMode: 'windowed' };
+  await expect.poll(() => step(page)).toMatchObject(end);
+});
+
+test('a change that the game takes back before the browser answers leaves fullscreen', async ({
+  page,
+}) => {
+  await startGame(page);
+  await page.evaluate(() => {
+    const { canvas } = window.phi;
+    const request = canvas.requestFullscreen.bind(canvas);
+    canvas.requestFullscreen = async (options) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 500);
+      });
+      return request(options);
+    };
+    document.addEventListener('fullscreenchange', () => {
+      document.title += document.fullscreenElement ? ' in' : ' out';
+    });
+  });
+  await clickButton(page);
+  const taken = await step(page, { actions: { ui_up: true } });
+  expect(taken.change).toEqual({ state: 'reverted', reason: 'player' });
+
+  await expect.poll(() => page.title()).toMatch(/ in out$/);
+  expect(await step(page)).toEqual({ change: taken.change, windowMode: 'windowed' });
+});
+
+test('saved fullscreen starts at the first click after a reload', async ({ page }) => {
+  await startGame(page);
+  await clickButton(page);
+  await expect.poll(() => step(page)).toMatchObject(WAITING);
+  await step(page, { actions: { ui_back: true } });
+
+  await startGame(page);
+  expect(await stepWithNoPlayer(page)).toEqual({
+    change: { state: 'none' },
+    windowMode: 'windowed',
+    fullscreen: false,
+  });
+  await page.mouse.click(5, 5);
 
   await expect.poll(() => fullscreenElement(page)).toBe('game');
   await expect
     .poll(() => step(page))
-    .toMatchObject({
-      change: { state: 'waiting' },
-      windowMode: 'fullscreen',
-    });
+    .toEqual({ change: { state: 'none' }, windowMode: 'fullscreen' });
+});
+
+test('the end of the game leaves fullscreen', async ({ page }) => {
+  await startGame(page);
+  await clickButton(page);
+  await expect.poll(() => fullscreenElement(page)).toBe('game');
+
+  await page.evaluate(() => window.fullscreenGame.stop());
+
+  await expect.poll(() => fullscreenElement(page)).toBeUndefined();
 });
