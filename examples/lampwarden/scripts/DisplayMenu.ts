@@ -76,9 +76,12 @@ export class DisplayMenu {
     displayRows((patch) => this.apply(patch)).forEach((row) => this.rows.add(row));
   }
 
-  /** The new rows show the real window. In a browser, a new fullscreen possibly never starts. */
+  /**
+   * New rows show the real window, because a browser possibly never starts fullscreen. With no
+   * wait nothing changed, and new rows would lose the focus and the selection of the player.
+   */
   private apply(patch: DisplayPatch): void {
     this.prompt.apply(patch);
-    this.shown = null;
+    if (Display.change.state === 'waiting') this.shown = null;
   }
 }
