@@ -9,6 +9,8 @@ mod cursor;
 mod cursor_mode;
 mod cursor_state;
 mod devices;
+#[cfg(test)]
+mod fake_devices;
 mod fixed_step_input;
 mod gamepad;
 mod gamepad_devices;

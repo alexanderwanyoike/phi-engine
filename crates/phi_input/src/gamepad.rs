@@ -17,6 +17,18 @@ impl GamepadBackend {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn with_devices(devices: impl GamepadDevices + 'static) -> Self {
+        Self {
+            devices: Some(Box::new(devices)),
+        }
+    }
+
+    /// The gamepad that the player used last.
+    pub(crate) fn active_pad(&self) -> Option<usize> {
+        None
+    }
+
     pub(crate) fn poll(&mut self, input: &mut InputState) {
         let Some(devices) = self.devices.as_mut() else {
             return;
@@ -32,5 +44,54 @@ impl GamepadBackend {
 
         let (buttons, axes) = devices.state();
         input.set_gamepad_state(buttons, axes);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::GamepadBackend;
+    use crate::fake_devices::{FakeDevices, FakePads};
+    use crate::pad_event::PadEvent;
+    use crate::state::InputState;
+
+    const A: usize = 0;
+    const B: usize = 1;
+
+    fn backend() -> (GamepadBackend, Rc<RefCell<FakePads>>) {
+        let pads = Rc::new(RefCell::new(FakePads::default()));
+        let backend = GamepadBackend::with_devices(FakeDevices(Rc::clone(&pads)));
+        (backend, pads)
+    }
+
+    fn poll(backend: &mut GamepadBackend, pads: &RefCell<FakePads>, events: &[PadEvent]) {
+        pads.borrow_mut().events.extend(events.iter().copied());
+        backend.poll(&mut InputState::default());
+    }
+
+    #[test]
+    fn the_events_of_one_frame_count_in_their_order() {
+        let (mut backend, pads) = backend();
+        poll(
+            &mut backend,
+            &pads,
+            &[PadEvent::Connected(A), PadEvent::Connected(B)],
+        );
+
+        poll(
+            &mut backend,
+            &pads,
+            &[PadEvent::Pressed(B), PadEvent::Disconnected(B)],
+        );
+        assert_eq!(backend.active_pad(), Some(A));
+
+        poll(
+            &mut backend,
+            &pads,
+            &[PadEvent::Connected(B), PadEvent::Pressed(B)],
+        );
+        assert_eq!(backend.active_pad(), Some(B));
     }
 }
