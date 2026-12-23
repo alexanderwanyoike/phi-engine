@@ -89,21 +89,20 @@ impl TriggerCollector {
 /// body that crosses a thin sensor in one step keeps its enter and its exit.
 fn without_replaced_colliders(events: Vec<(PhysicsEvent, bool)>) -> Vec<PhysicsEvent> {
     let pair = |event: &PhysicsEvent| (event.first, event.second);
-    let is_enter = |event: &PhysicsEvent| event.kind == PhysicsEventKind::TriggerEnter;
-    let entered: HashSet<_> = events
-        .iter()
-        .filter(|(event, _)| is_enter(event))
-        .map(|(event, _)| pair(event))
-        .collect();
-    let replaced: HashSet<_> = events
-        .iter()
-        .filter(|(event, removed)| *removed && entered.contains(&pair(event)))
-        .map(|(event, _)| pair(event))
-        .collect();
+    let mut entered = HashSet::new();
+    let mut removed = HashSet::new();
+    for (event, is_removed) in &events {
+        if event.kind == PhysicsEventKind::TriggerEnter {
+            entered.insert(pair(event));
+        } else if *is_removed {
+            removed.insert(pair(event));
+        }
+    }
     events
         .into_iter()
-        .filter(|(event, removed)| {
-            !(replaced.contains(&pair(event)) && (*removed || is_enter(event)))
+        .filter(|(event, is_removed)| match event.kind {
+            PhysicsEventKind::TriggerEnter => !removed.contains(&pair(event)),
+            PhysicsEventKind::TriggerExit => !(*is_removed && entered.contains(&pair(event))),
         })
         .map(|(event, _)| event)
         .collect()
