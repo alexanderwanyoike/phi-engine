@@ -7,6 +7,7 @@ import type { HookedGame } from './testPage';
 declare global {
   interface Window {
     fullscreenGame: HookedGame;
+    answerFullscreen: () => void;
   }
 }
 
@@ -172,8 +173,8 @@ test('a change that the game takes back before the browser answers leaves fullsc
     const { canvas } = window.phi;
     const request = canvas.requestFullscreen.bind(canvas);
     canvas.requestFullscreen = async (options) => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 500);
+      await new Promise<void>((resolve) => {
+        window.answerFullscreen = resolve;
       });
       return request(options);
     };
@@ -184,6 +185,7 @@ test('a change that the game takes back before the browser answers leaves fullsc
   await clickButton(page);
   const taken = await step(page, { actions: { ui_up: true } });
   expect(taken.change).toEqual({ state: 'reverted', reason: 'player' });
+  await page.evaluate(() => window.answerFullscreen());
 
   await expect.poll(() => page.title()).toMatch(/ in out$/);
   expect(await step(page)).toEqual({ change: taken.change, windowMode: 'windowed' });
