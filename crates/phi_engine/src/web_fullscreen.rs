@@ -7,18 +7,27 @@ use web_sys::{Document, Element, HtmlCanvasElement};
 use winit::event_loop::EventLoopProxy;
 
 use crate::{
-    fullscreen_sync::FullscreenRequest, host_event::HostEvent,
-    user_activation::{has_user_activation, user_activation}, web_listener::WebListener, HostError,
+    fullscreen_sync::FullscreenRequest,
+    host_event::HostEvent,
+    user_activation::{has_user_activation, user_activation},
+    web_listener::WebListener,
+    HostError,
 };
 
 #[wasm_bindgen]
 extern "C" {
+    // The functions of `web_sys` drop the promise, and then a refusal is an error of the page.
     #[wasm_bindgen(extends = HtmlCanvasElement)]
     type FullscreenCanvas;
 
-    /// The function of `web_sys` drops the promise, and then a refusal is an error of the page.
     #[wasm_bindgen(method, catch, js_name = requestFullscreen)]
     fn request_fullscreen_promise(this: &FullscreenCanvas) -> Result<Promise, JsValue>;
+
+    #[wasm_bindgen(extends = Document)]
+    type FullscreenDocument;
+
+    #[wasm_bindgen(method, catch, js_name = exitFullscreen)]
+    fn exit_fullscreen_promise(this: &FullscreenDocument) -> Result<Promise, JsValue>;
 }
 
 /// Puts the canvas in fullscreen. The DOM owns the state, and the display control follows it.
@@ -161,22 +170,39 @@ impl BrowserFullscreen {
         }
     }
 
-    fn leave_if_active(&self) {
-        if self.has_fullscreen() && !self.state.get().leaves {
-            self.update(|state| state.leaves = true);
-            self.document.exit_fullscreen();
+    fn leave_if_active(self: &Rc<Self>) {
+        if !self.has_fullscreen() || self.state.get().leaves {
+            return;
+        }
+        self.update(|state| state.leaves = true);
+        let document = self.document.unchecked_ref::<FullscreenDocument>();
+        match document.exit_fullscreen_promise() {
+            Ok(promise) => {
+                let fullscreen = Rc::clone(self);
+                spawn_local(async move {
+                    if let Err(error) = JsFuture::from(promise).await {
+                        fullscreen.stayed(&error);
+                    }
+                });
+            }
+            Err(error) => self.stayed(&error),
         }
     }
 
+    fn stayed(&self, error: &JsValue) {
+        tracing::warn!(?error, "The browser did not leave fullscreen");
+        self.update(|state| state.leaves = false);
+    }
+
     /// The answer to a request. The event can come before it or after it.
-    fn started(&self) {
+    fn started(self: &Rc<Self>) {
         self.update(|state| state.request = Request::None);
         if !self.state.get().is_wanted {
             self.leave_if_active();
         }
     }
 
-    fn changed(&self) {
+    fn changed(self: &Rc<Self>) {
         if !self.has_fullscreen() {
             self.update(|state| state.leaves = false);
         } else if self.state.get().request == Request::Sent {
