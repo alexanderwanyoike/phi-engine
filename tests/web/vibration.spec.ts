@@ -129,3 +129,50 @@ test('a game pause resets the actuator', async ({ page }) => {
     .poll(() => actuatorCalls(page))
     .toEqual([dualRumble(0, 3000, 0.5, 0.5), { pad: 0, call: 'reset' }]);
 });
+
+/** Steps the game until ReadStatus reports, and gives the last status that it read. */
+const lastStatus = async (page: Page): Promise<string> => {
+  await stepFixed(page, 9);
+  const names = await page.evaluate(async () =>
+    Object.keys((await window.vibrationGame.state()).positions),
+  );
+  const label = 'statuses ';
+  const report = names.find((name) => name.startsWith(label));
+  if (report === undefined) throw new Error(`ReadStatus reported nothing: ${names.join()}`);
+  return (JSON.parse(report.slice(label.length)) as string[]).at(-1) ?? 'none';
+};
+
+test('a gamepad with a vibrationActuator that has dual-rumble is ready', async ({ page }) => {
+  await installTestGamepad(page, { actuator: true });
+  await startGame(page, 'ReadStatus');
+
+  expect(await lastStatus(page)).toBe('ready');
+});
+
+test('a gamepad whose vibrationActuator is null has no motors', async ({ page }) => {
+  await installTestGamepad(page);
+  await startGame(page, 'ReadStatus');
+
+  expect(await lastStatus(page)).toBe('no-motors');
+});
+
+test('an actuator with no dual-rumble in its effects is unsupported', async ({ page }) => {
+  await installTestGamepad(page, { actuator: true });
+  await page.addInitScript(() => {
+    const { testGamepad } = globalThis as unknown as { testGamepad: TestGamepad };
+    if (testGamepad.vibrationActuator) testGamepad.vibrationActuator.effects = ['trigger-rumble'];
+  });
+  await startGame(page, 'ReadStatus');
+
+  expect(await lastStatus(page)).toBe('unsupported');
+});
+
+test('a browser with no vibrationActuator on its gamepads is unsupported', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Gamepad.prototype, 'vibrationActuator');
+  });
+  await installTestGamepad(page, { actuator: true });
+  await startGame(page, 'ReadStatus');
+
+  expect(await lastStatus(page)).toBe('unsupported');
+});
