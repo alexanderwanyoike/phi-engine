@@ -126,4 +126,20 @@ mod tests {
         };
         assert!(!mixed.can_fallback_to_cpu());
     }
+
+    #[test]
+    fn a_render_texture_above_the_limit_names_the_file_the_size_and_the_limit() {
+        let error = RenderError::RenderTextureSize {
+            name: "feed".to_owned(),
+            width: 32768,
+            height: 16384,
+            max: 8192,
+        };
+
+        assert_eq!(
+            error.to_string(),
+            "render texture \"feed\" in phi.toml has size 32768 by 16384, but this GPU permits at \
+             most 8192 pixels on each axis"
+        );
+    }
 }
