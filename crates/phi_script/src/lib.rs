@@ -284,8 +284,6 @@ impl ScriptRuntime {
                     if let CommandError::Lifecycle(message) = error {
                         let message = scene_diagnostic(source, message);
                         tracing::error!(error = %message, ?phase, "Script command failed");
-                        #[cfg(target_arch = "wasm32")]
-                        web_sys::console::error_1(&message.as_str().into());
                         self.last_error = Some(message);
                     } else {
                         tracing::error!(%error, ?phase, "Script command failed");
