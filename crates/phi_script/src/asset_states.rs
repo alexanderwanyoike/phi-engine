@@ -63,12 +63,10 @@ impl AssetStates {
         }
         let mut current = BTreeMap::new();
         if let Some(server) = server {
-            current.extend(
-                server
-                    .list()
-                    .into_iter()
-                    .map(|asset| (asset.path.to_string(), State::from(&asset.state))),
-            );
+            current.extend(server.list().into_iter().map(|asset| {
+                let state = server.linked_state(&asset.path).unwrap_or(asset.state);
+                (asset.path.to_string(), State::from(&state))
+            }));
         }
         let prefab_assets: BTreeMap<_, _> = {
             world
@@ -117,7 +115,7 @@ impl AssetStates {
 fn prefab_state(server: Option<&AssetServer>, paths: &BTreeSet<AssetPath>) -> State {
     let mut state = State::Ready;
     for path in paths {
-        match server.and_then(|server| server.state(path)) {
+        match server.and_then(|server| server.linked_state(path)) {
             Some(LoadState::Ready) => {}
             Some(LoadState::Failed(error)) => return State::Failed(error.to_string()),
             Some(LoadState::Loading) | None => state = State::Loading,
