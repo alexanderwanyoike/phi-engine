@@ -1,3 +1,8 @@
+//! A game on a virtual screen sees the real gamepads of the computer through gilrs, and a window
+//! with a window manager can get the focus. So a window test must not run a game that plays a
+//! vibration pulse, or it can move a real motor. When the player settings have a vibration
+//! strength, a test can set it to 0 and then play pulses.
+
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
