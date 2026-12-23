@@ -49,7 +49,7 @@ impl Subscriber for ConsoleLog {
         let metadata = event.metadata();
         let mut line = Line::default();
         event.record(&mut line);
-        let text = format!("{}: {}{}", metadata.target(), line.message, line.fields);
+        let text = format!("{}:{}{}", metadata.target(), line.message, line.fields);
         let text = JsValue::from_str(&text);
         match *metadata.level() {
             Level::ERROR => web_sys::console::error_1(&text),
@@ -78,7 +78,7 @@ impl Visit for Line {
     fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
         // A String has no error, so the results are not used.
         if field.name() == "message" {
-            let _ = write!(self.message, "{value:?}");
+            let _ = write!(self.message, " {value:?}");
         } else {
             let _ = write!(self.fields, " {}={value:?}", field.name());
         }
