@@ -291,6 +291,25 @@ mod tests {
     }
 
     #[test]
+    fn a_new_mix_on_a_pad_that_cannot_play_it_resets_the_old_mix() {
+        let mut motors = motors(vec![pad(0, 1.0), pad(1, 0.5)]);
+        motors.apply(start(0.5, 0.5, 2.0));
+        motors.pads.pads[1] = FakePad {
+            dual_rumble: false,
+            ..pad(1, 3.0)
+        };
+
+        motors.apply(start(0.4, 0.4, 0.1));
+        motors.apply(change(0.8, 0.2, 1.5));
+
+        assert!(!motors.holds_mix());
+        assert_eq!(
+            calls(&motors),
+            [Call::Play(0, 0.5, 0.5, 2000.0), Call::Reset(0)]
+        );
+    }
+
+    #[test]
     fn the_mix_is_held_from_its_start_to_its_stop() {
         let mut motors = motors(vec![pad(0, 1.0)]);
         assert!(!motors.holds_mix());
