@@ -15,6 +15,7 @@ import type { InputDevice } from '../input/InputDevice';
 import type { KeyName } from '../input/KeyName';
 import type { PressQuestion } from '../input/PressQuestion';
 import type { Pulse } from '../input/Pulse';
+import { checkPulse } from './checkPulse';
 import type { VibrationStatus } from '../input/VibrationStatus';
 import type { VibrationWire } from './VibrationWire';
 
@@ -99,9 +100,7 @@ export class RuntimeInput implements InputService {
   }
 
   vibrate(pulse: Pulse): void {
-    const low = pulse.strength ?? pulse.low;
-    const high = pulse.strength ?? pulse.high;
-    this.bus?.vibrate({ low, high, seconds: pulse.seconds });
+    this.bus?.vibrate(checkPulse(pulse));
   }
 
   stopVibration(): void {
