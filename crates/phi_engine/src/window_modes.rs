@@ -182,9 +182,16 @@ impl<W: DisplayWindow> WindowModes<W> {
             }
         }
         self.follow_player(display, clock());
-        let waits = matches!(display.change(), DisplayChange::Waiting { .. });
-        if self.exclusive && self.check.is_none() && !waits {
-            self.guard.mode_works();
+        self.update_guard(display);
+    }
+
+    fn update_guard(&mut self, display: &mut DisplayControl) {
+        if !self.exclusive || self.check.is_some() {
+            return;
+        }
+        self.guard.start_ended();
+        if display.change() == DisplayChange::Kept {
+            self.guard.player_kept_mode();
             display.allow_saved_fullscreen();
         }
     }
