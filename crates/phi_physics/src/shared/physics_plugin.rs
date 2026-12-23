@@ -24,7 +24,6 @@ impl Plugin for PhysicsPlugin {
             .clone();
         app.insert_resource(layers)
             .insert_resource(PhysicsWorld::default())
-            .insert_resource(DebugLineSource(collect))
             .add_system(Stage::PreUpdate, sync_interpolation_setting)
             .add_system(Stage::FixedUpdate, |world| {
                 with_physics_world(world, PhysicsWorld::prepare_step);
@@ -34,8 +33,8 @@ impl Plugin for PhysicsPlugin {
             })
             .add_system(Stage::PostUpdate, |world| {
                 with_physics_world(world, |physics, world| physics.reset_on_scene_load(world));
-            })
-            .add_system(Stage::PostUpdate, DebugLineSource::refresh);
+            });
+        DebugLineSource::add(app, collect);
     }
 }
 
