@@ -239,22 +239,9 @@ impl PhysicsWorld {
     }
 }
 
+#[path = "physics_world/character.rs"]
 mod character;
+#[path = "physics_world/queries.rs"]
 mod queries;
+#[path = "physics_world/shape_queries.rs"]
 mod shape_queries;
-
-#[cfg(test)]
-mod layer_tests;
-#[cfg(test)]
-mod mirror_tests;
-#[cfg(test)]
-mod parent_tests;
-#[cfg(test)]
-mod tests;
-
-#[cfg(test)]
-mod compound_tests;
-#[cfg(test)]
-mod floor_tests;
-#[cfg(test)]
-mod turning_tests;

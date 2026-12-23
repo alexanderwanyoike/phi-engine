@@ -4,7 +4,7 @@ use phi_scene::{
 };
 use rapier3d::geometry::Collider;
 
-use crate::dim::rapier_math;
+use super::dim::rapier_math;
 use crate::PhysicsSettings;
 use crate::PhysicsWorld3D;
 
