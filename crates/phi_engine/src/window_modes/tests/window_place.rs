@@ -251,3 +251,23 @@ fn a_system_with_no_list_of_monitors_does_not_report_a_missing_monitor() {
 
     assert!(!log.contains("saved monitor"), "{log}");
 }
+
+/// The system moves the window when its monitor is gone, and can send the new size later.
+#[test]
+fn a_monitor_that_goes_away_does_not_change_the_choice_of_the_player() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.wait(1000);
+    change_window(&mut game, LARGE, 1);
+    let choice = game.display.kept().clone();
+
+    game.system.system().monitors.pop();
+    change_window(&mut game, LARGE, 0);
+    game.wait(900);
+    change_window(&mut game, SMALL, 0);
+    assert_eq!(game.display.kept(), &choice);
+
+    game.wait(1000);
+    change_window(&mut game, DEFAULT_SIZE, 0);
+    assert_eq!(game.display.kept().window_size, Some(DEFAULT_SIZE));
+    assert_eq!(game.display.kept().monitor.as_deref(), Some("DP-2"));
+}
