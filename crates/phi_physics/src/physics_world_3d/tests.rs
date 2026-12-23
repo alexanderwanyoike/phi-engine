@@ -1,8 +1,8 @@
 use phi_core::{App, Stage, Time};
 use phi_scene::{export_scene, load_scene_into_world};
 
-use super::PhysicsWorld3D;
 use crate::Physics3DPlugin;
+use crate::PhysicsWorld3D;
 
 #[test]
 fn a_scene_load_in_render_resets_rapier_before_the_next_step() {

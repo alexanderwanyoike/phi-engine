@@ -1,18 +1,19 @@
-use phi_core::{Entity, Vec3};
-use phi_scene::{Collider3D, ColliderShape3D, CollisionLayerNames};
-use rapier3d::geometry::{
+use phi_core::Entity;
+use phi_scene::CollisionLayerNames;
+
+use crate::dim::rapier::geometry::{
     ActiveCollisionTypes, ColliderBuilder, Group, InteractionGroups, InteractionTestMode,
-    SharedShape,
 };
-use rapier3d::pipeline::ActiveEvents;
+use crate::dim::rapier::pipeline::ActiveEvents;
+use crate::dim::{self, Collider, Vect};
 
 pub(crate) fn collider(
     entity: Entity,
-    data: &Collider3D,
-    scale: Vec3,
+    data: &Collider,
+    scale: Vect,
     layers: &CollisionLayerNames,
 ) -> ColliderBuilder {
-    let shape = ColliderBuilder::new(shape_3d(&data.shape, scale));
+    let shape = ColliderBuilder::new(dim::shape(&data.shape, scale));
     let shape = if data.sensor {
         shape
             .active_collision_types(ActiveCollisionTypes::all())
@@ -36,27 +37,8 @@ pub(crate) fn collider(
         .user_data(u128::from(entity.to_u64()))
 }
 
-pub(crate) fn shape_3d(shape: &ColliderShape3D, scale: Vec3) -> SharedShape {
-    let size = scale.abs();
-    let horizontal = size.x.max(size.z);
-    match *shape {
-        ColliderShape3D::Box { half_extents } => {
-            let half = half_extents * size;
-            SharedShape::cuboid(half.x, half.y, half.z)
-        }
-        ColliderShape3D::Sphere { radius } => SharedShape::ball(radius * size.max_element()),
-        ColliderShape3D::Capsule { radius, height } => {
-            let radius = radius * horizontal;
-            SharedShape::capsule_y((height * size.y * 0.5 - radius).max(0.0), radius)
-        }
-        ColliderShape3D::Cylinder { radius, height } => {
-            SharedShape::cylinder(height * size.y * 0.5, radius * horizontal)
-        }
-    }
-}
-
 fn collision_groups<'a>(
-    data: &'a Collider3D,
+    data: &'a Collider,
     layers: &CollisionLayerNames,
 ) -> Result<InteractionGroups, &'a str> {
     let memberships = if data.layers.is_empty() {

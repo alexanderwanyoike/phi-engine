@@ -1,17 +1,15 @@
-use phi_core::Vec3;
-use phi_scene::ColliderShape3D;
-
-use crate::{QueryOptions3D, RayQuery3D};
+use crate::dim::{ColliderShape, Vect};
+use crate::ray_query_3d::{QueryOptions, RayQuery};
 
 #[derive(Debug)]
-pub struct ShapeCastQuery3D {
-    pub shape: ColliderShape3D,
-    pub ray: RayQuery3D,
+pub struct ShapeCastQuery {
+    pub shape: ColliderShape,
+    pub ray: RayQuery,
 }
 
 #[derive(Debug)]
-pub struct ShapeOverlapQuery3D {
-    pub shape: ColliderShape3D,
-    pub position: Vec3,
-    pub options: QueryOptions3D,
+pub struct ShapeOverlapQuery {
+    pub shape: ColliderShape,
+    pub position: Vect,
+    pub options: QueryOptions,
 }

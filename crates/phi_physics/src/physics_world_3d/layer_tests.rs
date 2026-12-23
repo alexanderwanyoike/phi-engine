@@ -4,7 +4,7 @@ use rapier3d::geometry::{ColliderHandle, Group, InteractionGroups, InteractionTe
 use rapier3d::math::Vector;
 use rapier3d::pipeline::QueryFilter;
 
-use super::PhysicsWorld3D;
+use crate::PhysicsWorld3D;
 use crate::{Physics3DPlugin, PhysicsSettings};
 
 fn app() -> App {

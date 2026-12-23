@@ -3,16 +3,18 @@ use std::sync::mpsc::{self, Receiver};
 
 use phi_core::{Entity, World};
 use phi_scene::{PhysicsEvent, PhysicsEventKind};
-use rapier3d::geometry::{ColliderHandle, CollisionEvent};
-use rapier3d::pipeline::{ChannelEventCollector, PhysicsWorld};
 
-pub(crate) struct TriggerCollector3D {
+use crate::dim::rapier::geometry::{ColliderHandle, CollisionEvent};
+use crate::dim::rapier::pipeline::ChannelEventCollector;
+use crate::dim::RapierWorld;
+
+pub(crate) struct TriggerCollector {
     handler: ChannelEventCollector,
     receiver: Receiver<CollisionEvent>,
     known: HashMap<ColliderHandle, Entity>,
 }
 
-impl Default for TriggerCollector3D {
+impl Default for TriggerCollector {
     fn default() -> Self {
         let (sender, receiver) = mpsc::channel();
         let (force_sender, _) = mpsc::channel();
@@ -25,12 +27,12 @@ impl Default for TriggerCollector3D {
     }
 }
 
-impl TriggerCollector3D {
+impl TriggerCollector {
     pub fn has_known_colliders(&self) -> bool {
         !self.known.is_empty()
     }
 
-    pub fn step(&mut self, physics: &mut PhysicsWorld, world: &World) -> Vec<PhysicsEvent> {
+    pub fn step(&mut self, physics: &mut RapierWorld, world: &World) -> Vec<PhysicsEvent> {
         // Keep removed handles until Rapier emits the corresponding exit.
         self.known.extend(
             physics

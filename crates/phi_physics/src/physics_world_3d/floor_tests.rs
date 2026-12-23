@@ -1,7 +1,7 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 use phi_scene::{CharacterBody, Collider3D, ColliderShape3D};
 
-use super::PhysicsWorld3D;
+use crate::PhysicsWorld3D;
 use crate::{CharacterMove3D, PhysicsSettings};
 
 /// The character starts on the flat floor, with its capsule bottom at the floor top.

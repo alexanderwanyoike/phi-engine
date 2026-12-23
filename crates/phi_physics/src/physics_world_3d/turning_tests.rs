@@ -2,8 +2,8 @@ use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 use phi_scene::{set_parent, Body, BodyKind, Collider3D, KeepTransform};
 use rapier3d::geometry::ColliderHandle;
 
-use super::PhysicsWorld3D;
-use crate::{rapier_math, PhysicsSettings};
+use crate::PhysicsWorld3D;
+use crate::{dim_3d::rapier_math, PhysicsSettings};
 
 const LONG: Vec3 = Vec3::new(0.5, 1.0, 2.0);
 

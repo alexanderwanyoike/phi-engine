@@ -1,23 +1,21 @@
-use phi_core::{Entity, Vec3};
-use phi_scene::validate_collider_shape_3d;
-use rapier3d::math::Pose;
-use rapier3d::parry::query::ShapeCastOptions;
+use phi_core::Entity;
 
-use super::PhysicsWorld3D;
-use crate::{
-    collider_3d::shape_3d, rapier_math, PhysicsQueryError, RayHit3D, ShapeCastQuery3D,
-    ShapeOverlapQuery3D,
-};
+use super::PhysicsWorld;
+use crate::dim::rapier::math::Pose;
+use crate::dim::rapier::parry::query::ShapeCastOptions;
+use crate::dim::{self, rapier_math, validate_shape, Vect};
+use crate::ray_query_3d::{PhysicsQueryError, RayHit};
+use crate::shape_query_3d::{ShapeCastQuery, ShapeOverlapQuery};
 
-impl PhysicsWorld3D {
+impl PhysicsWorld {
     pub fn cast_shape(
         &mut self,
-        query: &ShapeCastQuery3D,
-    ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
-        let call = "Physics.castShape";
+        query: &ShapeCastQuery,
+    ) -> Result<Option<RayHit>, PhysicsQueryError> {
+        let call = dim::CAST_SHAPE;
         let direction = query.ray.unit_direction(call)?;
-        validate_collider_shape_3d(call, &query.shape)?;
-        let shape = shape_3d(&query.shape, Vec3::ONE);
+        validate_shape(call, &query.shape)?;
+        let shape = dim::shape(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.ray.from));
         self.with_query(&query.ray.options, call, |pipeline| {
             pipeline
@@ -31,10 +29,10 @@ impl PhysicsWorld3D {
                         ..Default::default()
                     },
                 )
-                .map(|(handle, hit)| RayHit3D {
+                .map(|(handle, hit)| RayHit {
                     entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
-                    point: Vec3::from_array(hit.witness1.to_array()),
-                    normal: Vec3::from_array(hit.normal1.to_array()),
+                    point: Vect::from_array(hit.witness1.to_array()),
+                    normal: Vect::from_array(hit.normal1.to_array()),
                     distance: hit.time_of_impact,
                 })
         })
@@ -42,17 +40,17 @@ impl PhysicsWorld3D {
 
     pub fn intersect_shape(
         &mut self,
-        query: &ShapeOverlapQuery3D,
+        query: &ShapeOverlapQuery,
     ) -> Result<Vec<Entity>, PhysicsQueryError> {
-        let call = "Physics.intersectShape";
+        let call = dim::INTERSECT_SHAPE;
         if !query.position.is_finite() {
             return Err(PhysicsQueryError::Origin {
                 call,
                 value: query.position,
             });
         }
-        validate_collider_shape_3d(call, &query.shape)?;
-        let shape = shape_3d(&query.shape, Vec3::ONE);
+        validate_shape(call, &query.shape)?;
+        let shape = dim::shape(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.position));
         self.with_query(&query.options, call, |pipeline| {
             let mut entities = pipeline
