@@ -220,7 +220,7 @@ The loader checks each collider's layer list and mask against `CollisionLayerNam
 
 ## Fixed-Step Physics (`phi_physics`)
 
-All that differs between 2D and 3D is in the module `dim_3d` of `phi_physics`: the types, the Rapier crate, the shapes, the maths of the transform chain, and the call names in errors. The other source files use the neutral names of this module, for example `Vect` and `Collider`. They never name `rapier3d` or a 3D type. `lib.rs` gives the public types their 3D names, so other crates see only `PhysicsWorld3D` and `Physics3DPlugin`. The 2D physics will use the same files with its own module.
+All that differs between 2D and 3D is in the module `dim_3d` of `phi_physics`: the types, the Rapier crate, the shapes, the maths of the transform chain, and the call names in errors. The other source files use the neutral names of this module, for example `Vect` and `Collider`. They never name `rapier3d` or a 3D type. The project settings and the tests are the exceptions. `lib.rs` gives the public types their 3D names, for example `PhysicsWorld3D`, `Physics3DPlugin` and `RayHit3D`. The 2D physics will use the same files with its own module.
 
 The project loader adds `Physics3DPlugin` before the scripts on the desktop and in the browser.
 Before and after `FixedUpdate`, the plugin collects entities with `Collider3D`, `Body` or `CharacterBody`. It reads each candidate once and uses the current parent chain. It inserts bodies into Rapier in entity index order.
