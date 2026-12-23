@@ -260,6 +260,19 @@ mod tests {
     }
 
     #[test]
+    fn a_name_with_no_value_in_the_state_does_not_change_the_key_of_another_entity() {
+        let mut world = World::new();
+        named(&mut world, "Player", 1.0, None);
+        let marker = world.spawn();
+        world.insert_component(marker, Name("Player".to_owned()));
+
+        let state = serde_json::to_value(GameState::of(&world)).unwrap();
+
+        assert_eq!(state["positions"], json!({ "Player": [1.0, 0.0, 0.0] }));
+        assert_eq!(state["duplicates"], json!(null));
+    }
+
+    #[test]
     fn the_lights_of_two_parts_with_one_name_have_the_paths_as_keys() {
         let mut world = World::new();
         for (stand, intensity) in [("StandA", 2.0), ("StandB", 3.0)] {
