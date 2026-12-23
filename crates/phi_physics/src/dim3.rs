@@ -24,6 +24,8 @@ mod shape_query;
 mod trigger_collector;
 
 #[cfg(test)]
+mod collider_debug_tests;
+#[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
 mod floor_tests;
@@ -33,6 +35,8 @@ mod layer_tests;
 mod mirror_tests;
 #[cfg(test)]
 mod parent_tests;
+#[cfg(test)]
+mod query_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
