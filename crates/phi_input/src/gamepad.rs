@@ -124,14 +124,13 @@ impl GamepadBackend {
 mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
+    use std::time::Duration;
 
     use super::GamepadBackend;
     use crate::fake_devices::{Call, FakeDevices, FakePads};
     use crate::motor_command::MotorCommand;
     use crate::motor_levels::MotorLevels;
     use crate::pad_event::PadEvent;
-    use std::time::Duration;
-
     use crate::pulse::Pulse;
     use crate::pulse_gate::PulseGate;
     use crate::state::InputState;
