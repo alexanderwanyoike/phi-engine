@@ -36,6 +36,7 @@ mod missing_values;
 mod monitor_lists;
 mod msaa;
 mod normal_map_warnings;
+mod page_fullscreen;
 mod particle_frame;
 mod pbr_neutral;
 mod point_light_desc;
