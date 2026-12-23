@@ -1434,7 +1434,7 @@ export class DisplayMenu extends Component {
 | `supports` | What `apply()` can change here: `windowModes` (a list), `modes`, `sizes`, `monitors`, `vsync` and `frameLimit`. A menu shows only these options. |
 | `monitors` | The monitors, each with `id`, `width`, `height` and `primary`. The `id` is not a name for the player. Show the position in the list and the size, such as `Monitor 1 (2560 x 1440)`. |
 | `modes` | The video modes for exclusive fullscreen, largest first. |
-| `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. When the player moves or resizes the window, `monitor` and `size` follow it. |
+| `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. When the player moves or resizes the window, `monitor` and `size` follow it. When the monitor goes away, `monitor` is `null` until the player selects it again. |
 | `apply(patch, options)` | Changes the values of the patch. The other values stay. |
 | `confirm()` | Keeps the change that waits. Call `Settings.save()` after it to save the change. |
 | `revert()` | Puts the old values back, if a change waits. |
