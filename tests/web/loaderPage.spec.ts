@@ -215,6 +215,23 @@ test('with ?play in the URL, the game starts with no Play selection and the focu
   await expect(page.locator('canvas')).toBeFocused();
 });
 
+test('with ?log=loud in the URL, the engine gives one warning with the log levels', async ({
+  page,
+}) => {
+  await prepareGamePage(page);
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning' && message.text().includes('log level')) {
+      warnings.push(message.text());
+    }
+  });
+
+  await page.goto(`${LOADER}?play&log=loud`);
+
+  await expectGameRuns(page);
+  expect(warnings).toEqual([expect.stringContaining('warn, info, debug and trace')]);
+});
+
 test('Play shows the progress in bytes, and then the game starts with the focus on the canvas', async ({
   page,
   request,
