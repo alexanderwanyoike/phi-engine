@@ -81,29 +81,59 @@ impl FocusScope {
             })
     }
 
-    /// The nearest element in the direction from an element. An element straight in the
-    /// direction is nearer than one at the side at the same distance.
+    /// The nearest element in the direction from an element, with the candidate test of
+    /// [CSS spatial navigation](https://www.w3.org/TR/css-nav-1/) and the rectangle gap and the
+    /// tie-break of [Godot 4.4](https://github.com/godotengine/godot/blob/4.4-stable/scene/gui/control.cpp).
+    /// An element counts only when its near edge is past the far edge of the start. The
+    /// distance is the gap between the two rectangles along the direction plus twice the gap
+    /// across it, so elements that overlap across the direction have no sideways distance. Of
+    /// two elements at the same distance, the one whose centre is nearer the line of the start
+    /// wins.
     pub(crate) fn next(&self, from: ElementId, direction: NavDirection) -> Option<ElementId> {
-        let start = centre(&self.target(from)?.rect);
+        let start = self.target(from)?.rect;
         let along_direction = direction.vector();
+        let across_direction = along_direction.perp();
+        let (_, far) = span(&start, along_direction);
+        let start_across = span(&start, across_direction);
         self.targets
             .iter()
+            .filter(|target| target.id != from)
             .filter_map(|target| {
-                let offset = centre(&target.rect) - start;
-                let along = offset.dot(along_direction);
-                // Half a pixel, so that an element on the same line is not in the direction.
-                (along > 0.5).then(|| {
-                    let across = (offset - along_direction * along).length();
-                    (along + 2.0 * across, target.id)
+                let (near, _) = span(&target.rect, along_direction);
+                // Half a pixel, so that rounding does not drop an element that touches the start.
+                (near > far - 0.5).then(|| {
+                    let along = (near - far).max(0.0);
+                    let across = gap(start_across, span(&target.rect, across_direction));
+                    let distance = along + 2.0 * across;
+                    let off_line = (centre(&target.rect) - centre(&start))
+                        .dot(across_direction)
+                        .abs();
+                    (distance, off_line, target.id)
                 })
             })
-            .min_by(|(a, _), (b, _)| a.total_cmp(b))
-            .map(|(_, id)| id)
+            .min_by(|(distance_a, off_line_a, _), (distance_b, off_line_b, _)| {
+                distance_a
+                    .total_cmp(distance_b)
+                    .then(off_line_a.total_cmp(off_line_b))
+            })
+            .map(|(_, _, id)| id)
     }
 }
 
 fn centre(rect: &UiRect) -> Vec2 {
     Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
+}
+
+/// The first and the last point of the rectangle along an axis of the screen.
+fn span(rect: &UiRect, axis: Vec2) -> (f32, f32) {
+    let first = Vec2::new(rect.x, rect.y).dot(axis);
+    let last = first + Vec2::new(rect.width, rect.height).dot(axis);
+    (first.min(last), first.max(last))
+}
+
+/// The empty space between two spans, or zero when they overlap.
+fn gap(a: (f32, f32), b: (f32, f32)) -> f32 {
+    (a.0.max(b.0) - a.1.min(b.1)).max(0.0)
 }
 
 fn add_targets(tree: &UiTree, layout: &UiLayout, id: ElementId, targets: &mut Vec<Target>) {
