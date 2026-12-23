@@ -71,9 +71,18 @@ impl RenderTextureDesc {
         }
     }
 
+    /// Gives the target dimensions with at most `max` pixels per axis. A scaled size follows the
+    /// window, so it gets one smaller scale for both axes and keeps its aspect ratio. A fixed size
+    /// does not change, so a fixed size above `max` is an error of the project.
     pub fn size_within(&self, output: (u32, u32), max: u32) -> (u32, u32) {
-        let _ = max;
-        self.pixel_size(output)
+        let (width, height) = self.pixel_size(output);
+        let largest = width.max(height);
+        if matches!(self.size, RenderTextureSize::Pixels(..)) || largest <= max {
+            return (width, height);
+        }
+        let factor = f64::from(max) / f64::from(largest);
+        let fit = |value: u32| ((f64::from(value) * factor).round() as u32).clamp(1, max);
+        (fit(width), fit(height))
     }
 }
 
