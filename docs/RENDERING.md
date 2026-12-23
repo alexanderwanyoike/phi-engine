@@ -1262,16 +1262,24 @@ ambient_occlusion = "high"
 [render]
 level = "standard"
 
+[audio]
+volume = 1.0
+
+[audio.buses.music]
+volume = 0.6
+muted = false
+
 [ui]
 text_scale = 1.5
 ```
 
-- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `text_scale` is the size of the interface text, from 1 to 2. `version` and `text_scale` are only for this file, and they do nothing in `phi.toml`. An unknown name in any table of `phi.toml` stops the game.
+- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `[audio]` has the master volume, and the volume and the mute of each bus of `[audio.buses]`. `text_scale` is the size of the interface text, from 1 to 2. `version`, `text_scale`, the master volume and `muted` are only for this file. An unknown name in any table of `phi.toml` stops the game.
 - **Order at start**: the values of `phi.toml`, then the settings file, then the options of the command line. All of them are in the world before the window opens and before the first step of a script.
 - **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost. If `settings.toml` is a link, the save replaces the link with a normal file.
 - **Values that can be absent**: `monitor`, `window_size` and `fullscreen_mode` are in the file only after the player selected them. Without them, the game uses the monitor that the system selects, the size of `[window]` in `phi.toml` and the current mode of the monitor.
+- **A bus that is not in `phi.toml`**: an update of the game can remove a bus. Phi logs this and does not use the saved volume of that bus, and the next save removes it from the file.
 - **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level. If the tool selects the level of `--render-level` again, a save does not write it.
-- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size` and `fullscreen_mode`.
+- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size`, `fullscreen_mode` and `[audio]`.
 
 A bad file does not stop the game:
 
@@ -1285,7 +1293,7 @@ A person can correct a bad file while the game runs. The game does not have the 
 
 If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). The tools `settings_state`, `settings_set`, `settings_save` and `settings_reset` do the same for an agent (see [MCP_SPEC.md](MCP_SPEC.md#test-the-settings-of-the-player)).
 
-A web build keeps the same text in the storage of the page, under a key of the game (`phi/<game>/settings`). The rules for a bad and a newer text are those of the table, and the kept text gets the key `phi/<game>/settings.bad` or `phi/<game>/settings.newer`. But a page writes no log, so it shows no message for such a text. A page saves only `[graphics]`, `[ui]` and the `window_mode` of `[display]`. It does not write `[render]` and the other display values, and it ignores them in the storage. If two tabs of one game save, the last save wins. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-of-a-page) gives the details.
+A web build keeps the same text in the storage of the page, under a key of the game (`phi/<game>/settings`). The rules for a bad and a newer text are those of the table, and the kept text gets the key `phi/<game>/settings.bad` or `phi/<game>/settings.newer`. But a page writes no log, so it shows no message for such a text. A page saves only `[graphics]`, `[audio]`, `[ui]` and the `window_mode` of `[display]`. It does not write `[render]` and the other display values, and it ignores them in the storage. If two tabs of one game save, the last save wins. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-of-a-page) gives the details.
 
 ### Confirm or revert
 
