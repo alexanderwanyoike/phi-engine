@@ -9,14 +9,14 @@ use crate::host_error::HostError;
 /// stops the game, because none of them ends by itself, and a page would wait with no end.
 pub(crate) fn frame_error_stops(error: &HostError, first_frame_submitted: bool) -> bool {
     match error {
-        // wgpu reports Lost after the WebGPU canvas rejects configuration.
-        #[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
+        #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
         HostError::Graphics(RenderError::NoSurfaceFrame(SurfaceFrameError::Lost)) => {
-            !first_frame_submitted
+            // wgpu reports Lost after the WebGPU canvas rejects configuration.
+            cfg!(all(target_arch = "wasm32", feature = "webgpu")) && !first_frame_submitted
         }
         #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
         HostError::Graphics(RenderError::NoSurfaceFrame(
-            SurfaceFrameError::Timeout | SurfaceFrameError::Outdated | SurfaceFrameError::Lost,
+            SurfaceFrameError::Timeout | SurfaceFrameError::Outdated,
         )) => false,
         #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
         HostError::Graphics(error) => {
@@ -33,7 +33,7 @@ pub(crate) fn frame_error_stops(error: &HostError, first_frame_submitted: bool) 
         }
         #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
         HostError::CpuGraphics(_) => true,
-        _ => false,
+        _ => !first_frame_submitted,
     }
 }
 
