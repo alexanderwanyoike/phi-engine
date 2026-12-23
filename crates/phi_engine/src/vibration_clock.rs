@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_input::MotorCommand;
+use phi_input::{MotorCommand, PulseGate, Vibration};
 use web_time::Instant;
 
 /// Moves the pulses of a window host on with the real time. `Time.delta` has a limit in a slow
@@ -17,11 +17,20 @@ impl VibrationClock {
     /// The command for the gamepad after the time since the last call.
     pub(crate) fn advance(
         &mut self,
-        _now: Instant,
-        _world: &mut World,
-        _has_window_focus: bool,
+        now: Instant,
+        world: &mut World,
+        has_window_focus: bool,
     ) -> Option<MotorCommand> {
-        None
+        let elapsed = now.saturating_duration_since(self.last);
+        self.last = now;
+        let gate = if has_window_focus {
+            PulseGate::of(world)
+        } else {
+            PulseGate::Closed
+        };
+        world
+            .get_resource_mut::<Vibration>()?
+            .advance(elapsed, gate)
     }
 }
 

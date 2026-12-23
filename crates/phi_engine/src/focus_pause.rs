@@ -51,10 +51,11 @@ impl FocusPause {
         self.apply(world);
     }
 
-    /// True when the window is visible and got the focus. A window that never had the focus
-    /// counts as focused for the game, but not here.
+    /// True when the window is visible and has the focus. A window that never had the focus
+    /// counts as focused for the game, but not here, so that a game in Xvfb, as agents and
+    /// tests run it, does not shake a real gamepad on the same computer.
     pub(crate) fn has_window_focus(&self) -> bool {
-        true
+        self.visible && self.focused
     }
 
     fn apply(&self, world: &mut World) {
