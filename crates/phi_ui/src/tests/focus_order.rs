@@ -6,7 +6,8 @@ use super::focus_support::{
 };
 use super::support::{bar, button, child, layer};
 use crate::{
-    Align, ContainerProps, Element, ElementId, ElementProps, LayerProps, UiEvent, UiEventKind,
+    Align, ButtonProps, ContainerProps, Element, ElementId, ElementProps, LayerProps, UiEvent,
+    UiEventKind,
 };
 
 #[test]
@@ -176,6 +177,35 @@ fn a_direction_in_a_grid_goes_to_the_nearest_button_of_the_next_row_or_column() 
         KeyCode::Left,
     ];
     assert_eq!(visit(&mut app, &keys), [4, 6, 13, 15, 8, 6].map(Some));
+}
+
+#[test]
+fn a_button_with_no_size_is_not_its_own_neighbour() {
+    let ElementProps::Button(props) = button(false) else {
+        unreachable!("button gives a button");
+    };
+    let empty = ElementProps::Button(ButtonProps {
+        padding: 0.0,
+        ..props
+    });
+    let mut app = app_with(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                gap: 12.0,
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, button(false)),
+        child(3, bar(100.0, 20.0)),
+        child(2, empty),
+        child(2, button(false)),
+        child(6, bar(100.0, 20.0)),
+    ]);
+
+    let keys = [KeyCode::Down, KeyCode::Down, KeyCode::Down, KeyCode::Up];
+    assert_eq!(visit(&mut app, &keys), [3, 5, 6, 5].map(Some));
 }
 
 #[test]
