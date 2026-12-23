@@ -234,6 +234,8 @@ Each entity is in one physics world at most. `physics_dimension` gives this worl
 
 Here, a body is a `body` or a `character_body`. Only a Rust game can make a refused mix at run time, and physics then ignores the entity. The engine has no 2D physics world yet.
 
+A `collider2d` without its own body belongs to the nearest body above it in its chain of 2D transforms. It cannot join a 3D body. So the loader refuses a scene in which this nearest body is 3D, for example because it has both transforms. The check sees the prefabs as the scene places them, because a placement can add a transform to the root. The error names the child, the body and the prefab file. A script or a tool can still make this mix at run time. The child is then a static collider of its own.
+
 The loader checks each collider's layer list and mask against `CollisionLayerNames`. `CollisionLayerNames::new` and the project loader reject invalid names with the same rules. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
 
 ## Fixed-Step Physics (`phi_physics`)
