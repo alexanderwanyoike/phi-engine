@@ -43,7 +43,7 @@ Phi is in early development. This page compares the planned engine with the curr
 - The renderer does not show more than 4,096 3D meshes or 16,384 sprites in one view. It does not give a warning.
 - A mesh uses only the first 16 point and spot lights that reach it. It does not give a warning.
 - The Basic level draws material values without textures, ignores material files, and draws blended meshes as opaque. It has no shadows, texture cameras, screen materials or image-based sky light.
-- Materials do not have normal maps or metallic and roughness maps.
+- A material map of a glTF file must use the first UV set of the mesh. Phi ignores a map that uses a different UV set, and gives a warning.
 - A font file in `phi.toml` works on the desktop, but a browser game with a font file does not start.
 - A player can select a screen resolution only for exclusive fullscreen on X11, Windows and macOS. Nobody has tested this on Windows and macOS.
 - Scripts see the changes that other tools make to transforms, sprites, meshes, lights, texture cameras, view layers, bodies, colliders and character bodies. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give the rules.
