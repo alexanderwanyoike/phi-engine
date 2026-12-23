@@ -198,6 +198,96 @@ mod tests {
         assert_eq!(GameState::of(&world).positions["child"], [5.0, 7.0, 9.0]);
     }
 
+    fn named(
+        world: &mut World,
+        name: &str,
+        x: f32,
+        parent: Option<phi_core::Entity>,
+    ) -> phi_core::Entity {
+        let entity = world.spawn();
+        world.insert_component(entity, Name(name.to_owned()));
+        world.insert_component(entity, Transform3D::from_xyz(x, 0.0, 0.0));
+        if parent.is_some() {
+            phi_scene::set_parent(world, entity, parent, phi_scene::KeepTransform::Local).unwrap();
+        }
+        entity
+    }
+
+    #[test]
+    fn entities_with_the_same_path_are_counted_and_not_in_the_values() {
+        let mut world = World::new();
+        named(&mut world, "Twin", 1.0, None);
+        named(&mut world, "Twin", 2.0, None);
+        named(&mut world, "Single", 3.0, None);
+
+        let state = serde_json::to_value(GameState::of(&world)).unwrap();
+
+        assert_eq!(state["positions"], json!({ "Single": [3.0, 0.0, 0.0] }));
+        assert_eq!(state["duplicates"], json!({ "Twin": 2 }));
+    }
+
+    #[test]
+    fn a_unique_name_that_is_the_path_of_another_entity_is_a_duplicate() {
+        let mut world = World::new();
+        named(&mut world, "A/Child", 1.0, None);
+        let a = named(&mut world, "A", 2.0, None);
+        named(&mut world, "Child", 3.0, Some(a));
+        let b = named(&mut world, "B", 4.0, None);
+        named(&mut world, "Child", 5.0, Some(b));
+
+        let state = serde_json::to_value(GameState::of(&world)).unwrap();
+
+        assert_eq!(state["positions"]["B/Child"], json!([9.0, 0.0, 0.0]));
+        assert_eq!(state["positions"]["A/Child"], json!(null));
+        assert_eq!(state["duplicates"], json!({ "A/Child": 2 }));
+    }
+
+    #[test]
+    fn the_lights_of_two_parts_with_one_name_have_the_paths_as_keys() {
+        let mut world = World::new();
+        for (stand, intensity) in [("StandA", 2.0), ("StandB", 3.0)] {
+            let parent = named(&mut world, stand, 0.0, None);
+            let light = named(&mut world, "Flame", 0.0, Some(parent));
+            world.insert_component(light, PointLight::new(Color::WHITE, intensity, 4.0));
+        }
+
+        let lights = GameState::of(&world).lights;
+
+        assert_eq!(
+            lights,
+            [
+                ("StandA/Flame".to_owned(), 2.0),
+                ("StandB/Flame".to_owned(), 3.0)
+            ]
+            .into()
+        );
+    }
+
+    #[test]
+    fn the_2d_positions_of_two_parts_with_one_name_have_the_paths_as_keys() {
+        let mut world = World::new();
+        for (stand, x) in [("StandA", 2.0), ("StandB", 3.0)] {
+            let parent = world.spawn();
+            world.insert_component(parent, Name(stand.to_owned()));
+            world.insert_component(parent, Transform2D::from_xy(x, 0.0));
+            let part = world.spawn();
+            world.insert_component(part, Name("Part".to_owned()));
+            world.insert_component(part, Transform2D::from_xy(0.0, 1.0));
+            phi_scene::set_parent(
+                &mut world,
+                part,
+                Some(parent),
+                phi_scene::KeepTransform::Local,
+            )
+            .unwrap();
+        }
+
+        let positions = GameState::of(&world).positions2d;
+
+        assert_eq!(positions.get("StandA/Part"), Some(&[2.0, 1.0]));
+        assert_eq!(positions.get("StandB/Part"), Some(&[3.0, 1.0]));
+    }
+
     #[test]
     fn a_world_without_an_interface_has_no_texts_and_no_bars() {
         let state = GameState::of(&World::new());
