@@ -116,15 +116,18 @@ fn a_value_that_the_player_does_not_have_is_not_in_the_file() {
     }
 }
 
+/// winit on X11 ends the game for a width or a height of more than 65535 pixels.
 #[test]
-fn a_file_with_an_empty_window_size_is_damaged() {
-    let folder = tempfile::tempdir().unwrap();
-    let file = "[display]\nwindow_size = { width = 0, height = 900 }\n";
-    write_settings_file(folder.path(), file);
+fn a_file_with_a_window_size_that_no_window_can_have_is_damaged() {
+    for size in ["width = 0, height = 900", "width = 1600, height = 70000"] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = format!("[display]\nwindow_size = {{ {size} }}\n");
+        write_settings_file(folder.path(), &file);
 
-    let mut app = Game::new(folder.path()).start();
+        let mut app = Game::new(folder.path()).start();
 
-    assert_eq!(control(&mut app).current().window_size, None);
-    save(&mut app);
-    assert!(folder.path().join("settings.bad.toml").exists());
+        assert_eq!(control(&mut app).current().window_size, None, "{size}");
+        save(&mut app);
+        assert!(folder.path().join("settings.bad.toml").exists());
+    }
 }
