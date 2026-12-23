@@ -26,14 +26,18 @@ fn fixture() -> PathBuf {
 }
 
 /// The model is made in code, as `scripts/build-layers-test.sh` makes it for the browser test.
-/// The tests of this file run at the same time, so only the first one writes it.
+/// The tests of this file run at the same time, so only the first one writes it. A runner with
+/// one process for each test writes it in each process, so each process writes its own file
+/// and renames it, and a test that reads it never sees a part of a file.
 fn start() -> App {
     static MODEL: Once = Once::new();
     let folder = fixture();
     MODEL.call_once(|| {
         let models = folder.join("assets/models");
         std::fs::create_dir_all(&models).unwrap();
-        std::fs::write(models.join("block.glb"), block_character::block_character()).unwrap();
+        let part = models.join(format!("block.glb.{}.part", std::process::id()));
+        std::fs::write(&part, block_character::block_character()).unwrap();
+        std::fs::rename(&part, models.join("block.glb")).unwrap();
     });
     // The project load writes a stale names file, so a model change must fail here instead.
     assert_eq!(
