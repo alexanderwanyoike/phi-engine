@@ -1,5 +1,6 @@
-use phi_core::{Entity, Transform3D, Vec3, World};
+use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 use phi_scene::{set_parent, world_transform_3d, Body, Collider3D, ColliderShape3D, KeepTransform};
+use rapier3d::geometry::Collider;
 
 use super::PhysicsWorld3D;
 use crate::PhysicsSettings;
@@ -53,13 +54,16 @@ fn mesh_corners(world: &World, entity: Entity) -> Vec<Vec3> {
         .collect()
 }
 
-fn collider_corners(physics: &PhysicsWorld3D, entity: Entity) -> Vec<Vec3> {
-    let (_, collider) = physics
-        .rapier
-        .colliders
-        .iter()
+fn collider(physics: &PhysicsWorld3D, entity: Entity) -> &Collider {
+    let mut colliders = physics.rapier.colliders.iter();
+    let (_, collider) = colliders
         .find(|(_, collider)| collider.user_data == u128::from(entity.to_u64()))
         .unwrap();
+    collider
+}
+
+fn collider_corners(physics: &PhysicsWorld3D, entity: Entity) -> Vec<Vec3> {
+    let collider = collider(physics, entity);
     let half = collider.shape().as_cuboid().unwrap().half_extents;
     all_signs()
         .map(|signs| {
@@ -99,6 +103,56 @@ fn an_offset_collider_is_at_its_mesh_for_each_sign_of_its_scale() {
 
         for (name, entity) in [("root", root), ("child", child), ("compound part", part)] {
             assert_collider_is_at_mesh(&physics, &world, entity, &format!("{name} with {signs}"));
+        }
+    }
+}
+
+const TURN: f32 = std::f32::consts::FRAC_PI_6;
+
+fn turns() -> [(&'static str, Quat); 4] {
+    [
+        ("x", Quat::from_rotation_x(TURN)),
+        ("y", Quat::from_rotation_y(TURN)),
+        ("z", Quat::from_rotation_z(TURN)),
+        (
+            "all axes",
+            Quat::from_axis_angle(Vec3::new(1.0, -2.0, 3.0).normalize(), TURN),
+        ),
+    ]
+}
+
+/// The lengths of a parent are equal, so a turn below it gives no shear.
+fn mirrored(rotation: Quat, signs: Vec3) -> Transform3D {
+    Transform3D::from_xyz(3.0, 4.0, 5.0)
+        .with_rotation(rotation)
+        .with_scale(signs * 2.0)
+}
+
+fn turned(rotation: Quat) -> Transform3D {
+    Transform3D::from_xyz(1.0, 2.0, 3.0)
+        .with_rotation(rotation)
+        .with_scale(Vec3::new(1.0, 2.0, 3.0))
+}
+
+#[test]
+fn a_turned_child_below_a_mirrored_parent_is_at_its_mesh() {
+    for signs in all_signs() {
+        for (axis, rotation) in turns() {
+            let mut world = world();
+            let mirrored = mirrored(rotation, signs);
+            let turned = turned(rotation);
+            let parent = spawn(&mut world, mirrored, None);
+            let child = spawn_box(&mut world, turned, Some(parent));
+            let group = spawn(&mut world, mirrored, Some(parent));
+            let grandchild = spawn_box(&mut world, turned, Some(group));
+
+            let mut physics = PhysicsWorld3D::default();
+            physics.prepare_queries(&world);
+
+            for (name, entity) in [("child", child), ("grandchild", grandchild)] {
+                let case = format!("{name} with a turn about {axis} below {signs}");
+                assert_collider_is_at_mesh(&physics, &world, entity, &case);
+            }
         }
     }
 }
