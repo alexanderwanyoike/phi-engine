@@ -36,6 +36,13 @@ impl Vibration {
         self.pad = status;
     }
 
+    /// The gamepad of the mix disconnected. Its pulses end, and it needs no command.
+    pub fn pad_lost(&mut self) {
+        self.live.clear();
+        self.sent = None;
+        self.stop_pending = false;
+    }
+
     /// The strength of the player. The strength 0 ends all pulses, and a new strength changes
     /// the live pulses at once.
     pub fn set_strength(&mut self, strength: VibrationStrength) {
@@ -51,6 +58,11 @@ impl Vibration {
             VibrationStatus::Ready if self.strength.get() == 0.0 => VibrationStatus::Off,
             pad => pad,
         }
+    }
+
+    /// The levels of the motors now, after the strength of the player.
+    pub fn motors(&self) -> MotorLevels {
+        self.sent.map_or(MotorLevels::ZERO, |(levels, _)| levels)
     }
 
     /// Moves the pulses on by the real time. It gives a command only when the levels change or
