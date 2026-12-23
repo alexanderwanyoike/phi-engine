@@ -122,10 +122,10 @@ jobs:
       # The web job does not compile tests, so this finds test code that needs the live tools.
       - name: Clippy for the engine without the live tools (strict)
         run: cargo clippy -p phi_engine --no-default-features --all-targets --locked -- -D warnings
-      - name: Run workspace tests
-        run: cargo test --workspace --locked
-      # The tests start their own virtual screens. With --workspace, the features are the same as in
-      # the step above, so the step uses the programs that it built.
+      # The workspace-tests job runs the other tests. Nextest does not run doc tests.
+      - name: Run the doc tests
+        run: cargo test --workspace --locked --doc
+      # The tests start their own virtual screens.
       - name: Run the window tests in a virtual screen
         run: |
           sudo apt-get install -y xvfb metacity wmctrl xdotool x11-utils x11-xserver-utils libgl1-mesa-dri libegl1 libxkbcommon-x11-0
@@ -146,17 +146,70 @@ jobs:
           cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
           cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
           cargo test -p phi_cli --locked --features prebuilt-web-engine
-      # A test or a step that writes a tracked file, such as a run that writes a stale names file,
-      # would hide the stale file from the test that checks it. A file that a step writes on
-      # purpose goes in a .gitignore.
-      - name: Check that the tests and steps changed no file
+      - uses: ./.github/actions/no-changed-files
+
+  # The workspace tests in 3 parts on parallel runners. Nextest runs each test in its own process,
+  # and runs tests of different programs at the same time. The web build tests have their own part,
+  # so that only one runner compiles the engine for the web.
+  workspace-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: web build
+            id: web-build
+            tests: -p phi_cli --test build_web
+          - part: 1 of 2
+            id: 1-of-2
+            tests: --workspace --partition hash:1/2 -E 'not binary_id(phi_cli::build_web)'
+          - part: 2 of 2
+            id: 2-of-2
+            tests: --workspace --partition hash:2/2 -E 'not binary_id(phi_cli::build_web)'
+    name: workspace-tests (${{ matrix.part }})
+    env:
+      # Keep workspace test binaries within the runner's disk budget. These must be the values of
+      # check-and-test, because the cache key includes them.
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      # The phi build --web tests compile the engine for the web.
+      - uses: ./.github/actions/web-build-tools
+      # The shards read the cache of check-and-test and save none, so they add no cache entry.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: check-and-test
+          save-if: false
+      - name: Install the Vulkan software driver
         run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::The tests or steps above changed or added files. A test that runs a fixture, an example or a template must run a copy of it. Commit a file that must change."
-            git status --short
-            git diff
-            exit 1
-          fi
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: yarn.lock
+      # The example scripts import phi-engine from the root node_modules.
+      - name: Install the workspace packages
+        run: yarn install --frozen-lockfile
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-nextest@0.9.154
+      - name: Run workspace tests
+        run: cargo nextest run --locked --profile ci ${{ matrix.tests }}
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          # A new try of the job keeps its own report, because an artifact name is used one time in a run.
+          name: workspace-tests-${{ matrix.id }}-${{ github.run_attempt }}
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: ignore
+      - uses: ./.github/actions/no-changed-files
 
   render-screenshots:
     needs: changes
@@ -416,7 +469,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && always() && (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
-    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
+    needs: [changes, release-source, check-and-test, workspace-tests, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -428,6 +481,7 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
+          WORKSPACE_TESTS: ${{ needs.workspace-tests.result }}
           RENDER_SCREENSHOTS: ${{ needs.render-screenshots.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
@@ -463,6 +517,7 @@ jobs:
             *) echo "::error::The CI mode is missing."; exit 1 ;;
           esac
           expect check-and-test "$TESTS" "$code_job"
+          expect workspace-tests "$WORKSPACE_TESTS" "$code_job"
           expect render-screenshots "$RENDER_SCREENSHOTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
           expect web "$WEB" "$code_job"
