@@ -10,6 +10,7 @@ mod pause;
 mod project;
 mod replay;
 mod screens;
+mod settings;
 #[path = "../support/mod.rs"]
 mod support;
 mod title;

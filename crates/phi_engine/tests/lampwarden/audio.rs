@@ -159,7 +159,7 @@ fn each_effect_of_a_night_plays_on_the_effects_bus() {
     );
 }
 
-fn assert_near(actual: f32, expected: f32, at: &str) {
+pub fn assert_near(actual: f32, expected: f32, at: &str) {
     assert!(
         (actual - expected).abs() < 1e-4,
         "{at}: {actual} is not {expected}"
@@ -172,7 +172,7 @@ fn track(game: &Game, music: SoundId) -> f32 {
     mixer.sound_volume(music).expect("the music plays")
 }
 
-fn bus(game: &Game, name: &str) -> f32 {
+pub fn bus(game: &Game, name: &str) -> f32 {
     let mixer = game.app.world.get_resource::<AudioMixer>().unwrap();
     mixer.bus_volume(&BusName::new(name).unwrap()).unwrap()
 }

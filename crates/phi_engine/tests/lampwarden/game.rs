@@ -1,11 +1,12 @@
 //! The Lampwarden game of the tests, and a careful player.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use phi_core::{App, Entity, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
 use phi_engine::asset::AssetServer;
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
-use phi_engine::ReplayInput;
+use phi_engine::{ReplayInput, RunOptions};
 use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
 use phi_scene::{Particles, ParticlesState, PointLight};
 use phi_script::ScriptRuntime;
@@ -57,7 +58,7 @@ impl Game {
 
     /// Starts in the game scene, so that the change gets the scene before the scripts start.
     pub fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
-        let mut app = app_in(Some(GAME_SCENE));
+        let mut app = app_in(Some(GAME_SCENE), &RunOptions::default());
         change_scene(&mut app);
         Self::start_app(app)
     }
@@ -69,14 +70,27 @@ impl Game {
 
     /// Starts in the title scene after the change, such as a host that can close the game.
     pub fn from_title_with(change: impl FnOnce(&mut App)) -> Self {
-        let mut app = app_in(Some(TITLE_SCENE));
+        Self::from_title_after(&RunOptions::default(), change)
+    }
+
+    /// Starts in the title scene, with the settings of the player in this folder.
+    pub fn from_title_in(folder: &Path) -> Self {
+        let options = RunOptions {
+            saves: Some(folder.to_owned()),
+            ..RunOptions::default()
+        };
+        Self::from_title_after(&options, |_| {})
+    }
+
+    fn from_title_after(options: &RunOptions, change: impl FnOnce(&mut App)) -> Self {
+        let mut app = app_in(Some(TITLE_SCENE), options);
         change(&mut app);
         Self::start_app(app)
     }
 
     /// Starts in the entry scene of `phi.toml`, as a player does.
     pub fn from_entry_scene() -> Self {
-        Self::start_app(app_in(None))
+        Self::start_app(app_in(None, &RunOptions::default()))
     }
 
     fn start_app(mut app: App) -> Self {
@@ -205,6 +219,20 @@ impl Game {
         match &tree.get(slider).unwrap().props {
             ElementProps::Slider(props) => props.value,
             props => panic!("{slider:?} is not a slider: {props:?}"),
+        }
+    }
+
+    /// The choice with this label in the visible layers.
+    pub fn choice(&self, label: &str) -> Option<ElementId> {
+        self.control(label, |props| matches!(props, ElementProps::Choice(_)))
+    }
+
+    /// The option that the choice shows.
+    pub fn selected_option(&self, choice: ElementId) -> &str {
+        let tree = self.app.world.get_resource::<UiTree>().unwrap();
+        match &tree.get(choice).unwrap().props {
+            ElementProps::Choice(props) => &props.options[props.selected],
+            props => panic!("{choice:?} is not a choice: {props:?}"),
         }
     }
 
