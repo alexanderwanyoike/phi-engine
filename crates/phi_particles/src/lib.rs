@@ -8,6 +8,7 @@ mod emitter_path;
 mod emitter_pose;
 mod emitter_state;
 mod flipbook_frame;
+mod load_errors;
 mod new_particle;
 mod particle_forces;
 mod particle_rng;
