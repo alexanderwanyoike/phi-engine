@@ -388,22 +388,27 @@ fn a_tool_that_resumes_the_game_during_the_prompt_brings_the_old_window_back() {
     assert_eq!(window_mode(&game), WindowMode::Windowed);
 }
 
-/// Scripts do not know the monitor of the window, so the row can show a different one.
+/// The system can open the window on a monitor that is not the primary one.
 #[test]
-fn a_monitor_that_the_window_is_on_already_changes_nothing_and_the_row_keeps_the_focus() {
-    let mut game = display_page_with(MonitorLists {
-        monitors: vec![monitor("HDMI-1", 1920, 1080), monitor("DP-2", 2560, 1440)],
-        window_monitor: Some("DP-2".to_owned()),
+fn the_monitor_row_shows_the_monitor_of_the_window_when_the_player_selected_none() {
+    let monitors = vec![monitor("HDMI-1", 1920, 1080), monitor("DP-2", 2560, 1440)];
+    let on = |id: &str| MonitorLists {
+        monitors: monitors.clone(),
+        window_monitor: Some(id.to_owned()),
         modes: Vec::new(),
-    });
-    select_next(&mut game, "Monitor", Device::Keyboard);
-
-    assert!(!shows_prompt(&game), "{}", game.screen());
+    };
+    let mut game = display_page_with(on("DP-2"));
     assert_eq!(selected(&game, "Monitor"), "Monitor 2 (2560 x 1440)");
-    assert_eq!(game.focused(), game.choice("Monitor"));
+    assert_eq!(display(&game).current().monitor, None);
 
-    game.tap_key(KeyCode::Left);
+    // The player moves the window to the other monitor, with the menu open.
+    let control = game.app.world.resource_or_default::<DisplayControl>();
+    control.show_monitors(on("HDMI-1"));
+    game.run(0.1);
+    assert_eq!(selected(&game, "Monitor"), "Monitor 1 (1920 x 1080)");
+
+    select_next(&mut game, "Monitor", Device::Keyboard);
     assert!(shows_prompt(&game), "{}", game.screen());
     let monitor = display(&game).current().monitor.clone();
-    assert_eq!(monitor.as_deref(), Some("HDMI-1"));
+    assert_eq!(monitor.as_deref(), Some("DP-2"));
 }
