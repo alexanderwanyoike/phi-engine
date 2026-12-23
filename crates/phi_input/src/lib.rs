@@ -2,6 +2,7 @@
 //! per-game `InputMap` action/axis bindings (Godot/Unity style), and synthetic playtest overrides.
 
 mod action_map;
+mod active_pad;
 mod button_record;
 mod button_states;
 mod cursor;
@@ -16,6 +17,7 @@ mod input_snapshot;
 mod logged_pulse;
 mod motor_command;
 mod motor_levels;
+mod pad_event;
 mod pulse;
 mod pulse_gate;
 mod pulse_log;
