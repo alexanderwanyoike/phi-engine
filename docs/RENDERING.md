@@ -1351,7 +1351,7 @@ The file also stays when a person or the system kills the game before the monito
 
 | System | Exclusive fullscreen | The mode of the desktop comes back |
 | :--- | :--- | :--- |
-| Linux with X11 | Yes, at each mode that fits in the X screen. Not on a turned monitor, and not without the library `libXrandr`, because the game then cannot see that a mode is gone (`x11_monitor_events.rs`). | At the end of the game, also after a panic, because the host asks for it. Not after a signal such as Ctrl+C or `kill`, and not when the X server ends the connection, because the game cannot run code then. `xrandr --output <name> --auto` sets it by hand. |
+| Linux with X11 | Yes, at each mode that fits in the X screen. Not on a turned monitor, and not without the library `libXrandr`, because the game then cannot see that a mode is gone (`x11_monitor_events.rs`). The list has no mode with the RandR flag DoubleScan or Interlace, because winit 0.30 gives a wrong refresh rate for it (`x11_true_rates.rs`). If the desktop uses such a mode, the list is empty and fullscreen is borderless. | At the end of the game, also after a panic, because the host asks for it. Not after a signal such as Ctrl+C or `kill`, and not when the X server ends the connection, because the game cannot run code then. `xrandr --output <name> --auto` sets it by hand. |
 | Linux with Wayland | No. `support.window_modes` has no `fullscreen`, and there is no list of modes. | The mode never changes. |
 | Windows | Yes. Before a change, the host asks Windows with `CDS_TEST` if the monitor can use the mode. | At each end of the process, because Windows does it. |
 | macOS | Yes, if the display uses a mode of its list. | At each end of the process, because macOS does it. |
