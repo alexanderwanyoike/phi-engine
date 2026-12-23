@@ -25,7 +25,7 @@ impl DisplayControl {
     /// Follows the fullscreen state that the browser really has.
     ///
     /// The time of a wait starts again when the browser enters fullscreen, because a request can
-    /// wait for a click. A player who leaves fullscreen ends the wait.
+    /// wait for a click. A player who leaves fullscreen ends the wait and stays in the page.
     pub fn follow_page(&mut self, is_active: bool) {
         let Some(page) = &mut self.page else {
             return;
@@ -41,9 +41,10 @@ impl DisplayControl {
             if is_active && self.time_left.is_some() {
                 self.time_left = Some(wait);
             }
-        } else if self.time_left.is_some() {
-            self.go_back(RevertReason::Player);
-        } else {
+            return;
+        }
+        self.end_wait(RevertReason::Player);
+        if is_active != wants_fullscreen(&self.wanted) {
             self.follow_window_mode(page_window_mode(is_active));
         }
     }
