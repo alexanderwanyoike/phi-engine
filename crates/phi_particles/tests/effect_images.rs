@@ -5,7 +5,7 @@ use std::time::Duration;
 use phi_asset::{AssetPath, AssetServer, MemoryReader, WaitError};
 use phi_core::{App, Entity, Name};
 use phi_particles::ParticlesPlugin;
-use phi_scene::{ParticleEffect, Particles, ParticlesState, ScenePlugin};
+use phi_scene::{EmitterPatch, ParticleEffect, Particles, ParticlesState, ScenePlugin};
 use serde_json::json;
 
 const IMAGE: &str = "assets/images/spark.png";
@@ -113,5 +113,73 @@ fn each_entity_of_each_effect_shows_the_missing_image_until_a_good_save() {
             ("First B".to_owned(), None),
             ("Second".to_owned(), None),
         ]
+    );
+}
+
+#[test]
+fn the_file_error_comes_before_the_image_error_and_the_image_error_before_a_patch_error() {
+    let reader = MemoryReader::default();
+    let mut app = app(&reader);
+    assert!(matches!(
+        wait_for_image(&mut app),
+        Err(WaitError::Failed(_))
+    ));
+    let entity = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Second")
+        .unwrap()
+        .0;
+    let particles = app.world.get_component_mut::<Particles>(entity).unwrap();
+    particles
+        .emitters
+        .insert("smoke".to_owned(), EmitterPatch::default());
+    let error = |app: &App| {
+        app.world
+            .get_component::<ParticlesState>(entity)
+            .unwrap()
+            .error
+            .clone()
+            .unwrap()
+    };
+    let label = format!("Second (entity {})", entity.to_u64());
+    app.step_frames(1, STEP);
+    assert_eq!(
+        error(&app),
+        format!("{label}: {IMAGE}: the file is not in the project")
+    );
+
+    reader.insert(SECOND, b"{".to_vec()).unwrap();
+    server(&mut app).reload(AssetPath::new(SECOND).unwrap().file());
+    let second = [AssetPath::new(SECOND).unwrap()];
+    assert!(server(&mut app)
+        .wait_ready(&second, Duration::from_secs(2))
+        .is_err());
+    app.step_frames(1, STEP);
+    assert!(
+        error(&app).starts_with(&format!(
+            "{label}: {SECOND}: the file is not a valid Effect"
+        )),
+        "{}",
+        error(&app)
+    );
+
+    reader.insert(IMAGE, RED.to_vec()).unwrap();
+    let effect =
+        json!({ "emitters": [{ "name": "sparks", "lifetime": 1, "rate": 8, "image": IMAGE }] });
+    reader
+        .insert(SECOND, effect.to_string().into_bytes())
+        .unwrap();
+    server(&mut app).reload(AssetPath::new(SECOND).unwrap().file());
+    server(&mut app).reload(AssetPath::new(IMAGE).unwrap().file());
+    server(&mut app)
+        .wait_ready(&second, Duration::from_secs(2))
+        .unwrap();
+    wait_for_image(&mut app).unwrap();
+    app.step_frames(1, STEP);
+    assert_eq!(
+        error(&app),
+        format!("{label}: {SECOND} has no emitter \"smoke\". It has sparks.")
     );
 }
