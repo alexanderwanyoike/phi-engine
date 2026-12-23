@@ -602,6 +602,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                 && !self.first_frame_submitted
                             {
                                 self.first_frame_submitted = true;
+                                // The desktop reports its start when the renderer is ready.
+                                #[cfg(target_arch = "wasm32")]
                                 self.listener.started();
                             }
                         }
