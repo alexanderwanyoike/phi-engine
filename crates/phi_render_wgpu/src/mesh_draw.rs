@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
@@ -9,6 +8,7 @@ use phi_render::{
 };
 use phi_scene::{AlphaMode, LayerMask, MeshSource3D, TextureMapping};
 
+use crate::first_seen_groups::FirstSeenGroups;
 use crate::frustum::{Bounds, Frustum};
 use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::material_bindings::DrawMaterial;
@@ -161,8 +161,8 @@ impl MeshBatches {
         mut include: impl FnMut(usize, &MeshInstanceDesc) -> bool,
     ) -> Self {
         let frustum = Frustum::new(projection.view_projection());
-        let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
-        let mut shadow_opaque: HashMap<_, Vec<_>> = HashMap::new();
+        let mut opaque = FirstSeenGroups::new();
+        let mut shadow_opaque = FirstSeenGroups::new();
         let mut skinned = Vec::new();
         let mut shadow_skinned = Vec::new();
         let mut transparent = Vec::new();
@@ -230,10 +230,7 @@ impl MeshBatches {
                 if let Some(joints) = joints {
                     skinned.push((mesh.mesh, cull, material, instance, slots, joints));
                 } else {
-                    opaque
-                        .entry((mesh.mesh, cull, material))
-                        .or_default()
-                        .push((instance, slots));
+                    opaque.push((mesh.mesh, cull, material), (instance, slots));
                 }
             }
         }

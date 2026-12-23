@@ -476,5 +476,9 @@ mod texture_store_tests;
 mod vertex_memory_tests;
 
 #[cfg(test)]
+#[path = "draw_order_tests.rs"]
+mod draw_order_tests;
+
+#[cfg(test)]
 #[path = "visibility_tests.rs"]
 mod visibility_tests;
