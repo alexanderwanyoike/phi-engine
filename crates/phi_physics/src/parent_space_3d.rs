@@ -10,6 +10,7 @@ pub(crate) struct ParentSpace3D {
     pub entity: Entity,
     global: GlobalTransform3D,
     rotation: Quat,
+    signs: Vec3,
 }
 
 impl ParentSpace3D {
@@ -18,15 +19,20 @@ impl ParentSpace3D {
         let Some((parent, global)) = invertible_parent_transform_3d(world, entity)? else {
             return Ok(None);
         };
-        let mut rotations: Vec<_> = std::iter::once(parent)
+        let mut frames: Vec<_> = std::iter::once(parent)
             .chain(ancestors(world, parent))
             .map_while(|entity| world.get_component::<Transform3D>(entity))
-            .map(|local| local.rotation)
+            .map(|local| (local.rotation, scale_signs(local.scale)))
             .collect();
-        rotations.reverse();
-        let rotation = rotations
+        frames.reverse();
+        let (rotation, signs) = frames
             .into_iter()
-            .reduce(|outer, local| outer * local)
+            .reduce(|(rotation, signs), (local_rotation, local_signs)| {
+                (
+                    rotation * mirrored_rotation(signs, local_rotation),
+                    signs * local_signs,
+                )
+            })
             .expect("the parent has a 3D transform");
         if !rotation.is_finite() {
             return Err(SingularParentTransform3D { parent });
@@ -35,6 +41,7 @@ impl ParentSpace3D {
             entity: parent,
             global,
             rotation: rotation.normalize(),
+            signs,
         }))
     }
 
@@ -43,7 +50,10 @@ impl ParentSpace3D {
         Transform3D {
             position: affine.translation.into(),
             rotation: self.world_rotation(local.rotation),
-            scale: signed_scale(GlobalTransform3D(affine)),
+            scale: signed_scale(
+                GlobalTransform3D(affine),
+                self.signs * scale_signs(local.scale),
+            ),
         }
     }
 
@@ -52,7 +62,7 @@ impl ParentSpace3D {
     }
 
     pub fn world_rotation(self, rotation: Quat) -> Quat {
-        (self.rotation * rotation).normalize()
+        (self.rotation * mirrored_rotation(self.signs, rotation)).normalize()
     }
 
     pub fn local_position(self, position: Vec3) -> Vec3 {
@@ -60,19 +70,30 @@ impl ParentSpace3D {
     }
 
     pub fn local_rotation(self, rotation: Quat) -> Quat {
-        (self.rotation.inverse() * rotation).normalize()
+        mirrored_rotation(self.signs, self.rotation.inverse() * rotation).normalize()
     }
 }
 
-pub(crate) fn signed_scale(global: GlobalTransform3D) -> Vec3 {
+/// A matrix shows only if the number of its mirrors is odd, not on which axes they are. So the
+/// signs come from the transform chain, as in Avian (MIT), and the matrix gives the lengths.
+pub(crate) fn signed_scale(global: GlobalTransform3D, signs: Vec3) -> Vec3 {
     let matrix = global.0.matrix3;
-    let mut scale = Vec3::new(
+    let lengths = Vec3::new(
         matrix.x_axis.length(),
         matrix.y_axis.length(),
         matrix.z_axis.length(),
     );
-    if matrix.determinant() < 0.0 {
-        scale.x = -scale.x;
-    }
-    scale
+    lengths * signs
+}
+
+/// A rotation `R` below a mirror `M` is the rotation `M R M` above it, because `M` is its own
+/// inverse. So the function is also its own inverse. Signs of plus one keep each bit.
+pub(crate) fn mirrored_rotation(signs: Vec3, rotation: Quat) -> Quat {
+    let axis = rotation.xyz() * signs * signs.element_product();
+    Quat::from_xyzw(axis.x, axis.y, axis.z, rotation.w)
+}
+
+/// A zero of either sign is no mirror. `Vec3::signum` gives -1 for a negative zero.
+pub(crate) fn scale_signs(scale: Vec3) -> Vec3 {
+    Vec3::select(scale.cmplt(Vec3::ZERO), Vec3::NEG_ONE, Vec3::ONE)
 }
