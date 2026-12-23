@@ -34,7 +34,7 @@ Phi is in early development. This page compares the planned engine with the curr
 
 - We did not test Phi on Windows or macOS hardware. We plan to test it.
 - We did not test gamepad input with a gamepad.
-- We did not test sound with speakers or headphones.
+- We listened to Lampwarden on a Linux desktop, and the sound worked. We did not listen to a game in a browser.
 
 ## Known limits
 
