@@ -1,6 +1,7 @@
 use crate::active_pad::ActivePad;
 use crate::gamepad_devices::GamepadDevices;
 use crate::gilrs_devices::GilrsDevices;
+use crate::motor_command::MotorCommand;
 use crate::pad_event::PadEvent;
 use crate::state::InputState;
 
@@ -33,6 +34,9 @@ impl GamepadBackend {
         self.active.active()
     }
 
+    /// Plays a command of `Vibration` on the gamepads.
+    pub fn apply(&mut self, _command: MotorCommand) {}
+
     pub(crate) fn poll(&mut self, input: &mut InputState) {
         let Some(devices) = self.devices.as_mut() else {
             return;
@@ -58,7 +62,9 @@ mod tests {
     use std::rc::Rc;
 
     use super::GamepadBackend;
-    use crate::fake_devices::{FakeDevices, FakePads};
+    use crate::fake_devices::{Call, FakeDevices, FakePads};
+    use crate::motor_command::MotorCommand;
+    use crate::motor_levels::MotorLevels;
     use crate::pad_event::PadEvent;
     use crate::state::InputState;
 
@@ -98,5 +104,122 @@ mod tests {
             &[PadEvent::Connected(B), PadEvent::Pressed(B)],
         );
         assert_eq!(backend.active_pad(), Some(B));
+    }
+
+    fn levels(low: f32, high: f32) -> MotorLevels {
+        MotorLevels::new(low, high).unwrap()
+    }
+
+    fn start(low: f32, high: f32, seconds: f32) -> MotorCommand {
+        MotorCommand::Start {
+            levels: levels(low, high),
+            seconds,
+        }
+    }
+
+    fn change(low: f32, high: f32, seconds: f32) -> MotorCommand {
+        MotorCommand::Change {
+            levels: levels(low, high),
+            seconds,
+        }
+    }
+
+    /// A backend with the pads A and B, where the player used `active` last.
+    fn two_pads(active: usize) -> (GamepadBackend, Rc<RefCell<FakePads>>) {
+        let (mut backend, pads) = backend();
+        poll(
+            &mut backend,
+            &pads,
+            &[
+                PadEvent::Connected(A),
+                PadEvent::Connected(B),
+                PadEvent::Pressed(active),
+            ],
+        );
+        (backend, pads)
+    }
+
+    #[test]
+    fn a_start_plays_on_the_active_pad() {
+        let (mut backend, pads) = two_pads(B);
+
+        backend.apply(start(0.8, 0.2, 0.3));
+
+        assert_eq!(pads.borrow().calls, [Call::Play(B, levels(0.8, 0.2), 0.3)]);
+    }
+
+    #[test]
+    fn a_mix_stays_on_its_pad_when_another_pad_becomes_active() {
+        let (mut backend, pads) = two_pads(A);
+        backend.apply(start(0.5, 0.5, 1.0));
+
+        poll(&mut backend, &pads, &[PadEvent::Pressed(B)]);
+        backend.apply(change(0.9, 0.5, 0.8));
+
+        assert_eq!(
+            pads.borrow().calls,
+            [
+                Call::Play(A, levels(0.5, 0.5), 1.0),
+                Call::Play(A, levels(0.9, 0.5), 0.8),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_start_on_another_pad_stops_the_pad_of_the_last_mix_first() {
+        let (mut backend, pads) = two_pads(A);
+        backend.apply(start(0.5, 0.5, 1.0));
+        poll(&mut backend, &pads, &[PadEvent::Pressed(B)]);
+
+        // The last mix ended in the same update as the new pulse started.
+        backend.apply(start(0.3, 0.3, 0.2));
+
+        assert_eq!(
+            pads.borrow().calls,
+            [
+                Call::Play(A, levels(0.5, 0.5), 1.0),
+                Call::Stop,
+                Call::Play(B, levels(0.3, 0.3), 0.2),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_change_in_each_frame_replaces_the_effect_on_the_same_pad_with_no_stop() {
+        let (mut backend, pads) = two_pads(A);
+        backend.apply(start(0.1, 0.1, 2.0));
+        let mut level = 0.1;
+        for _ in 0..30 {
+            level += 0.02;
+            backend.apply(change(level, level, 2.0));
+        }
+
+        let calls = &pads.borrow().calls;
+        assert_eq!(calls.len(), 31);
+        assert!(calls
+            .iter()
+            .all(|call| matches!(call, Call::Play(A, _, seconds) if *seconds == 2.0)));
+    }
+
+    #[test]
+    fn a_stop_stops_the_pad_of_the_mix() {
+        let (mut backend, pads) = two_pads(A);
+        backend.apply(start(0.5, 0.5, 1.0));
+
+        backend.apply(MotorCommand::Stop);
+
+        assert_eq!(
+            pads.borrow().calls,
+            [Call::Play(A, levels(0.5, 0.5), 1.0), Call::Stop]
+        );
+    }
+
+    #[test]
+    fn a_start_with_no_pad_plays_nothing() {
+        let (mut backend, pads) = backend();
+
+        backend.apply(start(0.5, 0.5, 1.0));
+
+        assert_eq!(pads.borrow().calls, []);
     }
 }

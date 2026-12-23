@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::devices::{GamepadAxis, GamepadButton};
 use crate::gamepad_devices::GamepadDevices;
+use crate::motor_levels::MotorLevels;
 use crate::pad_event::PadEvent;
 
 /// The gamepads of the computer, through gilrs.
@@ -48,6 +49,10 @@ impl GamepadDevices for GilrsDevices {
     fn state(&self) -> (HashSet<GamepadButton>, HashMap<GamepadAxis, f32>) {
         read_state(&self.gilrs)
     }
+
+    fn play(&mut self, _pad: usize, _levels: MotorLevels, _seconds: f32) {}
+
+    fn stop(&mut self) {}
 }
 
 const STICK_AXES: [(gilrs::Axis, GamepadAxis); 4] = [
