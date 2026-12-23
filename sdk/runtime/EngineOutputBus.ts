@@ -16,6 +16,7 @@ import type { MarkSaveDamagedWire, WriteSaveWire } from './SavesWire';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
+import type { VibrateWire } from './VibrateWire';
 import type { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { CharacterMovement } from './moveCharacter';
@@ -70,6 +71,8 @@ export interface EngineOutputBus {
   setEnvironment(patch: EnvironmentPatch): void;
   setPaused(paused: boolean): void;
   setCursor(mode: CursorMode, freeInMenus: boolean): void;
+  vibrate(pulse: VibrateWire): void;
+  stopVibration(): void;
   setTextScale(scale: number): void;
   saveSettings(): void;
   resetSettings(): void;

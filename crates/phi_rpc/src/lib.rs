@@ -20,6 +20,7 @@ mod environment_state;
 mod game_lock;
 mod graphics_status;
 mod line_reader;
+mod line_writer;
 mod particle_effects;
 mod particle_tool_schemas;
 mod particles;

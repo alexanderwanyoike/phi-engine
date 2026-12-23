@@ -1,4 +1,4 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use thiserror::Error;
 
 use crate::line_reader::read_line_before;
+use crate::line_writer::write_line;
 use crate::protocol::{RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
 use crate::session::RpcSession;
 
@@ -87,9 +88,7 @@ impl RpcClient {
             method: method.to_string(),
             params,
         };
-        let encoded = serde_json::to_string(&req)?;
-        writeln!(self.writer, "{encoded}")?;
-        self.writer.flush()?;
+        write_line(&mut self.writer, &req)?;
         Ok(())
     }
 }

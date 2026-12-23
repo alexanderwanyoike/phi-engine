@@ -395,7 +395,7 @@ export class PhiRuntime {
       payload.fixed_fraction,
     );
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
-    runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
+    runtimeInput.sync(payload.input, payload.vibration, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
     runtimeSettings.sync(payload.viewport.text_scale, payload.settings_save);
     runtimeDisplay.sync(payload.display);

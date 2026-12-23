@@ -1,5 +1,5 @@
 use phi_core::{App, Name, Transform2D, Transform3D};
-use phi_render::{RenderInfo, RenderLevel};
+use phi_render::{FrameStats, RenderInfo, RenderLevel};
 use phi_rpc::{ProjectFolder, RpcDispatcher, INVALID_PARAMS};
 use phi_scene::{RenderTextureSize, RenderTextures, TextureCamera2D, TextureCamera3D};
 use phi_ui::UiViewport;
@@ -167,4 +167,29 @@ fn a_skipped_camera_reports_why_its_target_stays_black() {
     }
     camera.clip_plane = None;
     check(&mut app, camera, "drawing");
+}
+
+#[test]
+fn a_scaled_texture_above_the_gpu_limit_lists_the_size_that_the_renderer_uses() {
+    let mut app = App::new();
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Scale(2.0))].into()).unwrap();
+    let info = RenderInfo {
+        level: RenderLevel::Standard,
+        adapter: "test adapter".to_owned(),
+    };
+    let mut stats = FrameStats::new(info.clone());
+    stats.max_texture_size = Some(64);
+    app.insert_resource(textures)
+        .insert_resource(info)
+        .insert_resource(stats)
+        .insert_resource(UiViewport::new(100, 50, 1.0));
+
+    let mut rpc = RpcDispatcher::new(320, 180, ProjectFolder::new(std::env::temp_dir()));
+    let response = rpc
+        .dispatch(&mut app, "render.textures", json!({}))
+        .unwrap();
+
+    let view = &response["textures"][0];
+    assert_eq!((&view["width"], &view["height"]), (&json!(64), &json!(32)));
 }

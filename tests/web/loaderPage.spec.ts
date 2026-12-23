@@ -489,6 +489,27 @@ test('a browser without GPU graphics downloads only Basic and draws Lampwarden',
   expect(artifacts).toEqual(['/build/basic/phi_web_bg.wasm']);
 });
 
+test('a render texture above the GPU limit stops startup with its name, size and the limit', async ({
+  page,
+}) => {
+  // No GPU permits 65536 pixels on an axis, so the first frame cannot draw.
+  await page.route('**/build/game/phi.toml', async (route) => {
+    const response = await route.fetch();
+    const manifest = `${await response.text()}\n[render_textures.huge]\nsize = [65536, 16]\n`;
+    await route.fulfill({ response, body: manifest });
+  });
+
+  await page.goto(`${LOADER}?play&level=standard`);
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('The engine stopped with an error');
+  await expect(alert).toContainText(
+    'render texture "huge" in phi.toml has size 65536 by 16, but this GPU permits at most',
+  );
+  await expect(alert).toContainText('pixels on each axis');
+  await expect(reloadButton(page)).toBeFocused();
+});
+
 test('a failure on the first canvas frame stops startup with a graphics error', async ({
   page,
 }) => {
