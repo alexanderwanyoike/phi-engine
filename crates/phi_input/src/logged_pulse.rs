@@ -8,6 +8,6 @@ pub struct LoggedPulse {
     pub low: f32,
     pub high: f32,
     pub seconds: f32,
-    /// The status at the call. A pulse that did not play has its reason here.
+    /// The status of the gamepad and the strength at the call. A closed gate does not show in it.
     pub status: VibrationStatus,
 }

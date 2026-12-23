@@ -58,7 +58,7 @@ impl Vibration {
         }
     }
 
-    /// Tells if a pulse can play now.
+    /// The status of the active gamepad and the strength. A closed gate does not show in it.
     pub fn status(&self) -> VibrationStatus {
         match self.pad {
             VibrationStatus::Ready if self.strength.get() == 0.0 => VibrationStatus::Off,
@@ -158,7 +158,8 @@ impl Vibration {
     }
 }
 
-/// Plays a pulse on the active gamepad. Scripts and tools start each pulse with this call.
+/// Plays a pulse on the active gamepad. Scripts and tools start each pulse with this call. A new
+/// pulse plays only if the active gamepad is ready, also during a mix.
 pub fn vibrate(world: &mut World, pulse: Pulse) {
     let gate = PulseGate::of(world);
     let step = world
