@@ -10,6 +10,11 @@ pub fn has_root_body_3d(world: &World, entity: Entity) -> bool {
         && physics_dimension(world, entity) == Some(PhysicsDimension::Three)
 }
 
+/// The root bodies that the 2D physics plugin can interpolate.
+pub fn has_interpolated_body_2d(world: &World, entity: Entity) -> bool {
+    is_root(world, entity) && can_render_interpolated_body_2d(world, entity)
+}
+
 /// The root bodies that the current 3D physics plugin can interpolate.
 pub fn has_interpolated_body_3d(world: &World, entity: Entity) -> bool {
     is_root(world, entity) && can_render_interpolated_body_3d(world, entity)

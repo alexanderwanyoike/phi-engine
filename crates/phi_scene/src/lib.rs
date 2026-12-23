@@ -254,13 +254,13 @@ pub use phi_json::{parse as parse_json_file, JsonError as JsonFileError};
 pub use phi_names::nearest_name;
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
-    has_interpolated_body_3d, has_root_body_3d, physics_dimension, Body, BodyImpulse2D,
-    BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D,
-    BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D, ColliderShape2D,
-    ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D,
-    InterpolatedPose3D, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
-    PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport2D, PhysicsTeleport3D,
-    ScenePhysicsError,
+    has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_3d, physics_dimension, Body,
+    BodyImpulse2D, BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D,
+    BodyPoses2D, BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D,
+    ColliderShape2D, ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError,
+    InterpolatedPose2D, InterpolatedPose3D, PhysicsDimension, PhysicsEvent, PhysicsEventKind,
+    PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport2D,
+    PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use play_animation_args::PlayAnimationArgs;
 pub use playback::Playback;
@@ -313,10 +313,11 @@ pub use view_layer::{ViewLayer, ViewLayerError};
 pub use view_layer_names::{view_layer_names, ViewLayerNames, ViewLayerNamesError};
 pub use view_layer_selection::{LayerMask, ViewLayerSelection};
 pub use world_transform::{
-    has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
-    render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,
-    set_world_position_2d, set_world_position_3d, world_transform_2d, world_transform_3d,
-    GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D, WorldPosition,
+    has_zero_scale_in_2d_chain, invertible_parent_transform_2d, invertible_parent_transform_3d,
+    propagate_transforms, render_local_transform_3d, render_world_transform_2d,
+    render_world_transform_3d, set_world_position_2d, set_world_position_3d, world_transform_2d,
+    world_transform_3d, GlobalTransform2D, GlobalTransform3D, SingularParentTransform2D,
+    SingularParentTransform3D, WorldPosition,
 };
 
 pub use components_command::{ComponentFile, SetComponentsArgs};

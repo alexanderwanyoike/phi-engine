@@ -11,7 +11,7 @@ mod global_transform_3d;
 mod local_transform;
 mod world_position;
 
-pub use global_transform_2d::GlobalTransform2D;
+pub use global_transform_2d::{GlobalTransform2D, SingularParentTransform2D};
 pub use global_transform_3d::{GlobalTransform3D, SingularParentTransform3D};
 pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosition};
 
@@ -45,14 +45,35 @@ pub fn invertible_parent_transform_3d(
     world: &World,
     entity: Entity,
 ) -> Result<Option<(Entity, GlobalTransform3D)>, SingularParentTransform3D> {
+    invertible_parent::<Transform3D>(world, entity, |global| global.0.matrix3.determinant())
+        .map_err(|parent| SingularParentTransform3D { parent })
+}
+
+/// The current 2D parent space if the immediate parent has a transform.
+///
+/// # Errors
+/// Returns the parent entity when its world transform cannot be inverted.
+pub fn invertible_parent_transform_2d(
+    world: &World,
+    entity: Entity,
+) -> Result<Option<(Entity, GlobalTransform2D)>, SingularParentTransform2D> {
+    invertible_parent::<Transform2D>(world, entity, |global| global.affine.matrix2.determinant())
+        .map_err(|parent| SingularParentTransform2D { parent })
+}
+
+fn invertible_parent<L: LocalTransform>(
+    world: &World,
+    entity: Entity,
+    determinant: fn(&L::Global) -> f32,
+) -> Result<Option<(Entity, L::Global)>, Entity> {
     let Some(parent) = live_parent(world, entity) else {
         return Ok(None);
     };
-    let Some(global) = world_transform_3d(world, parent) else {
+    let Some(global) = world_transform_now::<L>(world, parent) else {
         return Ok(None);
     };
-    if !local_transform::invertible(global.0.matrix3.determinant()) {
-        return Err(SingularParentTransform3D { parent });
+    if !local_transform::invertible(determinant(&global)) {
+        return Err(parent);
     }
     Ok(Some((parent, global)))
 }

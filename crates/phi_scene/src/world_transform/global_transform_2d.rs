@@ -1,5 +1,11 @@
 use glam::Affine2;
-use phi_core::Transform2D;
+use phi_core::{Entity, Transform2D};
+
+#[derive(Debug, thiserror::Error)]
+#[error("parent {parent:?} has no invertible 2D transform")]
+pub struct SingularParentTransform2D {
+    pub parent: Entity,
+}
 
 /// The world transform of an entity that has a `Transform2D`. Propagation stores the rendered pose.
 ///
