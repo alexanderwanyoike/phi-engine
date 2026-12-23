@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use phi_core::{Entity, World};
 use phi_scene::{ancestors, Body, CharacterBody, CollisionLayerNames};
@@ -87,7 +87,11 @@ struct BoundCollider {
 }
 
 #[derive(Default)]
-pub(crate) struct ColliderBindings(BTreeMap<u32, BoundCollider>);
+pub(crate) struct ColliderBindings {
+    bound: BTreeMap<u32, BoundCollider>,
+    /// The parts without a shape in the last sync, so that each logs once.
+    absent: HashSet<Entity>,
+}
 
 impl ColliderBindings {
     pub fn sync(
@@ -98,8 +102,8 @@ impl ColliderBindings {
         parts: &[ColliderPart<'_>],
     ) -> bool {
         let mut changed = false;
-        let was_empty = self.0.is_empty();
-        self.0.retain(|_, bound| {
+        let was_empty = self.bound.is_empty();
+        self.bound.retain(|_, bound| {
             let keep = parts.iter().any(|part| part.entity == bound.entity);
             if !keep {
                 changed = true;
@@ -107,8 +111,10 @@ impl ColliderBindings {
             }
             keep
         });
+        self.absent
+            .retain(|entity| parts.iter().any(|part| part.entity == *entity));
         for part in parts {
-            if let Some(bound) = self.0.get_mut(&part.entity.index) {
+            if let Some(bound) = self.bound.get_mut(&part.entity.index) {
                 if &bound.data == part.data && bound.relative.scale == part.relative.scale {
                     if bound.relative != part.relative {
                         changed = true;
@@ -124,14 +130,21 @@ impl ColliderBindings {
                 }
                 changed = true;
                 rapier.remove_collider(bound.handle);
-                self.0.remove(&part.entity.index);
+                self.bound.remove(&part.entity.index);
             }
             let Some(builder) = part.builder(layers) else {
+                if self.absent.insert(part.entity) {
+                    tracing::warn!(
+                        entity = ?part.entity,
+                        "A collider does not exist, because physics cannot make its shape"
+                    );
+                }
                 continue;
             };
+            self.absent.remove(&part.entity);
             changed = true;
             let handle = rapier.insert_collider(builder, Some(body));
-            self.0.insert(
+            self.bound.insert(
                 part.entity.index,
                 BoundCollider {
                     entity: part.entity,
@@ -141,15 +154,15 @@ impl ColliderBindings {
                 },
             );
         }
-        if was_empty != self.0.is_empty() {
+        if was_empty != self.bound.is_empty() {
             rapier.bodies[body]
-                .set_additional_mass(if self.0.is_empty() { 1.0 } else { 0.0 }, true);
+                .set_additional_mass(if self.bound.is_empty() { 1.0 } else { 0.0 }, true);
         }
         changed
     }
 
     pub fn handle(&self, entity: Entity) -> Option<ColliderHandle> {
-        self.0
+        self.bound
             .get(&entity.index)
             .filter(|bound| bound.entity == entity)
             .map(|bound| bound.handle)
