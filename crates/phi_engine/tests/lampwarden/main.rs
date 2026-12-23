@@ -44,6 +44,21 @@ fn the_warden_walks_until_a_wall_stops_it() {
     assert!((game.position("Warden").x - stopped.x).abs() < 0.01);
 }
 
+/// The base of the hearth is solid, from the first step.
+#[test]
+fn the_warden_walks_until_the_base_of_the_hearth_stops_it() {
+    let mut game = Game::start_without_glooms();
+    game.walk(0.0, -1.0);
+    game.run(3.0);
+
+    let gap = game.position("Warden").z - game.position("Hearth").z;
+    // The base has a radius of 0.9 m, and the warden has a radius of 0.45 m.
+    assert!(
+        (gap - 1.35).abs() < 0.01,
+        "the warden stopped {gap} m from the hearth"
+    );
+}
+
 #[test]
 fn sprinting_is_faster_than_walking() {
     let distance = |sprint: bool| {
