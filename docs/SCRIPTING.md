@@ -1197,7 +1197,7 @@ export class LevelMusic extends Component {
 
 ### Audio buses in phi.toml
 
-A project names its audio buses in the `[audio.buses]` table of `phi.toml`. Each bus has a start `volume`, a linear volume where 1 is the level of the file. The default is 1.
+A project names its audio buses in the `[audio.buses]` table of `phi.toml`. Each bus has a start `volume`, a linear volume where 1 is the level of the file. The default is 1. The [saved settings of the player](#save-the-settings-of-the-player) replace the start volumes and the master volume.
 
 ```toml
 [audio.buses]
@@ -1228,7 +1228,7 @@ phi.toml line 8: audio.buses.music: invalid type: floating point `0.8`, expected
 
 ### Buses, the master volume and fades in scripts
 
-`Audio.bus(name)` gives the `AudioBus` of a bus of `[audio.buses]`. Each call with the same name gives the same object. `Audio.volume` is the master volume of all output, and the default is 1. The output volume of a sound is the product of its volume, the volume of its bus and the master volume. A bus at 0.5 and a loop at 0.8 on it give 0.4.
+`Audio.bus(name)` gives the `AudioBus` of a bus of `[audio.buses]`. Each call with the same name gives the same object. `Audio.volume` is the master volume of all output, and its start value is 1. The output volume of a sound is the product of its volume, the volume of its bus and the master volume. A bus at 0.5 and a loop at 0.8 on it give 0.4.
 
 | `AudioBus` member | Use |
 | --- | --- |
