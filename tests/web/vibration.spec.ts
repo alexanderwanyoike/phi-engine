@@ -117,3 +117,15 @@ test('a lost focus resets the actuator', async ({ page }) => {
     .poll(() => actuatorCalls(page))
     .toEqual([dualRumble(0, 3000, 0.4, 0.4), { pad: 0, call: 'reset' }]);
 });
+
+test('a game pause resets the actuator', async ({ page }) => {
+  await installTestGamepad(page, { actuator: true });
+  await startGame(page, 'PauseLater');
+
+  // PauseLater plays { strength: 0.5, seconds: 3 } in its first frame and pauses in its third.
+  await stepFixed(page, 4);
+
+  await expect
+    .poll(() => actuatorCalls(page))
+    .toEqual([dualRumble(0, 3000, 0.5, 0.5), { pad: 0, call: 'reset' }]);
+});
