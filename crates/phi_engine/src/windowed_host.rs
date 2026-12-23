@@ -401,6 +401,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::Moved(_) => self.with_window_modes(WindowModes::window_changed),
             WindowEvent::Focused(focused) => {
                 self.focus.set_focused(&mut self.app.world, focused);
+                if focused {
+                    self.pointer.expect_place();
+                }
                 #[cfg(not(target_arch = "wasm32"))]
                 if !focused {
                     self.apply_desktop_cursor();
@@ -498,6 +501,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.retry_desktop_cursor();
                 }
             }
+            WindowEvent::CursorEntered { .. } => self.pointer.expect_place(),
             WindowEvent::CursorMoved { position, .. } => {
                 self.pointer
                     .cursor_moved(&mut self.app.world, position, self.metrics.size);
@@ -644,6 +648,7 @@ impl<L: HostListener> WindowedHost<L> {
         self.metrics = self.metrics.with_size(size);
         self.metrics
             .apply_to(self.app.world.resource_or_default::<UiViewport>());
+        self.pointer.resized(&mut self.app.world, size);
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.resize(size.width, size.height)?;
         }

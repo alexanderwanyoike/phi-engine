@@ -2,16 +2,30 @@ use phi_core::{Vec2, World};
 use phi_input::{Cursor, CursorState, InputState};
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 
-/// The mouse pointer over the window.
+/// The mouse pointer over the window. winit also gives the position of a pointer that did not
+/// move: after the pointer enters the window, and on X11 after the window gets the focus. A new
+/// size or place of the window under a still pointer makes these events. Such a position is a
+/// place, not a move, so it does not move the focus of a menu.
 #[derive(Debug, Default)]
-pub(crate) struct WindowPointer;
+pub(crate) struct WindowPointer {
+    /// The last position in physical pixels from the top left of the window.
+    position: Option<PhysicalPosition<f64>>,
+    place_next: bool,
+}
 
 impl WindowPointer {
-    /// The pointer entered the window, or the window got the focus.
-    pub(crate) fn expect_place(&mut self) {}
+    /// The pointer entered the window, or the window got the focus. The next position is a place.
+    pub(crate) fn expect_place(&mut self) {
+        self.place_next = true;
+    }
 
-    /// The window has a new size.
-    pub(crate) fn resized(&mut self, _world: &mut World, _size: PhysicalSize<u32>) {}
+    /// The window has a new size, so the same pixel has a new place in normalized device
+    /// coordinates.
+    pub(crate) fn resized(&mut self, world: &mut World, size: PhysicalSize<u32>) {
+        if let Some(position) = self.position {
+            set_position(world, position, size, Change::Place);
+        }
+    }
 
     /// The position from a `CursorMoved` event of winit.
     pub(crate) fn cursor_moved(
@@ -20,14 +34,38 @@ impl WindowPointer {
         position: PhysicalPosition<f64>,
         size: PhysicalSize<u32>,
     ) {
-        if world
-            .get_resource::<Cursor>()
-            .is_some_and(|cursor| cursor.state() == CursorState::Locked)
-        {
-            return;
-        }
-        if let Some(input) = world.get_resource_mut::<InputState>() {
-            input.set_mouse_ndc(ndc(position, size));
+        self.position = Some(position);
+        let change = if std::mem::take(&mut self.place_next) {
+            Change::Place
+        } else {
+            Change::Move
+        };
+        set_position(world, position, size, change);
+    }
+}
+
+enum Change {
+    Move,
+    Place,
+}
+
+fn set_position(
+    world: &mut World,
+    position: PhysicalPosition<f64>,
+    size: PhysicalSize<u32>,
+    change: Change,
+) {
+    if world
+        .get_resource::<Cursor>()
+        .is_some_and(|cursor| cursor.state() == CursorState::Locked)
+    {
+        return;
+    }
+    if let Some(input) = world.get_resource_mut::<InputState>() {
+        let ndc = ndc(position, size);
+        match change {
+            Change::Move => input.set_mouse_ndc(ndc),
+            Change::Place => input.place_mouse_ndc(ndc),
         }
     }
 }
