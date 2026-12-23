@@ -5,7 +5,8 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum RenderError {
     #[error(
-        "render texture {name:?} has size {width} by {height}. The device limit per axis is {max}"
+        "render texture {name:?} in phi.toml has size {width} by {height}, but this GPU permits at \
+         most {max} pixels on each axis"
     )]
     RenderTextureSize {
         name: String,
