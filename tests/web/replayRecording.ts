@@ -19,6 +19,8 @@ export interface GameState {
   texts: string[];
   /** The values of the bars of the visible interface layers. */
   bars: number[];
+  /** The number of entities that share each key. Their values are not in the state. */
+  duplicates?: Record<string, number>;
 }
 
 /** The entities that the recording keeps of each state. */
