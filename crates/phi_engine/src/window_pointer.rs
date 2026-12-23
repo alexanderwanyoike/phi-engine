@@ -14,13 +14,16 @@ pub(crate) struct WindowPointer {
 }
 
 impl WindowPointer {
-    /// The pointer entered the window, or the window got the focus. The next position is a place.
+    /// The pointer entered the window, or the window got the focus. The next position in this
+    /// batch of events is a place.
     pub(crate) fn expect_place(&mut self) {
         self.place_next = true;
     }
 
     /// winit starts a new batch of events.
-    pub(crate) fn new_events(&mut self) {}
+    pub(crate) fn new_events(&mut self) {
+        self.place_next = false;
+    }
 
     /// The window has a new size, so the same pixel has a new place in normalized device
     /// coordinates.

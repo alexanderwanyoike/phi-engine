@@ -34,7 +34,7 @@ use winit::dpi::LogicalSize;
 use winit::dpi::PhysicalSize;
 #[cfg(not(target_arch = "wasm32"))]
 use winit::event::InnerSizeWriter;
-use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 #[cfg(not(target_arch = "wasm32"))]
 use winit::event_loop::ControlFlow;
@@ -318,6 +318,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.advance_display_clock();
         let next = self.update_window_modes();
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    }
+
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {
+        self.pointer.new_events();
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
