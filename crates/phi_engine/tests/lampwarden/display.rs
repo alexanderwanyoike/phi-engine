@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use phi_core::PauseReason;
+use phi_core::{PauseReason, Time};
 use phi_engine::ui::{ElementId, UiRect};
 use phi_input::{GamepadButton, KeyCode};
 use phi_render::{
@@ -370,4 +370,20 @@ fn the_display_page_forgets_a_resolution_that_the_player_did_not_use() {
     game.press("Display", Device::Keyboard);
 
     assert_eq!(selected(&game, "Resolution"), first);
+}
+
+/// Else the window changes some seconds later, while the player plays.
+#[test]
+fn a_tool_that_resumes_the_game_during_the_prompt_brings_the_old_window_back() {
+    let mut game = Game::start_without_glooms();
+    game.tap_key(KeyCode::Escape);
+    game.press("Settings", Device::Keyboard);
+    select_borderless(&mut game, Device::Keyboard);
+
+    let time = game.app.world.get_resource_mut::<Time>().unwrap();
+    time.resume();
+    game.run(FRAME);
+
+    assert!(!shows_prompt(&game), "{}", game.screen());
+    assert_eq!(window_mode(&game), WindowMode::Windowed);
 }
