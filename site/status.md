@@ -51,16 +51,18 @@ Phi is in early development. This page compares the planned engine with the curr
 
 ## Not built
 
+- Gamepad vibration
+- 2D physics
+- Ragdolls and cloth
 - Multiplayer. The network code exists, but a game project cannot use it yet
 - A visual editor
 
 ## In what order we will work
 
-We work on a stable engine first. The order is:
+We work on a stable engine first, and we correct bugs at the same time. The order is:
 
-1. Fix the known bugs and correct the documentation.
-2. Add particles, sky materials, animation events, project fonts and sound buses.
-3. Add gamepad vibration and 2D physics.
-4. Add ragdolls, then cloth.
+1. Add gamepad vibration and 2D physics.
+2. Add ragdolls.
+3. Add cloth.
 
 After that, we will work on the editor, more tools for agents and multiplayer.
