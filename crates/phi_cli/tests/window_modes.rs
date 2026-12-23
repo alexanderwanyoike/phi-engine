@@ -107,6 +107,27 @@ impl Window {
         size.trim().to_owned()
     }
 
+    fn width(&self) -> u32 {
+        let size = self.size();
+        let width = size.split('x').next();
+        width.and_then(|width| width.parse().ok()).unwrap_or(0)
+    }
+
+    /// Changes the size of the window as a player does, until the settings follow it. A change
+    /// in the first second is a change of the system, so it does not count.
+    fn drag_to(&self, width: u32, height: u32) {
+        let size = json!({ "width": width, "height": height });
+        wait_until("the settings follow the window", || {
+            for width in [width + 10, width] {
+                let size = [width.to_string(), height.to_string()];
+                let drag = ["search", "--name", GAME, "windowsize", &size[0], &size[1]];
+                assert!(self.run("xdotool", &drag));
+                self.wait_for_sent_events();
+            }
+            self.current()["window_size"] == size
+        });
+    }
+
     fn current(&self) -> Value {
         self.display().expect("the state of the display")["current"].clone()
     }
@@ -378,18 +399,12 @@ fn the_next_start_has_the_mode_and_the_window_size_of_the_player() {
 #[ignore = "needs Xvfb, xrandr and xdotool"]
 fn the_next_start_has_the_window_size_that_the_player_dragged() {
     let mut window = Window::open("modes_dragged_size");
-    // A change in the first second is a change of the system.
-    sleep(Duration::from_secs(2));
-    let drag = ["search", "--name", GAME, "windowsize", "700", "400"];
-    assert!(window.run("xdotool", &drag));
-    let size = json!({ "width": 700, "height": 400 });
-    wait_until("the settings follow the window", || {
-        window.current()["window_size"] == size
-    });
+    window.drag_to(700, 400);
     window.save();
 
     window.start_again();
 
+    let size = json!({ "width": 700, "height": 400 });
     assert_eq!(window.current()["window_size"], size);
     wait_until("the saved size", || window.size() == "700x400");
 }
@@ -414,4 +429,27 @@ fn a_start_after_a_killed_start_is_borderless_until_the_player_keeps_a_mode() {
 
     window.go_to(SMALL);
     wait_until("the player kept a mode", || !guard.exists());
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr, metacity, wmctrl and xdotool"]
+fn a_maximized_window_and_a_fullscreen_of_the_window_manager_give_no_window_size() {
+    let window = Window::open("modes_maximized");
+    let _window_manager = window.screen.start_window_manager();
+    window.drag_to(700, 400);
+    let size = json!({ "width": 700, "height": 400 });
+
+    for state in ["maximized_vert,maximized_horz", "fullscreen"] {
+        let add = format!("add,{state}");
+        assert!(window.run("wmctrl", &["-r", GAME, "-b", &add]));
+        wait_until("a large window", || window.width() > 2500);
+        window.wait_for_sent_events();
+        assert_eq!(window.current()["window_size"], size, "{state}");
+
+        let remove = format!("remove,{state}");
+        assert!(window.run("wmctrl", &["-r", GAME, "-b", &remove]));
+        wait_until("the old size", || window.size() == "700x400");
+        window.wait_for_sent_events();
+        assert_eq!(window.current()["window_size"], size, "{state}");
+    }
 }

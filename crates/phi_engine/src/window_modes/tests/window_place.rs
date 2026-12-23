@@ -271,3 +271,21 @@ fn a_monitor_that_goes_away_does_not_change_the_choice_of_the_player() {
     assert_eq!(game.display.kept().window_size, Some(DEFAULT_SIZE));
     assert_eq!(game.display.kept().monitor.as_deref(), Some("DP-2"));
 }
+
+/// winit on X11 does not tell that the window manager made the window fullscreen.
+#[test]
+fn a_window_that_covers_its_monitor_has_no_window_size() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.wait(1000);
+    change_window(&mut game, SMALL, 0);
+
+    let monitor = WindowSize {
+        width: QHD_ITEM.width,
+        height: QHD_ITEM.height,
+    };
+    change_window(&mut game, monitor, 0);
+    assert_eq!(game.display.kept().window_size, Some(SMALL));
+
+    change_window(&mut game, LARGE, 0);
+    assert_eq!(game.display.kept().window_size, Some(LARGE));
+}
