@@ -189,7 +189,8 @@ fn a_rectangle_with_an_offset_is_at_the_correct_place() {
 #[test]
 fn a_body_in_which_no_collider_exists_falls_as_a_body_without_a_collider() {
     let polygon = json!({"polygon": {"points": [[-0.5, 0], [0.5, 0], [0, 1]]}});
-    let with_collider = falling([0.0, 4.0], [1.0, 1.0], polygon);
+    // The scale leaves the polygon no area.
+    let with_collider = falling([0.0, 4.0], [1.0, 0.0], polygon);
     let mut without_collider = with_collider.clone();
     without_collider
         .as_object_mut()
