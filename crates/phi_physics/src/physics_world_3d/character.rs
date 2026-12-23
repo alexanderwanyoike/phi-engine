@@ -1,18 +1,18 @@
 use phi_core::Entity;
 
-use super::PhysicsWorld;
-use crate::character_move_3d::{
+use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
-use crate::dim::rapier::geometry::{ContactManifold, Shape};
-use crate::dim::rapier::math::Pose;
-use crate::dim::rapier::parry::bounding_volume::BoundingVolume;
-use crate::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
-use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use crate::dim::{
+use super::super::dim::rapier::geometry::{ContactManifold, Shape};
+use super::super::dim::rapier::math::Pose;
+use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
+use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
+use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
+use super::super::dim::{
     is_valid_rotation, rapier_math, CharacterAutostep, CharacterController, CharacterLength,
     Transform, Vect,
 };
+use super::PhysicsWorld;
 
 impl PhysicsWorld {
     /// Computes character movement against the current query snapshot.

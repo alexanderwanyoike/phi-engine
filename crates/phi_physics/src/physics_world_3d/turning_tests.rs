@@ -3,7 +3,7 @@ use phi_scene::{set_parent, Body, BodyKind, Collider3D, KeepTransform};
 use rapier3d::geometry::ColliderHandle;
 
 use crate::PhysicsWorld3D;
-use crate::{dim_3d::rapier_math, PhysicsSettings};
+use crate::{dim::rapier_math, PhysicsSettings};
 
 const LONG: Vec3 = Vec3::new(0.5, 1.0, 2.0);
 

@@ -5,15 +5,15 @@ use phi_scene::{
     ancestors, Body, CharacterBody, CollisionLayerNames, PhysicsEvents, SceneRevision,
 };
 
-use crate::body_3d::{BodyInput, KinematicSync, PhysicsBody};
-use crate::compound_colliders_3d::collect_parts;
-use crate::dim::rapier::dynamics::RigidBody;
-use crate::dim::rapier::parry::partitioning::Bvh;
-use crate::dim::{
+use super::body::{BodyInput, KinematicSync, PhysicsBody};
+use super::compound_colliders::collect_parts;
+use super::dim::rapier::dynamics::RigidBody;
+use super::dim::rapier::parry::partitioning::Bvh;
+use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld,
 };
-use crate::trigger_collector_3d::TriggerCollector;
+use super::trigger_collector::TriggerCollector;
 use crate::PhysicsSettings;
 
 #[derive(Default)]

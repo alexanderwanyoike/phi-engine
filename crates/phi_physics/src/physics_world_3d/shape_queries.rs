@@ -1,11 +1,11 @@
 use phi_core::Entity;
 
+use super::super::dim::rapier::math::Pose;
+use super::super::dim::rapier::parry::query::ShapeCastOptions;
+use super::super::dim::{self, rapier_math, validate_shape, Vect};
+use super::super::ray_query::{PhysicsQueryError, RayHit};
+use super::super::shape_query::{ShapeCastQuery, ShapeOverlapQuery};
 use super::PhysicsWorld;
-use crate::dim::rapier::math::Pose;
-use crate::dim::rapier::parry::query::ShapeCastOptions;
-use crate::dim::{self, rapier_math, validate_shape, Vect};
-use crate::ray_query_3d::{PhysicsQueryError, RayHit};
-use crate::shape_query_3d::{ShapeCastQuery, ShapeOverlapQuery};
 
 impl PhysicsWorld {
     pub fn cast_shape(

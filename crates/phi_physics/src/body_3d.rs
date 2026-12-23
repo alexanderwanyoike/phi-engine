@@ -1,11 +1,11 @@
 use phi_core::{Entity, World};
 use phi_scene::{Body, BodyKind, CharacterBody, CollisionLayerNames};
 
-use crate::compound_colliders_3d::{ColliderBindings, ColliderPart};
-use crate::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
-use crate::dim::rapier::geometry::ColliderHandle;
-use crate::dim::rapier::math::Vector;
-use crate::dim::{
+use super::compound_colliders::{ColliderBindings, ColliderPart};
+use super::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
+use super::dim::rapier::geometry::ColliderHandle;
+use super::dim::rapier::math::Vector;
+use super::dim::{
     self, rapier_math, BodyPose, Collider, ParentSpace, PhysicsTeleport, RapierWorld, Rot,
     SingularParentTransform, Transform, Vect,
 };

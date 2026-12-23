@@ -1,7 +1,7 @@
 use phi_core::Entity;
 use phi_scene::{CharacterBody, CharacterSettingsError};
 
-use crate::dim::{Rot, Vect, MOVE_AND_SLIDE, POSITION_EXAMPLE, VALID_ROTATION, VELOCITY_EXAMPLE};
+use super::dim::{Rot, Vect, MOVE_AND_SLIDE, POSITION_EXAMPLE, VALID_ROTATION, VELOCITY_EXAMPLE};
 
 #[derive(Debug)]
 pub struct CharacterMove {

@@ -1,16 +1,16 @@
 use phi_core::{Entity, World};
 
+use super::super::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
+use super::super::dim::rapier::parry::partitioning::Bvh;
+use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
+use super::super::dim::{rapier_math, Vect, INTERSECT_RAY};
+use super::super::ray_query::{PhysicsQueryError, QueryOptions, RayHit, RayQuery};
 use super::PhysicsWorld;
-use crate::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
-use crate::dim::rapier::parry::partitioning::Bvh;
-use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use crate::dim::{rapier_math, Vect, INTERSECT_RAY};
-use crate::ray_query_3d::{PhysicsQueryError, QueryOptions, RayHit, RayQuery};
 
 impl PhysicsWorld {
     /// Synchronizes scene edits before scripts can query them.
     pub fn prepare_queries(&mut self, world: &World) {
-        self.sync(world, crate::body_3d::KinematicSync::Teleport);
+        self.sync(world, super::super::body::KinematicSync::Teleport);
         self.rapier
             .bodies
             .propagate_modified_body_positions_to_colliders(&mut self.rapier.colliders);

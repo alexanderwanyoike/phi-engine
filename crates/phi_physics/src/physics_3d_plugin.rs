@@ -1,9 +1,9 @@
 use phi_core::{App, Plugin, Stage, World};
 use phi_scene::{DebugLineSource, PhysicsInterpolationEnabled};
 
-use crate::collider_debug_3d::collect;
-use crate::dim::PLUGIN_NAME;
-use crate::physics_world_3d::PhysicsWorld;
+use super::collider_debug::collect;
+use super::dim::PLUGIN_NAME;
+use super::physics_world::PhysicsWorld;
 use crate::PhysicsSettings;
 
 /// Runs the simulation once after each fixed script update.
