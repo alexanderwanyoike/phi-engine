@@ -691,10 +691,7 @@ impl LoadedProject {
     /// Builds the app of a run with no window. It does not look for the settings and the
     /// saves of the player, so a test or an agent gets the same game on each computer. It uses
     /// only the folder of the options.
-    pub(crate) fn build_headless_app(
-        &self,
-        options: &crate::RunOptions,
-    ) -> Result<App, ProjectError> {
+    pub fn build_headless_app(&self, options: &crate::RunOptions) -> Result<App, ProjectError> {
         let mut app = self.build_app(true)?;
         if let Some(folder) = &options.saves {
             let name = &self.manifest.project.name;

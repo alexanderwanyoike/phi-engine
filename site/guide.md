@@ -88,7 +88,7 @@ yarn install
 phi run examples/lampwarden
 ```
 
-The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
+The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size, the volumes and the display. In the game, use these controls:
 
 | Control                        | What it does                                          |
 | ------------------------------ | ----------------------------------------------------- |

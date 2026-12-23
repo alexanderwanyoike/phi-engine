@@ -23,7 +23,8 @@ Phi is in early development. This page compares the planned engine with the curr
 | Input            | Named actions and axes for the keyboard, mouse and gamepad                                                                                                                      |
 | Sound            | WAV and Ogg Vorbis files                                                                                                                                                        |
 | Game interface   | Text, buttons, toggles, sliders, choices, bars, images and icons, with rows, columns, layers and focus movement                                                                 |
-| Display settings | On the desktop, vsync, a frame limit and the window mode. F3 shows the frame statistics                                                                                         |
+| Player settings  | `Settings.save()` keeps the text size, the volumes, the display and the graphics for the next start. Save files keep the progress of a game                                     |
+| Display settings | On the desktop, the window mode, the resolution, the monitor, vsync and a frame limit. In a browser, fullscreen. F3 shows the frame statistics                                  |
 | Browser games    | `phi build --web` makes a browser game. You can play Lampwarden on the [home page](./)                                                                                          |
 | Projects         | `phi new` makes a project from the `2d` or `3d` template. The `phi-engine` SDK package is on npm                                                                                |
 | Remote control   | `phi run --rpc` lets the `phi rpc` command and MCP tools control a game. It is off by default, and each game uses a new secret                                                  |
@@ -60,7 +61,7 @@ We work on a stable engine first. The order is:
 
 1. Fix the known bugs and correct the documentation.
 2. Add particles, sky materials, animation events, project fonts and sound buses.
-3. Add saved player settings, gamepad vibration and 2D physics.
+3. Add gamepad vibration and 2D physics.
 4. Add ragdolls, then cloth.
 
 After that, we will work on the editor, more tools for agents and multiplayer.

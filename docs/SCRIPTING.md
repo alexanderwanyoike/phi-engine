@@ -1521,7 +1521,7 @@ A small game can let TypeScript find the type of the data from the defaults:
 ```ts
 const ScoreFile = SaveFile.define("score", { version: 1, defaults: { best: 0 } });
 
-/** Saves only a new record, so the game does not write in each frame. */
+/** Saves only a new record, so a lower score does not replace it. */
 export function reportScore(score: number): void {
   if (score > ScoreFile.load().best) ScoreFile.save({ best: score });
 }

@@ -15,6 +15,7 @@ const guideSidebar = [
   { text: 'Make a menu scene', link: '/guide/menu-scene' },
   { text: 'Add music and sound effects', link: '/guide/audio' },
   { text: 'Save the progress of the player', link: '/guide/saves' },
+  { text: 'Keep the settings of the player', link: '/guide/settings' },
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },
   { text: 'Add particle effects', link: '/guide/particles' },
   { text: 'Add skies and materials', link: '/guide/skies-and-materials' },

@@ -55,14 +55,16 @@ Audio.play('assets/sounds/pickup.wav', { bus: 'effects' });
 
 ## Give the player a slider for each bus
 
-The settings menu has a slider for each bus:
+The settings menu makes a slider for each bus with one function, such as `busSlider('Music', 'music')`:
 
-<<< ../../examples/lampwarden/scripts/SettingsMenu.ts
+<<< ../../examples/lampwarden/scripts/busSlider.ts
 
 - `Audio.bus(name)` gives the bus. Each call with the same name gives the same object.
 - The slider goes from 0 to 100 in steps of 10. The callback sets `bus.volume` from 0 to 1.
-- The slider starts at the volume of the bus. A bus volume above 1 shows as 100.
-- The title and the pause menu make their own settings menu in `onStart()`. Thus the pause menu shows the volumes that the player set on the title.
+- The slider starts at the volume of the bus. A bus volume above 1 shows as 100, and it changes only when the player moves the slider.
+- The title and the pause menu have their own settings menu. Each one sets `slider.value` to `sliderValue()` when it opens, so it shows the volume that the bus has now.
+
+To keep the volumes for the next start, call `Settings.save()`. See [Keep the settings of the player](./settings).
 
 The volume of a bus belongs to the player. A game sets it only from the settings of the player, and never for its own effects.
 
