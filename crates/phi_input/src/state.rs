@@ -24,6 +24,7 @@ pub struct InputState {
     keys: ButtonStates<KeyCode>,
     mouse_buttons: ButtonStates<MouseButton>,
     mouse_ndc: Vec2,
+    mouse_moves: u64,
     /// The mouse movement since the last frame, which the next frame takes.
     incoming_mouse_delta: Vec2,
     mouse_delta: Vec2,
@@ -89,7 +90,14 @@ impl InputState {
     pub fn set_mouse_ndc(&mut self, ndc: Vec2) {
         if ndc != self.mouse_ndc {
             self.last_device = InputDevice::Mouse;
+            self.mouse_moves += 1;
         }
+        self.mouse_ndc = ndc;
+    }
+
+    /// The position of a mouse that did not move. The window gives it when the pointer enters
+    /// the window, and when the window changes its size or its place under the pointer.
+    pub fn place_mouse_ndc(&mut self, ndc: Vec2) {
         self.mouse_ndc = ndc;
     }
 
@@ -212,6 +220,13 @@ impl InputState {
 
     pub fn mouse_ndc(&self) -> Vec2 {
         self.mouse_ndc
+    }
+
+    /// The number of moves of the mouse. A new place of a mouse that did not move is not a move,
+    /// so a system that compares this number with the number of its last frame sees only the
+    /// moves of the player.
+    pub fn mouse_moves(&self) -> u64 {
+        self.mouse_moves
     }
 
     /// The mouse movement of this frame, in pixels with +y down.

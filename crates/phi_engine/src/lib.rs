@@ -104,6 +104,7 @@ mod window_metrics;
 mod window_mode_now;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_modes;
+mod window_pointer;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_start;
 mod windowed_host;

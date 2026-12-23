@@ -1,11 +1,11 @@
-use phi_core::App;
+use phi_core::{App, Vec2};
 use phi_input::{Cursor, CursorMode, CursorState, KeyCode, MouseButton};
 
 use super::focus_support::{app_with, centre_of, events, focused, input, tap_key, FRAME};
 use super::support::{bar, button, child, layer};
 use crate::{
     Anchor, ContainerProps, Element, ElementId, ElementProps, LayerProps, UiEvent, UiEventKind,
-    UiTree,
+    UiTree, UiViewport,
 };
 
 fn modal_layer(visible: bool) -> LayerProps {
@@ -84,6 +84,30 @@ fn the_focus_leaves_a_modal_layer_that_hides() {
 
     tap_key(&mut app, KeyCode::Down);
     assert_eq!(focused(&app), Some(2));
+}
+
+/// The player leaves the mouse on button 8, and the menu hides. The menu shows again with a new
+/// window size, which moves the window under the mouse. The window then gives the new place of
+/// the mouse, which is on button 8 again.
+#[test]
+fn a_modal_layer_that_shows_with_a_new_window_size_gives_the_focus_to_its_first_button() {
+    let mut app = app();
+    let button = centre_of(&app, 8);
+    input(&mut app).set_mouse_ndc(button);
+    app.tick(FRAME);
+    assert_eq!(focused(&app), Some(8));
+    show_menu(&mut app, false);
+
+    app.world.insert_resource(UiViewport::new(1280, 720, 1.0));
+    show_menu(&mut app, true);
+    let place = centre_of(&app, 8);
+    input(&mut app).place_mouse_ndc(place);
+    app.tick(FRAME);
+    assert_eq!(focused(&app), Some(6));
+
+    input(&mut app).set_mouse_ndc(place + Vec2::new(0.001, 0.0));
+    app.tick(FRAME);
+    assert_eq!(focused(&app), Some(8), "a real move still gives the focus");
 }
 
 #[test]
