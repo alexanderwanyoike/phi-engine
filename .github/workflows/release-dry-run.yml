@@ -119,7 +119,7 @@ jobs:
 
   # The release runs the install test at the same time as its global job, so the dry run does too.
   install-test:
-    needs: [web-engine, build]
+    needs: build
     uses: ./.github/workflows/install-test.yml
 
   # The install test makes its own sha256.sum and installers, so this job checks that dist makes
