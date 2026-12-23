@@ -41,8 +41,7 @@ export class PauseMenu extends Component {
         { visible: false },
       ),
     );
-    this.settings = new SettingsMenu(this.menu);
-    this.ui.add(this.settings.layer);
+    this.settings = new SettingsMenu(this.ui, this.menu);
   }
 
   override onUpdate(): void {
@@ -62,6 +61,7 @@ export class PauseMenu extends Component {
     ) {
       this.back();
     }
+    this.settings.update();
   }
 
   // A scene change ends the pause with no last update, so the music must come back here.
@@ -86,7 +86,7 @@ export class PauseMenu extends Component {
 
   private back(): void {
     if (this.settings.isOpen) {
-      this.settings.close();
+      this.settings.back();
     } else {
       Game.resume();
     }
