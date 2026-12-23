@@ -63,12 +63,10 @@ impl AssetStates {
         }
         let mut current = BTreeMap::new();
         if let Some(server) = server {
-            current.extend(
-                server
-                    .list()
-                    .into_iter()
-                    .map(|asset| (asset.path.to_string(), State::from(&asset.state))),
-            );
+            current.extend(server.list().into_iter().map(|asset| {
+                let state = server.linked_state(&asset.path).unwrap_or(asset.state);
+                (asset.path.to_string(), State::from(&state))
+            }));
         }
         let prefab_assets: BTreeMap<_, _> = {
             world
@@ -117,7 +115,7 @@ impl AssetStates {
 fn prefab_state(server: Option<&AssetServer>, paths: &BTreeSet<AssetPath>) -> State {
     let mut state = State::Ready;
     for path in paths {
-        match server.and_then(|server| server.state(path)) {
+        match server.and_then(|server| server.linked_state(path)) {
             Some(LoadState::Ready) => {}
             Some(LoadState::Failed(error)) => return State::Failed(error.to_string()),
             Some(LoadState::Loading) | None => state = State::Loading,
@@ -129,7 +127,9 @@ fn prefab_state(server: Option<&AssetServer>, paths: &BTreeSet<AssetPath>) -> St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phi_asset::{AssetError, AssetLoader, DependencyBytes, LoadContext, MemoryReader};
+    use phi_asset::{
+        AssetDependencies, AssetError, AssetLoader, DependencyBytes, LoadContext, MemoryReader,
+    };
 
     struct Loader;
     impl AssetLoader for Loader {
@@ -146,6 +146,75 @@ mod tests {
             context.set_asset(bytes.to_vec());
             Ok(())
         }
+    }
+
+    /// A material file links the image whose path is its text.
+    struct LinkLoader;
+    impl AssetLoader for LinkLoader {
+        fn extensions(&self) -> &'static [&'static str] {
+            &["mat"]
+        }
+
+        fn discover_dependencies(
+            &self,
+            bytes: &[u8],
+            _: &AssetPath,
+        ) -> Result<AssetDependencies, AssetError> {
+            let link = AssetPath::new(std::str::from_utf8(bytes).unwrap()).unwrap();
+            Ok(AssetDependencies {
+                bytes: Vec::new(),
+                links: vec![link],
+            })
+        }
+
+        fn load(
+            &self,
+            bytes: &[u8],
+            _: &DependencyBytes,
+            context: &mut LoadContext,
+        ) -> Result<(), AssetError> {
+            context.set_asset(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    fn state_of(snapshot: &AssetSnapshot, path: &AssetPath) -> State {
+        let path = path.to_string();
+        let change = snapshot.changes.iter().find(|change| change.path == path);
+        change.expect("the state changed").state.clone()
+    }
+
+    #[test]
+    fn a_file_fails_with_the_error_of_a_linked_image_until_a_good_save() {
+        let material = AssetPath::new("assets/materials/glow.mat").unwrap();
+        let image = AssetPath::new("assets/images/glow.png").unwrap();
+        let reader = MemoryReader::default();
+        reader
+            .insert(&material.to_string(), image.to_string().into_bytes())
+            .unwrap();
+        let mut server = AssetServer::new(reader.clone());
+        server.add_loader(Loader);
+        server.add_loader(LinkLoader);
+        server.hold([material.clone()]);
+        server.poll();
+        server.poll();
+        let missing = State::Failed(format!("{image}: the file is not in the project"));
+        assert_eq!(
+            prefab_state(Some(&server), &BTreeSet::from([material.clone()])),
+            missing
+        );
+        let mut world = World::new();
+        world.insert_resource(server);
+        let mut states = AssetStates::default();
+        let snapshot = states.snapshot(&world);
+        assert_eq!(state_of(&snapshot, &material), missing);
+        states.accept(snapshot);
+
+        reader.insert(&image.to_string(), vec![42]).unwrap();
+        let server = world.get_resource_mut::<AssetServer>().unwrap();
+        server.reload(image.file());
+        server.poll();
+        assert_eq!(state_of(&states.snapshot(&world), &material), State::Ready);
     }
 
     #[test]
