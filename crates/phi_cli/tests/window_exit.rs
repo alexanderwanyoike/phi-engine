@@ -1,5 +1,5 @@
-//! A game that saves in its last frame keeps the save on each way out of the window host. winit
-//! needs a display, so each test starts a virtual X11 screen of its own. The tests need Xvfb,
+//! A game that saves in its last frame keeps the save on each way out of the window host, and a
+//! game that cannot draw its first frame goes out with its error. winit needs a display, so each test starts a virtual X11 screen of its own. The tests need Xvfb,
 //! metacity and wmctrl, so `cargo test` runs them only on request. CI and a Linux computer run
 //! them with `cargo test --workspace --test window_exit -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
@@ -176,4 +176,23 @@ fn a_graphics_failure_keeps_the_last_save() {
     let end = window.wait_for_end();
     assert!(!end.success(), "the game reports the failure");
     assert!(window.last_frame() >= before + 50);
+}
+
+#[test]
+#[ignore = "needs Xvfb and an OpenGL driver"]
+fn a_render_texture_above_the_gpu_limit_stops_the_game_with_its_name_and_size() {
+    let test = "exit_huge_render_texture";
+    let project = fresh_copy("huge_render_texture", test);
+    let screen = VirtualScreen::start(test, "640x480x24");
+
+    let status = screen.start_game(&project, &[], &[]).wait_for_end();
+
+    let output = screen.game_output();
+    assert_eq!(status.code(), Some(1), "{output}");
+    assert!(
+        output.contains(
+            "render texture \"huge\" in phi.toml has size 65536 by 16, but this GPU permits at most"
+        ),
+        "{output}"
+    );
 }
