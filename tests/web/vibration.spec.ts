@@ -102,3 +102,18 @@ test('a pulse plays on the gamepad with the newest timestamp, and its reset goes
     .poll(() => actuatorCalls(page))
     .toEqual([dualRumble(1, 2000, 0.6, 0.2), { pad: 1, call: 'reset' }]);
 });
+
+test('a lost focus resets the actuator', async ({ page }) => {
+  await installTestGamepad(page, { actuator: true });
+  await startGame(page, 'PulseOnStart');
+  await page.locator('canvas').focus();
+  await stepFixed(page, 2);
+  await expect.poll(() => actuatorCalls(page)).toEqual([dualRumble(0, 3000, 0.4, 0.4)]);
+
+  await page.locator('canvas').blur();
+  await stepFixed(page, 2);
+
+  await expect
+    .poll(() => actuatorCalls(page))
+    .toEqual([dualRumble(0, 3000, 0.4, 0.4), { pad: 0, call: 'reset' }]);
+});
