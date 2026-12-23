@@ -14,32 +14,48 @@ use crate::{build, frames, FRAME};
 
 const SAVE: &str = "saves/score/main.json";
 
-/// A shield that the first hit empties, because a player with no input can keep the shield of the
-/// game for more than five minutes.
-const ONE_HIT: u32 = 1;
+/// The first hit empties the shield, because a player with no input can keep the shield of the
+/// game for more than five minutes. At level 2, the hit comes before the next level up, which also
+/// saves the score.
+const ONE_HIT: Player = Player {
+    max_hp: 1,
+    level: 2,
+};
+/// The shield of this player is never empty.
+const STRONG: Player = Player {
+    max_hp: 1000,
+    level: 1,
+};
 
-/// A start of the game with its saves in this folder.
-fn start_in(folder: &Path, max_hp: u32) -> App {
+struct Player {
+    max_hp: u32,
+    level: u32,
+}
+
+/// A start of the game with this player and its saves in this folder.
+fn start_in(folder: &Path, player: Player) -> App {
     let mut app = build();
     let path = folder.to_owned();
     let target = StorageTarget::GameFolder { path };
     app.insert_resource(Storage::open(target, "Neon Survivors"));
-    set_max_hp(&mut app, max_hp);
+    set_player(&mut app, player);
     app.startup();
     app.step_frames(2, FRAME);
     app
 }
 
-fn set_max_hp(app: &mut App, max_hp: u32) {
+fn set_player(app: &mut App, player: Player) {
     let names = app.world.query::<Name>();
-    let (player, _) = names
+    let (entity, _) = names
         .into_iter()
         .find(|(_, name)| name.0 == "Player")
         .unwrap();
-    let scripts = app.world.get_component_mut::<ScriptComponents>(player);
+    let scripts = app.world.get_component_mut::<ScriptComponents>(entity);
     let controller = &mut scripts.unwrap().0[0];
     assert_eq!(controller.component, "PlayerController");
-    controller.props.insert("maxHp".to_owned(), json!(max_hp));
+    let props = [("maxHp", player.max_hp), ("level", player.level)];
+    let props = props.map(|(name, value)| (name.to_owned(), json!(value)));
+    controller.props.extend(props);
 }
 
 /// The number after `label` in the HUD.
@@ -100,11 +116,10 @@ fn the_hud_shows_the_best_score_of_the_last_run() {
     assert_eq!(shown(&start_in(folder.path(), ONE_HIT), "Best"), best);
 }
 
-/// The shield of this player is never empty.
 #[test]
 fn a_player_who_closes_the_game_keeps_the_score_of_the_last_level_up() {
     let folder = tempfile::tempdir().unwrap();
-    let mut app = start_in(folder.path(), 1000);
+    let mut app = start_in(folder.path(), STRONG);
 
     play_until_level_2(&mut app);
 
@@ -113,7 +128,7 @@ fn a_player_who_closes_the_game_keeps_the_score_of_the_last_level_up() {
     assert_eq!(shown(&app, "Best"), score);
     finish_saves(&mut app);
     drop(app);
-    assert_eq!(shown(&start_in(folder.path(), 1000), "Best"), score);
+    assert_eq!(shown(&start_in(folder.path(), STRONG), "Best"), score);
 }
 
 #[test]
@@ -124,7 +139,7 @@ fn the_game_saves_only_a_new_record() {
 
     app.step_frames(frames(1.0), FRAME);
     finish_saves(&mut app);
-    assert!(!save.exists(), "a save before the first level up");
+    assert!(!save.exists(), "a save before the shield is empty");
 
     play_until_the_shield_is_empty(&mut app);
     finish_saves(&mut app);
