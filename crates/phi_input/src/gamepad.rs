@@ -1,3 +1,4 @@
+use crate::active_pad::ActivePad;
 use crate::gamepad_devices::GamepadDevices;
 use crate::gilrs_devices::GilrsDevices;
 use crate::pad_event::PadEvent;
@@ -7,26 +8,29 @@ use crate::state::InputState;
 /// no gamepad, so a test can give the gamepad state itself.
 pub struct GamepadBackend {
     devices: Option<Box<dyn GamepadDevices>>,
+    active: ActivePad,
 }
 
 impl GamepadBackend {
     pub(crate) fn new() -> Self {
-        Self {
-            devices: GilrsDevices::new()
-                .map(|devices| Box::new(devices) as Box<dyn GamepadDevices>),
-        }
+        Self::of(GilrsDevices::new().map(|devices| Box::new(devices) as Box<dyn GamepadDevices>))
     }
 
     #[cfg(test)]
     pub(crate) fn with_devices(devices: impl GamepadDevices + 'static) -> Self {
+        Self::of(Some(Box::new(devices)))
+    }
+
+    fn of(devices: Option<Box<dyn GamepadDevices>>) -> Self {
         Self {
-            devices: Some(Box::new(devices)),
+            devices,
+            active: ActivePad::default(),
         }
     }
 
     /// The gamepad that the player used last.
     pub(crate) fn active_pad(&self) -> Option<usize> {
-        None
+        self.active.active()
     }
 
     pub(crate) fn poll(&mut self, input: &mut InputState) {
@@ -40,6 +44,7 @@ impl GamepadBackend {
                 let (buttons, axes) = devices.state();
                 input.set_waiting_gamepad_state(buttons, axes);
             }
+            self.active.event(event);
         }
 
         let (buttons, axes) = devices.state();
