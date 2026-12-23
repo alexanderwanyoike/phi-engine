@@ -70,4 +70,43 @@ impl RenderTextureDesc {
             }
         }
     }
+
+    pub fn size_within(&self, output: (u32, u32), max: u32) -> (u32, u32) {
+        let _ = max;
+        self.pixel_size(output)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_scene::RenderTextures;
+
+    use super::*;
+
+    fn texture(size: RenderTextureSize) -> RenderTextureDesc {
+        let textures = RenderTextures::new([("feed".to_owned(), size)].into()).unwrap();
+        let (id, size) = textures.get("feed").unwrap();
+        RenderTextureDesc {
+            id,
+            name: "feed".to_owned(),
+            size,
+        }
+    }
+
+    #[test]
+    fn a_scaled_texture_above_the_limit_gets_one_smaller_scale_for_both_axes() {
+        let feed = texture(RenderTextureSize::Scale(2.0));
+
+        assert_eq!(feed.size_within((5120, 2880), 8192), (8192, 4608));
+        assert_eq!(feed.size_within((1440, 5120), 8192), (2304, 8192));
+    }
+
+    #[test]
+    fn a_texture_that_fits_and_a_fixed_texture_keep_their_size() {
+        let scaled = texture(RenderTextureSize::Scale(2.0));
+        let fixed = texture(RenderTextureSize::Pixels(32768, 32768));
+
+        assert_eq!(scaled.size_within((1920, 1080), 8192), (3840, 2160));
+        assert_eq!(fixed.size_within((1920, 1080), 8192), (32768, 32768));
+    }
 }
