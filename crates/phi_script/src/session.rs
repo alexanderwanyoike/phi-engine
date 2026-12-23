@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, EntityHashMap, PauseReason, Time, World};
-use phi_input::InputSnapshot;
+use phi_input::{stop_vibration, InputSnapshot};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
@@ -114,6 +114,7 @@ impl ScriptSession {
     /// Removes what the scripts of this session made in the world.
     pub fn stop(self, world: &mut World) {
         self.sounds.stop_all(world);
+        stop_vibration(world);
         let spawned: HashSet<_> = self.script_spawned.iter().copied().collect();
         for &entity in &self.script_spawned {
             let children = world
@@ -164,6 +165,8 @@ impl ScriptSession {
             }
         })?;
         let ended = self.step(world, ScriptPhase::EndScene);
+        // After `onDestroy()`, so that a pulse of the old scene does not play in the new one.
+        stop_vibration(world);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.
         world.remove_resource::<SceneChange>();
