@@ -69,6 +69,10 @@ impl FullscreenRequest for WebFullscreen {
         self.shared.has_fullscreen() && !self.shared.state.get().leaves
     }
 
+    fn is_wanted(&self) -> bool {
+        self.shared.state.get().is_wanted
+    }
+
     /// A request starts now if the browser permits it, or else at the next click or key press.
     fn set_wanted(&self, is_wanted: bool) {
         self.shared.set_wanted(is_wanted);

@@ -5,13 +5,19 @@ pub(crate) trait FullscreenRequest {
     /// The browser shows the game in fullscreen, and nobody asked it to leave.
     fn is_active(&self) -> bool;
 
+    fn is_wanted(&self) -> bool;
+
     /// Asks for fullscreen or takes the request back.
     fn set_wanted(&self, is_wanted: bool);
 }
 
-/// The display control follows the browser first, so that a fullscreen that the player left does
-/// not start again.
+/// First takes back a request that the display does not want any more, because the browser can
+/// enter fullscreen for it now. Then the display control follows the browser, so that a fullscreen
+/// that the player left does not start again.
 pub(crate) fn sync_fullscreen(display: &mut DisplayControl, request: &impl FullscreenRequest) {
+    if request.is_wanted() && !display.wants_page_fullscreen() {
+        request.set_wanted(false);
+    }
     display.follow_page(request.is_active());
     request.set_wanted(display.wants_page_fullscreen());
 }
@@ -51,6 +57,10 @@ mod tests {
     impl FullscreenRequest for TestBrowser {
         fn is_active(&self) -> bool {
             self.has_fullscreen.get() && !self.leaves.get()
+        }
+
+        fn is_wanted(&self) -> bool {
+            self.is_wanted.get()
         }
 
         fn set_wanted(&self, is_wanted: bool) {
