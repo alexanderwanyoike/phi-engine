@@ -1,11 +1,7 @@
-use std::sync::OnceLock;
-
 use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::Window;
-use x11_dl::xrandr::Xrandr;
 
-/// The library stays open until the process ends, because Xlib keeps pointers to its functions.
-static XRANDR: OnceLock<Option<Xrandr>> = OnceLock::new();
+use super::x11_library::xrandr;
 
 /// Lets winit see each change of a monitor on X11. Gives `false` if winit cannot see them.
 ///
@@ -19,8 +15,7 @@ pub(super) fn receive_monitor_events(window: &Window) -> bool {
         return true;
     };
     let registered = handle.display.is_some_and(|display| {
-        let xrandr = XRANDR.get_or_init(|| Xrandr::open().ok());
-        xrandr.as_ref().is_some_and(|xrandr| {
+        xrandr().is_some_and(|xrandr| {
             let (mut first_event, mut first_error) = (0, 0);
             // SAFETY: winit keeps the connection open while the window exists. The host makes
             // the window on the thread of the event loop, which is the thread that uses the
