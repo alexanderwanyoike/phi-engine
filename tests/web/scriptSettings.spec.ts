@@ -68,7 +68,7 @@ for (const { fault, text, copy } of [
   });
 }
 
-test('a page saves no render level and no display values', async ({ page }) => {
+test('a page saves no render level, and only the window mode of the display', async ({ page }) => {
   // The engine of this page cannot start with this level.
   await store(page, KEY, '[display]\nvsync = false\n[render]\nlevel = "basic"\n');
 
@@ -79,7 +79,7 @@ test('a page saves no render level and no display values', async ({ page }) => {
   expect(text).toContain('[graphics]');
   expect(text).not.toContain('render');
   expect(text).not.toContain('level');
-  expect(text).not.toContain('display');
+  expect(text).toContain('[display]\nwindow_mode = "windowed"\n\n');
 });
 
 test('a full storage gives the reason and keeps the old settings', async ({ page }) => {

@@ -34,7 +34,7 @@ export default defineComponent({
             // ?play skips the start panel and its renderer settings.
             src: withBase(launchMode.value === 'play' ? `${props.src}?play` : props.src),
             title: props.title,
-            allow: 'gamepad',
+            allow: 'gamepad; fullscreen',
           })
         : h('div', { class: 'game-poster' }, [
             slots.default?.(),

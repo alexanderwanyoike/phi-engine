@@ -1353,7 +1353,7 @@ export class TextSizeMenu extends Component {
 - **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
 - `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
 - If a step fails, Phi keeps the changes of the text size, the resets and the saves that the scripts made in it before the error.
-- **In a browser**: a page saves the text size and the graphics in its storage, and uses them again after a reload. It does not save the display and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
+- **In a browser**: a page saves the text size, the graphics and the window mode in its storage, and uses them again after a reload. It does not save the other display values and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
 - A run with no window keeps the settings only in memory, unless `--saves` gives a folder.
 - `phi-engine/ui` also exports `Settings` for older games. It is the same object. This export is deprecated. The next minor release after the one that adds `phi-engine/settings` removes it, so change the import.
 
@@ -1442,7 +1442,7 @@ export class DisplayMenu extends Component {
 
 | Value of the patch | What it does | Waits for `confirm()` |
 | :--- | :--- | :---: |
-| `windowMode` | `"windowed"`, `"borderless"` (covers the display at its video mode) or `"fullscreen"` (exclusive fullscreen) | Yes |
+| `windowMode` | `"windowed"`, `"borderless"` (covers the display at its video mode) or `"fullscreen"` (exclusive fullscreen, or the full monitor in a browser) | Yes |
 | `mode` | Goes to exclusive fullscreen at this item of `Display.modes` | Yes |
 | `size` | Goes to a window of this size in physical pixels, from 1 to 16384 for each side | Yes |
 | `monitor` | Moves the window to the monitor with this `id` | Yes |
@@ -1454,11 +1454,12 @@ export class DisplayMenu extends Component {
 | `none` | The window did not change in this run, or the last call asked for the values that it had. |
 | `waiting` | The change waits for `confirm()`. `change.secondsLeft` has the time that is left. |
 | `kept` | The player kept the change. |
-| `reverted` | The old window is back. `change.reason` is `player` after `revert()`, `timeout` at the end of the time, `refused` if the system refused the mode, or `window-lost` if the window closed. |
+| `reverted` | The old window is back. `change.reason` is `player` after `revert()`, `timeout` at the end of the time, `refused` if the system or the browser refused the mode, or `window-lost` if the window closed. |
 
 - **The time** is 15 seconds. `Display.apply(patch, { confirmSeconds: 20 })` sets a time from 5 to 60 seconds. It is real time, so it also runs while the game is paused. A second change starts the time again, but the old window stays the one from before the first change.
 - **A wrong change** gives an error at the call and changes nothing, such as `Display.apply cannot use the window mode 'fullscreen' here. Display.supports.windowModes has windowed, borderless.` A patch cannot have a `mode` and a `size`, because one is for fullscreen and the other is for a window.
-- **What works now**: a desktop window can change each value, but no monitor on Wayland. `modes` is empty where the system has no exclusive fullscreen, such as Wayland ([the limits of each system](RENDERING.md#the-limits-of-each-system)). In a browser, `windowModes` has only `windowed`, the game starts in it, and `apply()` can change no other value. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
+- **What works now**: a desktop window can change each value, but no monitor on Wayland. `modes` is empty where the system has no exclusive fullscreen, such as Wayland ([the limits of each system](RENDERING.md#the-limits-of-each-system)). In a browser, the game starts as `windowed`, and `apply()` can change only the window mode. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
+- **Fullscreen in a browser**: the browser permits fullscreen only after a click or a key press of the player. So call `apply({ windowMode: 'fullscreen' })` in the function of a button, and it starts at once. Else it starts at the next click or key press, and `current.windowMode` is `windowed` until then. The press of a gamepad does not count for the browser. The time starts again when fullscreen starts. Escape leaves fullscreen, and during the wait the `change.reason` is `player`. A saved `fullscreen` starts at the first click or key press after a load. `windowModes` has only `windowed` if the page does not permit fullscreen, for example in a frame from a different origin with no `allow="fullscreen"`.
 - **The next start** has the window mode, the mode, the size and the monitor of the last `Settings.save()`, with no wait. [RENDERING.md](RENDERING.md#what-the-next-start-has) tells what happens when a saved value is not there.
 - `apply()`, `confirm()` and `revert()` work only in a game step, as `Settings.save()` does. A read of `Display` before the first step, such as at the top of a module, gives an error.
 - `Display` has the result of a call at once. The window changes at the end of the step. After a `Settings.reset()`, `Display` has the new values in the next step.

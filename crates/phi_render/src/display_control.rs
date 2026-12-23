@@ -12,8 +12,11 @@ use crate::display_values::DisplayValues;
 use crate::headless_display::HeadlessDisplay;
 use crate::missing_values::MissingValues;
 use crate::monitor_lists::MonitorLists;
+use crate::page_fullscreen::PageFullscreen;
 use crate::window_mode::WindowMode;
 use crate::window_size::WindowSize;
+
+mod page;
 
 /// The display of the game: what the host supports, the live values and the kept values.
 ///
@@ -25,6 +28,8 @@ use crate::window_size::WindowSize;
 pub struct DisplayControl {
     /// `None` when a window host has the display.
     headless: Option<HeadlessDisplay>,
+    /// `None` when no page has the display.
+    page: Option<PageFullscreen>,
     support: DisplaySupport,
     lists: MonitorLists,
     /// The values that the game asked for last. They are the kept values when no change waits.
@@ -56,6 +61,7 @@ impl DisplayControl {
         let values = values.into();
         let mut control = Self {
             headless: Some(HeadlessDisplay::default()),
+            page: None,
             support: HeadlessDisplay::support(),
             lists: HeadlessDisplay::lists(),
             missing: MissingValues::of(&values, &HeadlessDisplay::lists()),
@@ -214,11 +220,14 @@ impl DisplayControl {
     /// answered. The last values that worked come back.
     ///
     /// If there are none, the window is borderless, and the kept values stay. Thus a mode that
-    /// does not work for one start is not lost.
+    /// does not work for one start is not lost. A page stays in the window of the browser.
     pub fn mode_refused(&mut self) {
+        let is_page = self.stop_page_request();
         if self.time_left.is_none() {
             let Some(older) = self.older.take() else {
-                self.current.settings.window_mode = WindowMode::Borderless;
+                if !is_page {
+                    self.current.settings.window_mode = WindowMode::Borderless;
+                }
                 self.result = DisplayChange::Reverted {
                     reason: RevertReason::Refused,
                 };
@@ -316,6 +325,9 @@ impl DisplayControl {
         {
             *window_mode = WindowMode::Borderless;
         }
+        if let Some(page_mode) = self.page_window_mode() {
+            *window_mode = page_mode;
+        }
         self.missing.remove_from(&mut values);
         values
     }
@@ -334,12 +346,13 @@ impl DisplayControl {
     /// change, there is nothing to confirm.
     fn change_window(&mut self, next: DisplayValues, wait: Option<Duration>) {
         let current = self.usable(&next);
-        if current == self.current && self.time_left.is_none() {
+        if current == self.current && self.time_left.is_none() && self.page_has(&next) {
             self.kept.clone_from(&next);
             self.wanted = next;
             self.result = DisplayChange::None;
             return;
         }
+        self.start_page_wait(wait);
         self.older = None;
         if self.is_refused(&next) {
             self.go_back(RevertReason::Refused);
