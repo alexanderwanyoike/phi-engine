@@ -1,3 +1,4 @@
+use std::marker::PhantomData;
 use std::time::Duration;
 
 use phi_core::World;
@@ -11,19 +12,31 @@ use crate::vibration_clock::VibrationClock;
 /// write, a motor can stay on, on Windows.
 pub(crate) const GILRS_STOP_WAIT: Duration = Duration::from_millis(100);
 
+/// The gamepads of a window host. A test gives a fake, so that no test moves a real motor.
+pub(crate) trait Motors: 'static {
+    fn apply(&mut self, command: MotorCommand);
+}
+
+impl Motors for GamepadBackend {
+    fn apply(&mut self, command: MotorCommand) {
+        GamepadBackend::apply(self, command);
+    }
+}
+
 /// Plays the pulses of a window host on the gamepads, and stops them when the game ends.
-#[derive(Debug)]
-pub(crate) struct MotorOutput {
+pub(crate) struct MotorOutput<M: Motors = GamepadBackend> {
     clock: VibrationClock,
     /// The time of the last end of a mix, by a stop or at its time.
     mix_ended: Option<Instant>,
+    motors: PhantomData<fn() -> M>,
 }
 
-impl MotorOutput {
+impl<M: Motors> MotorOutput<M> {
     pub(crate) fn new(now: Instant) -> Self {
         Self {
             clock: VibrationClock::new(now),
             mix_ended: None,
+            motors: PhantomData,
         }
     }
 
@@ -34,10 +47,8 @@ impl MotorOutput {
         if mix_played && motors(world) == MotorLevels::ZERO {
             self.mix_ended = Some(now);
         }
-        if let (Some(command), Some(backend)) =
-            (command, world.get_resource_mut::<GamepadBackend>())
-        {
-            backend.apply(command);
+        if let (Some(command), Some(motors)) = (command, world.get_resource_mut::<M>()) {
+            motors.apply(command);
         }
     }
 
@@ -53,8 +64,8 @@ impl MotorOutput {
         // The closed gate ends the pulses, and `play` sends the stop.
         self.play(now(), world, false);
         // The effect of a mix that ended at its time can still play a tick in the gilrs thread.
-        if let Some(backend) = world.get_resource_mut::<GamepadBackend>() {
-            backend.apply(MotorCommand::Stop);
+        if let Some(motors) = world.get_resource_mut::<M>() {
+            motors.apply(MotorCommand::Stop);
         }
         finish_saves(world);
         sleep(stop_wait(self.mix_ended, now()));
