@@ -63,6 +63,8 @@ pub(crate) struct WindowModes<W: DisplayWindow> {
     check: Option<ModeCheck>,
     watch: WindowWatch,
     guard: StartGuard,
+    /// No update came yet, so a change to a video mode is a change to the saved one.
+    is_start: bool,
     /// The monitor that the system selected, for the time after a monitor of the player.
     system_monitor: Option<String>,
     /// The monitor of the last time that the window was not fullscreen. The system puts it there
@@ -93,6 +95,7 @@ impl<W: DisplayWindow> WindowModes<W> {
             check: None,
             watch: WindowWatch::default(),
             guard,
+            is_start: true,
             system_monitor: None,
             windowed_monitor: None,
         };
@@ -106,7 +109,6 @@ impl<W: DisplayWindow> WindowModes<W> {
             ..AppliedWindow::from(display.current())
         };
         modes.watch = WindowWatch::new(WindowPlace::of(&modes.window));
-        modes.guard_start(display);
         modes
     }
 
@@ -167,6 +169,9 @@ impl<W: DisplayWindow> WindowModes<W> {
     /// Applies a change of the display control, checks the last change of the video mode, and
     /// follows the player.
     pub(crate) fn update(&mut self, display: &mut DisplayControl, clock: impl Fn() -> Instant) {
+        if std::mem::take(&mut self.is_start) {
+            self.guard_start(display);
+        }
         self.check_mode(display, clock());
         loop {
             let wanted = AppliedWindow::from(display.current());
