@@ -5,7 +5,9 @@ use super::focus_support::{
     app_with, events, focused, input, menu, set_pad, tap_button, tap_key, tap_stick, FRAME,
 };
 use super::support::{bar, button, child, layer};
-use crate::{ContainerProps, ElementId, ElementProps, LayerProps, UiEvent, UiEventKind};
+use crate::{
+    Align, ContainerProps, Element, ElementId, ElementProps, LayerProps, UiEvent, UiEventKind,
+};
 
 #[test]
 fn the_arrow_keys_move_the_focus_through_a_column_and_stop_at_its_ends() {
@@ -64,6 +66,116 @@ fn left_and_right_move_the_focus_through_a_row() {
     assert_eq!(focused(&app), Some(5), "no button is below");
     tap_key(&mut app, KeyCode::Left);
     assert_eq!(focused(&app), Some(3));
+}
+
+/// The ids of the buttons that `sized_buttons` makes.
+const SIZED: [u32; 4] = [3, 5, 7, 9];
+
+/// One button for each size in a container. The bar in each button gives the size.
+fn sized_buttons(container: ElementProps, sizes: [(f32, f32); 4]) -> Vec<Element> {
+    let mut elements = vec![layer(LayerProps::default()), child(1, container)];
+    for (id, (width, height)) in SIZED.into_iter().zip(sizes) {
+        elements.push(child(2, button(false)));
+        elements.push(child(id, bar(width, height)));
+    }
+    elements
+}
+
+/// The focus after each tap of the keys.
+fn visit(app: &mut App, keys: &[KeyCode]) -> Vec<Option<u32>> {
+    keys.iter()
+        .map(|&key| {
+            tap_key(app, key);
+            focused(app)
+        })
+        .collect()
+}
+
+#[test]
+fn up_and_down_visit_each_button_of_a_column_in_order_with_any_widths() {
+    for align in [Align::Start, Align::Center, Align::End] {
+        let column = ElementProps::Column(ContainerProps {
+            gap: 12.0,
+            align,
+            ..ContainerProps::default()
+        });
+        let sizes = [(100.0, 20.0), (400.0, 20.0), (100.0, 20.0), (250.0, 20.0)];
+        let mut app = app_with(sized_buttons(column, sizes));
+
+        assert_eq!(
+            visit(&mut app, &[KeyCode::Down; 4]),
+            SIZED.map(Some),
+            "{align:?}"
+        );
+        assert_eq!(
+            visit(&mut app, &[KeyCode::Up; 3]),
+            [Some(7), Some(5), Some(3)],
+            "{align:?}"
+        );
+    }
+}
+
+#[test]
+fn left_and_right_visit_each_button_of_a_row_in_order_with_any_heights() {
+    for align in [Align::Start, Align::Center, Align::End] {
+        let row = ElementProps::Row(ContainerProps {
+            gap: 12.0,
+            align,
+            ..ContainerProps::default()
+        });
+        let sizes = [(60.0, 20.0), (60.0, 200.0), (60.0, 20.0), (60.0, 120.0)];
+        let mut app = app_with(sized_buttons(row, sizes));
+
+        assert_eq!(
+            visit(&mut app, &[KeyCode::Right; 4]),
+            SIZED.map(Some),
+            "{align:?}"
+        );
+        assert_eq!(
+            visit(&mut app, &[KeyCode::Left; 3]),
+            [Some(7), Some(5), Some(3)],
+            "{align:?}"
+        );
+    }
+}
+
+#[test]
+fn a_direction_in_a_grid_goes_to_the_nearest_button_of_the_next_row_or_column() {
+    let row = || {
+        ElementProps::Row(ContainerProps {
+            gap: 12.0,
+            ..ContainerProps::default()
+        })
+    };
+    let mut elements = vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                gap: 12.0,
+                ..ContainerProps::default()
+            }),
+        ),
+    ];
+    // The buttons of the first row are 4, 6 and 8, and of the second row 11, 13 and 15.
+    for row_id in [3, 10] {
+        elements.push(child(2, row()));
+        for button_id in [row_id + 1, row_id + 3, row_id + 5] {
+            elements.push(child(row_id, button(false)));
+            elements.push(child(button_id, bar(100.0, 20.0)));
+        }
+    }
+    let mut app = app_with(elements);
+
+    let keys = [
+        KeyCode::Down,
+        KeyCode::Right,
+        KeyCode::Down,
+        KeyCode::Right,
+        KeyCode::Up,
+        KeyCode::Left,
+    ];
+    assert_eq!(visit(&mut app, &keys), [4, 6, 13, 15, 8, 6].map(Some));
 }
 
 #[test]
