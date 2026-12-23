@@ -37,3 +37,9 @@ export const secondsOf = (change: DisplayChange): number =>
 type NotWaiting = Exclude<DisplayChange, { state: 'waiting' }>;
 // @ts-expect-error Only a change that waits has a time.
 export type NotWaitingSeconds = NotWaiting['secondsLeft'];
+
+export const windowMonitorIndex = Display.monitors.findIndex(
+  ({ id }) => id === Display.windowMonitor,
+);
+// @ts-expect-error The monitor of the window is read-only.
+Display.windowMonitor = null;
