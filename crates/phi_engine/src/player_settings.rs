@@ -69,11 +69,11 @@ impl PlayerSettings {
         }
     }
 
-    /// The values that a page uses. It does not use the display settings, and its loader selects
-    /// the render level.
+    /// The values that a page uses. Its browser gives each frame and has the monitors, and its
+    /// loader selects the render level.
     fn for_page(self) -> Self {
         Self {
-            display: PlayerDisplaySettings::default(),
+            display: self.display.for_page(),
             render: PlayerRenderSettings::default(),
             ..self
         }

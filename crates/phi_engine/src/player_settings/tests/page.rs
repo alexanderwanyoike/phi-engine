@@ -3,8 +3,8 @@
 
 use phi_core::World;
 use phi_render::{
-    DisplayControl, DisplaySettings, DisplayValues, GraphicsSettings, Msaa, RenderPreference, RenderSettings,
-    WindowMode,
+    DisplayControl, DisplaySettings, DisplayValues, GraphicsSettings, Msaa, RenderPreference,
+    RenderSettings, WindowMode,
 };
 use phi_ui::UiViewport;
 
