@@ -161,6 +161,65 @@ fn removing_a_collider_still_gives_the_exit_to_both_live_entities() {
 }
 
 #[test]
+fn a_collider_that_gets_a_new_size_inside_a_sensor_gives_no_event() {
+    for resized in [&["Player"][..], &["Sensor"], &["Sensor", "Player"]] {
+        for player_kind in ["static", "kinematic", "dynamic"] {
+            let mut document = scene("static", &[("Player", "player")]);
+            document["entities"][1]["body"]["kind"] = json!(player_kind);
+            let mut app = build_app(document);
+            set_x(&mut app, "Player", 0.0);
+            step(&mut app);
+            assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+
+            for scale in [1.5, 0.8] {
+                for name in resized {
+                    set_scale(&mut app, name, scale);
+                }
+                step(&mut app);
+                assert_eq!(
+                    callback_order(&app),
+                    112.0,
+                    "{resized:?} of a {player_kind} player got the scale {scale}"
+                );
+            }
+
+            set_x(&mut app, "Player", 5.0);
+            step(&mut app);
+            assert_eq!(callback_order(&app), 11256.0, "the player leaves one time");
+        }
+    }
+}
+
+#[test]
+fn a_new_size_inside_a_sensor_keeps_the_events_of_the_other_entities() {
+    let mut app = app(
+        "static",
+        &[
+            ("PlayerA", "player"),
+            ("PlayerB", "player"),
+            ("PlayerC", "player"),
+        ],
+    );
+    set_x(&mut app, "PlayerA", 0.0);
+    set_x(&mut app, "PlayerB", 0.0);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 11213.0, "A and B start inside");
+
+    // A longer list of digits is not exact in an f32.
+    set_scale(&mut app, "Witness", 1.0);
+    set_scale(&mut app, "PlayerA", 1.5);
+    let player_b = entity(&app, "PlayerB");
+    app.world.remove_component::<Collider3D>(player_b);
+    set_x(&mut app, "PlayerC", 0.0);
+    step(&mut app);
+    assert_eq!(
+        callback_order(&app),
+        11457.0,
+        "C enters and B exits, and A gives no event"
+    );
+}
+
+#[test]
 fn a_new_size_that_leaves_the_sensor_gives_an_exit_and_one_that_reaches_it_gives_an_enter() {
     let mut app = app("static", &[("Player", "player")]);
     set_x(&mut app, "Player", 1.4);
