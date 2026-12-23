@@ -14,14 +14,17 @@ use crate::{build, frames, FRAME};
 
 const SAVE: &str = "saves/score/main.json";
 
-/// A start of the game with its saves in this folder. The first hit empties the shield, because a
-/// player with no input can keep the shield of the game for more than five minutes.
-fn start_in(folder: &Path) -> App {
+/// A shield that the first hit empties, because a player with no input can keep the shield of the
+/// game for more than five minutes.
+const ONE_HIT: u32 = 1;
+
+/// A start of the game with its saves in this folder.
+fn start_in(folder: &Path, max_hp: u32) -> App {
     let mut app = build();
     let path = folder.to_owned();
     let target = StorageTarget::GameFolder { path };
     app.insert_resource(Storage::open(target, "Neon Survivors"));
-    set_max_hp(&mut app, 1);
+    set_max_hp(&mut app, max_hp);
     app.startup();
     app.step_frames(2, FRAME);
     app
@@ -62,6 +65,17 @@ fn play_until_the_shield_is_empty(app: &mut App) -> u32 {
     panic!("the shield is not empty after 60 s: {score}");
 }
 
+/// Runs the game with no input until the player has level 2.
+fn play_until_level_2(app: &mut App) {
+    for _ in 0..frames(60.0) {
+        app.step_frames(1, FRAME);
+        if shown(app, "Level") == 2 {
+            return;
+        }
+    }
+    panic!("the player is not at level 2 after 60 s");
+}
+
 fn finish_saves(app: &mut App) {
     app.world.get_resource_mut::<Storage>().unwrap().finish();
 }
@@ -74,7 +88,7 @@ fn saved_best(folder: &Path) -> Value {
 #[test]
 fn the_hud_shows_the_best_score_of_the_last_run() {
     let folder = tempfile::tempdir().unwrap();
-    let mut app = start_in(folder.path());
+    let mut app = start_in(folder.path(), ONE_HIT);
     assert_eq!(shown(&app, "Best"), 0);
 
     let score = play_until_the_shield_is_empty(&mut app);
@@ -83,18 +97,34 @@ fn the_hud_shows_the_best_score_of_the_last_run() {
     assert!(score > 0 && best >= score, "best {best}, score {score}");
     finish_saves(&mut app);
     drop(app);
-    assert_eq!(shown(&start_in(folder.path()), "Best"), best);
+    assert_eq!(shown(&start_in(folder.path(), ONE_HIT), "Best"), best);
+}
+
+/// The shield of this player is never empty.
+#[test]
+fn a_player_who_closes_the_game_keeps_the_score_of_the_last_level_up() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = start_in(folder.path(), 1000);
+
+    play_until_level_2(&mut app);
+
+    let score = shown(&app, "Score");
+    assert!(score > 0);
+    assert_eq!(shown(&app, "Best"), score);
+    finish_saves(&mut app);
+    drop(app);
+    assert_eq!(shown(&start_in(folder.path(), 1000), "Best"), score);
 }
 
 #[test]
 fn the_game_saves_only_a_new_record() {
     let folder = tempfile::tempdir().unwrap();
-    let mut app = start_in(folder.path());
+    let mut app = start_in(folder.path(), ONE_HIT);
     let save = folder.path().join(SAVE);
 
     app.step_frames(frames(1.0), FRAME);
     finish_saves(&mut app);
-    assert!(!save.exists(), "a save before the shield is empty");
+    assert!(!save.exists(), "a save before the first level up");
 
     play_until_the_shield_is_empty(&mut app);
     finish_saves(&mut app);
@@ -116,7 +146,7 @@ fn a_lower_score_does_not_replace_the_best_score() {
     fs::create_dir_all(save.parent().unwrap()).unwrap();
     let record = json!({ "phi_save": 1, "version": 1, "data": { "best": 1_000_000 } });
     fs::write(&save, record.to_string()).unwrap();
-    let mut app = start_in(folder.path());
+    let mut app = start_in(folder.path(), ONE_HIT);
 
     play_until_the_shield_is_empty(&mut app);
 
