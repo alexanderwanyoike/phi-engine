@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use phi_core::{App, Name};
+use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::scene::ScriptComponents;
 use phi_engine::storage::{Storage, StorageTarget};
 use phi_script::ScriptRuntime;
@@ -40,7 +41,8 @@ fn start_in(folder: &Path, player: Player) -> App {
     app.insert_resource(Storage::open(target, "Neon Survivors"));
     set_player(&mut app, player);
     app.startup();
-    app.step_frames(2, FRAME);
+    // The game time stands still until the effect that the player preloads is ready.
+    step_frames_after_held_loads(&mut app, 2, FRAME).unwrap();
     app
 }
 
@@ -146,12 +148,15 @@ fn the_game_saves_only_a_new_record() {
     let best = shown(&app, "Best");
     assert_eq!(saved_best(folder.path()), best);
 
-    // The game would make the file again if it saved with no new record.
+    // A game that saves in each frame would make the file again.
     fs::remove_file(&save).unwrap();
     app.step_frames(frames(0.5), FRAME);
     finish_saves(&mut app);
     assert_eq!(shown(&app, "Best"), best);
-    assert!(!save.exists(), "a save with no new record");
+    assert!(
+        !save.exists(),
+        "a save with no level up and no empty shield"
+    );
 }
 
 #[test]
