@@ -8,7 +8,7 @@ use phi_engine::LoadedProject;
 use phi_input::{
     InputState, LoggedPulse, MotorLevels, Vibration, VibrationStatus, VibrationStrength,
 };
-use phi_script::{ScriptRuntime, ScriptSource};
+use phi_script::{ScriptChanges, ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
 /// The fixed time step, so that each frame has exactly one fixed step.
@@ -29,12 +29,24 @@ fn scene(component: &str, props: &Value) -> String {
 
 /// The game with one entity that has the script `component`, before its first frame.
 fn start(component: &str) -> App {
+    start_scenes(&[("scenes/main.scn", scene(component, &json!({})))])
+}
+
+/// The game with these scenes, before its first frame. The first is the entry scene.
+fn start_scenes(scenes: &[(&str, String)]) -> App {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/script_vibration/scripts/index.ts");
-    let manifest = "[project]\nname = 'Script vibration'\nentry_scene = 'scenes/main.scn'\n";
-    let scenes = BTreeMap::from([("scenes/main.scn".to_owned(), scene(component, &json!({})))]);
+    let manifest = format!(
+        "[project]\nname = 'Script vibration'\nentry_scene = '{}'\n\
+         [input.actions]\nbuzz = [{{ device = 'key', code = 'Space' }}]\n",
+        scenes[0].0
+    );
+    let scenes = scenes
+        .iter()
+        .map(|(path, scene)| ((*path).to_owned(), scene.clone()))
+        .collect();
     let mut app = LoadedProject::from_sources(
-        manifest,
+        &manifest,
         scenes,
         BTreeMap::new(),
         BTreeMap::new(),
@@ -177,4 +189,74 @@ fn each_wrong_value_of_a_pulse_gives_its_error_at_the_call_with_a_correct_exampl
         ])
     );
     assert_eq!(log(&app), []);
+}
+
+#[test]
+fn a_failed_step_drops_its_pulses() {
+    let mut app = start("FailedPulse");
+    app.step_frames(5, DT);
+
+    let error = script_error(&app).expect("the step of the first pulse fails");
+    assert!(error.contains("This step fails"), "{error}");
+    let levels: Vec<f32> = log(&app).iter().map(|pulse| pulse.low).collect();
+    assert_eq!(levels, [0.7]);
+}
+
+#[test]
+fn a_scene_change_stops_the_pulses_also_of_on_destroy() {
+    let mut app = start_scenes(&[
+        (
+            "scenes/main.scn",
+            scene("SceneChange", &json!({ "next": "scenes/next.scn" })),
+        ),
+        ("scenes/next.scn", scene("ReadStatus", &json!({}))),
+    ]);
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    app.step_frames(2, DT);
+    assert_ne!(motors(&app), MotorLevels::ZERO);
+
+    app.step_frames(3, DT);
+
+    assert_eq!(script_error(&app), None);
+    let levels: Vec<f32> = log(&app).iter().map(|pulse| pulse.low).collect();
+    assert_eq!(levels, [0.5, 0.3], "onDestroy played its pulse");
+    assert_eq!(motors(&app), MotorLevels::ZERO);
+}
+
+#[test]
+fn a_reload_of_the_scripts_stops_the_old_pulses_and_keeps_the_log() {
+    let mut app = start("StopLater");
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    app.step_frames(2, DT);
+    assert_ne!(motors(&app), MotorLevels::ZERO);
+
+    app.world.resource_or_default::<ScriptChanges>().record();
+    app.tick(DT);
+
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.reload_count, 2);
+    // The new scripts start again and play their first pulse, with no pulse of the old scripts.
+    assert_eq!(motors(&app), MotorLevels::new(0.6, 0.2).unwrap());
+    assert_eq!(log(&app).len(), 2);
+}
+
+/// Plays the presses of `buzz` in these fixed steps, and gives the log.
+fn replay(presses: &[u32]) -> Vec<LoggedPulse> {
+    let mut app = start("PulseOnPress");
+    for frame in 1..=30 {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_synthetic_action("buzz", presses.contains(&frame));
+        app.tick(DT);
+    }
+    assert_eq!(script_error(&app), None);
+    log(&app)
+}
+
+#[test]
+fn the_same_replay_gives_the_same_log_two_times() {
+    let presses = [4, 5, 12, 20];
+    let first = replay(&presses);
+
+    assert_eq!(first.len(), 3, "{first:?}");
+    assert_eq!(replay(&presses), first);
 }
