@@ -1,5 +1,7 @@
 //! The 3D physics. It compiles the shared files with the 3D module `dim`.
 
+// A file that comes from `#[path]` looks for its child modules in its own folder. So the shared
+// files and `dim_3d.rs` name each child with an explicit path.
 #[path = "shared/body.rs"]
 mod body;
 #[path = "shared/character_move.rs"]
