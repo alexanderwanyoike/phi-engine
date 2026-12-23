@@ -36,7 +36,7 @@ fn load(entities: Value, prefab_root: Value) -> Result<(), String> {
         "version": 7,
         "root": prefab_root
     }))
-    .unwrap();
+    .map_err(|error| error.to_string())?;
     let mut world = World::new();
     world.insert_resource(
         PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap(),
@@ -64,14 +64,25 @@ fn a_2d_collider_below_a_3d_body_with_both_transforms_is_refused() {
 }
 
 #[test]
-fn the_refusal_tells_to_remove_the_3d_collider_of_the_body_too() {
+fn the_advice_for_a_3d_body_with_a_collider_gives_a_scene_that_loads() {
     let mut cart = cart(json!([flag()]));
-    cart["collider3d"] = json!({});
+    let fields = cart.as_object_mut().unwrap();
+    fields.remove("body");
+    fields.insert("character_body".to_owned(), json!({}));
+    fields.insert("collider3d".to_owned(), json!({}));
     let error = load_scene(json!([cart])).unwrap_err();
     assert!(
-        error.ends_with("or remove transform3d and collider3d from the 3D body"),
+        error.ends_with(
+            "or remove transform3d from the 3D body and change its collider3d to a collider2d"
+        ),
         "{error}"
     );
+
+    let fields = cart.as_object_mut().unwrap();
+    fields.remove("transform3d");
+    fields.remove("collider3d");
+    fields.insert("collider2d".to_owned(), json!({}));
+    assert_eq!(load_scene(json!([cart])), Ok(()));
 }
 
 #[test]
@@ -85,13 +96,15 @@ fn a_group_with_a_2d_transform_does_not_hide_the_3d_body() {
 }
 
 #[test]
-fn a_child_of_a_prefab_is_refused_with_the_name_of_the_prefab() {
-    let place = json!([{ "name": "Yard", "children": [{ "prefab": PREFAB }] }]);
-    let expected = "prefab prefabs/cart.pfb has invalid physics: root.children[0].collider2d: \
-         the 2D collider of \"Flag\" cannot join the 3D body \"Cart\" (root of the prefab at \
-         entities[0].children[0]). Give the collider its own body, or remove transform3d from \
-         the 3D body";
-    assert_eq!(load(place, cart(json!([flag()]))), Err(expected.to_owned()));
+fn a_prefab_file_with_the_mix_is_refused_also_when_no_scene_places_it() {
+    let model = json!({ "model": "assets/models/wheel.glb" });
+    let expected = "root.children[1].collider2d: the 2D collider of \"Flag\" cannot join the 3D \
+         body \"Cart\" (root). Give the collider its own body, or remove transform3d from the 3D \
+         body";
+    assert_eq!(
+        load(json!([]), cart(json!([model, flag()]))),
+        Err(expected.to_owned())
+    );
 }
 
 #[test]
@@ -114,8 +127,14 @@ fn the_transform_of_a_placement_can_change_the_dimension_of_the_root_body() {
     let place = |transform3d: Value| json!([{ "prefab": PREFAB, "transform3d": transform3d }]);
 
     assert_eq!(load(place(json!({})), root.clone()), Ok(()));
-    let error = load(place(json!({ "position": [1, 0, 0] })), root).unwrap_err();
-    assert!(error.contains("cannot join the 3D body"), "{error}");
+    let expected = "prefab prefabs/cart.pfb has invalid physics: root.children[0].collider2d: \
+         the 2D collider of \"Flag\" cannot join the 3D body \"Cart\" (root of the prefab at \
+         entities[0]). Give the collider its own body, or remove transform3d from the placement \
+         of the 3D body";
+    assert_eq!(
+        load(place(json!({ "position": [1, 0, 0] })), root),
+        Err(expected.to_owned())
+    );
 }
 
 #[test]
