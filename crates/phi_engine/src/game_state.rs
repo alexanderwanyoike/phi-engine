@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use phi_core::World;
+use phi_core::{Entity, Name, World};
 use phi_scene::{world_transform_2d, world_transform_3d, ChildOf, PointLight};
 use phi_ui::{ElementId, ElementProps, UiTree};
 use serde::{Deserialize, Serialize};
@@ -44,7 +44,13 @@ pub struct GameState {
 
 impl GameState {
     pub fn of(world: &World) -> Self {
-        let keys = StateKeys::of(world);
+        let named: Vec<_> = world
+            .query::<Name>()
+            .into_iter()
+            .filter(|(entity, _)| gives_value(world, *entity))
+            .map(|(entity, Name(name))| (entity, name.as_str()))
+            .collect();
+        let keys = StateKeys::of(world, &named);
         let mut state = Self {
             duplicates: keys.duplicates,
             ..Self::default()
@@ -89,6 +95,12 @@ impl GameState {
             self.add_interface(tree, child);
         }
     }
+}
+
+fn gives_value(world: &World, entity: Entity) -> bool {
+    world_transform_3d(world, entity).is_some()
+        || world_transform_2d(world, entity).is_some()
+        || world.get_component::<PointLight>(entity).is_some()
 }
 
 #[cfg(test)]
