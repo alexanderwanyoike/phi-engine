@@ -13,6 +13,7 @@ use crate::wire_prefab::WirePrefabs;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_saves::WireSaves;
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
+use crate::wire_vibration::WireVibration;
 use crate::wire_viewport::WireViewport;
 use phi_core::{Entity, EntityHashMap, Name, PauseReason, Tag, Transform2D, Transform3D, World};
 use phi_input::InputSnapshot;
@@ -85,6 +86,7 @@ pub struct StepPayload<'a> {
     pub(crate) saves: Option<WireSaves<'a>>,
     /// The state of the last save of the settings.
     pub(crate) settings_save: SettingsState,
+    pub(crate) vibration: WireVibration,
     /// The display, until the scripts accept the change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) display: Option<WireDisplay>,
