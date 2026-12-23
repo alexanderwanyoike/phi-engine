@@ -1,7 +1,7 @@
 //! The settings of the player, which stay after the game closes.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phi_engine::storage::Storage;
 use phi_input::KeyCode;
@@ -93,21 +93,27 @@ fn the_settings_show_the_nearest_option_of_a_value_from_a_tool_and_do_not_change
 }
 
 /// Waits until the save is on the disk or failed, and gives the scripts the result.
-fn finish_save(game: &mut Game) {
+pub fn finish_save(game: &mut Game) {
     let storage = game.app.world.get_resource_mut::<Storage>().unwrap();
     storage.finish();
     game.run(FRAME);
 }
 
+/// Puts a folder at the path of the settings file, which stops each write of the settings.
+pub fn block_saves(folder: &Path) -> PathBuf {
+    let blocker = folder.join("settings.toml");
+    fs::create_dir(&blocker).unwrap();
+    blocker
+}
+
+pub const NOTICE: &str = "Phi could not save the settings";
+
 #[test]
 fn a_save_that_fails_shows_a_notice_until_the_player_opens_the_settings_or_a_save_works() {
-    const NOTICE: &str = "Phi could not save the settings";
     for (menu, open) in OPENS {
         let folder = tempfile::tempdir().unwrap();
         let mut game = Game::from_title_in(folder.path());
-        // A folder at the path of the settings file stops each write.
-        let file = folder.path().join("settings.toml");
-        fs::create_dir(&file).unwrap();
+        let blocker = block_saves(folder.path());
         open(&mut game);
         game.press("Back", Device::Keyboard);
         finish_save(&mut game);
@@ -116,7 +122,7 @@ fn a_save_that_fails_shows_a_notice_until_the_player_opens_the_settings_or_a_sav
         game.press("Settings", Device::Keyboard);
         assert!(!game.screen().shows(NOTICE), "{menu}: {}", game.screen());
 
-        fs::remove_dir(&file).unwrap();
+        fs::remove_dir(&blocker).unwrap();
         game.press("Back", Device::Keyboard);
         finish_save(&mut game);
         assert!(game.button("Settings").is_some(), "{}", game.screen());
