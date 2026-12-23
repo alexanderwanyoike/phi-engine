@@ -1,28 +1,11 @@
-import { Audio, type AudioBusName } from 'phi-engine/audio';
 import { Settings } from 'phi-engine/settings';
-import { type Anchor, Button, Choice, type Layer, Slider, Text } from 'phi-engine/ui';
+import { type Anchor, Button, Choice, type Layer, Text } from 'phi-engine/ui';
+import { busSlider, sliderValue } from './busSlider';
 import { menuLayer } from './menuLayer';
 import { nearestIndex } from './nearestIndex';
 
 /** The text scale of each option of the text size. */
 const TEXT_SCALES = [1, 1.5, 2];
-
-/** The volume of the bus on a slider from 0 to 100. */
-function sliderValue(name: AudioBusName): number {
-  return Math.round(Math.min(Audio.bus(name).volume, 1) * 100);
-}
-
-/** A slider from 0 to 100 for the volume of a bus. */
-function busSlider(label: string, name: AudioBusName): Slider {
-  const bus = Audio.bus(name);
-  return new Slider(
-    label,
-    (value) => {
-      bus.volume = value / 100;
-    },
-    { min: 0, max: 100, step: 10, value: sliderValue(name) },
-  );
-}
 
 /** The settings of the player. They replace the menu that opens them, until Back. */
 export class SettingsMenu {
