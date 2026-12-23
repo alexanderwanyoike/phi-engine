@@ -1,5 +1,5 @@
 import type { Pulse } from '../input/Pulse';
-import { describe } from './checkAudioValues';
+import { describe } from './describe';
 import { isRecord } from './isRecord';
 import type { VibrateWire } from './VibrateWire';
 
