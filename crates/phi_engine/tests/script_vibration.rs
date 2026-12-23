@@ -5,7 +5,9 @@ use std::path::Path;
 
 use phi_core::{App, Name};
 use phi_engine::LoadedProject;
-use phi_input::{InputState, LoggedPulse, Vibration, VibrationStatus, VibrationStrength};
+use phi_input::{
+    InputState, LoggedPulse, MotorLevels, Vibration, VibrationStatus, VibrationStrength,
+};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -121,4 +123,21 @@ fn a_script_reads_the_status_of_the_vibration_from_the_start_of_its_step() {
         report(&app, "statuses"),
         json!(["no-gamepad", "ready", "off"])
     );
+}
+
+fn motors(app: &App) -> MotorLevels {
+    app.world.get_resource::<Vibration>().unwrap().motors()
+}
+
+#[test]
+fn a_stop_of_a_script_ends_its_pulses() {
+    let mut app = start("StopLater");
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    app.step_frames(3, DT);
+    assert_eq!(motors(&app), MotorLevels::new(0.6, 0.2).unwrap());
+
+    app.tick(DT);
+
+    assert_eq!(script_error(&app), None);
+    assert_eq!(motors(&app), MotorLevels::ZERO);
 }
