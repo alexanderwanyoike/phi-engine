@@ -1,4 +1,4 @@
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::dispatch::RpcDispatcher;
 use crate::line_reader::read_line_before;
+use crate::line_writer::write_line;
 use crate::protocol::{RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
 use crate::request_line::{read_request_line, RequestLine};
 use crate::session::RpcSession;
@@ -72,7 +73,7 @@ impl RpcTcpServer {
                         waiting.fetch_sub(1, Ordering::SeqCst);
                         let busy = RpcResponse::err(Value::Null, -32002, "the server is busy");
                         let mut stream = stream;
-                        let _ = send(&mut stream, &busy);
+                        let _ = write_line(&mut stream, &busy);
                         continue;
                     }
                     let conn_tx = tx.clone();
@@ -131,10 +132,6 @@ impl RpcTcpServer {
     }
 }
 
-fn send(writer: &mut TcpStream, response: &RpcResponse) -> io::Result<()> {
-    writeln!(writer, "{}", serde_json::to_string(response)?)
-}
-
 /// Reads the first request, and returns true only if it has the correct token.
 fn authenticate(
     reader: &mut BufReader<TcpStream>,
@@ -155,11 +152,11 @@ fn authenticate(
     });
     let Some(request) = accepted else {
         let message = "the first request must authenticate with the token of this session";
-        send(writer, &RpcResponse::err(Value::Null, -32001, message))?;
+        write_line(writer, &RpcResponse::err(Value::Null, -32001, message))?;
         return Ok(false);
     };
     let id = request.id.unwrap_or(Value::Null);
-    send(
+    write_line(
         writer,
         &RpcResponse::ok(id, json!({ "authenticated": true })),
     )?;
@@ -197,13 +194,13 @@ fn handle_client(
         let req = match read_request_line(trimmed.as_bytes()) {
             RequestLine::Call(request) => request,
             RequestLine::Refuse(resp) => {
-                if send(&mut writer, &resp).is_err() {
+                if write_line(&mut writer, &resp).is_err() {
                     break;
                 }
                 continue;
             }
             RequestLine::Close(resp) => {
-                let _ = send(&mut writer, &resp);
+                let _ = write_line(&mut writer, &resp);
                 // An HTTP request contains invalid lines before its body. Do not read the body.
                 break;
             }
@@ -224,7 +221,7 @@ fn handle_client(
         }
 
         if let Ok(resp) = reply_rx.recv() {
-            if send(&mut writer, &resp).is_err() {
+            if write_line(&mut writer, &resp).is_err() {
                 break;
             }
         }
