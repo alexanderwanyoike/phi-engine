@@ -56,6 +56,11 @@ fn lists(monitors: &[&str], modes: &[DisplayMode]) -> MonitorLists {
 /// A window that starts with the saved values.
 fn start(window_mode: WindowMode, lists: MonitorLists) -> DisplayControl {
     let mut control = DisplayControl::new(saved(window_mode));
+    show(&mut control, lists);
+    control
+}
+
+fn show(control: &mut DisplayControl, lists: MonitorLists) {
     control.use_window_host(DisplaySupport {
         window_modes: vec![
             WindowMode::Windowed,
@@ -69,7 +74,6 @@ fn start(window_mode: WindowMode, lists: MonitorLists) -> DisplayControl {
         frame_limit: true,
     });
     control.show_start_monitors(lists);
-    control
 }
 
 fn both_monitors() -> MonitorLists {
@@ -220,4 +224,25 @@ fn a_monitor_that_was_not_there_at_the_start_is_there_when_the_player_moves_the_
     apply(&mut control, &to_window_mode(WindowMode::Borderless));
 
     assert_eq!(control.current().monitor.as_deref(), Some("DP-2"));
+}
+
+#[test]
+fn a_revert_does_not_use_a_missing_value_after_the_player_tried_a_different_one() {
+    let to_hd = DisplayPatch {
+        mode: Some(HD),
+        ..DisplayPatch::default()
+    };
+    let mut control = DisplayControl::new(DisplayValues {
+        fullscreen_mode: Some(mode(3840, 2160)),
+        ..saved(WindowMode::Fullscreen)
+    });
+    show(&mut control, lists(&["DP-1", "DP-3"], &[QHD, HD]));
+
+    apply(&mut control, &to_hd);
+    control.follow_monitor("DP-3");
+    control.revert();
+
+    assert_eq!(control.current().fullscreen_mode, None);
+    assert_eq!(control.current().monitor, None);
+    assert_eq!(control.kept().monitor.as_deref(), Some("DP-2"));
 }
