@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use serde::Serialize;
 
 /// Sends one message as one line, in one write. TCP can hold a second small write until the other
-/// side confirms the first one, and Linux can delay this for 40 milliseconds.
+/// side confirms the first one, and Linux can delay that confirmation for 40 milliseconds.
 pub(crate) fn write_line(writer: &mut impl Write, message: &impl Serialize) -> io::Result<()> {
     let mut line = serde_json::to_vec(message)?;
     line.push(b'\n');
