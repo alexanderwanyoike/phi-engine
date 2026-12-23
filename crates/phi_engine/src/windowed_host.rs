@@ -3,6 +3,8 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use phi_core::App;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_input::Vibration;
 use phi_input::{Cursor, CursorState};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::FramePresentation;
@@ -59,6 +61,8 @@ use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::last_saves::finish_last_saves;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::motor_output::MotorOutput;
 use crate::mouse_motion::mouse_motion;
 #[cfg(target_arch = "wasm32")]
 use crate::page_display::page_display;
@@ -109,6 +113,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
     pacer: FramePacer,
+    #[cfg(not(target_arch = "wasm32"))]
+    motors: MotorOutput,
     #[cfg(not(target_arch = "wasm32"))]
     cursor_grab: CursorGrab,
     #[cfg(not(target_arch = "wasm32"))]
@@ -169,6 +175,8 @@ impl<L: HostListener> WindowedHost<L> {
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
             pacer: FramePacer::new(None),
+            #[cfg(not(target_arch = "wasm32"))]
+            motors: MotorOutput::new(Instant::now()),
             #[cfg(not(target_arch = "wasm32"))]
             cursor_grab: CursorGrab::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -249,6 +257,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             .world
             .resource_or_default::<Cursor>()
             .use_window_host();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.app
+            .world
+            .resource_or_default::<Vibration>()
+            .use_window_host();
         #[cfg(target_arch = "wasm32")]
         let attributes = self.attributes.clone();
         let window = Arc::new(
@@ -310,6 +323,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             .window_lost();
         // winit panics if the system refuses the mode of the desktop, and a panic must not lose
         // a save.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.motors.leave(
+            &mut self.app.world,
+            Instant::now,
+            finish_last_saves,
+            std::thread::sleep,
+        );
+        #[cfg(target_arch = "wasm32")]
         finish_last_saves(&mut self.app.world);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(modes) = &mut self.window_modes {
@@ -320,6 +341,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     /// A hidden window draws no frame, and its display change must end in time too.
     #[cfg(not(target_arch = "wasm32"))]
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.play_motors();
         self.advance_display_clock();
         let next = self.update_window_modes();
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
@@ -327,6 +349,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {
         self.pointer.new_events();
+        // The wait before these events goes to the pulses that played in it. Without this, a
+        // pulse that the next frame starts would also count the wait, for example the start of
+        // the renderer.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.play_motors();
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
@@ -644,6 +671,15 @@ impl<L: HostListener> WindowedHost<L> {
         self.display_clock.advance(
             Instant::now(),
             self.app.world.resource_or_default::<DisplayControl>(),
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn play_motors(&mut self) {
+        self.motors.play(
+            Instant::now(),
+            &mut self.app.world,
+            self.focus.has_window_focus(),
         );
     }
 

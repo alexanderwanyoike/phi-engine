@@ -54,6 +54,7 @@ impl FocusPause {
     /// True when the window is visible and has the focus. A window that never had the focus
     /// counts as focused for the game, but not here, so that a game in Xvfb, as agents and
     /// tests run it, does not shake a real gamepad on the same computer.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn has_window_focus(&self) -> bool {
         self.visible && self.focused
     }

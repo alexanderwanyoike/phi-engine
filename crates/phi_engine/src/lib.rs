@@ -96,6 +96,7 @@ mod script_watch;
 mod test_hook;
 #[cfg(target_arch = "wasm32")]
 mod user_activation;
+#[cfg(not(target_arch = "wasm32"))]
 mod vibration_clock;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
