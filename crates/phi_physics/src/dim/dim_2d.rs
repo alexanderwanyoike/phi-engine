@@ -53,7 +53,6 @@ pub(crate) const DIRECTION_EXAMPLE: &str = "(1, 0)";
 pub(crate) const VELOCITY_EXAMPLE: &str = "(0, 1)";
 pub(crate) const VALID_ROTATION: &str = "a finite angle, such as 0";
 
-/// `rotation * vector` also compiles, but it multiplies the vector by the angle.
 pub(crate) fn rotate(rotation: Rot, vector: Vect) -> Vect {
     Vect::from_angle(rotation).rotate(vector)
 }
