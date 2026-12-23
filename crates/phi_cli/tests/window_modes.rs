@@ -132,7 +132,7 @@ impl Window {
                 let size = [width.to_string(), height.to_string()];
                 let drag = ["search", "--name", GAME, "windowsize", &size[0], &size[1]];
                 assert!(self.run("xdotool", &drag));
-                self.wait_for_sent_events();
+                self.wait_for_window_update();
             }
             self.current()["window_size"] == size
         });
@@ -169,6 +169,17 @@ impl Window {
     fn wait_for_sent_events(&self) {
         // On X11, winit gives the game these events before the request.
         self.display().expect("the state of the display");
+    }
+
+    /// Waits until the game read the window after the events that the screen sent before this
+    /// call. The host reads the window at the end of each turn of its event loop, so an answer in
+    /// the turn of the events comes before that read. The events can also come in the next turn,
+    /// so the wait is for a frame number two frames higher, which comes after that turn.
+    fn wait_for_window_update(&self) {
+        let frame = self.frame().as_u64().expect("a frame number");
+        wait_until("two frames after the events", || {
+            self.frame().as_u64().is_some_and(|now| now >= frame + 2)
+        });
     }
 
     /// Runs a program on the virtual screen and tells if it succeeded.
@@ -542,13 +553,13 @@ fn a_maximized_window_and_a_fullscreen_of_the_window_manager_give_no_window_size
         let add = format!("add,{state}");
         assert!(window.run("wmctrl", &["-r", GAME, "-b", &add]));
         wait_until("a large window", || window.width() > 2500);
-        window.wait_for_sent_events();
+        window.wait_for_window_update();
         assert_eq!(window.current()["window_size"], size, "{state}");
 
         let remove = format!("remove,{state}");
         assert!(window.run("wmctrl", &["-r", GAME, "-b", &remove]));
         wait_until("the old size", || window.size() == "700x400");
-        window.wait_for_sent_events();
+        window.wait_for_window_update();
         assert_eq!(window.current()["window_size"], size, "{state}");
     }
 }

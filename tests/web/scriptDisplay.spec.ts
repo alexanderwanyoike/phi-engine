@@ -17,6 +17,7 @@ test('a page offers only a change of the window mode', async ({ page }) => {
       frameLimit: false,
     },
     monitors: [],
+    windowMonitor: null,
     modes: [],
     change: { state: 'none' },
   });
