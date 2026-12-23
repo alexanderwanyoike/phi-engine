@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
 import { scriptGame, serveScripts } from './scriptGame';
 import type { GameFiles, HookedGame } from './testPage';
-import { actuatorCalls, installTestGamepad } from './testGamepad';
+import { actuatorCalls, installTestGamepad, type TestGamepad } from './testGamepad';
 
 declare global {
   interface Window {
@@ -83,4 +83,22 @@ test('Input.stopVibration resets the actuator of the mix', async ({ page }) => {
   await expect
     .poll(() => actuatorCalls(page))
     .toEqual([dualRumble(0, 2000, 0.6, 0.2), { pad: 0, call: 'reset' }]);
+});
+
+test('a pulse plays on the gamepad with the newest timestamp, and its reset goes to the same pad', async ({
+  page,
+}) => {
+  await installTestGamepad(page, { actuator: true, pads: 2 });
+  await startGame(page, 'StopLater');
+
+  await stepFixed(page, 2);
+  await page.evaluate(() => {
+    const { testGamepads } = globalThis as unknown as { testGamepads: TestGamepad[] };
+    testGamepads[0].timestamp = 5;
+  });
+  await stepFixed(page, 3);
+
+  await expect
+    .poll(() => actuatorCalls(page))
+    .toEqual([dualRumble(1, 2000, 0.6, 0.2), { pad: 1, call: 'reset' }]);
 });
