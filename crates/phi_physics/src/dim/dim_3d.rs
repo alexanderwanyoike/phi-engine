@@ -7,9 +7,13 @@ use rapier3d::math::Vector;
 
 use crate::PhysicsSettings;
 
+#[path = "dim_3d/compound_transforms.rs"]
 mod compound_transforms;
+#[path = "dim_3d/parent_space.rs"]
 mod parent_space;
+#[path = "dim_3d/rapier_math.rs"]
 pub(crate) mod rapier_math;
+#[path = "dim_3d/shapes.rs"]
 mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};

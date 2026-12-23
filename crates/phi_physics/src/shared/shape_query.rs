@@ -1,5 +1,5 @@
-use crate::dim::{ColliderShape, Vect};
-use crate::ray_query_3d::{QueryOptions, RayQuery};
+use super::dim::{ColliderShape, Vect};
+use super::ray_query::{QueryOptions, RayQuery};
 
 #[derive(Debug)]
 pub struct ShapeCastQuery {

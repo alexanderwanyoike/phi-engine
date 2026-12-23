@@ -1,6 +1,6 @@
 use phi_core::Entity;
 
-use crate::dim::{Vect, DIRECTION_EXAMPLE, POSITION_EXAMPLE};
+use super::dim::{Vect, DIRECTION_EXAMPLE, POSITION_EXAMPLE};
 
 #[derive(Debug, Default)]
 pub struct QueryOptions {

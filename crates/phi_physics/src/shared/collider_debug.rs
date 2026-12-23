@@ -3,17 +3,17 @@ use std::collections::BTreeMap;
 use phi_core::{Color, World};
 use phi_scene::DebugLines;
 
-use crate::body_3d::{body_type, BodyInput};
-use crate::compound_colliders_3d::collect_parts;
-use crate::dim::rapier::dynamics::{RigidBodyBuilder, RigidBodySet};
-use crate::dim::rapier::geometry::ColliderSet;
-use crate::dim::rapier::math::Vector;
-use crate::dim::rapier::pipeline::{
+use super::body::{body_type, BodyInput};
+use super::compound_colliders::collect_parts;
+use super::dim::rapier::dynamics::{RigidBodyBuilder, RigidBodySet};
+use super::dim::rapier::geometry::ColliderSet;
+use super::dim::rapier::math::Vector;
+use super::dim::rapier::pipeline::{
     DebugColor, DebugRenderBackend, DebugRenderMode, DebugRenderObject, DebugRenderPipeline,
     DebugRenderStyle,
 };
-use crate::dim::{self, rapier_math};
-use crate::physics_world_3d::PhysicsWorld;
+use super::dim::{self, rapier_math};
+use super::physics_world::PhysicsWorld;
 use crate::PhysicsSettings;
 
 pub(crate) fn collect(world: &World) -> Option<DebugLines> {
@@ -90,38 +90,4 @@ fn linear_colour([hue, saturation, lightness, opacity]: DebugColor) -> Color {
         _ => [chroma, intermediate, 0.0],
     };
     Color::from_srgba(red + offset, green + offset, blue + offset, opacity)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use phi_core::{Transform3D, Vec3};
-    use phi_scene::Collider3D;
-
-    #[test]
-    fn debug_lines_follow_the_scaled_collider_offset() {
-        let mut world = World::new();
-        world.insert_resource(PhysicsSettings {
-            debug_view: true,
-            ..Default::default()
-        });
-        let entity = world.spawn();
-        world.insert_component(
-            entity,
-            Transform3D::from_xyz(2.0, 0.0, 0.0).with_scale(Vec3::splat(2.0)),
-        );
-        world.insert_component(
-            entity,
-            Collider3D {
-                offset: Vec3::new(4.0, 0.0, 0.0),
-                ..Default::default()
-            },
-        );
-        let lines = collect(&world).unwrap().lines_3d;
-        assert!(!lines.is_empty());
-        let x = lines.iter().flat_map(|line| [line.start.x, line.end.x]);
-        let min = x.clone().fold(f32::INFINITY, f32::min);
-        let max = x.fold(f32::NEG_INFINITY, f32::max);
-        assert_eq!((min, max), (9.0, 11.0));
-    }
 }

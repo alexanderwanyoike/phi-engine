@@ -1,11 +1,11 @@
 use phi_core::Entity;
 use phi_scene::CollisionLayerNames;
 
-use crate::dim::rapier::geometry::{
+use super::dim::rapier::geometry::{
     ActiveCollisionTypes, ColliderBuilder, Group, InteractionGroups, InteractionTestMode,
 };
-use crate::dim::rapier::pipeline::ActiveEvents;
-use crate::dim::{self, Collider, Vect};
+use super::dim::rapier::pipeline::ActiveEvents;
+use super::dim::{self, Collider, Vect};
 
 pub(crate) fn collider(
     entity: Entity,

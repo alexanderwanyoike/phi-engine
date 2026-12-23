@@ -3,12 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use phi_core::{Entity, World};
 use phi_scene::{ancestors, Body, CharacterBody, CollisionLayerNames};
 
-use crate::body_3d::BodyInput;
-use crate::collider_3d::collider;
-use crate::dim::rapier::dynamics::RigidBodyHandle;
-use crate::dim::rapier::geometry::{ColliderBuilder, ColliderHandle};
-use crate::dim::rapier::math::Pose;
-use crate::dim::{
+use super::body::BodyInput;
+use super::collider::collider;
+use super::dim::rapier::dynamics::RigidBodyHandle;
+use super::dim::rapier::geometry::{ColliderBuilder, ColliderHandle};
+use super::dim::rapier::math::Pose;
+use super::dim::{
     body_stretch, own_transform, rapier_math, relative_transform, rotate, Collider, RapierWorld,
     Transform,
 };
