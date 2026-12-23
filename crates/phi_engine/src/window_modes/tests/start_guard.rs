@@ -177,3 +177,22 @@ fn a_start_with_no_saved_mode_writes_no_file() {
     assert_eq!(game.system.last_shown(), Some(ShownWindow::Exclusive(QHD)));
     assert!(!folder.path().join(FILE).exists());
 }
+
+#[test]
+fn a_refused_mode_that_does_not_end_the_game_leaves_no_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let ignores = FakeDisplay::new();
+    ignores.system().ignores_changes = true;
+    let refuses = FakeDisplay::new();
+    refuses.system().unusable = Some(HD);
+
+    for system in [ignores, refuses] {
+        let mut game = start(folder.path(), system, saved(HD_ITEM));
+        // The check of the mode, and then the check of the way back.
+        game.wait(1000);
+        game.wait(1000);
+
+        assert_eq!(game.window_mode(), WindowMode::Borderless);
+        assert!(!folder.path().join(FILE).exists());
+    }
+}
