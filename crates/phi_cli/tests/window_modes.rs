@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use phi_rpc::{RpcClient, RpcSession};
 use serde_json::{json, Value};
 
 #[path = "support/fixture_copy.rs"]
@@ -329,6 +330,33 @@ fn a_mode_change_from_outside_is_in_the_list_of_monitors() {
         (&monitor["width"], &monitor["height"]),
         (&json!(1920), &json!(1080))
     );
+}
+
+/// The frame limit of the game is 20, so each frame waits for up to 50 milliseconds. With an open
+/// connection, the change and the request come in the same wait in most rounds.
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_request_sees_the_changes_that_came_before_it() {
+    let window = Window::open("modes_before_request");
+    let session = RpcSession::load(&window.project).expect("the session of the game");
+    let mut client = RpcClient::connect(&session).expect("a connection to the game");
+    let modes = [("1920x1080", 1920), (SMALL, 1280)];
+
+    for (round, (size, width)) in (1..=10).zip(modes.into_iter().cycle()) {
+        // Each round starts at a different time of the frame.
+        sleep(Duration::from_millis(5 * round));
+        let mode = mode_name(size);
+        let same_screen = ["--fb", DESKTOP, "--output", "screen", "--mode", &mode];
+        xrandr(&window.screen, &same_screen);
+        let size = json!({ "width": 64 + round, "height": 64 });
+        let change = json!({ "size": size, "keep": true });
+        client
+            .call("render.set_display", change)
+            .expect("a change of the window");
+
+        let state = window.display().expect("the state of the display");
+        assert_eq!(state["monitors"][0]["width"], width, "round {round}");
+    }
 }
 
 #[test]
