@@ -8,11 +8,15 @@ use phi_input::GamepadBackend;
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
+// One test for each level, so that a test runner can run the two levels at the same time.
 #[test]
-fn lampwarden_makes_no_pipelines_in_sixty_seconds_of_play() {
-    for level in [RenderLevel::Full, RenderLevel::Standard] {
-        check_lampwarden_warmup(level);
-    }
+fn lampwarden_makes_no_full_pipelines_in_sixty_seconds_of_play() {
+    check_lampwarden_warmup(RenderLevel::Full);
+}
+
+#[test]
+fn lampwarden_makes_no_standard_pipelines_in_sixty_seconds_of_play() {
+    check_lampwarden_warmup(RenderLevel::Standard);
 }
 
 fn check_lampwarden_warmup(level: RenderLevel) {
