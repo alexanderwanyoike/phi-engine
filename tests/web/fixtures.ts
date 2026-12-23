@@ -38,12 +38,14 @@ export const openTestPage = async (
     hooks = false,
     backend = 'standard',
     jumpBuffer = false,
-  }: { hooks?: boolean; backend?: TestBackend; jumpBuffer?: boolean } = {},
+    log,
+  }: { hooks?: boolean; backend?: TestBackend; jumpBuffer?: boolean; log?: string } = {},
 ): Promise<void> => {
   const query = [
     backend !== 'standard' && `backend=${backend}`,
     hooks && 'hooks',
     jumpBuffer && 'jump-buffer',
+    log !== undefined && `log=${log}`,
   ]
     .filter(Boolean)
     .join('&');

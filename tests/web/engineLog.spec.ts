@@ -79,3 +79,35 @@ test('a normal game writes no engine line to the console', async ({ page }) => {
   // The software renderer of the browser also writes GL driver messages.
   expect(lines.filter(({ text }) => ENGINE_LINE.test(text))).toEqual([]);
 });
+
+for (const { name, log, infoLines } of [
+  { name: 'a page with no log level hides', log: undefined, infoLines: 0 },
+  { name: 'a page with ?log=info shows', log: 'info', infoLines: 1 },
+]) {
+  test(`${name} the info line of good settings`, async ({ page }) => {
+    await serveScripts(page, SETTINGS_FIXTURE);
+    await store(page, 'phi/Game A/settings', '[ui]\ntext_scale = 1.5\n');
+    const lines = consoleLines(page);
+
+    await playGame(page, scriptGame('Game A', 'ReadTextScale', {}), 'text scale ', log);
+
+    const used = lines.filter(({ text }) => text.includes('uses the saved settings'));
+    expect(used).toHaveLength(infoLines);
+    for (const { type } of used) expect(type).toBe('info');
+  });
+}
+
+test('an unknown log level gives one warning with the levels, and hides the info lines', async ({
+  page,
+}) => {
+  await serveScripts(page, SETTINGS_FIXTURE);
+  await store(page, 'phi/Game A/settings', '[ui]\ntext_scale = 1.5\n');
+  const lines = consoleLines(page);
+
+  await playGame(page, scriptGame('Game A', 'ReadTextScale', {}), 'text scale ', 'loud');
+
+  const engineLines = lines.filter(({ text }) => ENGINE_LINE.test(text));
+  expect(engineLines.map(({ type }) => type)).toEqual(['warning']);
+  expect(engineLines[0].text).toContain('"loud"');
+  expect(engineLines[0].text).toContain('warn, info, debug and trace');
+});
