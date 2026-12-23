@@ -58,20 +58,17 @@ pub(crate) fn collect_parts<'a>(
                     })
                 })
         };
-        let (owner, relative) = match owner {
-            Some(owner) => {
-                joined.insert(entity.index);
-                let stretch = *stretches
-                    .entry(owner.index)
-                    .or_insert_with(|| body_stretch(world, owner));
-                (owner, relative_transform(world, *entity, owner, stretch))
-            }
-            None => (
-                *entity,
-                Transform3D::default().with_scale(input.world_transform.scale),
-            ),
+        let body = owner.unwrap_or(*entity);
+        let stretch = *stretches
+            .entry(body.index)
+            .or_insert_with(|| body_stretch(world, body));
+        let relative = if owner.is_some() {
+            joined.insert(entity.index);
+            relative_transform(world, *entity, body, stretch)
+        } else {
+            Transform3D::default().with_scale(signed_scale(stretch.affine, stretch.signs))
         };
-        parts.entry(owner.index).or_default().push(ColliderPart {
+        parts.entry(body.index).or_default().push(ColliderPart {
             entity: *entity,
             data,
             relative,
@@ -98,12 +95,11 @@ struct BodyStretch {
 /// M R^-1 M D R S, where M is the mirror matrix of the signs. If D stretches each axis by the
 /// same length, then D is M times this length and the product is D S. So rigid movement cannot
 /// change its bits.
-fn body_stretch(world: &World, owner: Entity) -> BodyStretch {
-    let mut path: Vec<_> = std::iter::once(owner)
-        .chain(ancestors(world, owner))
-        .map_while(|entity| world.get_component::<Transform3D>(entity).copied())
-        .collect();
-    let root = path.pop().expect("a compound owner has a 3D transform");
+fn body_stretch(world: &World, body: Entity) -> BodyStretch {
+    let transform = |entity| world.get_component::<Transform3D>(entity).copied();
+    let mut path = vec![transform(body).unwrap_or_default()];
+    path.extend(ancestors(world, body).map_while(transform));
+    let root = path.pop().expect("the path has the body");
     let mut stretch = scale_transform(root.scale);
     let mut uniform = equal_lengths(root.scale);
     let mut signs = scale_signs(root.scale);
