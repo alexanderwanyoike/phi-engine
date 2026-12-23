@@ -15,11 +15,14 @@ const HEIGHT: u32 = 144;
 const HALF_HEIGHT: f32 = 4.0;
 const PIXELS_PER_UNIT: f32 = HEIGHT as f32 / (2.0 * HALF_HEIGHT);
 
-/// A static 2D box with its right edge at x = 1 and its top edge at y = 1.
+/// A static 2D box from (0, 0) to (2, 2), with a sprite of the same size. The box is not at the
+/// centre of the view, so a mirrored line misses its edges.
 fn box_2d() -> Value {
     json!({
         "name": "Box",
-        "transform2d": {"position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0},
+        "transform2d": {"position": [1, 1], "rotation": 0, "scale": [1, 1], "z": 0},
+        "sprite2d": {"color": {"r": 0.1, "g": 0.3, "b": 0.8, "a": 1}, "emissive": 1,
+            "shape": "quad", "visible": true},
         "collider2d": {"shape": {"rectangle": {"half_extents": [1, 1]}}}
     })
 }
@@ -119,7 +122,7 @@ fn check_2d_box(level: RenderLevel) {
     let colour = colour.expect("the debug view gives the lines of the 2D box");
     let (plain, _) = capture(&mut project(json!([box_2d()]), false), &mut renderer);
 
-    for edge in [pixel_of(1.0, 0.0), pixel_of(0.0, 1.0)] {
+    for edge in [pixel_of(2.0, 1.0), pixel_of(1.0, 2.0)] {
         assert!(
             has_colour_near(&marked, edge, colour),
             "{level:?} has no line colour {colour:?} at the edge {edge:?}"
@@ -129,10 +132,12 @@ fn check_2d_box(level: RenderLevel) {
             "{level:?} draws a line with the debug view off"
         );
     }
-    assert!(
-        !has_colour_near(&marked, pixel_of(0.0, 0.0), colour),
-        "{level:?} fills the box"
-    );
+    for mirrored in [pixel_of(-2.0, 1.0), pixel_of(1.0, -2.0), pixel_of(1.0, 1.0)] {
+        assert!(
+            !has_colour_near(&marked, mirrored, colour),
+            "{level:?} draws a line at {mirrored:?}, away from the edges"
+        );
+    }
 }
 
 fn check_both_dimensions(level: RenderLevel) {
@@ -143,7 +148,7 @@ fn check_both_dimensions(level: RenderLevel) {
     let (only_3d, _) = capture(&mut project(json!([cube_3d()]), true), &mut renderer);
     let colour = colour.expect("the debug view gives the lines of the 2D box");
 
-    assert!(has_colour_near(&marked, pixel_of(1.0, 0.0), colour));
+    assert!(has_colour_near(&marked, pixel_of(2.0, 1.0), colour));
     assert!(
         changed(&plain, &only_3d) > 30,
         "{level:?} draws no 3D lines"
