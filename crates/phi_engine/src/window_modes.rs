@@ -200,9 +200,10 @@ impl<W: DisplayWindow> WindowModes<W> {
             self.watch.host_changed();
             return;
         }
-        if place.size != old.size && self.applied.window_mode == WindowMode::Windowed {
-            self.applied.window_size = Some(place.size);
-            display.follow_window_size(place.size);
+        let new_size = place.size.filter(|_| place.size != old.size);
+        if let Some(size) = new_size.filter(|_| self.applied.window_mode == WindowMode::Windowed) {
+            self.applied.window_size = Some(size);
+            display.follow_window_size(size);
         }
         if place.monitor != old.monitor && display.support().monitors {
             if let Some(id) = place.monitor {

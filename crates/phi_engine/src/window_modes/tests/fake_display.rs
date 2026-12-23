@@ -197,11 +197,11 @@ impl DisplayWindow for FakeDisplay {
             height: monitor.size.height,
         };
         (!system.is_minimized).then_some(WindowPlace {
-            size: if self.is_fullscreen() {
+            size: Some(if self.is_fullscreen() {
                 fullscreen
             } else {
                 system.window_size
-            },
+            }),
             monitor: Some(monitor.id.clone()),
         })
     }
