@@ -16,7 +16,7 @@ mod title;
 
 use std::collections::{HashMap, HashSet};
 
-use phi_core::{Name, Vec2, Vec3};
+use phi_core::{Name, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
 use phi_scene::{Camera3D, NotShadowCaster};
@@ -56,6 +56,29 @@ fn the_warden_walks_until_the_base_of_the_hearth_stops_it() {
     assert!(
         (gap - 1.35).abs() < 0.01,
         "the warden stopped {gap} m from the hearth"
+    );
+}
+
+/// The base of a lamp stops the warden at its stand, not at the world origin.
+#[test]
+fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
+    let mut game = Game::start_without_glooms();
+    // North of the hearth, on the line to the third lamp.
+    let warden = game.entity("Warden");
+    game.app
+        .world
+        .get_component_mut::<Transform3D>(warden)
+        .unwrap()
+        .position
+        .z = -4.0;
+    game.walk(0.0, -1.0);
+    game.run(2.0);
+
+    let gap = game.position("Warden").z - game.position("Lamp3").z;
+    // The base has a radius of 0.4 m, and the warden has a radius of 0.45 m.
+    assert!(
+        (gap - 0.85).abs() < 0.01,
+        "the warden stopped {gap} m from the lamp"
     );
 }
 
