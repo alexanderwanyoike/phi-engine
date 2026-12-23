@@ -48,8 +48,11 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
             *body.activation_mut() = *simulated.activation();
         }
         let parent = bodies.insert(body);
-        for part in parts {
-            colliders.insert_with_parent(part.builder(&settings.layers), parent, &mut bodies);
+        for collider in parts
+            .iter()
+            .filter_map(|part| part.builder(&settings.layers))
+        {
+            colliders.insert_with_parent(collider, parent, &mut bodies);
         }
     }
     let mut lines = DebugLines::default();

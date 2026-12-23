@@ -2,10 +2,11 @@ use phi_core::Vec3;
 use phi_scene::ColliderShape3D;
 use rapier3d::geometry::SharedShape;
 
-pub(crate) fn shape(shape: &ColliderShape3D, scale: Vec3) -> SharedShape {
+/// A 3D shape always exists. The `Option` is for the 2D polygon.
+pub(crate) fn shape(shape: &ColliderShape3D, scale: Vec3) -> Option<SharedShape> {
     let size = scale.abs();
     let horizontal = size.x.max(size.z);
-    match *shape {
+    Some(match *shape {
         ColliderShape3D::Box { half_extents } => {
             let half = half_extents * size;
             SharedShape::cuboid(half.x, half.y, half.z)
@@ -18,5 +19,5 @@ pub(crate) fn shape(shape: &ColliderShape3D, scale: Vec3) -> SharedShape {
         ColliderShape3D::Cylinder { radius, height } => {
             SharedShape::cylinder(height * size.y * 0.5, radius * horizontal)
         }
-    }
+    })
 }

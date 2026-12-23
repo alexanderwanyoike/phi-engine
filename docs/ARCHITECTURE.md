@@ -612,6 +612,19 @@ A headless app has no window host, so a `PostUpdate` system of `InputPlugin` cal
 
 A test gives the backend a fake `GamepadDevices`, so no test moves a real motor. Only a window host calls `apply`.
 
+The desktop window host calls `Vibration::use_window_host()` when it starts, and `MotorOutput` connects it to the gamepads:
+
+* **The real time**: At the start and at the end of each turn of the event loop, `VibrationClock` calls `advance` with the real time since its last call, and `MotorOutput` gives the command to `apply`. So a slow frame does not make a pulse longer, and the wait before a frame does not make a pulse of that frame shorter.
+* **The focus**: The gate is `Closed` when the window is hidden or has no focus. A window that never had the focus also has a closed gate, but for `InputState::is_focused()` it counts as focused. Agents and tests run games in Xvfb, where a window often gets no focus, and a real gamepad on the same computer must not vibrate then. `FocusPause::has_window_focus()` keeps this rule in one place. The rule does not depend on `--rpc`, because a person can play a game while an agent is connected. So when an agent or a test gives the window the focus, a real gamepad can vibrate.
+* **The exit**: Each way out of the game goes through `exiting` of the window host: a quit of the scripts, the close button, a quit of an RPC tool and an error. There `MotorOutput::leave` stops the mix, then finishes the last saves, and then waits for the rest of `GILRS_STOP_WAIT` (100 ms) after the last stop that dropped a gilrs effect. The gilrs thread writes 0 to the pad in its next tick after the drop, so the wait keeps a motor from staying on. gilrs counts the time of an effect in its own ticks, which can come late, so the backend keeps the effect of a mix that ended at its time (`GamepadBackend::holds_mix()`), and the exit stops it and waits the full 100 ms. With no mix since a stop more than 100 ms ago, the exit does not wait.
+
+When the process cannot stop the motors:
+
+| Event | Linux | Windows |
+| --- | --- | --- |
+| The process is killed or crashes | The motor stops by itself after at most 100 ms, because each write of gilrs has a length of 100 ms. | The motor can stay on until the pad disconnects or another program sets it. |
+| The game hangs | The gilrs thread writes the last levels until the end of the pulse. A pulse is at most 5 seconds. | The same as on Linux. |
+
 ## Browser Start (`phi_web`)
 
 `phi_web` is a `cdylib` with one function for the page:
@@ -636,7 +649,7 @@ The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for t
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `new TestStorage(game)` opens the saves of a game in the page, with no start of a game. `load` and `save` use one slot of them.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. An uncaught script error rejects the promise. A recoverable destroy hook error does not. `ReplayInput` can carry `mouse_delta`, two pixel values that count once in both phases. A zero movement is absent from the recording.
-* `state()` gives `GameState`: the world position of each named entity (Z zero for a 2D-only entity), the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers. It also gives `audio`, the `AudioStats` of the game.
+* `state()` gives `GameState`: the world position of each named entity (Z zero for a 2D-only entity), the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers. An entity with a unique name is in the state by its name. Entities that share a name, such as the parts of a prefab that a scene places more than once, are in the state by the path of their named ancestors and their own name, for example `LampStand1/LampBase`. `duplicates` counts the entities that still share a key, and their values are not in the state. Only entities with a position or a light count. The key of an entity changes to its path when a second entity with its name appears during the game, so give unique names to the entities that a test reads. It also gives `audio`, the `AudioStats` of the game.
 * `audioState()` gives the `phi_audio::AudioState` that the `audio.state` tool gives on the desktop. Thus a browser test reads the volumes of the buses and sounds with the same values as a desktop test. `state()` does not give it, because a replay test compares the full `state()` of each step.
 * `capture()` draws a frame and gives it as a PNG file. Standard reads the frame back from a GPU texture. Basic encodes the pixels from the CPU renderer.
 

@@ -20,8 +20,9 @@ pub(crate) struct ColliderPart<'a> {
 }
 
 impl ColliderPart<'_> {
-    pub(crate) fn builder(&self, layers: &CollisionLayerNames) -> ColliderBuilder {
-        collider(self.entity, self.data, self.relative.scale, layers).position(self.pose())
+    pub(crate) fn builder(&self, layers: &CollisionLayerNames) -> Option<ColliderBuilder> {
+        let builder = collider(self.entity, self.data, self.relative.scale, layers)?;
+        Some(builder.position(self.pose()))
     }
 
     fn pose(&self) -> Pose {
@@ -121,10 +122,14 @@ impl ColliderBindings {
                     }
                     continue;
                 }
+                changed = true;
                 rapier.remove_collider(bound.handle);
+                self.0.remove(&part.entity.index);
             }
+            let Some(builder) = part.builder(layers) else {
+                continue;
+            };
             changed = true;
-            let builder = part.builder(layers);
             let handle = rapier.insert_collider(builder, Some(body));
             self.0.insert(
                 part.entity.index,

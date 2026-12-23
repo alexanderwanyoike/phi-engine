@@ -51,6 +51,8 @@ mod manifest_value;
 mod marker_names;
 #[cfg(not(target_arch = "wasm32"))]
 mod model_reload_notices;
+#[cfg(not(target_arch = "wasm32"))]
+mod motor_output;
 mod mouse_motion;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file;
@@ -94,6 +96,8 @@ mod script_watch;
 mod test_hook;
 #[cfg(target_arch = "wasm32")]
 mod user_activation;
+#[cfg(not(target_arch = "wasm32"))]
+mod vibration_clock;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
 #[cfg(target_arch = "wasm32")]
