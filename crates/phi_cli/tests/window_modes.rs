@@ -553,13 +553,13 @@ fn a_maximized_window_and_a_fullscreen_of_the_window_manager_give_no_window_size
         let add = format!("add,{state}");
         assert!(window.run("wmctrl", &["-r", GAME, "-b", &add]));
         wait_until("a large window", || window.width() > 2500);
-        window.wait_for_sent_events();
+        window.wait_for_window_update();
         assert_eq!(window.current()["window_size"], size, "{state}");
 
         let remove = format!("remove,{state}");
         assert!(window.run("wmctrl", &["-r", GAME, "-b", &remove]));
         wait_until("the old size", || window.size() == "700x400");
-        window.wait_for_sent_events();
+        window.wait_for_window_update();
         assert_eq!(window.current()["window_size"], size, "{state}");
     }
 }
