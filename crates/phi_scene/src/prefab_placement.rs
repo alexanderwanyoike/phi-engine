@@ -9,7 +9,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::physics::{
-    validate_entity_layers, validate_physics_dimensions, validate_physics_entity,
+    validate_entity_layers, validate_physics_dimensions, validate_physics_entity, NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
@@ -318,15 +318,8 @@ pub(crate) fn prepare_prefab(
         Some(Box::new(effective))
     };
     if let Some(effective) = overridden_root.as_deref().or(root) {
-        validate_physics_dimensions(
-            effective,
-            "root",
-            effective.transform2d.is_some()
-                || instance.transform2d.is_some_and(|patch| !patch.is_empty()),
-            effective.transform3d.is_some()
-                || instance.transform3d.is_some_and(|patch| !patch.is_empty()),
-        )
-        .map_err(physics_error)?;
+        validate_physics_dimensions(&NodeParts::placed(effective, instance), "root")
+            .map_err(physics_error)?;
     }
     Ok(PreparedPrefab {
         path,

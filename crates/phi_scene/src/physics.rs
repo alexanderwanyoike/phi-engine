@@ -14,6 +14,7 @@ mod interpolated_body;
 mod interpolated_pose_2d;
 mod interpolated_pose_3d;
 mod interpolation_enabled;
+mod node_parts;
 mod validation;
 pub use validation::validate_collider_shape_3d;
 
@@ -38,6 +39,7 @@ pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};
 pub(crate) use interpolated_pose_3d::reset_interpolation;
 pub use interpolated_pose_3d::{InterpolatedPose3D, PhysicsTeleport3D};
 pub use interpolation_enabled::PhysicsInterpolationEnabled;
+pub(crate) use node_parts::NodeParts;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
     validate_attachment_body, validate_collision_layers, validate_entity_layers,
