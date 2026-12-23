@@ -1,12 +1,22 @@
 use std::collections::BTreeMap;
 
-use phi_core::{Name, World};
+use phi_core::World;
 use phi_scene::{world_transform_2d, world_transform_3d, ChildOf, PointLight};
 use phi_ui::{ElementId, ElementProps, UiTree};
 use serde::{Deserialize, Serialize};
 
-/// The values of a game that a replay compares between the desktop and a browser. An entity
-/// is in the state by its name, so the names that a replay compares must be unique.
+use state_keys::StateKeys;
+
+mod state_keys;
+
+/// The values of a game that a replay compares between the desktop and a browser.
+///
+/// An entity with a unique name is in the state by its name. Entities that share a name, for
+/// example the parts of a prefab that a scene places more than once, are in the state by their
+/// paths: the names of their named ancestors from the top and then their own name, joined with
+/// `/`, such as `LampStand1/LampBase`. Entities that still share a key are only counted in
+/// `duplicates`. The key of an entity changes to its path when a second entity with its name
+/// appears during the game, so give unique names to the entities that a test reads.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
     /// The world position of each named entity. A 2D-only position has Z zero.
@@ -27,31 +37,38 @@ pub struct GameState {
     pub texts: Vec<String>,
     /// The values of the bars of the visible interface layers, in the order of the tree.
     pub bars: Vec<f32>,
+    /// The number of entities that share each key. Their values are not in the state.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub duplicates: BTreeMap<String, usize>,
 }
 
 impl GameState {
     pub fn of(world: &World) -> Self {
-        let mut state = Self::default();
-        for (entity, Name(name)) in world.query::<Name>() {
+        let keys = StateKeys::of(world);
+        let mut state = Self {
+            duplicates: keys.duplicates,
+            ..Self::default()
+        };
+        for (entity, key) in keys.entities {
             if let Some(transform) = world_transform_3d(world, entity) {
                 state
                     .positions
-                    .insert(name.clone(), transform.0.translation.to_array());
+                    .insert(key.clone(), transform.0.translation.to_array());
                 if world.get_component::<ChildOf>(entity).is_some() {
                     state
                         .world_transforms3d
-                        .insert(name.clone(), transform.0.to_cols_array());
+                        .insert(key.clone(), transform.0.to_cols_array());
                 }
             }
             if let Some(transform) = world_transform_2d(world, entity) {
                 let [x, y] = transform.affine.translation.to_array();
-                state.positions.entry(name.clone()).or_insert([x, y, 0.0]);
+                state.positions.entry(key.clone()).or_insert([x, y, 0.0]);
                 state
                     .positions2d
-                    .insert(name.clone(), transform.affine.translation.to_array());
+                    .insert(key.clone(), transform.affine.translation.to_array());
             }
             if let Some(light) = world.get_component::<PointLight>(entity) {
-                state.lights.insert(name.clone(), light.intensity);
+                state.lights.insert(key.clone(), light.intensity);
             }
         }
         if let Some(tree) = world.get_resource::<UiTree>() {
