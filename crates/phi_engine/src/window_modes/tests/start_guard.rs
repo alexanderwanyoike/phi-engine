@@ -143,10 +143,14 @@ fn no_saved_mode_starts_after_a_killed_start_and_the_file_does_not_change() {
     for (mode, monitor) in [(QHD_ITEM, 0), (HD_ITEM, 1)] {
         let system = FakeDisplay::new();
         system.system().window_monitor = monitor;
-        let mut game = start(folder.path(), system, saved(mode));
-        game.wait(1000);
+        let log = log_text(|| {
+            let mut game = start(folder.path(), system, saved(mode));
+            game.wait(1000);
 
-        assert_eq!(game.system.last_shown(), None, "{mode} on {monitor}");
+            assert_eq!(game.system.last_shown(), None, "{mode} on {monitor}");
+        });
+
+        assert!(log.contains("An earlier start did not end"), "{log}");
         assert_eq!(fs::read_to_string(folder.path().join(FILE)).unwrap(), text);
     }
 }
@@ -177,11 +181,15 @@ fn a_file_that_cannot_be_written_gives_a_borderless_start() {
     let not_a_folder = folder.path().join("file");
     fs::write(&not_a_folder, "").unwrap();
 
-    let game = start(&not_a_folder, FakeDisplay::new(), saved(HD_ITEM));
+    let log = log_text(|| {
+        let game = start(&not_a_folder, FakeDisplay::new(), saved(HD_ITEM));
 
-    assert_eq!(game.system.last_shown(), None);
-    assert_eq!(game.window_mode(), WindowMode::Borderless);
-    assert_eq!(game.display.kept(), &saved(HD_ITEM));
+        assert_eq!(game.system.last_shown(), None);
+        assert_eq!(game.window_mode(), WindowMode::Borderless);
+        assert_eq!(game.display.kept(), &saved(HD_ITEM));
+    });
+
+    assert!(log.contains("Cannot write the file"), "{log}");
 }
 
 /// The mode of the desktop is not a saved mode.

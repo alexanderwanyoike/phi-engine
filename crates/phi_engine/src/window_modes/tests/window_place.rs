@@ -185,11 +185,16 @@ fn a_saved_mode_that_is_not_there_starts_at_the_current_mode() {
         ..with_window_mode(WindowMode::Fullscreen)
     };
 
-    let game = Game::start_with(system, saved.clone(), WindowMode::Borderless);
+    let log = log_text(|| {
+        let game = Game::start_with(system, saved.clone(), WindowMode::Borderless);
 
-    assert_eq!(game.system.last_shown(), Some(ShownWindow::Exclusive(QHD)));
-    assert_eq!(game.display.kept(), &saved);
-    assert_eq!(game.display.change(), DisplayChange::None);
+        assert_eq!(game.system.last_shown(), Some(ShownWindow::Exclusive(QHD)));
+        assert_eq!(game.display.kept(), &saved);
+        assert_eq!(game.display.change(), DisplayChange::None);
+    });
+
+    assert!(log.contains("cannot use the saved monitor"), "{log}");
+    assert!(log.contains("cannot use the saved video mode"), "{log}");
 }
 
 /// The window opens as borderless on the saved monitor, and it was never a window there.

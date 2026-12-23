@@ -8,7 +8,7 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::thread::sleep;
+use std::thread::{self, sleep, JoinHandle};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -217,6 +217,20 @@ fn c_library() -> PathBuf {
     PathBuf::from(library.expect("the C library"))
 }
 
+/// Tells if the file was there at any time. The file can be there for some milliseconds only.
+fn watch_for(file: PathBuf) -> JoinHandle<bool> {
+    thread::spawn(move || {
+        let start = Instant::now();
+        while start.elapsed() < TIME_LIMIT {
+            if file.exists() {
+                return true;
+            }
+            sleep(Duration::from_micros(100));
+        }
+        false
+    })
+}
+
 fn wait_until(what: &str, is_true: impl Fn() -> bool) {
     let start = Instant::now();
     while !is_true() {
@@ -384,11 +398,13 @@ fn the_next_start_has_the_mode_and_the_window_size_of_the_player() {
     wait_until("the new size", || window.size() == "900x500");
     window.go_to(SMALL);
     window.save();
+    let guard = window.settings_folder().join(GUARD);
+    let guard_was_there = watch_for(guard.clone());
 
     window.start_again();
 
     window.wait_for_screen_mode(SMALL);
-    let guard = window.settings_folder().join(GUARD);
+    assert!(guard_was_there.join().expect("the watch of the file"));
     wait_until("the mode is correct", || !guard.exists());
     window.change(&["window-mode", "windowed", "--keep"]);
     window.wait_for_screen_mode(DESKTOP);
@@ -422,10 +438,14 @@ fn a_start_after_a_killed_start_is_borderless_until_the_player_keeps_a_mode() {
 
     window.start_again();
 
-    sleep(Duration::from_secs(2));
+    // The game reads the file one time, and it goes to no mode after that.
+    wait_until("the game sees the file", || {
+        window.current()["window_mode"] == "borderless"
+    });
     assert_eq!(window.screen_mode(), DESKTOP);
-    assert_eq!(window.current()["window_mode"], "borderless");
     assert!(guard.exists());
+    let output = window.screen.game_output();
+    assert!(output.contains("An earlier start did not end"), "{output}");
 
     window.go_to(SMALL);
     wait_until("the player kept a mode", || !guard.exists());
