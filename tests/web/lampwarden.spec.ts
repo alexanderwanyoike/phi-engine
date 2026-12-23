@@ -119,6 +119,7 @@ test('scenes that are not an object give an error that says so', async ({ page }
 
 test('a script that throws gives the script error with its message, and stops the game', async ({
   page,
+  pageErrors,
 }) => {
   await openTestPage(page);
   const { error, steps } = await page.evaluate(async () => {
@@ -159,10 +160,13 @@ test('a script that throws gives the script error with its message, and stops th
   expect(error.kind).toBe('script');
   expect(error.message).toContain('the test script failed');
   expect(steps.later, 'no step after the exception').toBe(steps.atThrow);
+  expect(pageErrors).toEqual([expect.stringContaining('the test script failed')]);
+  pageErrors.splice(0);
 });
 
 test('a script bundle of another protocol gives the script error before its first step', async ({
   page,
+  pageErrors,
 }) => {
   await openTestPage(page);
   const result = await page.evaluate(async () => {
@@ -193,6 +197,8 @@ test('a script bundle of another protocol gives the script error before its firs
   expect(result.kind).toBe('script');
   expect(result.message).toContain('uses script protocol 999');
   expect(result.steps).toBe(0);
+  expect(pageErrors).toEqual([expect.stringContaining('uses script protocol 999')]);
+  pageErrors.splice(0);
 });
 
 test('Escape does not stop a game in a page', async ({ page }) => {

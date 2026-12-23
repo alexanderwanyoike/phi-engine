@@ -327,6 +327,7 @@ test('a missing file shows its path and a Reload button, and Reload opens the pa
 
 test('a script that throws shows its message and a Reload button over the last frame', async ({
   page,
+  pageErrors,
 }) => {
   await page.setViewportSize(GAME_VIEWPORT);
   await page.route('**/game/scripts.js', async (route) => {
@@ -355,6 +356,8 @@ test('a script that throws shows its message and a Reload button over the last f
   await expect(alert).toContainText('the test script failed');
   await expect(reloadButton(page)).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
+  expect(pageErrors).toEqual([expect.stringContaining('the test script failed')]);
+  pageErrors.splice(0);
 });
 
 test('a module-level function of the scripts that writes to a frozen value throws a TypeError', async ({
