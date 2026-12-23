@@ -125,10 +125,14 @@ fn body_stretch(world: &World, body: Entity) -> BodyStretch {
     }
 }
 
-/// The scale, if it stretches each axis by the same length. Its signs can be different.
+/// The scale, if it stretches each axis by the same length. Its signs can be different. A scale
+/// that comes from a matrix, for example of a model file or after a change of the parent, has
+/// rounding errors, so a small difference is no stretch.
 fn equal_lengths(scale: Vec3) -> Option<Vec3> {
+    const ROUNDING: f32 = 1e-5;
     let lengths = scale.abs();
-    (lengths.x == lengths.y && lengths.y == lengths.z).then_some(scale)
+    let longest = lengths.max_element();
+    (longest - lengths.min_element() <= ROUNDING * longest).then_some(scale)
 }
 
 fn scale_transform(scale: Vec3) -> GlobalTransform3D {
