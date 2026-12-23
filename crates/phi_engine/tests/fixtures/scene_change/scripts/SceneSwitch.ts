@@ -1,6 +1,7 @@
 import { Input, Press } from 'phi-engine/input';
 import { Scene } from 'phi-engine/scene';
-import { Layer, Settings, Text } from 'phi-engine/ui';
+import { Settings } from 'phi-engine/settings';
+import { Layer, Text } from 'phi-engine/ui';
 import { Counted } from './Counted';
 
 /**

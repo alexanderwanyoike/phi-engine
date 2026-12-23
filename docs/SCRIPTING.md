@@ -743,7 +743,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
-| `phi-engine/settings` | `Settings` and the types `SettingsSaveState` and `SettingsService` |
+| `phi-engine/settings` | `Settings`, `Display` and the types `SettingsSaveState`, `SettingsService`, `DisplayService`, `DisplayChange`, `DisplayMode`, `DisplayMonitor`, `DisplayPatch`, `DisplaySize`, `DisplayState`, `DisplaySupport` and `WindowMode` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
@@ -1356,7 +1356,6 @@ export class TextSizeMenu extends Component {
 - If a step fails, Phi keeps the changes of the text size and of the volumes of `Audio`, the resets and the saves that the scripts made in it before the error.
 - **In a browser**: a page saves the text size, the volumes, the graphics and the window mode in its storage, and uses them again after a reload. It does not save the other display values and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
 - A run with no window keeps the settings only in memory, unless `--saves` gives a folder.
-- `phi-engine/ui` also exports `Settings` for older games. It is the same object. This export is deprecated. The next minor release after the one that adds `phi-engine/settings` removes it, so change the import.
 
 [RENDERING.md](RENDERING.md#the-settings-file) describes the file.
 

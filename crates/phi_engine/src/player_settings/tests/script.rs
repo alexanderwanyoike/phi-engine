@@ -36,10 +36,7 @@ fn a_script_saves_the_text_scale_for_the_next_run() {
     let mut second = Game::new(folder.path()).start();
     second.tick(DT);
 
-    assert_eq!(
-        report(&second, "text scale"),
-        json!({ "settings": 1.5, "ui": 1.5 })
-    );
+    assert_eq!(report(&second, "text scale"), json!({ "settings": 1.5 }));
 }
 
 #[test]

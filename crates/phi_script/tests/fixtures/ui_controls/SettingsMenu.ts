@@ -1,5 +1,6 @@
 import { Component } from "phi-engine/scene";
-import { Choice, Column, Layer, Settings, Slider, Toggle } from "phi-engine/ui";
+import { Settings } from "phi-engine/settings";
+import { Choice, Column, Layer, Slider, Toggle } from "phi-engine/ui";
 
 const TEXT_SCALES = [1, 1.5, 2];
 
