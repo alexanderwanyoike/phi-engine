@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use phi_core::{Time, World};
 use phi_input::{
-    stop_vibration, vibrate, InputState, MotorCommand, MotorLevels, Pulse, PulseGate, Vibration, VibrationStatus,
+    stop_vibration, vibrate, InputState, MotorCommand, MotorLevels, Pulse, PulseGate, Vibration,
+    VibrationStatus, VibrationStrength,
 };
 
 /// A world with the time, the input and a vibration with a ready gamepad.
@@ -128,4 +129,55 @@ fn a_stop_with_no_live_pulse_gives_no_command() {
     stop_vibration(&mut world);
 
     assert_command(advance(&mut world, 0.1), None);
+}
+
+fn set_strength(world: &mut World, strength: f32) {
+    let vibration = world.get_resource_mut::<Vibration>().unwrap();
+    vibration.set_strength(VibrationStrength::new(strength).unwrap());
+}
+
+fn status(world: &World) -> VibrationStatus {
+    world.get_resource::<Vibration>().unwrap().status()
+}
+
+#[test]
+fn the_strength_of_the_player_multiplies_the_mix() {
+    let mut world = world();
+    set_strength(&mut world, 0.5);
+
+    vibrate(&mut world, pulse(0.8, 0.4, 1.0));
+
+    assert_command(advance(&mut world, 0.1), start(0.4, 0.2, 1.0));
+}
+
+#[test]
+fn a_new_strength_changes_the_live_pulses_at_once() {
+    let mut world = world();
+    vibrate(&mut world, strength(1.0, 1.0));
+    advance(&mut world, 0.1);
+
+    set_strength(&mut world, 0.5);
+
+    assert_command(advance(&mut world, 0.1), change(0.5, 0.5, 0.9));
+}
+
+#[test]
+fn the_strength_0_ends_all_pulses_and_the_status_is_off() {
+    let mut world = world();
+    vibrate(&mut world, strength(1.0, 1.0));
+    advance(&mut world, 0.1);
+
+    set_strength(&mut world, 0.0);
+
+    assert_command(advance(&mut world, 0.1), Some(MotorCommand::Stop));
+    assert_eq!(status(&world), VibrationStatus::Off);
+    vibrate(&mut world, strength(1.0, 1.0));
+    assert_command(advance(&mut world, 0.1), None);
+}
+
+#[test]
+fn a_strength_out_of_its_range_is_an_error() {
+    for strength in [-0.1, 1.1, f32::NAN] {
+        assert!(VibrationStrength::new(strength).is_err(), "{strength}");
+    }
 }
