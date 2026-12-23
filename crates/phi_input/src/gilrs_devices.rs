@@ -95,7 +95,8 @@ impl GamepadDevices for GilrsDevices {
             .and_then(|effect| effect.play().map(|()| effect));
         match effect {
             // The old effect drops after the new one plays. The gilrs thread reads both in this
-            // order, so the pad has no tick with no level.
+            // order, so the pad has no tick with no level. If the thread reads them in two
+            // ticks, one tick plays the sum of both, which is better than a gap.
             Ok(effect) => self.effect = Some(effect),
             Err(err) => {
                 tracing::debug!(%err, "The gamepad does not vibrate");
