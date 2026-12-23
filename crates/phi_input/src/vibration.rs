@@ -79,6 +79,11 @@ impl Vibration {
     /// the longest time becomes longer.
     pub fn advance(&mut self, elapsed: Duration, gate: PulseGate) -> Option<MotorCommand> {
         self.pass_gate(gate);
+        if let Some((levels, left)) = self.sent {
+            let left = left.saturating_sub(elapsed);
+            // The effect of the last mix ended, so the next mix goes to the active gamepad.
+            self.sent = (!left.is_zero()).then_some((levels, left));
+        }
         for pulse in &mut self.live {
             if pulse.is_new {
                 pulse.is_new = false;
@@ -100,8 +105,6 @@ impl Vibration {
                 seconds: longest.as_secs_f32(),
             }),
             Some((sent, left)) => {
-                let left = left.saturating_sub(elapsed);
-                self.sent = Some((sent, left));
                 (sent != levels || longest > left).then_some(MotorCommand::Change {
                     levels,
                     seconds: longest.as_secs_f32(),
