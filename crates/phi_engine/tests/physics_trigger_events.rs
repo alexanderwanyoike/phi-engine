@@ -239,32 +239,86 @@ fn a_new_size_that_leaves_the_sensor_gives_an_exit_and_one_that_reaches_it_gives
 
 #[test]
 fn a_fast_body_that_crosses_a_thin_sensor_in_one_step_gives_an_enter_and_then_an_exit() {
-    let mut document = scene("static", &[("Player", "player")]);
-    document["entities"][0]["transform3d"] = transform(0.0, [0.02, 2.0, 2.0]);
-    document["entities"][1]["transform3d"] = transform(2.0, [1.0; 3]);
-    document["entities"][1]["body"] = json!({"kind": "dynamic", "ccd": true});
+    for ccd in [false, true] {
+        let mut document = scene("static", &[("Player", "player")]);
+        document["entities"][0]["transform3d"] = transform(0.0, [0.02, 2.0, 2.0]);
+        document["entities"][1]["transform3d"] = transform(2.0, [1.0; 3]);
+        document["entities"][1]["body"] = json!({"kind": "dynamic", "ccd": ccd});
+        let mut app = build_app(document);
+        step(&mut app);
+        assert_eq!(witness(&app), Vec3::ZERO);
+
+        let player = entity(&app, "Player");
+        app.world
+            .resource_or_default::<BodyImpulses3D>()
+            .0
+            .push(BodyImpulse3D {
+                entity: player,
+                impulse: Vec3::new(-240.0, 0.0, 0.0),
+            });
+        step(&mut app);
+
+        let x = app
+            .world
+            .get_component::<Transform3D>(player)
+            .unwrap()
+            .position
+            .x;
+        assert!(x < -1.0, "the player is behind the sensor: {x}");
+        assert_eq!(callback_order(&app), 11256.0, "ccd: {ccd}");
+    }
+}
+
+#[test]
+fn a_sensor_that_no_longer_detects_the_player_after_an_edit_gives_an_exit() {
+    for becomes_solid in [false, true] {
+        let mut app = app("static", &[("Player", "player")]);
+        set_x(&mut app, "Player", 0.0);
+        step(&mut app);
+        assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+        let sensor = entity(&app, "Sensor");
+        let collider = app.world.get_component_mut::<Collider3D>(sensor).unwrap();
+        if becomes_solid {
+            collider.sensor = false;
+        } else {
+            collider.mask = Some(vec!["ghost".to_owned()]);
+        }
+        step(&mut app);
+        assert_eq!(
+            callback_order(&app),
+            11256.0,
+            "becomes solid: {becomes_solid}"
+        );
+    }
+}
+
+#[test]
+fn one_part_of_a_body_leaves_a_sensor_while_another_part_reaches_it() {
+    let mut document = scene("static", &[("PlayerA", "player"), ("PlayerB", "player")]);
+    let mut parts = [
+        document["entities"][1].take(),
+        document["entities"][2].take(),
+    ];
+    for part in &mut parts {
+        part.as_object_mut().unwrap().remove("body");
+    }
+    document["entities"][1] = json!({
+        "name": "Holder",
+        "transform3d": transform(0.0, [1.0; 3]),
+        "body": {"kind": "kinematic"},
+        "children": parts,
+    });
+    document["entities"].as_array_mut().unwrap().remove(2);
     let mut app = build_app(document);
+    set_x(&mut app, "PlayerA", 0.0);
     step(&mut app);
-    assert_eq!(witness(&app), Vec3::ZERO);
+    assert_eq!(callback_order(&app), 112.0, "part A starts inside");
 
-    let player = entity(&app, "Player");
-    app.world
-        .resource_or_default::<BodyImpulses3D>()
-        .0
-        .push(BodyImpulse3D {
-            entity: player,
-            impulse: Vec3::new(-240.0, 0.0, 0.0),
-        });
+    let part = entity(&app, "PlayerA");
+    app.world.remove_component::<Collider3D>(part);
+    set_x(&mut app, "PlayerB", 0.0);
     step(&mut app);
-
-    let x = app
-        .world
-        .get_component::<Transform3D>(player)
-        .unwrap()
-        .position
-        .x;
-    assert!(x < -1.0, "the player is behind the sensor: {x}");
-    assert_eq!(callback_order(&app), 11256.0);
+    assert_eq!(callback_order(&app), 1121356.0, "B enters and A exits");
 }
 
 #[test]
