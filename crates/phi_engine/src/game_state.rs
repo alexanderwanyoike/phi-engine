@@ -15,8 +15,9 @@ mod state_keys;
 /// by its name. Entities that share a name, for example the parts of a prefab that a scene places
 /// more than once, are in the state by their path. A path is the names of the named ancestors
 /// from the top and then the name of the entity, joined with `/`, such as `LampStand1/LampBase`.
-/// Entities that still share a key are only counted in `duplicates`. The key of an entity changes to its path when a second entity with its name
-/// appears during the game, so give unique names to the entities that a test reads.
+/// Entities that still share a key are only counted in `duplicates`. The key of an entity
+/// changes to its path when a second entity with its name appears during the game, so give
+/// unique names to the entities that a test reads.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
     /// The world position of each named entity. A 2D-only position has Z zero.
