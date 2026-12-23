@@ -20,10 +20,11 @@ export class Courtyard extends Component {
     );
   }
 
+  /** A solid part can be a child, so the obstacle comes from the world transform. */
   private static toObstacle(entity: Entity): Obstacle {
-    const { transform3d } = entity;
+    const { worldTransform3d } = entity;
     return entity.get(Mesh3D)?.shape === 'cylinder'
-      ? new RoundObstacle(transform3d)
-      : new BoxObstacle(transform3d);
+      ? new RoundObstacle(worldTransform3d)
+      : new BoxObstacle(worldTransform3d);
   }
 }
