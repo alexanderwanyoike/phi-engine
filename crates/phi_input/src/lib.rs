@@ -4,7 +4,7 @@
 mod action_map;
 #[cfg(not(target_arch = "wasm32"))]
 mod active_pad;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 mod browser_motors;
 mod button_record;
 mod button_states;

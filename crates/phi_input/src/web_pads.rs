@@ -15,6 +15,9 @@ extern "C" {
     type WebPad;
 
     #[wasm_bindgen(method, getter)]
+    fn index(this: &WebPad) -> u32;
+
+    #[wasm_bindgen(method, getter)]
     fn connected(this: &WebPad) -> bool;
 
     #[wasm_bindgen(method, getter)]
@@ -25,8 +28,14 @@ extern "C" {
 
     pub(crate) type Actuator;
 
+    #[wasm_bindgen(method, getter)]
+    fn effects(this: &Actuator) -> Option<Array>;
+
     #[wasm_bindgen(catch, method, js_name = playEffect)]
     fn play_effect(this: &Actuator, kind: &str, params: &Object) -> Result<Promise, JsValue>;
+
+    #[wasm_bindgen(catch, method)]
+    fn reset(this: &Actuator) -> Result<Promise, JsValue>;
 }
 
 /// The Gamepad API of the page.
@@ -34,6 +43,16 @@ pub(crate) struct WebPads;
 
 impl BrowserPads for WebPads {
     type Actuator = Actuator;
+
+    fn has_vibration(&self) -> bool {
+        let gamepad = Reflect::get(&js_sys::global(), &"Gamepad".into()).ok();
+        let prototype = gamepad
+            .filter(JsValue::is_function)
+            .and_then(|gamepad| Reflect::get(&gamepad, &"prototype".into()).ok());
+        prototype.is_some_and(|prototype| {
+            Reflect::has(&prototype, &"vibrationActuator".into()).unwrap_or(false)
+        })
+    }
 
     fn connected(&self) -> Vec<BrowserPad<Actuator>> {
         let Ok(list) = get_gamepads() else {
@@ -43,9 +62,18 @@ impl BrowserPads for WebPads {
             .filter(JsValue::is_object)
             .map(JsCast::unchecked_into::<WebPad>)
             .filter(WebPad::connected)
-            .map(|pad| BrowserPad {
-                timestamp: pad.timestamp(),
-                actuator: pad.vibration_actuator(),
+            .map(|pad| {
+                let actuator = pad.vibration_actuator();
+                let dual_rumble = actuator
+                    .as_ref()
+                    .and_then(Actuator::effects)
+                    .is_none_or(|effects| effects.includes(&"dual-rumble".into(), 0));
+                BrowserPad {
+                    index: pad.index(),
+                    timestamp: pad.timestamp(),
+                    actuator,
+                    dual_rumble,
+                }
             })
             .collect()
     }
@@ -61,6 +89,10 @@ impl BrowserPads for WebPads {
                 .expect("a new object takes each field");
         }
         handle(actuator.play_effect("dual-rumble", &params));
+    }
+
+    fn reset(&self, actuator: &Actuator) {
+        handle(actuator.reset());
     }
 }
 
