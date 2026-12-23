@@ -1,37 +1,27 @@
-import { Display, type WindowMode } from 'phi-engine/settings';
-import { type Anchor, Button, Choice, type ComponentUi, type Layer, Text } from 'phi-engine/ui';
+import { Display } from 'phi-engine/settings';
+import { type Anchor, Button, Column, type ComponentUi, type Layer, Text } from 'phi-engine/ui';
 import { DisplayPrompt } from './DisplayPrompt';
+import { displayRows } from './displayRows';
 import { menuLayer } from './menuLayer';
 
-const WINDOW_LABELS: Record<WindowMode, string> = {
-  windowed: 'Windowed',
-  borderless: 'Borderless',
-  fullscreen: 'Fullscreen',
-};
-
-/** The settings of the window. */
+/** The settings of the window, with a row for each one that this computer or browser supports. */
 export class DisplayMenu {
   private readonly settings: Layer;
 
-  private readonly window = new Choice(
-    'Window',
-    Display.supports.windowModes.map((mode) => WINDOW_LABELS[mode]),
-    (index) => Display.apply({ windowMode: Display.supports.windowModes[index] }),
-  );
+  private readonly rows = new Column({ gap: 16, align: 'stretch' });
 
   private readonly layer: Layer;
 
   private readonly prompt: DisplayPrompt;
 
+  /** The values of the display that the rows show. */
+  private shown = '';
+
   constructor(ui: ComponentUi, settings: Layer, anchor: Anchor) {
     this.settings = settings;
     this.layer = ui.add(
       menuLayer(
-        [
-          new Text('Display', { size: 'title' }),
-          this.window,
-          new Button('Back', () => this.close()),
-        ],
+        [new Text('Display', { size: 'title' }), this.rows, new Button('Back', () => this.close())],
         { anchor, order: 2, visible: false },
       ),
     );
@@ -65,8 +55,17 @@ export class DisplayMenu {
   update(): void {
     if (!this.isOpen) return;
     this.prompt.update();
-    // The window also changes when the time of the prompt ends.
-    const { current, supports } = Display;
-    this.window.selected = Math.max(0, supports.windowModes.indexOf(current.windowMode));
+    this.updateRows();
+  }
+
+  /** A change of the monitor also changes the list of modes, so it needs new rows. */
+  private updateRows(): void {
+    const { monitors, modes, current } = Display;
+    const { windowMode, mode, monitor } = current;
+    const values = JSON.stringify([monitors, modes, windowMode, mode, monitor]);
+    if (values === this.shown) return;
+    this.shown = values;
+    [...this.rows.children].forEach((row) => this.rows.remove(row));
+    displayRows((patch) => Display.apply(patch)).forEach((row) => this.rows.add(row));
   }
 }
