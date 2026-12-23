@@ -39,14 +39,16 @@ fn spawn_box(
     entity
 }
 
-/// Parents that stretch each axis by the same length. The last one is also a mirror.
-fn uniform_parents() -> [Transform3D; 4] {
+/// Parents that stretch each axis by the same length. One is also a mirror, and one has the scale
+/// that a matrix can give for lengths of 1.
+fn uniform_parents() -> [Transform3D; 5] {
     let turned = Transform3D::default().with_rotation(Quat::from_rotation_y(0.7));
     [
         Transform3D::default(),
         Transform3D::default().with_scale(Vec3::splat(2.0)),
         turned.with_scale(Vec3::splat(1.7)),
         turned.with_scale(Vec3::new(-1.0, 1.0, 1.0)),
+        turned.with_scale(Vec3::new(1.000_000_1, 1.0, 1.0)),
     ]
 }
 
@@ -95,7 +97,7 @@ fn a_child_keeps_its_collider_when_a_game_turns_it_or_its_parent() {
         for sensor in [false, true] {
             for turn_parent in [false, true] {
                 let mut world = weightless_world();
-                let [_, _, parent, _] = uniform_parents();
+                let [_, _, parent, ..] = uniform_parents();
                 let parent = spawn(&mut world, parent);
                 let child = Transform3D::default().with_scale(LONG);
                 let child = spawn_box(&mut world, kind, child, Some(parent));
@@ -117,6 +119,33 @@ fn a_child_keeps_its_collider_when_a_game_turns_it_or_its_parent() {
                 }
             }
         }
+    }
+}
+
+/// A change of the parent that keeps the world transform reads the new scale from a matrix.
+#[test]
+fn a_child_keeps_its_collider_below_a_group_that_left_a_turned_parent() {
+    let mut world = weightless_world();
+    let turn = Quat::from_rotation_z(0.4) * Quat::from_rotation_y(0.7);
+    let old_parent = Transform3D::default().with_scale(Vec3::splat(1.7));
+    let old_parent = spawn(&mut world, old_parent.with_rotation(turn));
+    let group = Transform3D::default().with_rotation(Quat::from_rotation_x(0.3));
+    let group = spawn(&mut world, group);
+    set_parent(&mut world, group, Some(old_parent), KeepTransform::Local).unwrap();
+    set_parent(&mut world, group, None, KeepTransform::World).unwrap();
+    let scale = world.get_component::<Transform3D>(group).unwrap().scale;
+    assert_ne!(scale, Vec3::splat(scale.x), "the matrix gives other bits");
+    let child = Transform3D::default();
+    let child = spawn_box(&mut world, BodyKind::Kinematic, child, Some(group));
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let first = collider(&physics, child);
+
+    for step in 0..200 {
+        let transform = world.get_component_mut::<Transform3D>(child).unwrap();
+        transform.rotation = Quat::from_rotation_z(step as f32 * 0.05);
+        physics.step(&mut world);
+        assert_eq!(collider(&physics, child), first, "step {step}");
     }
 }
 
