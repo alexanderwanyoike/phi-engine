@@ -1,0 +1,66 @@
+use std::time::Duration;
+
+use phi_core::World;
+
+use crate::motor_command::MotorCommand;
+use crate::motor_levels::MotorLevels;
+use crate::pulse::Pulse;
+use crate::pulse_gate::PulseGate;
+use crate::vibration_status::VibrationStatus;
+
+/// The pulses that play, the status of the active gamepad and the commands for the output. It
+/// has no device, so a test can check all rules with no gamepad.
+#[derive(Debug, Default)]
+pub struct Vibration {
+    live: Vec<LivePulse>,
+    pad: VibrationStatus,
+}
+
+#[derive(Debug)]
+struct LivePulse {
+    levels: MotorLevels,
+    left: Duration,
+    /// The next `advance` has the time of the frame before this pulse.
+    is_new: bool,
+}
+
+impl Vibration {
+    /// The status of the active gamepad, from the gamepad backend or a test. It is never `Off`.
+    pub fn set_pad(&mut self, status: VibrationStatus) {
+        self.pad = status;
+    }
+
+    /// Moves the pulses on by the real time. It gives a command only when the output must change.
+    pub fn advance(&mut self, elapsed: Duration, _gate: PulseGate) -> Option<MotorCommand> {
+        for pulse in &mut self.live {
+            if pulse.is_new {
+                pulse.is_new = false;
+            } else {
+                pulse.left = pulse.left.saturating_sub(elapsed);
+            }
+        }
+        self.live.retain(|pulse| !pulse.left.is_zero());
+        let longest = self.live.iter().map(|pulse| pulse.left).max()?;
+        Some(MotorCommand::Start {
+            levels: self.live[0].levels,
+            seconds: longest.as_secs_f32(),
+        })
+    }
+
+    fn play(&mut self, pulse: Pulse) {
+        if self.pad == VibrationStatus::Ready {
+            self.live.push(LivePulse {
+                levels: pulse.levels(),
+                left: Duration::from_secs_f32(pulse.seconds()),
+                is_new: true,
+            });
+        }
+    }
+}
+
+/// Plays a pulse on the active gamepad. Scripts and tools start each pulse with this call.
+pub fn vibrate(world: &mut World, pulse: Pulse) {
+    if let Some(vibration) = world.get_resource_mut::<Vibration>() {
+        vibration.play(pulse);
+    }
+}

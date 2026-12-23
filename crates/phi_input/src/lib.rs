@@ -13,10 +13,17 @@ mod gamepad;
 mod input_device;
 mod input_phase;
 mod input_snapshot;
+mod motor_command;
+mod motor_levels;
+mod pulse;
+mod pulse_gate;
 mod state;
 mod step_buttons;
 mod stick_direction;
 mod synthetic_actions;
+mod vibration;
+mod vibration_error;
+mod vibration_status;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use button_record::ButtonRecord;
@@ -28,8 +35,15 @@ pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
 pub use input_phase::InputPhase;
 pub use input_snapshot::InputSnapshot;
+pub use motor_command::MotorCommand;
+pub use motor_levels::MotorLevels;
+pub use pulse::Pulse;
+pub use pulse_gate::PulseGate;
 pub use state::InputState;
 pub use stick_direction::StickDirection;
+pub use vibration::{vibrate, Vibration};
+pub use vibration_error::VibrationError;
+pub use vibration_status::VibrationStatus;
 
 use phi_core::{App, Plugin, Stage, Time};
 
