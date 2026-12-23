@@ -12,7 +12,7 @@ pub struct UiFocus {
     focused: Option<ElementId>,
     /// The repeat of each direction, in the order of `NavDirection::ALL`.
     repeats: [DirectionRepeat; 4],
-    /// The number of mouse moves in the last frame.
+    /// The value of `InputState::mouse_moves()` that the last frame read.
     mouse_moves: Option<u64>,
     /// The element and its part under the mouse when the player pressed the left button.
     press_target: Option<(ElementId, ControlPart)>,
