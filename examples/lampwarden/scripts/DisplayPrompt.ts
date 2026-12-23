@@ -47,7 +47,10 @@ export class DisplayPrompt {
     this.secondsLeft.text = `Revert in ${Math.ceil(change.secondsLeft)} s`;
   }
 
-  hide(): void {
+  /** Closes the prompt with no answer, which brings the old window back. */
+  close(): void {
+    if (!this.isOpen) return;
+    Display.revert();
     this.layer.visible = false;
   }
 

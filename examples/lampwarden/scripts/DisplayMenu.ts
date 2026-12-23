@@ -45,7 +45,7 @@ export class DisplayMenu {
   }
 
   close(): void {
-    this.prompt.hide();
+    this.prompt.close();
     this.layer.visible = false;
     this.settings.visible = true;
   }
