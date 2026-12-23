@@ -9,7 +9,7 @@ export class FailedPulse extends Component {
     this.frames += 1;
     if (this.frames === 2) {
       Input.vibrate({ strength: 0.4, seconds: 0.5 });
-      throw new Error('This step fails, so Rust drops the pulse.');
+      throw new Error('This step fails, so it loses the pulse.');
     }
     if (this.frames === 3) Input.vibrate({ strength: 0.7, seconds: 0.5 });
   }
