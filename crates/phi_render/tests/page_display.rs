@@ -116,6 +116,20 @@ fn a_player_who_leaves_kept_fullscreen_keeps_the_page() {
 }
 
 #[test]
+fn a_player_who_leaves_fullscreen_in_the_wait_stays_in_the_page_with_kept_fullscreen() {
+    let mut control = page(FULLSCREEN);
+    control.follow_page(true);
+    apply(&mut control, WINDOWED);
+    apply(&mut control, FULLSCREEN);
+
+    control.follow_page(false);
+
+    assert_eq!(control.change(), reverted(RevertReason::Player));
+    assert_eq!(modes(&control), (WINDOWED, WINDOWED));
+    assert!(!control.wants_page_fullscreen());
+}
+
+#[test]
 fn saved_fullscreen_waits_for_the_browser_with_no_confirm() {
     let mut control = page(FULLSCREEN);
     assert!(control.wants_page_fullscreen());
