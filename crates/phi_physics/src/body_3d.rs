@@ -1,17 +1,13 @@
 use phi_core::{Entity, World};
 use phi_scene::{Body, BodyKind, CharacterBody, Collider2D, CollisionLayerNames};
 
+use crate::compound_colliders_3d::{ColliderBindings, ColliderPart};
 use crate::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use crate::dim::rapier::geometry::ColliderHandle;
 use crate::dim::rapier::math::Vector;
-use crate::dim::RapierWorld;
 use crate::dim::{
-    self, BodyPose, Collider, ParentSpace, PhysicsTeleport, Rot, SingularParentTransform,
-    Transform, Vect,
-};
-use crate::{
-    compound_colliders_3d::{ColliderBindings, ColliderPart},
-    dim::rapier_math,
+    self, rapier_math, BodyPose, Collider, ParentSpace, PhysicsTeleport, RapierWorld, Rot,
+    SingularParentTransform, Transform, Vect,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]

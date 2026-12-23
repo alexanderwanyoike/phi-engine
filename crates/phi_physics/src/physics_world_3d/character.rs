@@ -10,8 +10,7 @@ use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::bounding_volume::BoundingVolume;
 use crate::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use crate::dim::rapier_math;
-use crate::dim::{is_valid_rotation, CharacterController, Transform, Vect};
+use crate::dim::{is_valid_rotation, rapier_math, CharacterController, Transform, Vect};
 
 impl PhysicsWorld {
     /// Computes character movement against the current query snapshot.

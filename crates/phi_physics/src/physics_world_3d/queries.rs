@@ -4,8 +4,7 @@ use super::PhysicsWorld;
 use crate::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
 use crate::dim::rapier::parry::partitioning::Bvh;
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use crate::dim::rapier_math;
-use crate::dim::{Vect, INTERSECT_RAY};
+use crate::dim::{rapier_math, Vect, INTERSECT_RAY};
 use crate::ray_query_3d::{PhysicsQueryError, QueryOptions, RayHit, RayQuery};
 
 impl PhysicsWorld {

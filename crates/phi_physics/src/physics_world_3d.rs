@@ -6,15 +6,15 @@ use phi_scene::{
 };
 
 use crate::body_3d::{BodyInput, KinematicSync, PhysicsBody};
+use crate::compound_colliders_3d::collect_parts;
 use crate::dim::rapier::dynamics::RigidBody;
 use crate::dim::rapier::parry::partitioning::Bvh;
-use crate::dim::RapierWorld;
 use crate::dim::{
-    self, has_interpolated_body, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
-    PhysicsTeleport,
+    self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
+    PhysicsTeleport, RapierWorld,
 };
 use crate::trigger_collector_3d::TriggerCollector;
-use crate::{compound_colliders_3d::collect_parts, dim::rapier_math, PhysicsSettings};
+use crate::PhysicsSettings;
 
 #[derive(Default)]
 pub struct PhysicsWorld {

@@ -12,11 +12,9 @@ use crate::dim::rapier::pipeline::{
     DebugColor, DebugRenderBackend, DebugRenderMode, DebugRenderObject, DebugRenderPipeline,
     DebugRenderStyle,
 };
+use crate::dim::{self, rapier_math};
 use crate::physics_world_3d::PhysicsWorld;
-use crate::{
-    dim::{self, rapier_math},
-    PhysicsSettings,
-};
+use crate::PhysicsSettings;
 
 pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     let settings = world.get_resource::<PhysicsSettings>()?;

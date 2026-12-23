@@ -1,10 +1,5 @@
 //! The parts of the physics that differ between 2D and 3D, for 3D.
 
-mod compound_transforms;
-mod parent_space;
-pub(crate) mod rapier_math;
-mod shapes;
-
 use phi_core::Color;
 use phi_scene::{DebugLine3D, DebugLines};
 use rapier3d::dynamics::RigidBody;
@@ -12,6 +7,13 @@ use rapier3d::math::Vector;
 
 use crate::PhysicsSettings;
 
+mod compound_transforms;
+mod parent_space;
+pub(crate) mod rapier_math;
+mod shapes;
+
+pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
+pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
 pub(crate) use phi_scene::{
     has_interpolated_body_3d as has_interpolated_body,
@@ -23,9 +25,6 @@ pub(crate) use phi_scene::{
 pub(crate) use rapier3d as rapier;
 pub(crate) use rapier3d::control::KinematicCharacterController as CharacterController;
 pub(crate) use rapier3d::pipeline::PhysicsWorld as RapierWorld;
-
-pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
-pub(crate) use parent_space::ParentSpace;
 pub(crate) use shapes::shape;
 
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_3d";

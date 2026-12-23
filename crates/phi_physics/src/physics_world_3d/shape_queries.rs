@@ -3,8 +3,7 @@ use phi_core::Entity;
 use super::PhysicsWorld;
 use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::query::ShapeCastOptions;
-use crate::dim::rapier_math;
-use crate::dim::{self, validate_shape, Vect};
+use crate::dim::{self, rapier_math, validate_shape, Vect};
 use crate::ray_query_3d::{PhysicsQueryError, RayHit};
 use crate::shape_query_3d::{ShapeCastQuery, ShapeOverlapQuery};
 

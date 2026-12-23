@@ -3,15 +3,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use phi_core::{Entity, World};
 use phi_scene::{ancestors, Body, CharacterBody, CollisionLayerNames};
 
-use crate::dim::rapier::{
-    dynamics::RigidBodyHandle,
-    geometry::{ColliderBuilder, ColliderHandle},
-    math::Pose,
-};
+use crate::body_3d::BodyInput;
+use crate::collider_3d::collider;
+use crate::dim::rapier::dynamics::RigidBodyHandle;
+use crate::dim::rapier::geometry::{ColliderBuilder, ColliderHandle};
+use crate::dim::rapier::math::Pose;
 use crate::dim::{
-    body_stretch, own_transform, relative_transform, rotate, Collider, RapierWorld, Transform,
+    body_stretch, own_transform, rapier_math, relative_transform, rotate, Collider, RapierWorld,
+    Transform,
 };
-use crate::{body_3d::BodyInput, collider_3d::collider, dim::rapier_math};
 
 pub(crate) struct ColliderPart<'a> {
     entity: Entity,
