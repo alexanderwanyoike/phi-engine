@@ -9,15 +9,8 @@ use crate::dim::rapier::{
     math::Pose,
     pipeline::PhysicsWorld,
 };
-use crate::dim::{Collider, Transform};
-use crate::{
-    body_3d::BodyInput,
-    collider_3d::collider,
-    dim::{
-        compound_transforms::{body_stretch, own_transform, relative_transform},
-        rapier_math,
-    },
-};
+use crate::dim::{body_stretch, own_transform, relative_transform, rotate, Collider, Transform};
+use crate::{body_3d::BodyInput, collider_3d::collider, dim::rapier_math};
 
 pub(crate) struct ColliderPart<'a> {
     entity: Entity,
@@ -32,7 +25,7 @@ impl ColliderPart<'_> {
 
     fn pose(&self) -> Pose {
         let mut local = self.relative;
-        local.position += local.rotation * (self.data.offset * local.scale);
+        local.position += rotate(local.rotation, self.data.offset * local.scale);
         rapier_math::pose(local)
     }
 }

@@ -1,15 +1,13 @@
 use phi_core::Entity;
 
 use super::PhysicsWorld3D;
-use crate::dim::rapier::control::{
-    CharacterAutostep, CharacterLength, KinematicCharacterController,
-};
+use crate::dim::rapier::control::{CharacterAutostep, CharacterLength};
 use crate::dim::rapier::geometry::{ContactManifold, Shape};
 use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::bounding_volume::BoundingVolume;
 use crate::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use crate::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use crate::dim::{Transform, Vect};
+use crate::dim::{is_valid_rotation, CharacterController, Transform, Vect};
 use crate::{
     dim::rapier_math, CharacterMove3D, CharacterMoveError, CharacterMovement3D, SlideCollision3D,
 };
@@ -26,7 +24,7 @@ impl PhysicsWorld3D {
         if !request.velocity.is_finite() {
             return Err(CharacterMoveError::InvalidVelocity(request.velocity));
         }
-        if !request.rotation.is_normalized() {
+        if !is_valid_rotation(request.rotation) {
             return Err(CharacterMoveError::InvalidRotation(request.rotation));
         }
         let settings = request.settings;
@@ -54,7 +52,7 @@ impl PhysicsWorld3D {
         let pose = rapier_math::pose(Transform {
             position: world_position,
             rotation: world_rotation,
-            scale: Vect::ONE,
+            ..Default::default()
         }) * local_pose;
         // Like Godot's move_and_slide (MIT), a move that does not go up keeps its velocity along
         // the floor, and a floor contact removes only the vertical velocity. A slide on a floor
@@ -62,7 +60,7 @@ impl PhysicsWorld3D {
         // a flat floor. Either one leaves vertical velocity that turns off the ground snap and
         // prediction of the next move, or a horizontal drift after a landing on a slope.
         let grounded_move = request.velocity.y <= 0.0;
-        let controller = KinematicCharacterController {
+        let controller = CharacterController {
             offset: CharacterLength::Absolute(settings.safe_margin),
             max_slope_climb_angle: settings.floor_max_angle,
             min_slope_slide_angle: settings.floor_max_angle,

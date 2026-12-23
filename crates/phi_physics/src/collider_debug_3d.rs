@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use phi_core::{Color, World};
-use phi_scene::{DebugLine3D, DebugLines};
+use phi_scene::DebugLines;
 
 use crate::body_3d::{body_type, BodyInput};
 use crate::compound_colliders_3d::collect_parts;
@@ -12,9 +12,11 @@ use crate::dim::rapier::pipeline::{
     DebugColor, DebugRenderBackend, DebugRenderMode, DebugRenderObject, DebugRenderPipeline,
     DebugRenderStyle,
 };
-use crate::dim::Vect;
 use crate::physics_world_3d::PhysicsWorld3D;
-use crate::{dim::rapier_math, PhysicsSettings};
+use crate::{
+    dim::{self, rapier_math},
+    PhysicsSettings,
+};
 
 pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     let settings = world.get_resource::<PhysicsSettings>()?;
@@ -71,11 +73,7 @@ impl DebugRenderBackend for LineCollector<'_> {
         end: Vector,
         color: DebugColor,
     ) {
-        self.0.lines_3d.push(DebugLine3D {
-            start: Vect::from_array(start.to_array()),
-            end: Vect::from_array(end.to_array()),
-            color: linear_colour(color),
-        });
+        dim::add_line(self.0, start, end, linear_colour(color));
     }
 }
 

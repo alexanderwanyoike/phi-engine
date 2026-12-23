@@ -3,11 +3,8 @@ use phi_core::Entity;
 use super::PhysicsWorld3D;
 use crate::dim::rapier::math::Pose;
 use crate::dim::rapier::parry::query::ShapeCastOptions;
-use crate::dim::{validate_shape, Vect};
-use crate::{
-    dim::{rapier_math, shapes::shape_3d},
-    PhysicsQueryError, RayHit3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
-};
+use crate::dim::{self, validate_shape, Vect};
+use crate::{dim::rapier_math, PhysicsQueryError, RayHit3D, ShapeCastQuery3D, ShapeOverlapQuery3D};
 
 impl PhysicsWorld3D {
     pub fn cast_shape(
@@ -17,7 +14,7 @@ impl PhysicsWorld3D {
         let call = "Physics.castShape";
         let direction = query.ray.unit_direction(call)?;
         validate_shape(call, &query.shape)?;
-        let shape = shape_3d(&query.shape, Vect::ONE);
+        let shape = dim::shape(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.ray.from));
         self.with_query(&query.ray.options, call, |pipeline| {
             pipeline
@@ -52,7 +49,7 @@ impl PhysicsWorld3D {
             });
         }
         validate_shape(call, &query.shape)?;
-        let shape = shape_3d(&query.shape, Vect::ONE);
+        let shape = dim::shape(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.position));
         self.with_query(&query.options, call, |pipeline| {
             let mut entities = pipeline

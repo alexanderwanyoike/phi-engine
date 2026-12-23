@@ -2,7 +2,7 @@ use phi_core::Vec3;
 use phi_scene::ColliderShape3D;
 use rapier3d::geometry::SharedShape;
 
-pub(crate) fn shape_3d(shape: &ColliderShape3D, scale: Vec3) -> SharedShape {
+pub(crate) fn shape(shape: &ColliderShape3D, scale: Vec3) -> SharedShape {
     let size = scale.abs();
     let horizontal = size.x.max(size.z);
     match *shape {

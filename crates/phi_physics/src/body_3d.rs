@@ -6,11 +6,12 @@ use crate::dim::rapier::geometry::ColliderHandle;
 use crate::dim::rapier::math::Vector;
 use crate::dim::rapier::pipeline::PhysicsWorld;
 use crate::dim::{
-    BodyPose, Collider, PhysicsTeleport, Rot, SingularParentTransform, Transform, Vect,
+    self, BodyPose, Collider, ParentSpace, PhysicsTeleport, Rot, SingularParentTransform,
+    Transform, Vect,
 };
 use crate::{
     compound_colliders_3d::{ColliderBindings, ColliderPart},
-    dim::{parent_space::ParentSpace3D, rapier_math},
+    dim::rapier_math,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -24,7 +25,7 @@ pub(crate) struct BodyInput<'a> {
     /// The scale is always 1. The colliders take their scale from the transform chain.
     pub world_pose: Transform,
     local: Transform,
-    parent: Option<ParentSpace3D>,
+    parent: Option<ParentSpace>,
     pub collider: Option<&'a Collider>,
     pub teleport: bool,
     pub is_character: bool,
@@ -52,7 +53,7 @@ impl<'a> BodyInput<'a> {
         if is_character {
             settings.kind = BodyKind::Kinematic;
         }
-        let parent = ParentSpace3D::read(world, entity)?;
+        let parent = ParentSpace::read(world, entity)?;
         let (position, rotation) = parent.map_or((local.position, local.rotation), |parent| {
             (
                 parent.world_position(local.position),
@@ -82,7 +83,7 @@ pub(crate) struct Body3D {
     settings: Body,
     world_pose: Transform,
     local: Transform,
-    parent: Option<ParentSpace3D>,
+    parent: Option<ParentSpace>,
     character_target: Option<CharacterTarget>,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
@@ -198,7 +199,7 @@ impl Body3D {
             } else {
                 rigid_body.set_position(pose, true);
                 rigid_body.set_linvel(Vector::ZERO, true);
-                rigid_body.set_angvel(Vector::ZERO, true);
+                rigid_body.set_angvel(dim::zero_angular_velocity(), true);
             }
         }
         self.world_pose = target;
@@ -300,7 +301,7 @@ impl Body3D {
         }
         let body = &rapier.bodies[self.handle];
         rapier_math::write_pose(&mut self.world_pose, body.position());
-        let parent = match ParentSpace3D::read(world, self.entity) {
+        let parent = match ParentSpace::read(world, self.entity) {
             Ok(parent) => parent,
             Err(error) => {
                 tracing::warn!(entity = ?self.entity, %error, "Cannot write a body pose under a singular parent");
@@ -322,7 +323,7 @@ impl Body3D {
             position: local.position,
             rotation: local.rotation,
             linear_velocity: Vect::from_array(body.linvel().to_array()),
-            angular_velocity: Vect::from_array(body.angvel().to_array()),
+            angular_velocity: dim::angular_velocity(body),
         })
     }
 }

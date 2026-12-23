@@ -10,7 +10,8 @@ use crate::dim::rapier::dynamics::RigidBody;
 use crate::dim::rapier::parry::partitioning::Bvh;
 use crate::dim::rapier::pipeline::PhysicsWorld;
 use crate::dim::{
-    has_interpolated_body, BodyImpulses, BodyPoses, Collider, InterpolatedPose, PhysicsTeleport,
+    self, has_interpolated_body, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
+    PhysicsTeleport,
 };
 use crate::trigger_collector_3d::TriggerCollector3D;
 use crate::{compound_colliders_3d::collect_parts, dim::rapier_math, PhysicsSettings};
@@ -175,7 +176,7 @@ impl PhysicsWorld3D {
         let mut events = Vec::new();
         if !self.bodies.is_empty() || self.triggers.has_known_colliders() {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
-            self.rapier.gravity = rapier_math::vector(settings.gravity);
+            self.rapier.gravity = rapier_math::vector(dim::gravity(&settings));
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
             events = self.triggers.step(&mut self.rapier, world);
             // An independent child pose must use the parent's new pose, not the previous step.
