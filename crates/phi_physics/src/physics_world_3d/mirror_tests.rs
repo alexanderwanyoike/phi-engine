@@ -282,3 +282,31 @@ fn a_compound_part_is_at_its_mesh_when_its_body_turns_below_unequal_lengths() {
         assert_collider_is_at_mesh(&physics, &world, part, &format!("below {signs}"));
     }
 }
+
+/// Games turn a figure to its other side in this way.
+#[test]
+fn a_turned_part_follows_a_mirror_that_comes_and_goes() {
+    let mut world = world();
+    let body = spawn(&mut world, Transform3D::from_xyz(3.0, 4.0, 5.0), None);
+    world.insert_component(
+        body,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Default::default()
+        },
+    );
+    let part = spawn_box(&mut world, turned(Quat::from_rotation_z(TURN)), Some(body));
+    let mut physics = PhysicsWorld3D::default();
+
+    for scale_x in [1.0, -1.0, 1.0, -1.0] {
+        world
+            .get_component_mut::<Transform3D>(body)
+            .unwrap()
+            .scale
+            .x = scale_x;
+        physics.step(&mut world);
+
+        assert_collider_is_at_mesh(&physics, &world, part, &format!("scale.x of {scale_x}"));
+        assert_eq!(physics.rapier.colliders.len(), 1);
+    }
+}
