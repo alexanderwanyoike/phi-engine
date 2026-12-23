@@ -810,6 +810,9 @@ impl<L: HostListener> WindowedHost<L> {
     /// Only one call in each iteration of the event loop is correct. The check of a mode change
     /// needs the events that come between two calls.
     fn update_window_modes(&mut self) -> Option<Instant> {
+        // Windows runs the first update before the renderer is ready and before the first frame.
+        // A slow first frame must not have the file of `StartGuard` on the disk.
+        self.renderer.as_ref()?;
         let modes = self.window_modes.as_mut()?;
         let display = self.app.world.resource_or_default();
         modes.update(display, Instant::now);
