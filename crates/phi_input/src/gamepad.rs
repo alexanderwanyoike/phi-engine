@@ -127,6 +127,8 @@ mod tests {
     use std::time::Duration;
 
     use super::GamepadBackend;
+    use crate::action_map::{InputBinding, InputMap};
+    use crate::devices::GamepadButton;
     use crate::fake_devices::{Call, FakeDevices, FakePads};
     use crate::motor_command::MotorCommand;
     use crate::motor_levels::MotorLevels;
@@ -418,5 +420,30 @@ mod tests {
             vibration.status(),
             on_this_system(VibrationStatus::NoGamepad)
         );
+    }
+
+    #[test]
+    fn a_tap_that_starts_and_ends_in_one_frame_presses_the_action_one_time() {
+        let (mut backend, pads) = backend();
+        let mut map = InputMap::default();
+        map.bind_action("jump", vec![InputBinding::Gamepad(GamepadButton::South)]);
+        let mut input = InputState::with_map(map);
+        pads.borrow_mut().events.extend([
+            PadEvent::Connected(A),
+            PadEvent::Pressed(A),
+            PadEvent::Released(A),
+        ]);
+
+        let mut presses = 0;
+        for _ in 0..3 {
+            backend.poll(&mut input);
+            input.evaluate_frame();
+            if input.is_action_just_pressed("jump") {
+                presses += 1;
+            }
+            input.end_frame();
+        }
+
+        assert_eq!(presses, 1);
     }
 }

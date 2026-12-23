@@ -13,6 +13,8 @@ pub(crate) struct FakePads {
     pub(crate) events: VecDeque<PadEvent>,
     pub(crate) calls: Vec<Call>,
     pub(crate) no_motors: HashSet<usize>,
+    /// The buttons that are down. A press of any pad holds South, and a release lets it go.
+    buttons: HashSet<GamepadButton>,
 }
 
 /// A call to the motors of the fake gamepads.
@@ -27,11 +29,22 @@ pub(crate) struct FakeDevices(pub(crate) Rc<RefCell<FakePads>>);
 
 impl GamepadDevices for FakeDevices {
     fn next_event(&mut self) -> Option<PadEvent> {
-        self.0.borrow_mut().events.pop_front()
+        let mut pads = self.0.borrow_mut();
+        let event = pads.events.pop_front()?;
+        match event {
+            PadEvent::Pressed(_) => {
+                pads.buttons.insert(GamepadButton::South);
+            }
+            PadEvent::Released(_) => {
+                pads.buttons.remove(&GamepadButton::South);
+            }
+            _ => {}
+        }
+        Some(event)
     }
 
     fn state(&self) -> (HashSet<GamepadButton>, HashMap<GamepadAxis, f32>) {
-        (HashSet::new(), HashMap::new())
+        (self.0.borrow().buttons.clone(), HashMap::new())
     }
 
     fn has_motors(&self, pad: usize) -> bool {
