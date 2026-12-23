@@ -79,6 +79,15 @@ fn set_x(app: &mut App, name: &str, x: f32) {
         .x = x;
 }
 
+/// A 1, then the digit of each script that got an enter, and its digit plus 4 for an exit.
+fn callback_order(app: &App) -> f32 {
+    app.world
+        .get_component::<Transform3D>(entity(app, "Witness"))
+        .unwrap()
+        .scale
+        .x
+}
+
 fn witness(app: &App) -> Vec3 {
     app.world
         .get_component::<Transform3D>(entity(app, "Witness"))
@@ -187,14 +196,9 @@ fn events_of_different_kinds_are_sorted_before_the_entities() {
     set_x(&mut app, "PlayerA", 5.0);
     set_x(&mut app, "PlayerB", 0.0);
     step(&mut app);
-    let order = app
-        .world
-        .get_component::<Transform3D>(entity(&app, "Witness"))
-        .unwrap()
-        .scale
-        .x;
     assert_eq!(
-        order, 1121356.0,
+        callback_order(&app),
+        1121356.0,
         "enter callbacks precede exit callbacks in one step"
     );
 }
