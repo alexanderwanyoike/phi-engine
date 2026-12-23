@@ -14,6 +14,10 @@ import type { AxisName } from '../input/AxisName';
 import type { InputDevice } from '../input/InputDevice';
 import type { KeyName } from '../input/KeyName';
 import type { PressQuestion } from '../input/PressQuestion';
+import type { Pulse } from '../input/Pulse';
+import { checkPulse } from './checkPulse';
+import type { VibrationStatus } from '../input/VibrationStatus';
+import type { VibrationWire } from './VibrationWire';
 
 /** Rust sends no record for a button that was never pressed, so it is up. */
 function facts(record: ButtonRecordWire | undefined, step: number): ButtonFacts {
@@ -45,12 +49,15 @@ export class RuntimeInput implements InputService {
 
   private bus: EngineOutputBus | null = null;
 
+  private vibrationWire: VibrationWire = { status: 'no-gamepad' };
+
   attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
 
-  sync(snapshot: InputSnapshotWire, fixedStep: boolean): void {
+  sync(snapshot: InputSnapshotWire, vibration: VibrationWire, fixedStep: boolean): void {
     this.snap = snapshot;
+    this.vibrationWire = vibration;
     this.fixedStep = fixedStep;
   }
 
@@ -71,6 +78,10 @@ export class RuntimeInput implements InputService {
     return question[answer](facts(this.snap.keys[key], this.snap.step));
   }
 
+  get vibration(): VibrationStatus {
+    return this.vibrationWire.status;
+  }
+
   get lastDevice(): InputDevice {
     return this.snap.last_device;
   }
@@ -86,6 +97,14 @@ export class RuntimeInput implements InputService {
 
   cursor(): CursorState {
     return this.snap.cursor_state;
+  }
+
+  vibrate(pulse: Pulse): void {
+    this.bus?.vibrate(checkPulse(pulse));
+  }
+
+  stopVibration(): void {
+    this.bus?.stopVibration();
   }
 
   mousePosition(): Vector2 {

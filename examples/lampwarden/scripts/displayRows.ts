@@ -27,10 +27,12 @@ function windowRow(apply: Apply): Element {
 }
 
 function monitorRows(apply: Apply): readonly Element[] {
-  const { current, monitors, supports } = Display;
+  const { current, monitors, supports, windowMonitor } = Display;
   if (!supports.monitors || monitors.length < 2) return [];
+  // The system does not always give the monitor of the window. Then the primary one is shown.
+  const shown = current.monitor ?? windowMonitor;
   const selected = monitors.findIndex(({ id, primary }) =>
-    current.monitor === null ? primary : id === current.monitor,
+    shown === null ? primary : id === shown,
   );
   return [
     new Choice(

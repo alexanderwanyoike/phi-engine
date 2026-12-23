@@ -38,6 +38,10 @@ export class RuntimeDisplay implements DisplayService {
     return this.read('monitors');
   }
 
+  get windowMonitor(): string | null {
+    return this.read('windowMonitor');
+  }
+
   get modes(): readonly DisplayMode[] {
     return this.read('modes');
   }

@@ -286,3 +286,22 @@ fn a_reset_there_keeps_the_window_mode_of_the_game() {
         (WindowMode::Borderless, WindowMode::Fullscreen)
     );
 }
+
+#[test]
+fn the_window_monitor_is_an_item_of_the_monitor_list_or_none() {
+    let mut control = window(WindowMode::Windowed);
+    assert_eq!(control.window_monitor(), Some("DP-2"));
+
+    // The system reads the monitor of the window apart from the list, so a monitor that went
+    // away a moment ago can be the one of the window.
+    control.show_monitors(MonitorLists {
+        window_monitor: Some("DP-3".to_owned()),
+        ..lists(&[QHD])
+    });
+    assert_eq!(control.window_monitor(), None);
+
+    assert_eq!(
+        window_without_fullscreen(WindowMode::Windowed).window_monitor(),
+        None
+    );
+}
