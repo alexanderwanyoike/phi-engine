@@ -105,8 +105,13 @@ fn a_saved_bus_that_the_game_does_not_have_now_goes_at_the_next_save() {
     let saved = "version = 2\n[audio.buses]\nchoir = { volume = 0.1 }\nmusic = { volume = 0.6 }\n";
     write_settings_file(folder.path(), saved);
 
-    let mut app = Game::new(folder.path()).tables(BUSES).start();
+    let mut started = None;
+    let log = phi_test_log::log_text(|| {
+        started = Some(Game::new(folder.path()).tables(BUSES).start());
+    });
 
+    let mut app = started.unwrap();
+    assert!(log.contains("phi.toml has no audio bus choir"), "{log}");
     assert_eq!(
         buses(&app),
         [("effects", 1.0, false), ("music", 0.6, false)]
