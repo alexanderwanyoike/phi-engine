@@ -262,6 +262,27 @@ export class MouseTurn extends Component {
 
 A headless game needs no platform confirmation of the cursor lock. On the desktop, the window locks and hides the cursor when it has the focus. If the lock waits, a click or key press can start it. That press does not also trigger a game action. Escape or a lost focus releases the lock. The cursor stays pending until the player clicks or presses a key other than Escape. The Escape key still reaches the game and its pause action. If neither grab mode is available, the cursor is hidden and raw mouse movement still works. In a browser, `Cursor.Pending` waits for a click or key press on the canvas. The state becomes `Cursor.Locked` when the browser confirms the lock. That press does not also trigger a game action. In a browser, Escape gives the cursor back and sends one Escape tap to the game. A lost focus frees the cursor without an Escape tap.
 
+### Gamepad vibration
+
+`Input.vibrate(pulse)` plays a pulse on the gamepad that the player used last. A pulse has one `strength` for both motors, or a `low` and a `high` level, and a time in `seconds`. `low` is the large motor in the left grip, and `high` is the small motor in the right grip. The types refuse a pulse with a `strength` and the levels together, and in plain JavaScript such a pulse gives a `TypeError` at the call. Each level is from 0 to 1, and the time is more than 0 and at most 5 seconds. A wrong value gives a `RangeError` at the call, with a correct example, such as `Input.vibrate() needs a strength from 0 to 1, such as { strength: 0.5, seconds: 0.2 }. It got 1.5.`
+
+```ts
+import { Input, type Pulse } from "phi-engine/input";
+
+const GLOOM_HIT: Pulse = { low: 0.9, high: 0.35, seconds: 0.25 };
+
+Input.vibrate(GLOOM_HIT);
+Input.vibrate({ strength: 0.5, seconds: 0.15 });
+```
+
+- A pulse adds to the pulses that play now. The engine adds the levels for each motor, up to 1, and then multiplies them by the strength of the player.
+- `Input.stopVibration()` stops all pulses.
+- `Input.vibration` tells if a pulse can play: `ready`, `off` (the player set the strength to 0), `no-gamepad`, `no-motors` or `unsupported`. It has the value from the start of the script step. It differs between computers, as `Input.lastDevice` does, so use it for menus and not for game rules. A pulse where vibration is not possible does nothing and gives no error.
+- The status tells only about the gamepad and the strength of the player. A pulse can also end or not play when the status is `ready`. A game pause ends the pulses from before the pause, and a pulse that a script plays during the pause plays, for example in a pause menu. When the window has no focus or a load holds the game, all pulses end and a new pulse does not play. `Input.vibration` does not show these cases.
+- A pulse starts after the script step, in the same frame. The engine keeps the last 256 pulses with their fixed step in a log, also with no gamepad, so a test or an agent can read them.
+- A step that fails loses its pulses and its stops, and the pulses from before play to their end. A scene change stops all pulses after `onDestroy()` of the old scene, so call `Input.vibrate` in `onStart` to play a pulse at the start of a scene. A script reload stops all pulses. The log stays.
+- A replay plays the same pulses at the same steps, because the scripts call `Input.vibrate` again.
+
 Rust computes the button facts of each phase in `phi_input`. `InputSnapshot::of` also reads the cursor resource. The engine sends this snapshot in the `input` part of the step data:
 
 ```json
@@ -735,7 +756,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `PrefabPath`, `PrefabSpawnOptions`, `ScenePath`, `SceneAccessor`, `SceneService` and `ShadowMarkerPatch` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
-| `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
+| `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode`, `CursorState`, `Pulse` and `VibrationStatus` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions`, `MarkerClip`, `MarkerEvent`, `MarkerName` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
@@ -1433,7 +1454,8 @@ export class DisplayMenu extends Component {
 | :--- | :--- |
 | `supports` | What `apply()` can change here: `windowModes` (a list), `modes`, `sizes`, `monitors`, `vsync` and `frameLimit`. A menu shows only these options. |
 | `monitors` | The monitors, each with `id`, `width`, `height` and `primary`. The `id` is not a name for the player. Show the position in the list and the size, such as `Monitor 1 (2560 x 1440)`. |
-| `modes` | The video modes for exclusive fullscreen, largest first. |
+| `windowMonitor` | The `id` of the item of `monitors` that has the window, also when the player selected no monitor. It is `null` when the display gives no list of monitors, as in a browser or on Wayland, or when the system gives no monitor of the list for the window. After `apply({ monitor })`, `current.monitor` has the new monitor at once, and `windowMonitor` has the old one until the window moved. When the window moves, the next step has the new value. The game does not save it. |
+| `modes` | The video modes for exclusive fullscreen, largest first. When the window moves to another monitor, `windowMonitor` and `modes` change in the same step. |
 | `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. When the player moves or resizes the window, `monitor` and `size` follow it. When the monitor goes away, `monitor` is `null` until the player selects it again. |
 | `apply(patch, options)` | Changes the values of the patch. The other values stay. |
 | `confirm()` | Keeps the change that waits. Call `Settings.save()` after it to save the change. |

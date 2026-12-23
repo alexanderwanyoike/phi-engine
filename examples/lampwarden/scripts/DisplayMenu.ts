@@ -67,9 +67,9 @@ export class DisplayMenu {
 
   /** A change of the monitor also changes the list of modes, so it needs new rows. */
   private updateRows(): void {
-    const { monitors, modes, current } = Display;
+    const { monitors, windowMonitor, modes, current } = Display;
     const { windowMode, mode, monitor } = current;
-    const values = JSON.stringify([monitors, modes, windowMode, mode, monitor]);
+    const values = JSON.stringify([monitors, windowMonitor, modes, windowMode, mode, monitor]);
     if (values === this.shown) return;
     this.shown = values;
     [...this.rows.children].forEach((row) => this.rows.remove(row));
