@@ -35,7 +35,7 @@ export class DisplayMenu {
   }
 
   get isOpen(): boolean {
-    return this.layer.visible;
+    return this.layer.visible || this.prompt.isOpen;
   }
 
   open(): void {
@@ -60,6 +60,7 @@ export class DisplayMenu {
   update(): void {
     if (!this.isOpen) return;
     this.prompt.update();
+    this.layer.visible = !this.prompt.isOpen;
     this.updateRows();
   }
 
