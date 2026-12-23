@@ -51,6 +51,8 @@ pub use vibration_error::VibrationError;
 pub use vibration_status::VibrationStatus;
 pub use vibration_strength::VibrationStrength;
 
+use std::time::Duration;
+
 use phi_core::{App, Plugin, Stage, Time};
 
 #[derive(Default)]
@@ -107,6 +109,17 @@ impl Plugin for InputPlugin {
         app.add_system(Stage::PostUpdate, |world| {
             if let Some(input) = world.get_resource_mut::<InputState>() {
                 input.end_frame();
+            }
+        });
+
+        app.insert_resource(Vibration::default());
+        // A headless app has no window host to measure the real time, so the frame time moves
+        // the pulses on. A test with a fixed frame time then always gets the same result.
+        app.add_system(Stage::PostUpdate, |world| {
+            let gate = PulseGate::of(world);
+            let delta = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
+            if let Some(vibration) = world.get_resource_mut::<Vibration>() {
+                vibration.advance(Duration::from_secs_f32(delta), gate);
             }
         });
     }
