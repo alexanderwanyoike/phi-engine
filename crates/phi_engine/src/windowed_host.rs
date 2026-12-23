@@ -52,6 +52,7 @@ use crate::browser_audio::resume_audio;
 use crate::cursor_grab::CursorGrab;
 use crate::display_clock::DisplayClock;
 use crate::focus_pause::FocusPause;
+use crate::frame_error_log::FrameErrorLog;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
@@ -106,6 +107,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     browser_escape: BrowserEscape,
     last_frame: Instant,
     presentation_clock: PresentationClock,
+    frame_errors: FrameErrorLog,
     metrics: WindowMetrics,
     pointer: WindowPointer,
     focus: FocusPause,
@@ -163,6 +165,7 @@ impl<L: HostListener> WindowedHost<L> {
             browser_escape: BrowserEscape::default(),
             last_frame: Instant::now(),
             presentation_clock: PresentationClock::default(),
+            frame_errors: FrameErrorLog::default(),
             metrics: WindowMetrics {
                 size: PhysicalSize::new(config.width, config.height),
                 scale: 1.0,
@@ -633,7 +636,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                 self.handle_graphics_failure(event_loop, err);
                                 return;
                             }
-                            tracing::warn!(%err, "Frame render error");
+                            self.frame_errors.report(&err);
                         }
                     }
                 }
