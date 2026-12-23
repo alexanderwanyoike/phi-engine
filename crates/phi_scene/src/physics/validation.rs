@@ -107,7 +107,7 @@ pub(crate) fn validate_physics_entity(
             ],
         )?;
         check_offset(path, "collider2d", collider.offset.to_array())?;
-        validate_2d(path, &collider.shape)?;
+        validate_collider_shape_2d(path, &collider.shape)?;
     }
     if let Some(collider) = &entity.collider3d {
         check_nonnegative_fields(
@@ -216,7 +216,10 @@ fn check_offset<const N: usize>(
     Ok(())
 }
 
-fn validate_2d(path: &str, shape: &ColliderShape2D) -> Result<(), ScenePhysicsError> {
+pub fn validate_collider_shape_2d(
+    path: &str,
+    shape: &ColliderShape2D,
+) -> Result<(), ScenePhysicsError> {
     match shape {
         ColliderShape2D::Rectangle { half_extents } => {
             check_extents(path, "collider2d.shape.rectangle", half_extents.to_array())
