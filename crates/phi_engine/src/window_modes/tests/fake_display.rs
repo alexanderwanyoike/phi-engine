@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use phi_render::WindowSize;
 use web_time::Instant;
-use winit::dpi::{PhysicalPosition, PhysicalSize};
+use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 
 use crate::video_mode::test_mode::{mode, Mode};
 use crate::video_mode::VideoMode;
@@ -19,6 +19,7 @@ pub(super) const QHD: Mode = mode(2560, 1440, 144_000, 32);
 pub(super) const HD: Mode = mode(1280, 720, 60_000, 32);
 pub(super) const VGA: Mode = mode(640, 480, 60_000, 32);
 
+/// The size of `phi.toml` at the scale 1.
 pub(super) const DEFAULT_SIZE: WindowSize = WindowSize {
     width: 1280,
     height: 800,
@@ -217,8 +218,12 @@ impl DisplayWindow for FakeDisplay {
         })
     }
 
-    fn default_size(&self) -> WindowSize {
-        DEFAULT_SIZE
+    fn default_size(&self) -> LogicalSize<u32> {
+        LogicalSize::new(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+    }
+
+    fn scale(&self) -> f64 {
+        self.read().scale()
     }
 
     fn set_size(&self, size: WindowSize) {

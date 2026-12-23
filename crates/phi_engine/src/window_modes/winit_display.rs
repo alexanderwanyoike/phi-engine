@@ -129,8 +129,12 @@ impl DisplayWindow for WinitDisplay {
         })
     }
 
-    fn default_size(&self) -> WindowSize {
-        window_size(self.default_size.to_physical(self.window.scale_factor()))
+    fn default_size(&self) -> LogicalSize<u32> {
+        self.default_size
+    }
+
+    fn scale(&self) -> f64 {
+        self.window.scale_factor()
     }
 
     fn set_size(&self, size: WindowSize) {

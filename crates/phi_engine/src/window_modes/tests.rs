@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use phi_render::{
     Confirm, DisplayChange, DisplayControl, DisplayMode, DisplayPatch, DisplaySettings,
-    DisplayValues, RevertReason, WindowMode,
+    DisplayValues, RevertReason, WindowMode, WindowSize,
 };
 use web_time::Instant;
 
@@ -96,14 +96,20 @@ impl Game {
         self.handle_new_scale();
     }
 
-    /// winit keeps the logical size of a window that comes to a monitor with another scale.
+    /// winit keeps the logical size of a window that comes to a monitor with another scale, if
+    /// the host gives no size.
     fn handle_new_scale(&mut self) {
+        let Some(scale) = self.system.system().new_scale.take() else {
+            return;
+        };
+        let size = self.window.size_at_new_scale(scale, self.now());
         let mut system = self.system.system();
-        if let Some(scale) = system.new_scale.take() {
-            let side = |side: u32| (f64::from(side) * scale).round() as u32;
-            system.window_size.width = side(system.window_size.width);
-            system.window_size.height = side(system.window_size.height);
-        }
+        let side = |side: u32| (f64::from(side) * scale).round() as u32;
+        let WindowSize { width, height } = system.window_size;
+        system.window_size = size.unwrap_or(WindowSize {
+            width: side(width),
+            height: side(height),
+        });
     }
 
     fn now(&self) -> Instant {

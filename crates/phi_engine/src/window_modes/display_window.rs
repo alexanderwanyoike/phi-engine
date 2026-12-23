@@ -1,4 +1,5 @@
 use phi_render::WindowSize;
+use winit::dpi::LogicalSize;
 
 use super::middle_place::MiddlePlace;
 use super::monitor_now::MonitorNow;
@@ -35,8 +36,11 @@ pub(crate) trait DisplayWindow {
     /// The place that the window has now. `None` for a minimized window.
     fn place(&self) -> Option<WindowPlace>;
 
-    /// The size of `[window]` in `phi.toml`, in physical pixels.
-    fn default_size(&self) -> WindowSize;
+    /// The size of `[window]` in `phi.toml`.
+    fn default_size(&self) -> LogicalSize<u32>;
+
+    /// The display scale of the window.
+    fn scale(&self) -> f64;
 
     fn set_size(&self, size: WindowSize);
 

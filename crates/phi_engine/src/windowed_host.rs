@@ -9,6 +9,8 @@ use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_render::WindowSize;
 use phi_render::{with_frame, DisplayControl, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render::{RenderLevel, RenderSettings};
@@ -30,6 +32,8 @@ use winit::application::ApplicationHandler;
 #[cfg(not(target_arch = "wasm32"))]
 use winit::dpi::LogicalSize;
 use winit::dpi::PhysicalSize;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::event::InnerSizeWriter;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 #[cfg(not(target_arch = "wasm32"))]
@@ -379,13 +383,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             // docs/RENDERING.md (High-Density Displays) gives the reason that the renderer waits
             // for the Resized event.
-            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                self.metrics = self.metrics.with_scale(scale_factor);
-                self.metrics
-                    .apply_to(self.app.world.resource_or_default::<UiViewport>());
-                #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(target_arch = "wasm32"))]
+            WindowEvent::ScaleFactorChanged {
+                scale_factor,
+                inner_size_writer,
+            } => {
+                self.use_scale(scale_factor);
+                self.give_size_at_new_scale(scale_factor, inner_size_writer);
                 self.with_window_modes(WindowModes::read_monitors);
             }
+            #[cfg(target_arch = "wasm32")]
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => self.use_scale(scale_factor),
             #[cfg(not(target_arch = "wasm32"))]
             WindowEvent::Moved(_) => self.with_window_modes(WindowModes::window_changed),
             WindowEvent::Focused(focused) => {
@@ -615,6 +623,12 @@ impl<L: HostListener> WindowedHost<L> {
 
     /// Gives the renderer the size of the window in physical pixels, so that the picture is
     /// sharp at each display scale. Gives the interface the size and the display scale.
+    fn use_scale(&mut self, scale: f64) {
+        self.metrics = self.metrics.with_scale(scale);
+        self.metrics
+            .apply_to(self.app.world.resource_or_default::<UiViewport>());
+    }
+
     fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), HostError> {
         let restored = self.window.as_ref().is_some_and(|window| {
             self.frames
@@ -777,6 +791,17 @@ impl<L: HostListener> WindowedHost<L> {
     ) {
         if let Some(modes) = &mut self.window_modes {
             change(modes, self.app.world.resource_or_default());
+        }
+    }
+
+    fn give_size_at_new_scale(&self, scale: f64, mut writer: InnerSizeWriter) {
+        let modes = self.window_modes.as_ref();
+        let size = modes.and_then(|modes| modes.size_at_new_scale(scale, Instant::now()));
+        let Some(WindowSize { width, height }) = size else {
+            return;
+        };
+        if let Err(error) = writer.request_inner_size(PhysicalSize::new(width, height)) {
+            tracing::warn!(%error, "The window cannot keep its size at the new display scale");
         }
     }
 

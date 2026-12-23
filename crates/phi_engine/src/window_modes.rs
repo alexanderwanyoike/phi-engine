@@ -169,6 +169,14 @@ impl<W: DisplayWindow> WindowModes<W> {
         }
     }
 
+    /// The size for a window that comes to a monitor with another scale because of a change of
+    /// the host. winit keeps only the logical size. `None` if the player moved the window.
+    pub(crate) fn size_at_new_scale(&self, scale: f64, now: Instant) -> Option<WindowSize> {
+        let is_window = self.applied.window_mode == WindowMode::Windowed;
+        (is_window && !self.watch.is_settled(now))
+            .then(|| self.size_at(self.applied.window_size, scale))
+    }
+
     /// Applies a change of the display control, checks the last change of the video mode, and
     /// follows the player.
     pub(crate) fn update(&mut self, display: &mut DisplayControl, clock: impl Fn() -> Instant) {
@@ -344,11 +352,19 @@ impl<W: DisplayWindow> WindowModes<W> {
 
     /// Gives a window its size, and moves it if the system does not put it on the monitor.
     fn place_window(&self, size: Option<WindowSize>, target: Option<MonitorNow>) {
-        let size = size.unwrap_or_else(|| self.window.default_size());
+        let size_at = |scale| self.size_at(size, scale);
         match target.filter(|target| Some(&target.id) != self.windowed_monitor.as_ref()) {
-            Some(monitor) => self.window.move_to(MiddlePlace::on(monitor.area(), size)),
-            None => self.window.set_size(size),
+            Some(monitor) => {
+                let size = size_at(monitor.scale);
+                self.window.move_to(MiddlePlace::on(monitor.area(), size));
+            }
+            None => self.window.set_size(size_at(self.window.scale())),
         }
+    }
+
+    /// The size of `phi.toml` is logical, so it needs the scale.
+    fn size_at(&self, size: Option<WindowSize>, scale: f64) -> WindowSize {
+        size.unwrap_or_else(|| window_size(self.window.default_size().to_physical(scale)))
     }
 
     /// The monitor, and its video mode for exclusive fullscreen.

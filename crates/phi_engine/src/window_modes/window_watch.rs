@@ -35,6 +35,11 @@ impl WindowWatch {
         self.settled_at = None;
     }
 
+    /// Whether a change of the window now is a change of the player.
+    pub(super) fn is_settled(&self, now: Instant) -> bool {
+        self.settled_at.is_some_and(|settled_at| now >= settled_at)
+    }
+
     /// The old and the new place of the window, if the player changed it.
     pub(super) fn player_change(
         &mut self,
