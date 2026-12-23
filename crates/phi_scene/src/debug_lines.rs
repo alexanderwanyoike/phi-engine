@@ -22,3 +22,11 @@ pub struct DebugLines {
     pub lines_2d: Vec<DebugLine2D>,
     pub lines_3d: Vec<DebugLine3D>,
 }
+
+impl DebugLines {
+    pub(crate) fn join(mut self, other: Self) -> Self {
+        self.lines_2d.extend(other.lines_2d);
+        self.lines_3d.extend(other.lines_3d);
+        self
+    }
+}

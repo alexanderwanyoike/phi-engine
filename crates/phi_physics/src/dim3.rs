@@ -32,6 +32,8 @@ mod compound_tests;
 #[cfg(test)]
 mod dimension_tests;
 #[cfg(test)]
+mod event_tests;
+#[cfg(test)]
 mod floor_tests;
 #[cfg(test)]
 mod layer_tests;
