@@ -46,18 +46,20 @@ impl MissingValues {
         }
     }
 
-    /// The player selected new values from the lists, so these are there.
+    /// The player selected these values from the lists, so they are there.
     pub(crate) fn found(&mut self, patch: &DisplayPatch) {
-        if patch.mode.is_some() {
+        if patch.mode == self.mode {
             self.mode = None;
         }
-        if patch.monitor.is_some() {
-            self.found_monitor();
+        if let Some(id) = &patch.monitor {
+            self.found_monitor(id);
         }
     }
 
-    /// The window is on a monitor that the player selected.
-    pub(crate) fn found_monitor(&mut self) {
-        self.monitor = None;
+    /// The window is on this monitor.
+    pub(crate) fn found_monitor(&mut self, id: &str) {
+        if self.monitor.as_deref() == Some(id) {
+            self.monitor = None;
+        }
     }
 }
