@@ -54,7 +54,7 @@ impl From<HostError> for GameError {
             HostError::Script(_) => ErrorKind::Script,
             HostError::EventLoop(_) => ErrorKind::Engine,
             #[cfg(target_arch = "wasm32")]
-            HostError::PointerLock(_) => ErrorKind::Engine,
+            HostError::Page(_) => ErrorKind::Engine,
         };
         Self::new(kind, error.to_string())
     }

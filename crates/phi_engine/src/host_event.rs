@@ -14,6 +14,12 @@ pub(crate) enum HostEvent {
     RpcRequest,
     #[cfg(target_arch = "wasm32")]
     PointerLock(crate::pointer_lock_change::PointerLockChange),
+    /// The browser started or left fullscreen.
+    #[cfg(target_arch = "wasm32")]
+    FullscreenChanged,
+    /// The browser does not start fullscreen.
+    #[cfg(target_arch = "wasm32")]
+    FullscreenRefused,
     /// The page stops the game.
     #[cfg(target_arch = "wasm32")]
     Stop,

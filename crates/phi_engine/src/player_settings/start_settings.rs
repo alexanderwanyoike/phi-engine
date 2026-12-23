@@ -23,7 +23,7 @@ impl From<&ProjectManifest> for StartSettings {
     }
 }
 
-/// A page cannot open in fullscreen, so its game starts in the page.
+/// Only the player selects fullscreen on a page, so the mode of `phi.toml` is not used there.
 fn for_target(display: DisplaySettings) -> DisplaySettings {
     if cfg!(target_arch = "wasm32") {
         DisplaySettings {

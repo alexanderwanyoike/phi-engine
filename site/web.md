@@ -132,8 +132,10 @@ To start the game immediately in a frame, add `?play` to the address of the load
 Put the frame on your page only after the player chooses to open the game, and then give the focus to the frame. The page downloads game files after this choice, and the keys go to the game. We tested this only with the frame and the page on the same site:
 
 ```html
-<iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad"></iframe>
+<iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad; fullscreen"></iframe>
 ```
+
+If your page and the game have different origins, for example two subdomains, the game can go to fullscreen only if `allow` has `fullscreen`.
 
 If the game uses cursor lock and the frame has a `sandbox` attribute, include `allow-pointer-lock` in its sandbox permissions. Without this permission, the browser does not lock the cursor.
 
