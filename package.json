@@ -15,7 +15,9 @@
     "test:web": "yarn test:web:build && yarn test:web:browser",
     "test:web:build": "scripts/phi.sh build --web examples/lampwarden --out tests/web/page/build && scripts/phi.sh build --web tests/replay/jump-buffer --out tests/web/page/jump-buffer && scripts/phi.sh build --web tests/web/mouse-look-project --out tests/web/page/mouse-look && scripts/phi.sh build --web templates/2d --out tests/web/page/template-2d && scripts/phi.sh build --web examples/particle_gallery --out tests/web/page/particle-gallery && scripts/phi.sh build --web examples/animation_gallery --out tests/web/page/animation-gallery && scripts/build-meshy-test.sh && scripts/build-animation-test.sh && scripts/build-portal-test.sh && scripts/build-shader-test.sh && scripts/build-sky-2d-test.sh && scripts/build-layers-test.sh && scripts/build-markers-test.sh && scripts/build-material-maps-test.sh && scripts/build-sky-light-file-test.sh && scripts/build-fonts-test.sh && scripts/build-music-test.sh && scripts/build-material-gallery-test.sh",
     "test:web:unit": "node --test tests/web-unit/*.test.mjs",
-    "test:web:browser": "yarn test:web:unit && scripts/build-web-test-hooks.sh tests/web/page/hooks && scripts/build-web-test-hooks.sh tests/web/page/hooks/basic basic && scripts/build-web-test-hooks.sh tests/web/page/hooks/full full && playwright test --config tests/web/playwright.config.ts",
+    "test:web:browser": "yarn test:web:unit && yarn test:web:hooks && yarn test:web:playwright",
+    "test:web:hooks": "scripts/build-web-test-hooks.sh tests/web/page/hooks && scripts/build-web-test-hooks.sh tests/web/page/hooks/basic basic && scripts/build-web-test-hooks.sh tests/web/page/hooks/full full",
+    "test:web:playwright": "playwright test --config tests/web/playwright.config.ts",
     "measure:web-frame": "node tests/web/measureFrameWork.ts"
   },
   "devDependencies": {
