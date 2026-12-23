@@ -581,7 +581,16 @@ The `Vibration` resource keeps the rules of the gamepad vibration: the live puls
 
 `PulseGate::of(world)` gives the gate from `Time` and `InputState::is_focused()`. `Open` permits all pulses. `GamePause` (a game pause) ends the pulses from before the pause, and a new pulse, for example of a pause menu, plays to its end also after the game resumes. `Closed` (no focus, a focus pause or a held load, also in a game pause) ends all pulses, and none starts. `Time::paused` keeps the reason `Game` when a load starts in a game pause, so the gate also reads `Time::loading_held`. `Vibration` keeps the last gate, and `vibrate` and `advance` first compare it with the present gate. Thus in one step, a pulse before `Game.pause()` ends and a pulse after it plays.
 
-A headless app has no window host, so a `PostUpdate` system of `InputPlugin` calls `advance` with `Time::delta`. A test with a fixed frame time thus always gets the same result. No output sends the commands to a gamepad yet.
+A headless app has no window host, so a `PostUpdate` system of `InputPlugin` calls `advance` with `Time::delta`. A test with a fixed frame time thus always gets the same result. After `Vibration::use_window_host()`, this system does nothing, because the window host moves the pulses on itself.
+
+`GamepadBackend` reads the gamepads and plays the commands on them.
+
+* **The active gamepad**: `ActivePad` gets the events of the pads in the order of gilrs. A button press makes a pad active. A stick makes it active when it goes from below 0.5 to 0.5 or more, as for `InputState::last_device`, so a stick that the player holds does not count again. Before any input, and after the active pad disconnects, the first connected pad is active.
+* **The status**: In each frame, the backend gives `Vibration` the status of the active pad, but only after `use_window_host()`. So a pad on the desk of a developer cannot change a headless test. The status is `Ready` for a pad with force feedback, `NoMotors` for a pad with none and `NoGamepad` with no pad. On macOS it is always `Unsupported`, because gilrs has no force feedback there.
+* **`apply(command)`**: `Start` plays the mix on the active pad, and first stops the pad of the last mix if that is another pad. `Change` keeps the pad of the mix, so a mix stays on its pad when another pad becomes active. `Stop` stops it. When the pad of the mix disconnects, the backend calls `Vibration::pad_lost()`.
+* **The gilrs effect**: `GilrsDevices` keeps one gilrs effect. Each `Start` and `Change` makes a new effect with a `Strong` part for the low motor and a `Weak` part for the high motor. The new effect plays before the old one drops, so the pad has no tick with no level. If the gilrs thread reads the two messages in two ticks, one tick of 50 ms plays the sum of both. Each part has `play_for` of the time of the command and `with_delay` of 2 ticks, and the effect has `Repeat::For` of the same time. gilrs stops an effect one tick after its time and still calculates the level in that tick, so the delay keeps the level 0 there. gilrs rounds a time up to its tick of 50 ms, and a time under 1 ms plays for one tick.
+
+A test gives the backend a fake `GamepadDevices`, so no test moves a real motor. Only a window host calls `apply`.
 
 ## Browser Start (`phi_web`)
 
