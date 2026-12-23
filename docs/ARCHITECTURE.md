@@ -592,6 +592,19 @@ A headless app has no window host, so a `PostUpdate` system of `InputPlugin` cal
 
 A test gives the backend a fake `GamepadDevices`, so no test moves a real motor. Only a window host calls `apply`.
 
+The desktop window host calls `Vibration::use_window_host()` when it starts, and `MotorOutput` connects it to the gamepads:
+
+* **The real time**: At the start and at the end of each turn of the event loop, `VibrationClock` calls `advance` with the real time since its last call, and `MotorOutput` gives the command to `apply`. So a slow frame does not make a pulse longer, and the wait before a frame does not make a pulse of that frame shorter.
+* **The focus**: The gate is `Closed` when the window is hidden or has no focus. A window that never had the focus also has a closed gate, but for `InputState::is_focused()` it counts as focused. Agents and tests run games in Xvfb, where a window often gets no focus, and a real gamepad on the same computer must not vibrate then. `FocusPause::has_window_focus()` keeps this rule in one place.
+* **The exit**: Each way out of the game goes through `exiting` of the window host: a quit of the scripts, the close button, a quit of an RPC tool and an error. There `MotorOutput::leave` stops the mix, then finishes the last saves, and then waits for the rest of `GILRS_STOP_WAIT` (100 ms) after the end of the last mix. The gilrs thread writes the stop to the pad in its next tick, so the wait keeps a motor from staying on. With no mix in the last 100 ms, the exit does not wait.
+
+When the process cannot stop the motors:
+
+| Event | Linux | Windows |
+| --- | --- | --- |
+| The process is killed or crashes | The motor stops by itself after at most 100 ms, because each write of gilrs has a length of 100 ms. | The motor can stay on until the pad disconnects or another program sets it. |
+| The game hangs | The gilrs thread writes the last levels until the end of the pulse. A pulse is at most 5 seconds. | The same as on Linux. |
+
 ## Browser Start (`phi_web`)
 
 `phi_web` is a `cdylib` with one function for the page:
