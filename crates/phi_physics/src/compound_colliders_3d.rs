@@ -12,7 +12,10 @@ use rapier3d::{
 };
 
 use crate::{
-    body_3d::BodyInput, collider_3d::collider, parent_space_3d::signed_scale, rapier_math,
+    body_3d::BodyInput,
+    collider_3d::collider,
+    parent_space_3d::{scale_signs, signed_scale},
+    rapier_math,
 };
 
 pub(crate) struct ColliderPart<'a> {
@@ -83,10 +86,17 @@ fn explicit_body(world: &World, entity: Entity) -> bool {
         || world.get_component::<CharacterBody>(entity).is_some()
 }
 
+/// The affine stretch of a body in the frame of its rotation, and the signs of its axes.
+#[derive(Clone, Copy)]
+struct BodyStretch {
+    affine: GlobalTransform3D,
+    signs: Vec3,
+}
+
 /// Express a body's affine stretch in the body's unscaled rotation frame. The root rotation
 /// and every translation cancel. For a local rotation R and scale S, the stretch advances as
 /// R^-1 D R S. Uniform D commutes with R, so rigid movement cannot change its bits.
-fn body_stretch(world: &World, owner: Entity) -> GlobalTransform3D {
+fn body_stretch(world: &World, owner: Entity) -> BodyStretch {
     let mut path: Vec<_> = std::iter::once(owner)
         .chain(ancestors(world, owner))
         .map_while(|entity| world.get_component::<Transform3D>(entity).copied())
@@ -94,6 +104,7 @@ fn body_stretch(world: &World, owner: Entity) -> GlobalTransform3D {
     let root = path.pop().expect("a compound owner has a 3D transform");
     let mut stretch = scale_transform(root.scale);
     let mut uniform = uniform_scale(root.scale);
+    let mut signs = scale_signs(root.scale);
     for local in path.into_iter().rev() {
         if let Some(factor) = uniform {
             let scale = local.scale * factor;
@@ -109,8 +120,12 @@ fn body_stretch(world: &World, owner: Entity) -> GlobalTransform3D {
                 inverse.0 * stretch.0 * rotation.0 * scale_transform(local.scale).0,
             );
         }
+        signs *= scale_signs(local.scale);
     }
-    stretch
+    BodyStretch {
+        affine: stretch,
+        signs,
+    }
 }
 
 fn uniform_scale(scale: Vec3) -> Option<f32> {
@@ -125,7 +140,7 @@ fn relative_transform(
     world: &World,
     entity: Entity,
     owner: Entity,
-    stretch: GlobalTransform3D,
+    stretch: BodyStretch,
 ) -> Transform3D {
     let mut path = vec![world
         .get_component::<Transform3D>(entity)
@@ -140,19 +155,20 @@ fn relative_transform(
                     .expect("the collider and owner share the 3D transform chain")
             }),
     );
-    let (affine, rotation) =
-        path.into_iter()
-            .rev()
-            .fold((stretch.0, Quat::IDENTITY), |(affine, rotation), local| {
-                (
-                    affine * GlobalTransform3D::from(local).0,
-                    rotation * local.rotation,
-                )
-            });
+    let (affine, rotation, signs) = path.into_iter().rev().fold(
+        (stretch.affine.0, Quat::IDENTITY, stretch.signs),
+        |(affine, rotation, signs), local| {
+            (
+                affine * GlobalTransform3D::from(local).0,
+                rotation * local.rotation,
+                signs * scale_signs(local.scale),
+            )
+        },
+    );
     Transform3D {
         position: affine.translation.into(),
         rotation: rotation.normalize(),
-        scale: signed_scale(GlobalTransform3D(affine)),
+        scale: signed_scale(GlobalTransform3D(affine), signs),
     }
 }
 
