@@ -5,7 +5,6 @@ use std::sync::Arc;
 use phi_core::App;
 use phi_input::{Cursor, CursorState};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-#[cfg(target_arch = "wasm32")]
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
@@ -599,7 +598,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                 renderer.record_frame_timing(interval, cpu_time);
                                 self.app.world.insert_resource(renderer.stats());
                             }
-                            #[cfg(target_arch = "wasm32")]
                             if outcome == FramePresentation::Submitted
                                 && !self.first_frame_submitted
                             {

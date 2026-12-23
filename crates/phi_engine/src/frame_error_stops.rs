@@ -1,15 +1,12 @@
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-use phi_render_wgpu::RenderError;
-#[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
-use phi_render_wgpu::SurfaceFrameError;
+use phi_render_wgpu::{RenderError, SurfaceFrameError};
 
 use crate::host_error::HostError;
 
 /// True when the error of a frame stops the game. The other errors only go to the log.
-#[cfg_attr(
-    not(all(target_arch = "wasm32", feature = "webgpu")),
-    allow(unused_variables)
-)]
+///
+/// Before the first frame, an error other than a surface that gives no frame for a moment
+/// stops the game, because none of them ends by itself, and a page would wait with no end.
 pub(crate) fn frame_error_stops(error: &HostError, first_frame_submitted: bool) -> bool {
     match error {
         // wgpu reports Lost after the WebGPU canvas rejects configuration.
@@ -18,14 +15,22 @@ pub(crate) fn frame_error_stops(error: &HostError, first_frame_submitted: bool) 
             !first_frame_submitted
         }
         #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-        HostError::Graphics(error) => matches!(
-            error,
-            RenderError::DeviceLost(_)
-                | RenderError::SurfaceConfiguration(_)
-                | RenderError::GpuValidation(_)
-                | RenderError::GpuInternal(_)
-                | RenderError::GpuOutOfMemory(_)
-        ),
+        HostError::Graphics(RenderError::NoSurfaceFrame(
+            SurfaceFrameError::Timeout | SurfaceFrameError::Outdated | SurfaceFrameError::Lost,
+        )) => false,
+        #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+        HostError::Graphics(error) => {
+            !first_frame_submitted
+                || matches!(
+                    error,
+                    RenderError::DeviceLost(_)
+                        | RenderError::SurfaceConfiguration(_)
+                        | RenderError::GpuValidation(_)
+                        | RenderError::GpuInternal(_)
+                        | RenderError::GpuOutOfMemory(_)
+                        | RenderError::RenderTextureSize { .. }
+                )
+        }
         #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
         HostError::CpuGraphics(_) => true,
         _ => false,
