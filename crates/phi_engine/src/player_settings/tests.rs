@@ -5,6 +5,7 @@ mod game;
 mod page;
 mod reset;
 mod script;
+mod volumes;
 
 use std::fs;
 
@@ -41,7 +42,10 @@ fn a_saved_text_scale_is_there_in_the_next_start_before_the_first_script_step() 
 fn a_save_writes_each_value_in_the_form_of_the_docs() {
     let folder = tempfile::tempdir().unwrap();
     let mut app = Game::new(folder.path())
-        .tables("[render]\nlevel = 'standard'\n[graphics]\nmsaa = 1\n")
+        .tables(
+            "[render]\nlevel = 'standard'\n[graphics]\nmsaa = 1\n\
+             [audio.buses]\nmusic = { volume = 0.6 }\n",
+        )
         .start();
     set_text_scale(&mut app, 1.1);
     let patch = DisplayPatch {
@@ -74,6 +78,8 @@ fn a_save_writes_each_value_in_the_form_of_the_docs() {
          max_shadowed_point_lights = 3\nmax_shadowed_spot_lights = 2\n\
          ambient_occlusion = \"medium\"\n\n\
          [render]\nlevel = \"standard\"\n\n\
+         [audio]\nvolume = 1.0\n\n\
+         [audio.buses.music]\nvolume = 0.6\nmuted = false\n\n\
          [ui]\ntext_scale = 1.1\n"
     );
     // The game has different defaults after an update, but the player keeps each choice.
@@ -223,6 +229,7 @@ fn the_actions_give_all_values_of_the_settings() {
     assert_eq!(values["render"], json!({ "level": "auto" }));
     assert_eq!(values["display"]["window_mode"], "windowed");
     assert_eq!(values["graphics"]["msaa"], 4);
+    assert_eq!(values["audio"], json!({ "volume": 1.0, "buses": {} }));
 }
 
 #[test]
@@ -233,7 +240,9 @@ fn a_text_that_the_game_cannot_use_gives_the_field_and_the_line() {
         ("\n[ui]\ntext_scale = 3\n", "text_scale", "line 3"),
         ("[render]\nlevel = 'high'\n", "level", "line 2"),
         ("[graphics]\nmsaa = 3\n", "msaa", "line 2"),
-        ("[audio]\nvolume = 1\n", "audio", "line 1"),
+        ("[audio]\nvolume = -1\n", "volume", "line 2"),
+        ("[audio.buses]\n'1' = {}\n", "such as music", "line 2"),
+        ("[audio.buses.music]\nlevel = 1\n", "level", "line 2"),
     ] {
         let Err(phi_storage::SettingsFault::Damaged { reason }) =
             super::PlayerSettings::parse(text.as_bytes())
