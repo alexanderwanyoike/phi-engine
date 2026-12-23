@@ -16,6 +16,8 @@ compile_error!("phi_web needs exactly one renderer feature: webgl, webgpu or bas
 
 #[cfg(any(target_arch = "wasm32", test))]
 mod captured_keys;
+#[cfg(target_arch = "wasm32")]
+mod console_log;
 #[cfg(any(target_arch = "wasm32", test))]
 mod dom_key_codes;
 #[cfg(any(target_arch = "wasm32", test))]
