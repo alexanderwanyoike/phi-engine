@@ -265,21 +265,23 @@ fn a_part_keeps_its_exact_pose_when_its_body_turns_below_a_mirrored_parent() {
 
 /// A turn of 90 degrees swaps two axes, so the unequal lengths of the parent give no shear.
 #[test]
-fn a_compound_part_is_at_its_mesh_when_its_body_turns_below_unequal_lengths() {
+fn the_colliders_of_a_body_are_at_their_meshes_when_it_turns_below_unequal_lengths() {
     for signs in all_signs() {
         let mut world = world();
         let stretched = Transform3D::default().with_scale(signs * Vec3::new(1.0, 2.0, 3.0));
         let parent = spawn(&mut world, stretched, None);
         let quarter_turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
         let turned = Transform3D::from_xyz(1.0, 2.0, 3.0).with_rotation(quarter_turn);
-        let body = spawn(&mut world, turned, Some(parent));
+        let body = spawn_box(&mut world, turned, Some(parent));
         world.insert_component(body, Body::default());
         let part = spawn_box(&mut world, Transform3D::from_xyz(1.0, 2.0, 3.0), Some(body));
 
         let mut physics = PhysicsWorld3D::default();
         physics.prepare_queries(&world);
 
-        assert_collider_is_at_mesh(&physics, &world, part, &format!("below {signs}"));
+        for entity in [body, part] {
+            assert_collider_is_at_mesh(&physics, &world, entity, &format!("below {signs}"));
+        }
     }
 }
 
