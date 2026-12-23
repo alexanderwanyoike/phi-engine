@@ -28,7 +28,10 @@ impl ParentSpace3D {
         let (rotation, signs) = frames
             .into_iter()
             .reduce(|(rotation, signs), (local_rotation, local_signs)| {
-                (rotation * local_rotation, signs * local_signs)
+                (
+                    rotation * mirrored_rotation(signs, local_rotation),
+                    signs * local_signs,
+                )
             })
             .expect("the parent has a 3D transform");
         if !rotation.is_finite() {
@@ -59,7 +62,7 @@ impl ParentSpace3D {
     }
 
     pub fn world_rotation(self, rotation: Quat) -> Quat {
-        (self.rotation * rotation).normalize()
+        (self.rotation * mirrored_rotation(self.signs, rotation)).normalize()
     }
 
     pub fn local_position(self, position: Vec3) -> Vec3 {
@@ -67,7 +70,7 @@ impl ParentSpace3D {
     }
 
     pub fn local_rotation(self, rotation: Quat) -> Quat {
-        (self.rotation.inverse() * rotation).normalize()
+        mirrored_rotation(self.signs, self.rotation.inverse() * rotation).normalize()
     }
 }
 
@@ -81,6 +84,14 @@ pub(crate) fn signed_scale(global: GlobalTransform3D, signs: Vec3) -> Vec3 {
         matrix.z_axis.length(),
     );
     lengths * signs
+}
+
+/// The rotation that has the same effect outside a mirror as `rotation` has below it, which is
+/// `M R M` for the mirror matrix `M`. The function is its own inverse. Signs of plus one keep
+/// each bit of the rotation.
+pub(crate) fn mirrored_rotation(signs: Vec3, rotation: Quat) -> Quat {
+    let axis = rotation.xyz() * signs * signs.element_product();
+    Quat::from_xyzw(axis.x, axis.y, axis.z, rotation.w)
 }
 
 /// A zero of either sign is no mirror. `Vec3::signum` gives -1 for a negative zero.
