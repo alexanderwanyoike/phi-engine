@@ -154,6 +154,22 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::Engine);
     }
 
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+    #[test]
+    fn a_render_texture_above_the_limit_is_an_engine_error_with_its_name_and_the_limit() {
+        let error = GameError::from(HostError::Graphics(RenderError::RenderTextureSize {
+            name: "feed".to_owned(),
+            width: 32768,
+            height: 32768,
+            max: 8192,
+        }));
+
+        assert_eq!(error.kind, ErrorKind::Engine);
+        assert!(error.message.contains("\"feed\""), "{error:?}");
+        assert!(error.message.contains("32768 by 32768"), "{error:?}");
+        assert!(error.message.contains("8192"), "{error:?}");
+    }
+
     #[cfg(all(target_arch = "wasm32", feature = "basic"))]
     #[test]
     fn no_canvas_context_is_no_graphics() {
