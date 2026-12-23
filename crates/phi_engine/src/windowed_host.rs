@@ -61,7 +61,7 @@ use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::last_saves::finish_last_saves;
-use crate::mouse_motion::{mouse_motion, mouse_position};
+use crate::mouse_motion::mouse_motion;
 #[cfg(target_arch = "wasm32")]
 use crate::page_display::page_display;
 #[cfg(target_arch = "wasm32")]
@@ -80,6 +80,7 @@ use crate::window::WindowConfig;
 use crate::window_metrics::WindowMetrics;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_modes::{StartGuard, WindowModes, WinitDisplay};
+use crate::window_pointer::WindowPointer;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_start::WindowStart;
 
@@ -101,6 +102,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     last_frame: Instant,
     presentation_clock: PresentationClock,
     metrics: WindowMetrics,
+    pointer: WindowPointer,
     focus: FocusPause,
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
@@ -159,6 +161,7 @@ impl<L: HostListener> WindowedHost<L> {
                 size: PhysicalSize::new(config.width, config.height),
                 scale: 1.0,
             },
+            pointer: WindowPointer::default(),
             focus: FocusPause::default(),
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -496,7 +499,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
-                mouse_position(&mut self.app.world, position, self.metrics.size);
+                self.pointer
+                    .cursor_moved(&mut self.app.world, position, self.metrics.size);
             }
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
                 #[cfg(not(target_arch = "wasm32"))]
