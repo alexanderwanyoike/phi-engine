@@ -66,7 +66,7 @@ webgpu = ["dep:phi_render_wgpu", "phi_render_wgpu/webgpu"]
 basic = ["dep:phi_render_cpu"]
 # The hooks that the browser tests use to step a game in a page. A shipped web build does
 # not have them.
-test_hooks = []
+test_hooks = ["phi_audio/test_hooks"]
 
 # The HUD frame time check in CI. It prints the times and fails above the limit, which the
 # criterion and divan harnesses do not do.

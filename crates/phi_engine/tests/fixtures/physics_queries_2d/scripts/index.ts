@@ -229,4 +229,21 @@ class NewColliderProbe extends Probe {
   }
 }
 
-registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe, OverlapProbe, WrongOverlapProbe, BothWorldsProbe, FailedPhaseProbe, NewColliderProbe });
+/** The top of the floor is at -99.5. A cast at a flat angle goes to it from many places. */
+class WideFloorProbe extends Probe {
+  override onFixedUpdate(): void {
+    const circle = { kind: 'circle', radius: 0.5 } as const;
+    const direction = new Vector2(24, -7);
+    for (let index = 0; index < 40; index += 1) {
+      const way = 0.3 + index * 0.04;
+      const from = new Vector2(index * 1.7 - 30, -99 + way * 0.28);
+      const hit = Physics2D.castShape(circle, from, direction, 5);
+      if (hit?.entity.name !== 'Wide floor' || Math.abs(hit.distance - way) > 0.01) {
+        throw new Error(`The way to the wide floor is ${way}. The cast gave ${hit?.distance}.`);
+      }
+    }
+    this.finish();
+  }
+}
+
+registerComponents({ WideFloorProbe, RayProbe, WrongRayProbe, CastProbe, WrongCastProbe, OverlapProbe, WrongOverlapProbe, BothWorldsProbe, FailedPhaseProbe, NewColliderProbe });

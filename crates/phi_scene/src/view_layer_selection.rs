@@ -1,6 +1,6 @@
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
 
-/// The bits of the project layers that a camera draws.
+/// A set of project view layers, as bits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LayerMask(pub(crate) u32);
 
@@ -11,9 +11,13 @@ impl LayerMask {
         self.0
     }
 
-    /// Tests a layer bit against the camera mask, as in Bevy RenderLayers.
+    /// Tests a layer bit against the mask, as in Bevy RenderLayers.
     pub const fn includes(self, layer_bit: u32) -> bool {
         self.0 & layer_bit != 0
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
     }
 }
 

@@ -8,7 +8,6 @@ use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, PlaySou
 use phi_asset::{AssetServer, Handle};
 use thiserror::Error;
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::ogg_decoder::OggStreamError;
 use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_handle::SoundHandle;
@@ -91,7 +90,6 @@ pub(crate) enum PlaybackError {
     NoTrack,
     #[error(transparent)]
     Play(#[from] PlaySoundError<()>),
-    #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]
     Stream(#[from] PlaySoundError<OggStreamError>),
 }
@@ -331,6 +329,18 @@ impl<B: Backend> AudioOutput<B> {
             }
         }
         changes
+    }
+
+    /// The file frames that each pulled Ogg passed, over all passes of a loop.
+    #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+    pub fn pulled_frames(&self) -> Vec<u64> {
+        self.playing
+            .values()
+            .filter_map(|playing| match playing {
+                Playing::Device { handle, .. } => handle.pulled_frames(),
+                Playing::SilentLoop => None,
+            })
+            .collect()
     }
 
     fn stop(&mut self, id: SoundId) {

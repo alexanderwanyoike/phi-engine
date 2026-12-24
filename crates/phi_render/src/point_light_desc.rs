@@ -1,4 +1,5 @@
 use phi_core::{Color, Vec3};
+use phi_scene::LayerMask;
 
 /// The 3D pass gives each point light at least this range.
 const MIN_POINT_LIGHT_RANGE: f32 = 0.5;
@@ -13,6 +14,8 @@ pub struct PointLightDesc {
     pub shadows: bool,
     pub shadow_depth_bias: f32,
     pub shadow_normal_bias: f32,
+    /// The view layers whose meshes cast shadows from this light.
+    pub shadow_caster_mask: LayerMask,
 }
 
 impl PointLightDesc {

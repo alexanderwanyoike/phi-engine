@@ -79,4 +79,23 @@ class ShapeProbe extends Component {
   }
 }
 
-registerComponents({ ShapeProbe });
+/** The top of the floor is at -99.5. A cast at a flat angle goes to it from many places. */
+class WideFloorProbe extends Component {
+  override onFixedUpdate(): void {
+    const sphere = { kind: 'sphere', radius: 0.5 } as const;
+    const direction = new Vector3(24, -7, 0);
+    for (let index = 0; index < 40; index += 1) {
+      const way = 0.3 + index * 0.04;
+      const from = new Vector3(index * 1.7 - 30, -99 + way * 0.28, 20 - index);
+      const hit = Physics.castShape(sphere, from, direction, 5);
+      if (hit?.entity.name !== 'Wide floor' || Math.abs(hit.distance - way) > 0.01) {
+        throw new Error(`The way to the wide floor is ${way}. The cast gave ${hit?.distance}.`);
+      }
+    }
+    const results = this.scene.findByName('Results');
+    if (!results) throw new Error('Expected Results.');
+    results.transform3d.x = 1;
+  }
+}
+
+registerComponents({ ShapeProbe, WideFloorProbe });
