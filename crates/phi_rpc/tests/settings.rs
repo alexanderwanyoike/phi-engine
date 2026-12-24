@@ -222,5 +222,7 @@ fn a_game_with_no_settings_actions_gives_an_error_and_changes_nothing() {
         assert_eq!(code, SERVER_ERROR, "{message}");
         assert!(message.contains("SettingsActions"), "{method}: {message}");
     }
+    let (code, message) = rpc.refuse("settings.set", json!({}));
+    assert_eq!(code, INVALID_PARAMS, "{message}");
     assert_eq!(rpc.text_scale(), 1.0);
 }
