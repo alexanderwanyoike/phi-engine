@@ -1963,7 +1963,7 @@ Physics sends changed dynamic poses and velocities before each script phase, as 
 
 ### Character movement
 
-Use a 3D character body with a collider and no separate body. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
+Use a 3D character body with a collider and no separate body. The safe margin must be positive. A corner can come nearer to the character than the safe margin, but it does not go into the character. Use boxes for large floors and walls, or rectangles in 2D. A character can go into a floor of another shape, such as a polygon, a cylinder, a capsule or a sphere, when that shape is very large. In the tests, this started at a half size of 100 units for a 2D polygon and at a radius of 100 units for a 3D cylinder. Divide such a floor into smaller shapes. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
 
 ```typescript
 import { CharacterBody3D } from "phi-engine/physics";
