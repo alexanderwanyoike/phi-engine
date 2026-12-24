@@ -20,6 +20,7 @@ export type { Physics2DService } from './Physics2DService';
 export type { LayerName } from './LayerName';
 export type { ColliderLayerOptions } from './ColliderLayerOptions';
 export type { RayHit } from './RayHit';
+export type { RayHit2D } from './RayHit2D';
 export type { RayOptions } from './RayOptions';
 
 export type { SlideCollision3D } from './SlideCollision3D';

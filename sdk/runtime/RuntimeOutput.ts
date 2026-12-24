@@ -13,11 +13,13 @@ import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import { RuntimeEntity } from './RuntimeEntity';
 import type { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
+import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import { InterpolationHistory } from './InterpolationHistory';
 import { interpolationSpace2d } from './interpolationSpace2d';
 import { interpolationSpace3d } from './interpolationSpace3d';
 import { PhysicsQueries } from './PhysicsQueries';
+import { querySpace2d } from './querySpace2d';
 import { querySpace3d } from './querySpace3d';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
@@ -45,6 +47,8 @@ export class RuntimeOutput implements EngineOutputBus {
 
   readonly interpolation3d: InterpolationHistory<Vector3, [number, number, number]>;
 
+  readonly queries2d: PhysicsQueries<Vector2, [number, number], ColliderShape2D>;
+
   readonly queries3d: PhysicsQueries<Vector3, [number, number, number], ColliderShape3D>;
 
   readonly pendingInterpolationResets = new Set<number>();
@@ -56,6 +60,7 @@ export class RuntimeOutput implements EngineOutputBus {
   constructor(private readonly world: RuntimeWorld) {
     this.interpolation2d = new InterpolationHistory(world, interpolationSpace2d);
     this.interpolation3d = new InterpolationHistory(world, interpolationSpace3d);
+    this.queries2d = new PhysicsQueries(world, querySpace2d);
     this.queries3d = new PhysicsQueries(world, querySpace3d);
   }
 

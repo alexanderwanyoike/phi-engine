@@ -1,3 +1,4 @@
+mod dim2;
 mod dim3;
 
 use std::collections::HashMap;
@@ -14,6 +15,8 @@ pub(crate) const PHYSICS_GLOBAL: &str = "__phiPhysics";
 /// The dimension is on the outside, so one read gives the request with its types.
 #[derive(Deserialize)]
 enum Request {
+    #[serde(rename = "2d")]
+    Two(dim2::Request),
     #[serde(rename = "3d")]
     Three(dim3::Request),
 }
@@ -42,8 +45,10 @@ impl PhaseCalls {
             js_to_world: &context.js_to_world,
             world_to_js: &context.world_to_js,
         };
-        let Request::Three(request) = request;
-        answer(request.run(context.physics.three.as_mut(), &scene))
+        match request {
+            Request::Two(request) => answer(request.run(context.physics.two.as_mut(), &scene)),
+            Request::Three(request) => answer(request.run(context.physics.three.as_mut(), &scene)),
+        }
     }
 }
 

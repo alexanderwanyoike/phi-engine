@@ -5,6 +5,8 @@ import { Body3D } from './Body3D';
 import { CharacterBody3D } from './CharacterBody3D';
 import { checkImpulse } from './checkImpulse';
 import type { Physics2DService } from './Physics2DService';
+import type { RayHit2D } from './RayHit2D';
+import type { RayOptions } from './RayOptions';
 import { wrongDimensionError } from './wrongDimensionError';
 
 export class RuntimePhysics2D implements Physics2DService {
@@ -12,6 +14,16 @@ export class RuntimePhysics2D implements Physics2DService {
 
   attach(bus: EngineOutputBus): void {
     this.bus = bus;
+  }
+
+  intersectRay(
+    from: Vector2,
+    direction: Vector2,
+    maxDistance: number,
+    options: RayOptions = {},
+  ): RayHit2D | null {
+    if (!this.bus) throw new Error('Physics2D.intersectRay needs an active physics script phase.');
+    return this.bus.queries2d.intersectRay(from, direction, maxDistance, options);
   }
 
   interpolatedPosition(entity: Entity): Vector2 | null {

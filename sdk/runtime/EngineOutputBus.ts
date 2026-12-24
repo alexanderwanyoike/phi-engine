@@ -7,6 +7,7 @@ import type {
   SetParticlesWire,
 } from './ParticlesWire';
 import type { EnvironmentPatch } from '../render/EnvironmentPatch';
+import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import type { PlaySoundWire, SetBusWire } from './AudioWire';
@@ -37,6 +38,7 @@ export interface EngineOutputBus {
   setBus(change: SetBusWire): void;
   stopBus(bus: string, fadeSeconds: number): void;
   preloadAssets(paths: readonly string[]): void;
+  readonly queries2d: PhysicsQueries<Vector2, [number, number], ColliderShape2D>;
   readonly queries3d: PhysicsQueries<Vector3, [number, number, number], ColliderShape3D>;
   interpolatedPosition(id: number): Vector3 | null;
   interpolatedPosition2d(id: number): Vector2 | null;
