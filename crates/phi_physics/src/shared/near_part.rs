@@ -143,6 +143,9 @@ where
 /// The cut makes faces that the box does not have. The part must thus go past the move by the size
 /// of `g2` on each side. All of `g2` then stays on the inner side of each new face, and a cast hits
 /// a face only from its outer side. A face of the box inside the part keeps its place.
+///
+/// If `g2` starts in the box, the hit has the normal of the nearest face. When the center of `g2`
+/// is deeper than half its size, that can be a face of the cut, so the cast gets the full box.
 fn near_part(
     cuboid: &Cuboid,
     pos12: &Pose,
@@ -152,6 +155,10 @@ fn near_part(
 ) -> Option<(Cuboid, Vector)> {
     let start = g2.compute_aabb(pos12);
     let size = start.extents().max_element();
+    let depth = (cuboid.half_extents - start.center().abs()).min_element();
+    if depth > size * 0.5 {
+        return Some((*cuboid, Vector::ZERO));
+    }
     let end = start.translated(vel12 * max_time);
     let near = start.merged(&end).loosened(size);
     let mins = near.mins.max(-cuboid.half_extents);
