@@ -71,6 +71,8 @@ export interface HookedGame extends GameHandle {
   stepFixed(input: ReplayInput): Promise<void>;
   state(): Promise<HookedState>;
   audioState(): Promise<AudioState>;
+  /** The file frames that each pulled Ogg passed, over all passes of a loop. */
+  pulledFrames(): Promise<number[]>;
   /** A PNG file of the frame from the renderer. */
   capture(): Promise<Uint8Array>;
 }

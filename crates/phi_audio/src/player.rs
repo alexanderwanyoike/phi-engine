@@ -1,4 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -11,6 +10,8 @@ use kira::PlaySoundError;
 use crate::backend::PlaybackError;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ogg_decoder::OggDecoder;
+#[cfg(target_arch = "wasm32")]
+use crate::pulled_ogg::PulledOggData;
 use crate::sound::SoundData;
 use crate::sound_handle::SoundHandle;
 use crate::volume_change::decibels;
@@ -29,20 +30,37 @@ pub(crate) fn start(
             let data = if looped { data.loop_region(..) } else { data };
             Ok(SoundHandle::Static(track.play(data)?))
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        SoundData::Stream { bytes, .. } => {
-            // kira starts the decoder thread before it checks the room of the track, and the
-            // thread of a refused stream does not stop.
-            if track.num_sounds() >= track.sound_capacity() {
-                return Err(PlaybackError::Stream(PlaySoundError::SoundLimitReached));
-            }
-            let decoder =
-                OggDecoder::new(Arc::clone(bytes)).map_err(PlaySoundError::IntoSoundError)?;
-            let data = StreamingSoundData::from_decoder(decoder).volume(volume);
-            let data = if looped { data.loop_region(..) } else { data };
-            Ok(SoundHandle::Stream(track.play(data)?))
-        }
+        SoundData::Stream { bytes, .. } => stream(track, bytes, volume, looped),
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn stream(
+    track: &mut TrackHandle,
+    bytes: &Arc<[u8]>,
+    volume: Decibels,
+    looped: bool,
+) -> Result<SoundHandle, PlaybackError> {
+    // kira starts the decoder thread before it checks the room of the track, and the thread of a
+    // refused stream does not stop.
+    if track.num_sounds() >= track.sound_capacity() {
+        return Err(PlaybackError::Stream(PlaySoundError::SoundLimitReached));
+    }
+    let decoder = OggDecoder::new(Arc::clone(bytes)).map_err(PlaySoundError::IntoSoundError)?;
+    let data = StreamingSoundData::from_decoder(decoder).volume(volume);
+    let data = if looped { data.loop_region(..) } else { data };
+    Ok(SoundHandle::Stream(track.play(data)?))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn stream(
+    track: &mut TrackHandle,
+    bytes: &Arc<[u8]>,
+    volume: Decibels,
+    looped: bool,
+) -> Result<SoundHandle, PlaybackError> {
+    let data = PulledOggData::new(Arc::clone(bytes), volume, looped);
+    Ok(SoundHandle::Pulled(track.play(data)?))
 }
 
 #[cfg(test)]

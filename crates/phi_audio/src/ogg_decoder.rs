@@ -11,8 +11,6 @@ use crate::ogg_length::ogg_length;
 /// Decodes the packets of an Ogg Vorbis file in memory, one packet at a time, and stops at the
 /// length of the last page.
 pub(crate) struct OggDecoder {
-    /// The browser decodes an Ogg one time, so only a stream starts again from the bytes.
-    #[cfg(not(target_arch = "wasm32"))]
     bytes: Arc<[u8]>,
     reader: OggStreamReader<Cursor<Arc<[u8]>>>,
     channels: u16,
@@ -41,7 +39,6 @@ impl OggDecoder {
             ));
         }
         Ok(Self {
-            #[cfg(not(target_arch = "wasm32"))]
             bytes,
             reader,
             channels,
@@ -81,7 +78,6 @@ impl OggDecoder {
         Ok(frames)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     /// Starts again at the first frame. A new reader gives the same frames as the first decode.
     pub(crate) fn rewind(&mut self) -> Result<(), OggStreamError> {
         self.reader = OggStreamReader::new(Cursor::new(Arc::clone(&self.bytes)))?;
