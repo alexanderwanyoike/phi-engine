@@ -1936,7 +1936,7 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 ### Physics Data
 
-Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for the wrong dimension gives an error with the name of the correct service. The other calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. The other calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
