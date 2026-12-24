@@ -160,7 +160,7 @@ fn a_character_comes_out_of_two_walls() {
             start: Vec3::new(touch + depth, START.y, touch + depth),
             walk: WALK_SPEED,
             gravity_on_floor: true,
-            steps: 2,
+            steps: 1,
             ..Run::default()
         };
         let walls = |world: &mut World| {
@@ -170,7 +170,7 @@ fn a_character_comes_out_of_two_walls() {
                 spawn_box(world, turn, center, half_extents, 0.0);
             }
         };
-        let position = simulate(walls, Quat::IDENTITY, run)[1].position;
+        let position = simulate(walls, Quat::IDENTITY, run)[0].position;
         assert!(
             touch - position.x.max(position.z) > NEARLY_THE_MARGIN,
             "{shape:?} comes to {position}"
