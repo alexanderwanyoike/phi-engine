@@ -1438,6 +1438,8 @@ For example, a lamp post on the `lamp_fittings` layer does not cast a shadow fro
 { "name": "Lamp", "point_light": { "color": {"r": 1, "g": 0.8, "b": 0.5, "a": 1}, "intensity": 8, "radius": 6, "shadows": true, "shadow_caster_layers": ["default"] } }
 ```
 
+Scripts use `PointLight.shadowCasterLayers` and `SpotLight.shadowCasterLayers`. See [Shadow caster layers of a light](SCRIPTING.md#shadow-caster-layers-of-a-light).
+
 A mesh has one view layer, and this layer also decides which texture cameras see the mesh. If a light must not shadow a mesh and a texture camera must not see it, put the mesh on one layer for both.
 
 The sun, each point light and each spot light in `FrameDesc` have a `shadow_caster_mask`. A mesh casts into the shadow views of a light only if that mask includes the view layer of the mesh. Two meshes with the same mesh data stay in one instanced draw, and each shadow view draws only the instances on its layers. The sun depth range reads only the casters in the sun mask, so the mask of a local light does not change it.

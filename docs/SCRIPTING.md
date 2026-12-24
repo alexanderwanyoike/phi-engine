@@ -1965,7 +1965,7 @@ Physics sends changed dynamic poses and velocities before each script phase, as 
 
 Use a character body with a collider and no separate body. An entity with a 2D collider has a `CharacterBody2D`, and an entity with a 3D collider has a `CharacterBody3D`. `get()` with the class of the other dimension gives `null`, as it does for `Body2D` and `Body3D`. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
 
-A corner can come nearer to the character than the safe margin, but it does not go into the character. Use boxes for large floors and walls, or rectangles in 2D. A character can go into a floor of another shape, such as a polygon, a cylinder, a capsule or a sphere, when that shape is very large. In the tests, this started at a half size of 100 units for a 2D polygon and at a radius of 100 units for a 3D cylinder. Divide such a floor into smaller shapes.
+A corner can come nearer to the character than the safe margin, but it does not go into the character. If the character is in a collider at the start of the call, the call first moves it out, by at most a quarter of its height. The push goes along another collider, and it never goes through it. A dynamic body that slides against a character can thus push the character away. Use boxes for large floors and walls, or rectangles in 2D. A character can go into a floor of another shape, such as a polygon, a cylinder, a capsule or a sphere, when that shape is very large. In the tests, this started at a half size of 100 units for a 2D polygon and at a radius of 100 units for a 3D cylinder. Divide such a floor into smaller shapes.
 
 ```typescript
 import { CharacterBody3D } from "phi-engine/physics";
@@ -2299,6 +2299,19 @@ if (light) {
 ```
 
 The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.
+
+### Shadow caster layers of a light
+
+`shadowCasterLayers` on `PointLight` and `SpotLight` gives the view layers whose meshes cast a shadow from this light. It takes `'all'` (the default) or a list of view layer names from `[render] view_layers` in `phi.toml`. An empty list casts no shadow. The [Shadow caster layers](RENDERING.md#shadow-caster-layers) section of RENDERING.md tells how this works with `not_shadow_caster`.
+
+```ts
+const lamp = this.get(PointLight);
+if (lamp) {
+  lamp.shadowCasterLayers = ['default'];
+}
+```
+
+The field is also optional in the point light and spot light of a scene spawn. An unknown name throws an error. The error gives the known names, and the light does not change. A change to another field of the light keeps the layers.
 
 
 ### Sky and sky light

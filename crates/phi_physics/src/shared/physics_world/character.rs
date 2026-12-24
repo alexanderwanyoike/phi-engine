@@ -8,12 +8,13 @@ use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
 use super::super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
-use super::super::dim::rapier::math::{Pose, Vector};
+use super::super::dim::rapier::math::Pose;
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
 use super::super::dim::{is_valid_rotation, rapier_math, Rot, Transform, Vect};
 use super::super::floating::move_floating;
+use super::super::push_out::push_out;
 use super::PhysicsWorld;
 
 impl PhysicsWorld {
@@ -92,21 +93,7 @@ impl PhysicsWorld {
         };
         if settings.motion_mode == MotionMode::Floating {
             // As in grounded mode, a push out of an overlap is not a hit.
-            let push = KinematicCharacterController {
-                offset: CharacterLength::Absolute(settings.safe_margin),
-                autostep: None,
-                snap_to_ground: None,
-                ..Default::default()
-            }
-            .move_shape(
-                request.fixed_dt,
-                &pipeline,
-                shape.as_ref(),
-                &pose,
-                Vector::ZERO,
-                |_| {},
-            )
-            .translation;
+            let push = push_out(&pipeline, shape.as_ref(), &pose, settings.safe_margin);
             let slide = move_floating(
                 &pipeline,
                 shape.as_ref(),
