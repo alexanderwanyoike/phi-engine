@@ -2311,7 +2311,7 @@ if (lamp) {
 }
 ```
 
-The field is also optional in the point light and spot light of a scene spawn. An unknown name throws an error at the call that gives the known names, and the light does not change. A change to another field of the light keeps the layers.
+The field is also optional in the point light and spot light of a scene spawn. An unknown name throws an error. The error gives the known names, and the light does not change. A change to another field of the light keeps the layers.
 
 
 ### Sky and sky light
