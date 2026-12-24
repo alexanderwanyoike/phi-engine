@@ -60,3 +60,15 @@ test('an inverted analog axis gives the opposite value in the browser', async ({
     })
     .toBe(true);
 });
+
+test('a test page gets an empty gamepad list in place of the gamepads of the computer', async ({
+  page,
+}) => {
+  await startLampwarden(page);
+  // A pulse of the game must not move the motors of a real gamepad on the computer of a test.
+  const list = await page.evaluate(() => ({
+    native: navigator.getGamepads.toString().includes('[native code]'),
+    pads: navigator.getGamepads().length,
+  }));
+  expect(list).toEqual({ native: false, pads: 0 });
+});
