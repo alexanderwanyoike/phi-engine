@@ -6,14 +6,14 @@
 
 use std::collections::HashMap;
 
-use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec3, World};
+use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
     Body, CharacterBody, Collider2D, Collider3D, Mesh3D, PointLight, SceneError, SpotLight,
     Sprite2D, TextureCamera2D, TextureCamera3D, ViewLayer,
 };
 use serde::Serialize;
 
-use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D, WireBodyPoses};
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D, WireTransforms};
@@ -151,11 +151,13 @@ impl SharedData {
         ]
     }
 
+    /// The scripts apply the keys in this order. A collider can change the class of the body and of
+    /// the character body, so the colliders come first.
     fn physics_changes(&self, copy: &Self) -> [(bool, WireDataKey); 4] {
         [
-            (self.body != copy.body, WireDataKey::Body),
             (self.collider2d != copy.collider2d, WireDataKey::Collider2d),
             (self.collider3d != copy.collider3d, WireDataKey::Collider3d),
+            (self.body != copy.body, WireDataKey::Body),
             (
                 self.character_body != copy.character_body,
                 WireDataKey::CharacterBody,
@@ -163,7 +165,16 @@ impl SharedData {
         ]
     }
 
-    /// The scripts get each body pose in `body_poses`, so a pose is not a change.
+    /// The scripts get each body pose in the step data, so a pose is not a change.
+    fn transform2d_with_pose(&self, pose: Option<&WireBodyPose2D>) -> Option<Transform2D> {
+        let mut transform = self.transform2d?;
+        if let Some(pose) = pose {
+            transform.position = Vec2::from_array(pose.position);
+            transform.rotation = pose.rotation;
+        }
+        Some(transform)
+    }
+
     fn transform3d_with_pose(&self, pose: Option<&WireBodyPose3D>) -> Option<Transform3D> {
         let mut transform = self.transform3d?;
         if let Some(pose) = pose {
@@ -186,10 +197,15 @@ impl ScriptCopies {
         &self,
         world: &'w World,
         js_to_world: &HashMap<i64, Entity>,
-        body_poses: &[WireBodyPose3D],
+        body_poses: &WireBodyPoses,
     ) -> Result<Vec<WireEntityUpdate<'w>>, SceneError> {
-        let poses: HashMap<i64, &WireBodyPose3D> =
-            body_poses.iter().map(|pose| (pose.id, pose)).collect();
+        let poses_2d: HashMap<i64, &WireBodyPose2D> =
+            body_poses.two.iter().map(|pose| (pose.id, pose)).collect();
+        let poses_3d: HashMap<i64, &WireBodyPose3D> = body_poses
+            .three
+            .iter()
+            .map(|pose| (pose.id, pose))
+            .collect();
         let tables = SharedTables::new(world);
         let mut updates = Vec::new();
         for (&id, copy) in &self.copies {
@@ -201,10 +217,10 @@ impl ScriptCopies {
             }
             let current = tables.read(entity);
             let mut changed = Vec::new();
-            if current.transform2d != copy.transform2d {
+            if current.transform2d != copy.transform2d_with_pose(poses_2d.get(&id).copied()) {
                 changed.push(WireDataKey::Transform2d);
             }
-            if current.transform3d != copy.transform3d_with_pose(poses.get(&id).copied()) {
+            if current.transform3d != copy.transform3d_with_pose(poses_3d.get(&id).copied()) {
                 changed.push(WireDataKey::Transform3d);
             }
             let transform_count = changed.len();
@@ -265,7 +281,6 @@ impl ScriptCopies {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phi_core::Vec2;
 
     fn world_with_entity() -> (World, Entity, EntityHashMap<i64>, HashMap<i64, Entity>) {
         let mut world = World::default();
@@ -285,7 +300,7 @@ mod tests {
         copies.refresh(&world, &world_to_js);
 
         assert!(copies
-            .updates(&world, &js_to_world, &[])
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
             .unwrap()
             .is_empty());
     }
@@ -300,7 +315,9 @@ mod tests {
             .unwrap()
             .position = Vec2::new(3.0, 0.0);
 
-        let updates = copies.updates(&world, &js_to_world, &[]).unwrap();
+        let updates = copies
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
+            .unwrap();
 
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].changed, [WireDataKey::Transform2d]);
@@ -313,7 +330,9 @@ mod tests {
         copies.refresh(&world, &world_to_js);
         world.remove_component::<Transform3D>(entity);
 
-        let updates = copies.updates(&world, &js_to_world, &[]).unwrap();
+        let updates = copies
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
+            .unwrap();
 
         assert_eq!(updates[0].changed, [WireDataKey::Transform3d]);
         assert!(updates[0].transforms.transform3d.is_none());
@@ -330,7 +349,9 @@ mod tests {
             .unwrap()
             .emissive = 2.0;
 
-        let updates = copies.updates(&world, &js_to_world, &[]).unwrap();
+        let updates = copies
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
+            .unwrap();
 
         assert_eq!(updates[0].changed, [WireDataKey::Sprite2d]);
         assert!(updates[0].render.as_ref().unwrap().sprite2d.is_some());
@@ -353,10 +374,43 @@ mod tests {
             linear_velocity: [0.0; 3],
             angular_velocity: [0.0; 3],
         };
+        let poses = WireBodyPoses {
+            three: vec![pose],
+            ..WireBodyPoses::default()
+        };
 
         assert!(copies
-            .updates(&world, &js_to_world, &[pose])
+            .updates(&world, &js_to_world, &poses)
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn a_2d_body_pose_is_not_a_change() {
+        let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
+        let mut copies = ScriptCopies::default();
+        copies.refresh(&world, &world_to_js);
+        let transform = world.get_component_mut::<Transform2D>(entity).unwrap();
+        transform.position = Vec2::new(1.0, 2.0);
+        transform.rotation = 0.5;
+        let poses = WireBodyPoses {
+            two: vec![WireBodyPose2D {
+                id: 1,
+                position: [1.0, 2.0],
+                rotation: 0.5,
+                linear_velocity: [0.0; 2],
+                angular_velocity: 0.0,
+            }],
+            ..WireBodyPoses::default()
+        };
+        assert!(copies
+            .updates(&world, &js_to_world, &poses)
+            .unwrap()
+            .is_empty());
+
+        let transform = world.get_component_mut::<Transform2D>(entity).unwrap();
+        transform.scale.x = 3.0;
+        let updates = copies.updates(&world, &js_to_world, &poses).unwrap();
+        assert_eq!(updates[0].changed, [WireDataKey::Transform2d]);
     }
 }

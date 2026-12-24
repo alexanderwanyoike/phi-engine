@@ -17,7 +17,8 @@ import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { describeTransformValue } from './transformCoordinates';
 import { readWorld, worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
-import type { Body } from '../physics/Body';
+import type { Body2D } from '../physics/Body2D';
+import type { Body3D } from '../physics/Body3D';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
@@ -85,7 +86,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     mesh3d: Mesh3D | null;
     pointLight: PointLight | null;
     spotLight: SpotLight | null;
-    body: Body | null;
+    body: Body2D | Body3D | null;
     collider2d: Collider2D | null;
     collider3d: Collider3D | null;
     characterBody: CharacterBody2D | CharacterBody3D | null;

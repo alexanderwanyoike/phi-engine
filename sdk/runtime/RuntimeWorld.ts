@@ -15,6 +15,7 @@ import { EntityValues } from './EntityValues';
 import type { ComponentPropsCall } from './componentProps';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
+import { matchBodyClass } from './bodyClass';
 import { hydratePhysicsData, spawnPhysicsData } from './PhysicsWire';
 import {
   attachComponent,
@@ -196,6 +197,7 @@ export class RuntimeWorld implements EntityWorld {
       applyPrefabTransforms(root, transforms);
       if (transforms.transform2d) root.hasTransform2d = true;
       if (transforms.transform3d) root.hasTransform3d = true;
+      matchBodyClass(root);
       const data = serializeEntity(root, this.collisionLayers);
       this.pendingSpawns.push({
         op: 'spawn_prefab',

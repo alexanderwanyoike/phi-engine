@@ -5,7 +5,7 @@ import type { Vector3 } from '../math/Vector3';
 import type { CharacterMovement } from '../runtime/moveCharacter';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { Entity } from '../scene/Entity';
-import { Body } from './Body';
+import { Body3D } from './Body3D';
 import { Collider2D } from './Collider2D';
 import type { PhysicsService } from './PhysicsService';
 import type { RayHit } from './RayHit';
@@ -64,11 +64,11 @@ export class RuntimePhysics implements PhysicsService {
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */
   applyImpulse(entity: Entity, impulse: Vector3): void {
-    const body = entity.get(Body);
+    const body = entity.get(Body3D);
     const collider2d = entity.get(Collider2D) !== null;
     if (!entity.isAlive || body?.kind !== 'dynamic' || collider2d) {
       throw new RangeError(
-        "Physics.applyImpulse needs a live 3D entity, such as a crate with Body.kind = 'dynamic'. " +
+        "Physics.applyImpulse needs a live 3D entity, such as a crate with Body3D.kind = 'dynamic'. " +
           `It got entity ${entity.id} (body ${body?.kind ?? 'none'}, live ${entity.isAlive}, collider2d ${collider2d}).`,
       );
     }

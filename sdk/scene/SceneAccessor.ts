@@ -2,7 +2,7 @@ import type { TextureCamera2DOptions } from '../render/TextureCamera2DOptions';
 import type { TextureCamera3DOptions } from '../render/TextureCamera3DOptions';
 import type { ViewLayer } from '../render/ViewLayer';
 import type { BlueprintParticles } from '../particles/BlueprintParticles';
-import type { BodyOptions } from '../physics/Body';
+import type { BodyOptions } from '../physics/BodyOptions';
 import type { Collider2DOptions } from '../physics/Collider2D';
 import type { Collider3DOptions } from '../physics/Collider3D';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';

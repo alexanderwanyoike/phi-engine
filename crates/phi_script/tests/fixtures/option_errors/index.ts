@@ -1,4 +1,4 @@
-import { Body, CharacterBody2D, CharacterBody3D, Collider2D, Collider3D } from 'phi-engine/physics';
+import { Body2D, Body3D, CharacterBody2D, CharacterBody3D, Collider2D, Collider3D } from 'phi-engine/physics';
 import { TextureCamera2D, TextureCamera3D } from 'phi-engine/render';
 import { Component, registerComponents, SpotLight, Sprite2D } from 'phi-engine/scene';
 import type { EntityBlueprint } from 'phi-engine/scene';
@@ -20,8 +20,8 @@ type Make = (options: never) => unknown;
 const cases: readonly [string, Make, string, string][] = [
   ['Sprite2D', (o) => new Sprite2D(o), 'colr', 'color'],
   ['SpotLight', (o) => new SpotLight(o), 'rnage', 'range'],
-  ['Body', (o) => new Body(o), 'knd', 'kind'],
-  ['Body', (o) => new Body(o), 'gravity', 'gravityScale'],
+  ['Body2D', (o) => new Body2D(o), 'knd', 'kind'],
+  ['Body3D', (o) => new Body3D(o), 'gravity', 'gravityScale'],
   ['Collider2D', (o) => new Collider2D(o), 'sensr', 'sensor'],
   ['Collider3D', (o) => new Collider3D(o), 'sensr', 'sensor'],
   ['CharacterBody2D', (o) => new CharacterBody2D(o), 'safeMargn', 'safeMargin'],
@@ -48,7 +48,7 @@ const blueprintCases: readonly [string, string, string, string, string][] = [
   ['pointLight', 'PointLight', 'radus', 'radius', 'PointLight needs options'],
   ['spotLight', 'SpotLight', 'rnage', 'range', 'SpotLight needs options'],
   ['viewLayer', 'ViewLayer', 'nmae', 'name', 'ViewLayer needs options'],
-  ['body', 'Body', 'knd', 'kind', 'Body needs options'],
+  ['body', 'Body3D', 'knd', 'kind', 'Body3D needs options'],
   ['collider2d', 'Collider2D', 'sensr', 'sensor', 'collider2d must be an object'],
   ['collider3d', 'Collider3D', 'sensr', 'sensor', 'collider3d must be an object'],
 ];

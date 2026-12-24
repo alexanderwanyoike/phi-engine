@@ -1,0 +1,121 @@
+//! Runs scripts on 2D bodies through the project loader without a window.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use phi_core::{App, Name, Transform2D, Vec2};
+use phi_engine::LoadedProject;
+use phi_scene::BodyPoses2D;
+use phi_script::{ScriptRuntime, ScriptSource};
+use serde_json::{json, Value};
+
+const DT: f32 = 1.0 / 60.0;
+
+fn transform(position: [f32; 2], rotation: f32) -> Value {
+    json!({"position": position, "rotation": rotation, "scale": [1, 1], "z": 0})
+}
+
+/// A turned crate above a floor, so its first contact turns it.
+fn build_app(script: Option<&str>) -> App {
+    let scripts: Vec<_> = script
+        .iter()
+        .map(|component| json!({"component": component, "props": {}}))
+        .collect();
+    let entities = json!([
+        {
+            "name": "Floor",
+            "transform2d": transform([0.0, -1.0], 0.0),
+            "collider2d": {"shape": {"rectangle": {"half_extents": [8, 1]}}}
+        },
+        {
+            "name": "Crate",
+            "transform2d": transform([0.0, 3.0], 0.4),
+            "body": {"kind": "dynamic"},
+            "collider2d": {"shape": {"rectangle": {"half_extents": [0.5, 0.5]}}},
+            "sprite2d": {
+                "color": {"r": 1, "g": 1, "b": 1, "a": 1},
+                "emissive": 0,
+                "shape": "quad",
+                "visible": true
+            },
+            "scripts": scripts
+        },
+        {"name": "Report", "transform2d": transform([0.0, 0.0], 0.0)}
+    ]);
+    LoadedProject::from_sources(
+        "[project]\nname = 'Scripts on 2D bodies'\n",
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            json!({"version": 7, "entities": entities}).to_string(),
+        )]),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        ScriptSource::Watched(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/script_physics_2d/scripts/index.ts"),
+        ),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap()
+}
+
+fn read(app: &App, name: &str) -> Transform2D {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+    let names = app.world.query::<Name>();
+    let (entity, _) = names
+        .into_iter()
+        .find(|(_, found)| found.0 == name)
+        .unwrap();
+    *app.world.get_component::<Transform2D>(entity).unwrap()
+}
+
+#[test]
+fn a_script_reads_the_velocities_of_a_2d_body() {
+    let mut app = build_app(Some("VelocityReporter"));
+    app.step_frames(10, DT);
+    let falling = read(&app, "Report");
+    assert!(
+        falling
+            .position
+            .abs_diff_eq(Vec2::new(0.0, -9.81 * 10.0 * DT), 0.01),
+        "the velocity of a fall of 10 steps: {}",
+        falling.position
+    );
+
+    let mut turned = false;
+    for step in 0..90 {
+        app.step_frames(1, DT);
+        let report = read(&app, "Report");
+        let pose = app.world.get_resource::<BodyPoses2D>().unwrap().0[0];
+        assert_eq!(report.position, pose.linear_velocity, "step {step}");
+        assert_eq!(report.rotation, pose.angular_velocity, "step {step}");
+        turned |= pose.angular_velocity.abs() > 1.0;
+    }
+    assert!(turned, "the contact must turn the crate");
+}
+
+#[test]
+fn a_script_change_to_a_sprite_does_not_move_its_2d_body() {
+    let mut scripted = build_app(Some("PoseReporter"));
+    let mut control = build_app(None);
+    for step in 0..120 {
+        scripted.step_frames(1, DT);
+        control.step_frames(1, DT);
+        let body = read(&scripted, "Crate");
+        assert_eq!(
+            body.position,
+            read(&control, "Crate").position,
+            "step {step}"
+        );
+        assert_eq!(
+            body.rotation,
+            read(&control, "Crate").rotation,
+            "step {step}"
+        );
+        let report = read(&scripted, "Report");
+        assert_eq!(report.position, body.position, "step {step}");
+        assert_eq!(report.rotation, body.rotation, "step {step}");
+    }
+}
