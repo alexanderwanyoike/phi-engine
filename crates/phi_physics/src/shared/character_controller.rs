@@ -277,16 +277,20 @@ impl KinematicCharacterController {
 
                 let hit_info = self.compute_hit_info(hit);
 
-                // Try to go upstairs.
-                if !self.handle_stairs(
-                    *queries,
-                    character_shape,
-                    &(Pose::from_translation(result.translation) * *character_pos),
-                    handle,
-                    &hit_info,
-                    &mut translation_remaining,
-                    &mut result,
-                ) {
+                // Try to go upstairs. As in Jolt Physics (MIT), only a walk into the surface can be a
+                // step. Else the fall of a character that slides along a wall lifts it.
+                let [_, walk] = self.split_into_components(desired_translation);
+                if walk.dot(hit_info.toi.normal1) >= 0.0
+                    || !self.handle_stairs(
+                        *queries,
+                        character_shape,
+                        &(Pose::from_translation(result.translation) * *character_pos),
+                        handle,
+                        &hit_info,
+                        &mut translation_remaining,
+                        &mut result,
+                    )
+                {
                     // No stairs, try to move along slopes.
                     translation_remaining = self.handle_slopes(
                         &hit_info,
