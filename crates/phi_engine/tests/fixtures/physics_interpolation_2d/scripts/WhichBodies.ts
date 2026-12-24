@@ -39,12 +39,15 @@ export class WhichBodies extends Component {
 
     const deep = this.scene.spawn({ transform3d: {}, body: { kind: 'dynamic' } });
     const hero = this.scene.spawn({ transform2d: {}, collider2d: {}, characterBody: {} });
+    const giant = this.scene.spawn({ transform3d: {}, collider3d: {}, characterBody: {} });
     expectNoPlace('A 3D body', Physics2D.interpolatedPosition(deep));
     expectNoPlace('A 2D body in 3D', Physics.interpolatedPosition(this.entity));
-    expectError(
-      () => Physics2D.resetPhysicsInterpolation(deep),
-      `Physics2D.resetPhysicsInterpolation needs a 2D body. Entity ${deep.id} is a 3D entity. Use Physics.resetPhysicsInterpolation.`,
-    );
+    for (const solid of [deep, giant]) {
+      expectError(
+        () => Physics2D.resetPhysicsInterpolation(solid),
+        `Physics2D.resetPhysicsInterpolation needs a 2D body. Entity ${solid.id} is a 3D entity. Use Physics.resetPhysicsInterpolation.`,
+      );
+    }
     for (const flat of [this.entity, hero]) {
       expectError(
         () => Physics.resetPhysicsInterpolation(flat),
