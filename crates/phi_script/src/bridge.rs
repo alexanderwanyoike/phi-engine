@@ -465,7 +465,7 @@ pub fn apply_runtime_commands(
                 Ok(strength) => world
                     .resource_or_default::<Vibration>()
                     .set_strength(strength),
-                Err(error) => errors.push(error.into()),
+                Err(error) => errors.push(CommandError::VibrationStrength(error)),
             },
             RuntimeCommand::SetTextScale { scale } => {
                 let viewport = world.resource_or_default::<UiViewport>();
