@@ -12,7 +12,7 @@ const WIDTH: u32 = 640;
 const HEIGHT: u32 = 400;
 
 /// The tray of a lamp is 0.27 m below its light. As a caster of that light, it would put a dark
-/// disc of about 2.4 m on the ground, so this ring is inside that disc.
+/// disc with a radius of about 2.4 m on the ground, so this ring is inside that disc.
 const RING: f32 = 1.5;
 
 /// The ring points within this angle of the warden can be in its shadow.
@@ -46,7 +46,8 @@ fn render(game: &mut Game, level: RenderLevel) -> Vec<u8> {
 }
 
 /// The mean grey value of the 3 x 3 pixels at each point on the half of the ring around the foot
-/// of the lamp that faces the camera. In the picture, the head of the lamp hides the other half.
+/// of the lamp that faces the camera. In the picture, the roof and the bulb can hide the points
+/// behind the foot.
 /// A point outside the picture, or in the shadow of the warden, gives None.
 fn ring_greys(game: &Game, rgba: &[u8], lamp: &str) -> Vec<Option<f32>> {
     let frame = game.app.world.get_resource::<FrameDesc>().unwrap();
@@ -98,7 +99,12 @@ fn save(rgba: &[u8], name: &str) {
 /// ground in shadow, so the ground all round its foot is brighter than at a dark lamp.
 #[test]
 fn the_ground_all_round_the_foot_of_a_burning_lamp_is_lit() {
-    for (case, lamps) in [("one-lamp", &["Lamp2"][..]), ("all-lamps", &LAMPS[..])] {
+    // With all the lamps burning, dawn comes and makes the whole picture brighter, so the last
+    // lamp stays dark.
+    for (case, lamps) in [
+        ("one-lamp", &["Lamp2"][..]),
+        ("four-lamps", &LAMPS[..LAMPS.len() - 1]),
+    ] {
         let [mut burning, mut dark] = burning_and_dark(lamps);
         for level in [RenderLevel::Full, RenderLevel::Standard] {
             let lit = render(&mut burning, level);
