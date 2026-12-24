@@ -75,6 +75,8 @@ pub(crate) struct PhysicsBody {
     local: Transform,
     parent: Option<ParentSpace>,
     character_target: Option<CharacterTarget>,
+    /// The kinematic body below the character after its last move.
+    pub carrier: Option<RigidBodyHandle>,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
 }
@@ -112,6 +114,7 @@ impl PhysicsBody {
             local: input.local,
             parent: input.parent,
             character_target: None,
+            carrier: None,
             inherited_target: None,
             settings: input.settings,
             colliders,
@@ -269,6 +272,10 @@ impl PhysicsBody {
                 .map_or(rotation, |parent| parent.world_rotation(rotation))
         };
         (world_position, world_rotation)
+    }
+
+    pub fn has_moved_in_step(&self) -> bool {
+        self.character_target.is_some()
     }
 
     pub fn remember_character_move(

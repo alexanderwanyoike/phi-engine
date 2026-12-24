@@ -3,6 +3,8 @@
 // `dim3.rs` gives the reason for the explicit paths.
 #[path = "shared/body.rs"]
 mod body;
+#[path = "shared/carrier.rs"]
+mod carrier;
 #[path = "shared/character_controller.rs"]
 mod character_controller;
 #[path = "shared/character_move.rs"]

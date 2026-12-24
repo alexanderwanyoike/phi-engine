@@ -1,14 +1,16 @@
 use phi_core::Entity;
 use phi_scene::MotionMode;
 
+use super::super::carrier::{carry, motion_at_point};
 use super::super::character_controller::{
     CharacterAutostep, CharacterLength, KinematicCharacterController,
 };
 use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
+use super::super::dim::rapier::dynamics::RigidBodyHandle;
 use super::super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
-use super::super::dim::rapier::math::Pose;
+use super::super::dim::rapier::math::{Pose, Vector};
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
@@ -78,6 +80,12 @@ impl PhysicsWorld {
                 .then_some(CharacterLength::Absolute(settings.floor_snap_length)),
             ..Default::default()
         };
+        let carrier = body.carrier.and_then(|handle| {
+            let platform = self.rapier.bodies.get(handle)?;
+            let motion = motion_at_point(platform, foot(shape.as_ref(), &pose), request.fixed_dt);
+            platform.is_kinematic().then_some((handle, motion))
+        });
+        let is_first_move = !body.has_moved_in_step();
         let filter = QueryFilter::default()
             .exclude_sensors()
             .exclude_rigid_body(body.handle)
@@ -107,10 +115,11 @@ impl PhysicsWorld {
                 },
             );
             output.position += Vect::from_array((push + slide).to_array());
-            return self.finish_character_move(request, world_rotation, output);
+            return self.finish_character_move(request, world_rotation, None, output);
         }
         let floor_threshold = floor_dot(settings.floor_max_angle);
         let mut floor_contact = false;
+        let mut floor_collider = None;
         let mut walls = Walls::default();
         let movement = controller.move_shape(
             request.fixed_dt,
@@ -118,11 +127,14 @@ impl PhysicsWorld {
             shape.as_ref(),
             &pose,
             rapier_math::vector(request.velocity * request.fixed_dt),
+            carrier.map(|(_, motion)| motion),
             |collision| {
-                let collision = slide_collision(&pipeline, collision.handle, &collision.hit);
+                let handle = collision.handle;
+                let collision = slide_collision(&pipeline, handle, &collision.hit);
                 let normal = collision.normal;
                 if normal.y >= floor_threshold {
                     output.floor_normal = Some(normal);
+                    floor_collider = Some(handle);
                     floor_contact = true;
                     if !grounded_move {
                         slide_velocity(&mut output.velocity, normal);
@@ -138,6 +150,7 @@ impl PhysicsWorld {
                 output.collisions.push(collision);
             },
         );
+        let end = Pose::from_translation(movement.translation) * pose;
         output.position += Vect::from_array(movement.translation.to_array());
         if output.floor_normal.is_none() {
             if let Some(floor) = walls.floor(floor_threshold) {
@@ -147,7 +160,6 @@ impl PhysicsWorld {
             }
         }
         if movement.grounded && output.floor_normal.is_none() && grounded_move {
-            let end = Pose::from_translation(movement.translation) * pose;
             let contact_distance = settings.safe_margin + controller.normal_nudge_factor;
             if let Some(floor) = find_floor_contact(
                 &pipeline,
@@ -158,6 +170,7 @@ impl PhysicsWorld {
                 floor_threshold,
             )? {
                 output.floor_normal = Some(floor.normal);
+                floor_collider = floor.collider;
                 if floor.from_walls {
                     output.wall_normal = None;
                 }
@@ -170,20 +183,37 @@ impl PhysicsWorld {
         if floor_contact && grounded_move {
             output.velocity.y = 0.0;
         }
-        self.finish_character_move(request, world_rotation, output)
+        if let Some((platform, motion)) = carrier.filter(|_| is_first_move) {
+            let shape = shape.as_ref();
+            let carried = carry(
+                &pipeline,
+                platform,
+                shape,
+                &end,
+                motion,
+                settings.safe_margin,
+            );
+            output.position += Vect::from_array(carried.to_array());
+        }
+        let carrier = floor_collider
+            .and_then(|handle| self.rapier.colliders.get(handle)?.parent())
+            .filter(|handle| self.rapier.bodies[*handle].is_kinematic());
+        self.finish_character_move(request, world_rotation, carrier, output)
     }
 
-    /// Keeps the world pose of the move for the body, and gives the position in the script mirror.
+    /// Keeps the world pose and the platform of the move for the body, and gives the position in the script mirror.
     fn finish_character_move(
         &mut self,
         request: &CharacterMove,
         world_rotation: Rot,
+        carrier: Option<RigidBodyHandle>,
         mut output: CharacterMovement,
     ) -> Result<CharacterMovement, CharacterMoveError> {
         let character = self
             .bodies
             .get_mut(&request.entity.index)
             .ok_or(CharacterMoveError::MissingCharacter(request.entity))?;
+        character.carrier = carrier;
         output.position =
             character.remember_character_move(output.position, world_rotation, request.rotation);
         Ok(output)
@@ -222,9 +252,18 @@ fn slide_on_wall(velocity: &mut Vect, normal: Vect) {
     }
 }
 
+/// The lowest point of the shape, in the middle of its bounds.
+fn foot(shape: &dyn Shape, pose: &Pose) -> Vector {
+    let bounds = shape.compute_aabb(pose);
+    let mut foot = bounds.center();
+    foot.y = bounds.mins.y;
+    foot
+}
+
 struct FloorContact {
     normal: Vect,
     distance: f32,
+    collider: Option<ColliderHandle>,
     from_walls: bool,
 }
 
@@ -244,7 +283,7 @@ fn find_floor_contact(
     let mut manifolds: Vec<ContactManifold> = Vec::new();
     let mut floor = None::<FloorContact>;
     let mut walls = Walls::default();
-    for (_, collider) in colliders {
+    for (handle, collider) in colliders {
         manifolds.clear();
         DefaultQueryDispatcher
             .contact_manifolds(
@@ -288,6 +327,7 @@ fn find_floor_contact(
                     floor = Some(FloorContact {
                         normal,
                         distance,
+                        collider: Some(handle),
                         from_walls: false,
                     });
                 }
@@ -319,6 +359,7 @@ impl Walls {
         (self.count >= 2 && normal.y >= floor_threshold).then_some(FloorContact {
             normal,
             distance: self.distance,
+            collider: None,
             from_walls: true,
         })
     }

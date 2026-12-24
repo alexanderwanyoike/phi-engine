@@ -132,7 +132,8 @@ impl Default for KinematicCharacterController {
 }
 
 impl KinematicCharacterController {
-    /// Computes the possible movement for a shape.
+    /// Computes the possible movement for a shape. The `carry` is the motion that the platform of
+    /// the last move gives the character after this move.
     pub fn move_shape(
         &self,
         dt: Real,
@@ -140,6 +141,7 @@ impl KinematicCharacterController {
         character_shape: &dyn Shape,
         character_pos: &Pose,
         desired_translation: Vector,
+        carry: Option<Vector>,
         mut events: impl FnMut(CharacterCollision),
     ) -> EffectiveCharacterMovement {
         let mut result = EffectiveCharacterMovement {
@@ -156,6 +158,10 @@ impl KinematicCharacterController {
         result.translation = push;
         let mut translation_remaining = desired_translation;
 
+        // A platform that turns back can be further away than the ground prediction. As in Godot
+        // (MIT), the character snaps to it, because it was on the floor before.
+        let has_platform = carry.is_some();
+        let carry = carry.unwrap_or(Vector::ZERO);
         let grounded_at_starting_pos = self.detect_grounded_status_and_apply_friction(
             dt,
             queries,
@@ -163,6 +169,7 @@ impl KinematicCharacterController {
             &(Pose::from_translation(result.translation) * *character_pos),
             None,
             None,
+            carry,
         );
 
         let mut max_iters = 20;
@@ -242,6 +249,7 @@ impl KinematicCharacterController {
                     &(Pose::from_translation(result.translation) * *character_pos),
                     None,
                     None,
+                    carry,
                 );
                 break;
             }
@@ -252,6 +260,7 @@ impl KinematicCharacterController {
                 &(Pose::from_translation(result.translation) * *character_pos),
                 Some(&mut kinematic_friction_translation),
                 Some(&mut translation_remaining),
+                carry,
             );
 
             if !self.slide {
@@ -268,10 +277,11 @@ impl KinematicCharacterController {
                 &(Pose::from_translation(result.translation) * *character_pos),
                 None,
                 None,
+                carry,
             );
         }
         // If needed, and if we are not already grounded, snap to the ground.
-        if grounded_at_starting_pos {
+        if grounded_at_starting_pos || has_platform {
             self.snap_to_ground(
                 queries,
                 character_shape,
@@ -333,6 +343,7 @@ impl KinematicCharacterController {
         character_pos: &Pose,
         mut kinematic_friction_translation: Option<&mut Vector>,
         mut translation_remaining: Option<&mut Vector>,
+        carry: Vector,
     ) -> bool {
         let prediction = self.predict_ground();
 
@@ -385,7 +396,7 @@ impl KinematicCharacterController {
                                 let contact_point = collider.position() * contact.local_p2;
                                 let target_vel = kinematic_parent.velocity_at_point(contact_point);
 
-                                let normal_target_mvt = target_vel.dot(normal) * dt;
+                                let normal_target_mvt = (target_vel * dt - carry).dot(normal);
                                 let normal_current_mvt = translation_remaining.dot(normal);
 
                                 manifold_center += contact_point;
@@ -397,8 +408,9 @@ impl KinematicCharacterController {
                         if num_active_contacts > 0 {
                             let target_vel = kinematic_parent
                                 .velocity_at_point(manifold_center / num_active_contacts as Real);
+                            let platform_mvt = target_vel * dt - carry;
                             let tangent_platform_mvt =
-                                (target_vel - normal * target_vel.dot(normal)) * dt;
+                                platform_mvt - normal * platform_mvt.dot(normal);
                             // Apply larger-absolute-value-wins component-wise
                             let mut friction = kinematic_friction_translation.to_array();
                             for (kept, new) in
