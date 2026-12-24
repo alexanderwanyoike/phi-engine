@@ -46,6 +46,8 @@ export class EnemyChaser extends Hittable {
     const dy = playerEntity.transform2d.y - this.transform2d.y;
     const dist = Math.hypot(dx, dy) || 1;
     this.transform2d.translate((dx / dist) * this.speed * dt, (dy / dist) * this.speed * dt);
+    // A turn between two fixed steps is a teleport for physics.
+    this.transform2d.rotation += (this.kind === 'tank' ? 1.1 : 3.2) * dt;
 
     if (this.touchingPlayer) {
       playerEntity.getComponent(PlayerController)?.applyDamage(1);
@@ -61,7 +63,6 @@ export class EnemyChaser extends Hittable {
   }
 
   override onUpdate(dt: number): void {
-    this.transform2d.rotation += (this.kind === 'tank' ? 1.1 : 3.2) * dt;
     const sprite = this.get(Sprite2D);
     if (!sprite) return;
 
