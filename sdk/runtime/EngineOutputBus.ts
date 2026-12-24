@@ -17,6 +17,7 @@ import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
 import type { VibrateWire } from './VibrateWire';
+import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { CharacterMovement } from './moveCharacter';
@@ -45,7 +46,9 @@ export interface EngineOutputBus {
     options: RayOptions,
   ): RayHit | null;
   interpolatedPosition(id: number): Vector3 | null;
+  interpolatedPosition2d(id: number): Vector2 | null;
   resetPhysicsInterpolation(id: number): void;
+  resetPhysicsInterpolation2d(id: number): void;
   moveCharacter(
     entity: Entity,
     velocity: Vector3,

@@ -305,6 +305,7 @@ impl ScriptSession {
                 }
             };
             let body_poses = current_body_poses.changed_since(&self.last_body_poses);
+            let interpolated_poses = read_interpolated_poses(world, &self.world_to_js);
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -365,7 +366,8 @@ impl ScriptSession {
                 } else {
                     Vec::new()
                 },
-                interpolated_poses: read_interpolated_poses(world, &self.world_to_js),
+                interpolated_poses: interpolated_poses.three,
+                interpolated_poses_2d: interpolated_poses.two,
                 rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };

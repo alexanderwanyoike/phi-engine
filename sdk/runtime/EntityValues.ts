@@ -244,7 +244,13 @@ export class EntityValues {
     old.rotation = t.rotation;
   }
 
-  hasPositionChange({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
+  hasPositionChange2d({ hasTransform2d, transform2d: t }: RuntimeEntity): boolean {
+    const old = this.transform2d;
+    if (!old) return hasTransform2d;
+    return !hasTransform2d || old.x !== t.x || old.y !== t.y;
+  }
+
+  hasPositionChange3d({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
     const old = this.transform3d;
     if (!old) return hasTransform3d;
     return !hasTransform3d || old.x !== t.x || old.y !== t.y || old.z !== t.z;

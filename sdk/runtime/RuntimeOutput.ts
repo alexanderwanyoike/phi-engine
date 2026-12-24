@@ -12,6 +12,7 @@ import { validateRayOptions } from './validateRayOptions';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import { RuntimeEntity } from './RuntimeEntity';
+import type { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
 import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
@@ -19,6 +20,8 @@ import { castShape, intersectRay, intersectShape } from './physicsQueries';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import { InterpolationHistory } from './InterpolationHistory';
+import { interpolationSpace2d } from './interpolationSpace2d';
+import { interpolationSpace3d } from './interpolationSpace3d';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { engineData } from './internal';
@@ -30,7 +33,6 @@ import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import { runtimeTime } from './RuntimeTime';
 import { moveCharacter, type CharacterMovement } from './moveCharacter';
 import type { OutCommand } from './StepInputWire';
-import { spawnIds } from './StepInputWire';
 import type { RuntimeWorld } from './RuntimeWorld';
 import type { VibrateWire } from './VibrateWire';
 
@@ -42,7 +44,9 @@ export class RuntimeOutput implements EngineOutputBus {
     | { op: 'apply_impulse_2d'; id: number; impulse: [number, number] }
   )[] = [];
 
-  readonly interpolation = new InterpolationHistory();
+  readonly interpolation2d: InterpolationHistory<Vector2, [number, number]>;
+
+  readonly interpolation3d: InterpolationHistory<Vector3, [number, number, number]>;
 
   readonly pendingInterpolationResets = new Set<number>();
 
@@ -50,7 +54,10 @@ export class RuntimeOutput implements EngineOutputBus {
 
   inFixedUpdate = false;
 
-  constructor(private readonly world: RuntimeWorld) {}
+  constructor(private readonly world: RuntimeWorld) {
+    this.interpolation2d = new InterpolationHistory(world, interpolationSpace2d);
+    this.interpolation3d = new InterpolationHistory(world, interpolationSpace3d);
+  }
 
   private readonly resolveQueryEntity = (id: number): RuntimeEntity | undefined =>
     this.world.sync.entities.get(id) ?? this.world.destroyedDuringPhase.get(id);
@@ -259,35 +266,35 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'quit' });
   }
 
-  canInterpolate(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
-    return this.interpolation.canInterpolate(entity, (id) =>
-      this.world.pendingSpawns.some((command) => spawnIds(command).includes(id)),
+  canInterpolate(entity: RuntimeEntity | undefined): boolean {
+    return (
+      this.interpolation2d.canInterpolate(entity) || this.interpolation3d.canInterpolate(entity)
     );
+  }
+
+  interpolatedPosition2d(id: number): Vector2 | null {
+    return this.interpolation2d.shownPosition(id, runtimeTime.fixedFraction);
   }
 
   interpolatedPosition(id: number): Vector3 | null {
-    const entity = this.world.sync.entities.get(id);
-    if (!this.canInterpolate(entity)) return null;
-    if (!this.interpolation.enabled) {
-      // A failed step can leave a move in the queue after its comparison snapshot changed.
-      if (this.world.sync.hasPendingPosition(entity)) {
-        return entity.transform3d.position;
-      }
-      return this.interpolation.position(id, 1) ?? entity.transform3d.position;
+    return this.interpolation3d.shownPosition(id, runtimeTime.fixedFraction);
+  }
+
+  resetPhysicsInterpolation2d(id: number): void {
+    if (!this.interpolation2d.reset(id)) {
+      throw new RangeError(
+        `Physics2D.resetPhysicsInterpolation needs a moving root 2D body, such as a dynamic crate. It got entity ${id}.`,
+      );
     }
-    return (
-      this.interpolation.position(id, runtimeTime.fixedFraction) ?? entity.transform3d.position
-    );
+    this.pendingInterpolationResets.add(id);
   }
 
   resetPhysicsInterpolation(id: number): void {
-    const entity = this.world.sync.entities.get(id);
-    if (!this.canInterpolate(entity)) {
+    if (!this.interpolation3d.reset(id)) {
       throw new RangeError(
         `Physics.resetPhysicsInterpolation needs a moving root 3D body, such as a dynamic crate. It got entity ${id}.`,
       );
     }
-    this.interpolation.reset(id, entity.transform3d.position);
     this.pendingInterpolationResets.add(id);
   }
 

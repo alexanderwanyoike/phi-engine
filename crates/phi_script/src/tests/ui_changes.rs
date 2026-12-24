@@ -82,6 +82,7 @@ fn step_with(
         physics_events: Vec::new(),
         marker_events: Vec::new(),
         interpolated_poses: Vec::new(),
+        interpolated_poses_2d: Vec::new(),
         rejected_spawns: &[],
         last_step_failed,
     };
