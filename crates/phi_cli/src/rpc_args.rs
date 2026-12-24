@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::flags::{Flags, Word};
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc, physics_rpc,
-    rpc_request_error::RpcRequestError, saves_rpc, settings_rpc, vibration_rpc,
+    rpc_params::on_off, rpc_request_error::RpcRequestError, saves_rpc, settings_rpc, vibration_rpc,
 };
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
@@ -176,11 +176,7 @@ fn rpc_request(
             ("render.environment", json!({ "fog_density": density }))
         }
         "vsync" => {
-            let vsync = match arg.ok_or(InvalidArguments)? {
-                "on" => true,
-                "off" => false,
-                _ => return Err(InvalidArguments),
-            };
+            let vsync = on_off(arg.ok_or(InvalidArguments)?)?;
             ("render.set_display", json!({ "vsync": vsync }))
         }
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
