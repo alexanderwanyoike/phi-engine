@@ -6,8 +6,9 @@
 use phi_core::{Vec2, World};
 
 use super::character_scene::{
-    assert_at_the_foot, high_steps, last_position, mirrored, slope, slope_height, step, Run, Side,
-    CHARACTER_HALF_EXTENTS, EDGE, SLOPE_30, SLOPE_60, START, WALK_SPEED,
+    assert_at_the_foot, assert_mirror, high_steps, last_position, mirrored, simulate, slope,
+    slope_height, step, until_the_floor, Run, Side, Step, CHARACTER_HALF_EXTENTS, EDGE, SLOPE_30,
+    SLOPE_60, START, WALK_SPEED,
 };
 
 fn walk_onto_a_step(side: Side, height: f32) -> Vec2 {
@@ -20,6 +21,21 @@ fn walk_onto_a_step(side: Side, height: f32) -> Vec2 {
 
 /// A character that falls onto a slope, at 1 unit from the edge, with no input.
 fn fall_onto_a_slope(side: Side, angle: f32) -> Vec2 {
+    fall_onto_a_slope_steps(side, angle)
+        .last()
+        .expect("a run has steps")
+        .position
+}
+
+/// The positions of a fall onto a slope until the landing on the floor at its foot. At the corner
+/// of the foot, the cast can touch the floor first on one side and the slope first on the other
+/// side, so the two sides can stop some centimetres apart. Thus the sides are compared only until
+/// the landing.
+fn slide_onto_the_floor(side: Side, angle: f32) -> Vec<Vec2> {
+    until_the_floor(fall_onto_a_slope_steps(side, angle))
+}
+
+fn fall_onto_a_slope_steps(side: Side, angle: f32) -> Vec<Step> {
     let x = EDGE + 1.0;
     let start = Vec2::new(x, slope_height(x + CHARACTER_HALF_EXTENTS.x, angle) + 0.8);
     let scene = |world: &mut World| slope(world, side, Vec2::new(EDGE, 0.0), angle);
@@ -28,7 +44,7 @@ fn fall_onto_a_slope(side: Side, angle: f32) -> Vec2 {
         steps: 120,
         ..Run::default()
     };
-    last_position(scene, side, run)
+    simulate(scene, side, run)
 }
 
 fn assert_on_top_of_the_step(position: Vec2, height: f32) {
@@ -110,11 +126,13 @@ fn a_character_slides_down_a_slope_of_60_degrees_to_the_right() {
 
 #[test]
 fn a_character_slides_down_a_slope_of_60_degrees_to_the_left() {
-    let (left, _) = mirrored(|side| fall_onto_a_slope(side, SLOPE_60));
-    assert!(
-        left.x > -(EDGE + 0.5),
-        "the character did not slide: {left}"
-    );
+    let right = slide_onto_the_floor(Side::Right, SLOPE_60);
+    let left = slide_onto_the_floor(Side::Left, SLOPE_60);
+    for (left, right) in left.iter().zip(&right) {
+        assert_mirror(*left, *right);
+    }
+    let end = left.last().expect("a run has steps");
+    assert!(end.x > -(EDGE + 0.5), "the character did not slide: {end}");
 }
 
 #[test]

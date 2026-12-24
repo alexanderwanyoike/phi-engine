@@ -7,8 +7,9 @@
 use phi_core::{Quat, Vec3, World};
 
 use super::character_scene::{
-    assert_at_the_foot, high_steps, in_each_direction, last_position, slope, slope_height, step,
-    Run, CHARACTER_HALF_EXTENTS, EDGE, SLOPE_30, SLOPE_60, START, WALK_SPEED,
+    assert_at_the_foot, assert_same_result, high_steps, in_each_direction, last_position, simulate,
+    slope, slope_height, step, until_the_floor, Run, Step, CHARACTER_HALF_EXTENTS, DIRECTIONS,
+    EDGE, SLOPE_30, SLOPE_60, START, WALK_SPEED,
 };
 
 fn walk_onto_a_step(turn: Quat, height: f32) -> Vec3 {
@@ -21,6 +22,21 @@ fn walk_onto_a_step(turn: Quat, height: f32) -> Vec3 {
 
 /// A character that falls onto a slope, at 1 unit from the edge, with no input.
 fn fall_onto_a_slope(turn: Quat, angle: f32) -> Vec3 {
+    fall_onto_a_slope_steps(turn, angle)
+        .last()
+        .expect("a run has steps")
+        .position
+}
+
+/// The positions of a fall onto a slope until the landing on the floor at its foot. At the corner
+/// of the foot, the cast can touch the floor first in one direction and the slope first in
+/// another, so the directions can stop some centimetres apart. Thus the directions are compared
+/// only until the landing.
+fn slide_onto_the_floor(turn: Quat, angle: f32) -> Vec<Vec3> {
+    until_the_floor(fall_onto_a_slope_steps(turn, angle))
+}
+
+fn fall_onto_a_slope_steps(turn: Quat, angle: f32) -> Vec<Step> {
     let x = EDGE + 1.0;
     let height = slope_height(x + CHARACTER_HALF_EXTENTS.x, angle) + 0.8;
     let scene = |world: &mut World| slope(world, turn, Vec3::new(EDGE, 0.0, 0.0), angle);
@@ -29,7 +45,7 @@ fn fall_onto_a_slope(turn: Quat, angle: f32) -> Vec3 {
         steps: 120,
         ..Run::default()
     };
-    last_position(scene, turn, run)
+    simulate(scene, turn, run)
 }
 
 /// A low step with a steep ramp that starts at its top edge. With the default step height, the
@@ -78,11 +94,15 @@ fn a_character_stays_on_a_slope_of_30_degrees_in_each_direction() {
 
 #[test]
 fn a_character_slides_down_a_slope_of_60_degrees_in_each_direction() {
-    let position = in_each_direction(|turn| fall_onto_a_slope(turn, SLOPE_60));
-    assert!(
-        position.x < EDGE + 0.5,
-        "the character did not slide: {position}"
-    );
+    let first = slide_onto_the_floor(Quat::IDENTITY, SLOPE_60);
+    for angle in DIRECTIONS {
+        let turned = slide_onto_the_floor(Quat::from_rotation_y(angle), SLOPE_60);
+        for (result, first) in turned.iter().zip(&first) {
+            assert_same_result(*result, *first, angle);
+        }
+        let end = turned.last().expect("a run has steps");
+        assert!(end.x < EDGE + 0.5, "the character did not slide: {end}");
+    }
 }
 
 #[test]

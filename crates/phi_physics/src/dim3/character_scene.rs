@@ -23,7 +23,7 @@ pub(super) const SLOPE_60: f32 = FRAC_PI_3;
 const TURN_TOLERANCE: f32 = 0.01;
 
 /// The turns about Y from +X to the four directions.
-const DIRECTIONS: [f32; 4] = [0.0, PI, FRAC_PI_2, -FRAC_PI_2];
+pub(super) const DIRECTIONS: [f32; 4] = [0.0, PI, FRAC_PI_2, -FRAC_PI_2];
 
 pub(super) fn spawn_box(
     world: &mut World,
@@ -115,6 +115,7 @@ impl Default for Run {
 /// The state of the character after one step, in the frame of the scene for +X.
 pub(super) struct Step {
     pub(super) position: Vec3,
+    pub(super) on_floor: bool,
 }
 
 fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape3D) -> (World, Entity) {
@@ -170,6 +171,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
         on_floor = movement.floor_normal.is_some();
         trace.push(Step {
             position: turn.inverse() * position,
+            on_floor,
         });
     }
     trace
@@ -187,13 +189,25 @@ pub(super) fn last_position(scene: impl FnOnce(&mut World), turn: Quat, run: Run
 pub(super) fn in_each_direction(run: impl Fn(Quat) -> Vec3) -> Vec3 {
     let results = DIRECTIONS.map(|angle| run(Quat::from_rotation_y(angle)));
     for (angle, result) in DIRECTIONS.iter().zip(results) {
-        assert!(
-            result.abs_diff_eq(results[0], TURN_TOLERANCE),
-            "the result {result} after a turn of {angle} is not the result {} for +X",
-            results[0]
-        );
+        assert_same_result(result, results[0], *angle);
     }
     results[0]
+}
+
+pub(super) fn assert_same_result(result: Vec3, first: Vec3, angle: f32) {
+    assert!(
+        result.abs_diff_eq(first, TURN_TOLERANCE),
+        "the result {result} after a turn of {angle} is not the result {first} for +X"
+    );
+}
+
+/// The positions of a run until the first step with the floor.
+pub(super) fn until_the_floor(trace: Vec<Step>) -> Vec<Vec3> {
+    trace
+        .into_iter()
+        .take_while(|step| !step.on_floor)
+        .map(|step| step.position)
+        .collect()
 }
 
 pub(super) fn assert_at_the_foot(position: Vec3) {

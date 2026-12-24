@@ -133,6 +133,7 @@ impl Default for Run {
 /// The state of the character after one step.
 pub(super) struct Step {
     pub(super) position: Vec2,
+    pub(super) on_floor: bool,
 }
 
 fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape2D) -> (World, Entity) {
@@ -180,7 +181,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), side: Side, run: Run) -> 
         position = movement.position;
         velocity = movement.velocity;
         on_floor = movement.floor_normal.is_some();
-        trace.push(Step { position });
+        trace.push(Step { position, on_floor });
     }
     trace
 }
@@ -197,12 +198,25 @@ pub(super) fn last_position(scene: impl FnOnce(&mut World), side: Side, run: Run
 pub(super) fn mirrored(run: impl Fn(Side) -> Vec2) -> (Vec2, Vec2) {
     let right = run(Side::Right);
     let left = run(Side::Left);
+    assert_mirror(left, right);
+    (left, right)
+}
+
+pub(super) fn assert_mirror(left: Vec2, right: Vec2) {
     let mirror = Vec2::new(-right.x, right.y);
     assert!(
         left.abs_diff_eq(mirror, MIRROR_TOLERANCE),
         "the left result {left} is not the mirror of the right result {right}"
     );
-    (left, right)
+}
+
+/// The positions of a run until the first step with the floor.
+pub(super) fn until_the_floor(trace: Vec<Step>) -> Vec<Vec2> {
+    trace
+        .into_iter()
+        .take_while(|step| !step.on_floor)
+        .map(|step| step.position)
+        .collect()
 }
 
 pub(super) fn assert_at_the_foot(position: Vec2) {
