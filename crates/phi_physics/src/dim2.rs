@@ -57,6 +57,8 @@ mod part_tests;
 #[cfg(test)]
 mod polygon_tests;
 #[cfg(test)]
+mod push_path_tests;
+#[cfg(test)]
 mod same_shape_tests;
 #[cfg(test)]
 mod scene;

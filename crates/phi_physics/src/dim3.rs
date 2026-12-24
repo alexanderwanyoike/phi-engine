@@ -58,6 +58,8 @@ mod overlap_tests;
 #[cfg(test)]
 mod parent_tests;
 #[cfg(test)]
+mod push_path_tests;
+#[cfg(test)]
 mod query_tests;
 #[cfg(test)]
 mod shape_cast_tests;
