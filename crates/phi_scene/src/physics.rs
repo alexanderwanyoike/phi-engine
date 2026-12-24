@@ -1,4 +1,5 @@
 mod apply_impulse;
+mod blend_axis;
 mod body;
 mod body_3d_above;
 mod body_impulse;
@@ -38,9 +39,12 @@ pub use fields::PhysicsFields;
 pub(crate) use interpolated_body::{
     can_render_interpolated_body_2d, can_render_interpolated_body_3d,
 };
-pub use interpolated_body::{has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_3d};
+pub use interpolated_body::{
+    has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_2d, has_root_body_3d,
+};
+pub(crate) use interpolated_pose_2d::reset_interpolation_2d;
 pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};
-pub(crate) use interpolated_pose_3d::reset_interpolation;
+pub(crate) use interpolated_pose_3d::reset_interpolation_3d;
 pub use interpolated_pose_3d::{InterpolatedPose3D, PhysicsTeleport3D};
 pub use interpolation_enabled::PhysicsInterpolationEnabled;
 pub(crate) use node_parts::NodeParts;

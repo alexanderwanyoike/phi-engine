@@ -5,10 +5,13 @@ import type { Vector3 } from '../math/Vector3';
 import type { CharacterMovement } from '../runtime/moveCharacter';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { Entity } from '../scene/Entity';
+import { Body2D } from './Body2D';
+import { CharacterBody2D } from './CharacterBody2D';
 import { checkImpulse } from './checkImpulse';
 import type { PhysicsService } from './PhysicsService';
 import type { RayHit } from './RayHit';
 import type { RayOptions } from './RayOptions';
+import { wrongDimensionError } from './wrongDimensionError';
 
 export class RuntimePhysics implements PhysicsService {
   private bus: EngineOutputBus | null = null;
@@ -32,6 +35,9 @@ export class RuntimePhysics implements PhysicsService {
   }
 
   resetPhysicsInterpolation(entity: Entity): void {
+    if (entity.get(Body2D) ?? entity.get(CharacterBody2D)) {
+      throw wrongDimensionError('Physics', 'resetPhysicsInterpolation', entity);
+    }
     this.bus?.resetPhysicsInterpolation(entity.id);
   }
 

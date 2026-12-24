@@ -1,16 +1,17 @@
 import type { Entity } from '../scene/Entity';
 import { Body2D } from './Body2D';
 import { Body3D } from './Body3D';
+import { wrongDimensionError } from './wrongDimensionError';
 
 const services = {
   Physics: {
     dimension: '3D',
-    other: { dimension: '2D', service: 'Physics2D' },
+    otherDimension: '2D',
     example: 'Vector3, such as new Vector3(0, 1, 0)',
   },
   Physics2D: {
     dimension: '2D',
-    other: { dimension: '3D', service: 'Physics' },
+    otherDimension: '3D',
     example: 'Vector2, such as new Vector2(0, 1)',
   },
 } as const;
@@ -25,14 +26,9 @@ export function checkImpulse(
   entity: Entity,
   numbers: readonly number[],
 ): void {
-  const { dimension, other, example } = services[service];
+  const { dimension, otherDimension, example } = services[service];
   const call = `${service}.applyImpulse`;
-  if (bodyOf(entity, other.dimension)) {
-    throw new RangeError(
-      `${call} needs a ${dimension} body. Entity ${entity.id} is a ${other.dimension} entity. ` +
-        `Use ${other.service}.applyImpulse.`,
-    );
-  }
+  if (bodyOf(entity, otherDimension)) throw wrongDimensionError(service, 'applyImpulse', entity);
   const body = bodyOf(entity, dimension);
   if (!entity.isAlive || body?.kind !== 'dynamic') {
     throw new RangeError(

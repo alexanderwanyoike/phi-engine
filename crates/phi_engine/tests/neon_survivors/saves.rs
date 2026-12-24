@@ -3,35 +3,15 @@
 use std::fs;
 use std::path::Path;
 
-use phi_core::{App, Name};
-use phi_engine::asset::step_frames_after_held_loads;
-use phi_engine::scene::ScriptComponents;
+use phi_core::App;
 use phi_engine::storage::{Storage, StorageTarget};
 use phi_script::ScriptRuntime;
 use serde_json::{json, Value};
 
 use crate::styled_text::styled_text;
-use crate::{build, frames, FRAME};
+use crate::{build, frames, set_player, wait_for_loads, Player, FRAME, ONE_HIT, STRONG};
 
 const SAVE: &str = "saves/score/main.json";
-
-/// The first hit empties the shield, because a player with no input can keep the shield of the
-/// game for more than five minutes. At level 2, the hit comes before the next level up, which also
-/// saves the score.
-const ONE_HIT: Player = Player {
-    max_hp: 1,
-    level: 2,
-};
-/// The shield of this player is never empty.
-const STRONG: Player = Player {
-    max_hp: 1000,
-    level: 1,
-};
-
-struct Player {
-    max_hp: u32,
-    level: u32,
-}
 
 /// A start of the game with this player and its saves in this folder.
 fn start_in(folder: &Path, player: Player) -> App {
@@ -41,23 +21,7 @@ fn start_in(folder: &Path, player: Player) -> App {
     app.insert_resource(Storage::open(target, "Neon Survivors"));
     set_player(&mut app, player);
     app.startup();
-    // The game time stands still until the effect that the player preloads is ready.
-    step_frames_after_held_loads(&mut app, 2, FRAME).unwrap();
-    app
-}
-
-fn set_player(app: &mut App, player: Player) {
-    let names = app.world.query::<Name>();
-    let (entity, _) = names
-        .into_iter()
-        .find(|(_, name)| name.0 == "Player")
-        .unwrap();
-    let scripts = app.world.get_component_mut::<ScriptComponents>(entity);
-    let controller = &mut scripts.unwrap().0[0];
-    assert_eq!(controller.component, "PlayerController");
-    let props = [("maxHp", player.max_hp), ("level", player.level)];
-    let props = props.map(|(name, value)| (name.to_owned(), json!(value)));
-    controller.props.extend(props);
+    wait_for_loads(app)
 }
 
 /// The number after `label` in the HUD.

@@ -38,7 +38,7 @@ Use `this.get(CharacterBody3D)` to set the world-space character velocity and ca
 
 Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` for a 3D ray. It gives a typed `RayHit` or `null`. The optional `RayOptions` also select layer names and sensors.
 
-Use `Physics.interpolatedPosition(entity)` for the shown position of a moving root 3D body. `Physics.resetPhysicsInterpolation(entity)` resets the render poses after a teleport. `Time.fixedFraction` gives the fraction of a fixed step.
+Use `Physics.interpolatedPosition(entity)` for the shown position of a moving root 3D body. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport to reset the render poses. `Physics2D` has the same two calls for a 2D body. `Time.fixedFraction` gives the fraction of a fixed step.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. Ray hits still give the child collider entity.
 

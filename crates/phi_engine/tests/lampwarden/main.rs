@@ -7,6 +7,7 @@ mod display;
 mod game;
 mod hud;
 mod journey;
+mod parts;
 mod pause;
 mod project;
 mod replay;

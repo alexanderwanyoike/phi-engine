@@ -9,6 +9,7 @@ import { reportScore } from './bestScore';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
+import { PULSES } from './pulses';
 
 const ARENA_RADIUS = 17.2;
 
@@ -90,6 +91,7 @@ export class PlayerController extends Component {
     this.invulnTimer = 1.0;
     this.shake = 0.45;
     Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects' });
+    Input.vibrate(this.hp > 0 ? PULSES.hit : PULSES.shieldEmpty);
     spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);

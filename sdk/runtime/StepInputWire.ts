@@ -10,7 +10,7 @@ import type {
 } from './AnimationWire';
 import type { ParticlesUpdateWire, ParticlesWire } from './ParticlesWire';
 import { type WirePhysicsData } from './PhysicsWire';
-import { type WireInterpolatedPose3D } from './InterpolationHistory';
+import type { WireInterpolatedPose2D, WireInterpolatedPose3D } from './InterpolationHistory';
 import type { AssetStateWire } from './AssetStateWire';
 import type { InputSnapshotWire } from './InputSnapshotWire';
 import type { SettingsSaveState } from '../settings/SettingsSaveState';
@@ -105,6 +105,7 @@ export interface StepInputWire {
   /** The markers of the fixed step, in the markers phase only. */
   marker_events?: MarkerEventWire[];
   interpolated_poses: WireInterpolatedPose3D[];
+  interpolated_poses_2d: WireInterpolatedPose2D[];
   rejected_spawns: number[];
   /** Entities that left the world without a script despawn and refused spawns, sorted by id. */
   dead_ids: number[];
