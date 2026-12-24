@@ -6,7 +6,7 @@ use std::path::Path;
 use phi_asset::AssetServer;
 use phi_core::{App, Entity, Name, Transform2D};
 use phi_engine::LoadedProject;
-use phi_scene::{Sprite2D, TextureLink};
+use phi_scene::{Collider2D, Sprite2D, TextureLink};
 use phi_script::{ScriptRuntime, ScriptSource};
 
 /// The 2D sensor, player and wall are at 1, 2 and 4 on the x axis. A 3D body is at the place of
@@ -84,6 +84,23 @@ fn an_overlap_gives_the_2d_entities_in_index_order_and_follows_its_options() {
 #[test]
 fn a_wrong_value_for_an_overlap_gives_an_error_that_names_the_2d_service() {
     assert_probe_passes("WrongOverlapProbe");
+}
+
+#[test]
+fn a_query_sees_a_new_2d_collider_from_the_next_phase_on() {
+    let mut app = app("NewColliderProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(first_error(&app), None);
+
+    let late = app.world.spawn();
+    app.world.insert_component(late, Name("Late".to_owned()));
+    app.world
+        .insert_component(late, Transform2D::from_xy(3.0, -5.0));
+    app.world.insert_component(late, Collider2D::default());
+    // This frame has no fixed step, so only the sync before the phase can add the collider.
+    app.step_frames(1, 1.0 / 120.0);
+    assert_eq!(first_error(&app), None);
+    assert!(is_done(&app));
 }
 
 #[test]

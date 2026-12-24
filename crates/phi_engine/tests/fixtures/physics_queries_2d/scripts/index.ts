@@ -200,4 +200,33 @@ class FailedPhaseProbe extends Probe {
   }
 }
 
-registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe, OverlapProbe, WrongOverlapProbe, BothWorldsProbe, FailedPhaseProbe });
+/** What each call finds at the height `y`. */
+function namesAtHeight(y: number): (string | undefined)[] {
+  const circle = { kind: 'circle', radius: 0.2 } as const;
+  const from = new Vector2(0, y);
+  return [
+    Physics2D.intersectRay(from, Vector2.Right, 10)?.entity.name,
+    Physics2D.castShape(circle, from, Vector2.Right, 10)?.entity.name,
+    Physics2D.intersectShape(circle, new Vector2(3, y))[0]?.name,
+  ];
+}
+
+class NewColliderProbe extends Probe {
+  private hasSpawned = false;
+
+  override onFixedUpdate(): void {
+    if (this.hasSpawned) return;
+    this.hasSpawned = true;
+    this.scene.spawn({ name: 'Spawned', transform2d: { x: 3, y: 5 }, collider2d: {} });
+    expectEqual('the phase of the spawn', namesAtHeight(5), [undefined, undefined, undefined]);
+  }
+
+  override onUpdate(): void {
+    expectEqual('the next phase', namesAtHeight(5), ['Spawned', 'Spawned', 'Spawned']);
+    if (!this.scene.findByName('Late')) return;
+    expectEqual('a tool', namesAtHeight(-5), ['Late', 'Late', 'Late']);
+    this.finish();
+  }
+}
+
+registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe, OverlapProbe, WrongOverlapProbe, BothWorldsProbe, FailedPhaseProbe, NewColliderProbe });
