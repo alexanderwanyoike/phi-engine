@@ -548,7 +548,9 @@ impl KinematicCharacterController {
     }
 
     fn compute_hit_info(&self, toi: ShapeCastHit) -> HitInfo {
-        let angle_with_floor = self.up.angle_to(toi.normal1);
+        // `angle_to` gives a sign, and a surface that faces to the right gives a negative angle.
+        // Rapier has `angle_to` here, so a wall to the left of the character was a floor.
+        let angle_with_floor = self.up.angle_to(toi.normal1).abs();
         let is_ceiling = self.up.dot(toi.normal1) < 0.0;
         let is_wall = angle_with_floor >= self.max_slope_climb_angle && !is_ceiling;
         let is_nonslip_slope = angle_with_floor <= self.min_slope_slide_angle;
