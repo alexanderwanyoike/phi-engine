@@ -217,3 +217,32 @@ fn a_turned_part_follows_a_mirror_that_comes_and_goes() {
         assert_eq!(physics.rapier.colliders.len(), 1);
     }
 }
+
+/// A new pose in each step would rebuild the query tree and wake the body.
+#[test]
+fn a_part_keeps_its_exact_pose_when_its_body_turns_below_a_mirrored_parent() {
+    let mut world = weightless_world();
+    let parent = spawn(
+        &mut world,
+        Transform2D::default().with_scale(-1.0, 1.0),
+        None,
+    );
+    let body = spawn(&mut world, Transform2D::default(), Some(parent));
+    add_body(&mut world, body, BodyKind::Static);
+    let part = spawn_triangle(&mut world, turned(), Some(body));
+    let mut physics = PhysicsWorld2D::default();
+    physics.prepare_queries(&world);
+    let relative = |physics: &PhysicsWorld2D| {
+        let collider = &physics.rapier.colliders[collider_of(physics, part)];
+        *collider.position_wrt_parent().unwrap()
+    };
+    let first = relative(&physics);
+
+    for angle in [0.3, 1.0, -2.0] {
+        edit(&mut world, body).rotation = angle;
+        physics.prepare_queries(&world);
+
+        assert_eq!(relative(&physics), first, "the angle {angle}");
+        assert_collider_is_at_sprite(&physics, &world, part, &format!("the angle {angle}"));
+    }
+}
