@@ -325,20 +325,25 @@ fn an_enemy_that_leaves_the_player_gives_no_more_damage() {
 #[test]
 fn the_magnet_pulls_a_near_crystal_one_time_in_each_step() {
     let mut app = start_arranged();
-    let crystal = tagged(&app.world, "pickup")[0];
-    let start = Vec2::new(4.0, 0.0);
-    place(&mut app.world, crystal, start);
+    // The second crystal is near the edge of the magnet.
+    let distances = [4.0, 4.5];
+    let crystals = tagged(&app.world, "pickup");
+    assert!(crystals.len() >= distances.len(), "too few crystals");
+    for (&crystal, &distance) in crystals.iter().zip(&distances) {
+        place(&mut app.world, crystal, Vec2::new(distance, 0.0));
+    }
     app.step_frames(1, FRAME);
 
-    let moved = position(&app.world, crystal).x - start.x;
-
     assert_no_script_error(&app);
-    // The pull is (4.6 - distance) * 3.8 units in a second, toward the player.
-    let expected = -(4.6 - 4.0) * 3.8 * FRAME;
-    assert!(
-        (moved - expected).abs() < 1e-4,
-        "the crystal moved {moved}, and one pull is {expected}"
-    );
+    for (&crystal, &distance) in crystals.iter().zip(&distances) {
+        let moved = position(&app.world, crystal).x - distance;
+        // The pull is (4.6 - distance) * 3.8 units in a second, toward the player.
+        let expected = -(4.6 - distance) * 3.8 * FRAME;
+        assert!(
+            (moved - expected).abs() < 1e-4,
+            "the crystal at {distance} moved {moved}, and one pull is {expected}"
+        );
+    }
 }
 
 /// The fixed step of the input, as the pulse log gives it.
