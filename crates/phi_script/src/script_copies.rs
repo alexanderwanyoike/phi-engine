@@ -6,14 +6,14 @@
 
 use std::collections::HashMap;
 
-use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec3, World};
+use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
     Body, CharacterBody, Collider2D, Collider3D, Mesh3D, PointLight, SceneError, SpotLight,
     Sprite2D, TextureCamera2D, TextureCamera3D, ViewLayer,
 };
 use serde::Serialize;
 
-use crate::wire_body_pose::{WireBodyPose3D, WireBodyPoses};
+use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D, WireBodyPoses};
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D, WireTransforms};
@@ -163,7 +163,16 @@ impl SharedData {
         ]
     }
 
-    /// The scripts get each body pose in `body_poses`, so a pose is not a change.
+    /// The scripts get each body pose in the step data, so a pose is not a change.
+    fn transform2d_with_pose(&self, pose: Option<&WireBodyPose2D>) -> Option<Transform2D> {
+        let mut transform = self.transform2d?;
+        if let Some(pose) = pose {
+            transform.position = Vec2::from_array(pose.position);
+            transform.rotation = pose.rotation;
+        }
+        Some(transform)
+    }
+
     fn transform3d_with_pose(&self, pose: Option<&WireBodyPose3D>) -> Option<Transform3D> {
         let mut transform = self.transform3d?;
         if let Some(pose) = pose {
@@ -188,7 +197,9 @@ impl ScriptCopies {
         js_to_world: &HashMap<i64, Entity>,
         body_poses: &WireBodyPoses,
     ) -> Result<Vec<WireEntityUpdate<'w>>, SceneError> {
-        let poses: HashMap<i64, &WireBodyPose3D> = body_poses
+        let poses_2d: HashMap<i64, &WireBodyPose2D> =
+            body_poses.two.iter().map(|pose| (pose.id, pose)).collect();
+        let poses_3d: HashMap<i64, &WireBodyPose3D> = body_poses
             .three
             .iter()
             .map(|pose| (pose.id, pose))
@@ -204,10 +215,10 @@ impl ScriptCopies {
             }
             let current = tables.read(entity);
             let mut changed = Vec::new();
-            if current.transform2d != copy.transform2d {
+            if current.transform2d != copy.transform2d_with_pose(poses_2d.get(&id).copied()) {
                 changed.push(WireDataKey::Transform2d);
             }
-            if current.transform3d != copy.transform3d_with_pose(poses.get(&id).copied()) {
+            if current.transform3d != copy.transform3d_with_pose(poses_3d.get(&id).copied()) {
                 changed.push(WireDataKey::Transform3d);
             }
             let transform_count = changed.len();
@@ -268,8 +279,6 @@ impl ScriptCopies {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::wire_body_pose::WireBodyPose2D;
-    use phi_core::Vec2;
 
     fn world_with_entity() -> (World, Entity, EntityHashMap<i64>, HashMap<i64, Entity>) {
         let mut world = World::default();
