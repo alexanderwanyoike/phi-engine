@@ -1,7 +1,8 @@
 use phi_core::{Entity, World};
 
 use crate::physics::{
-    check_live_joined_bodies, remove_unused_poses, validate_entity_layers, validate_physics_entity,
+    check_live_joined_bodies, check_live_model, remove_unused_poses, validate_entity_layers,
+    validate_physics_entity,
 };
 use crate::{CollisionLayerNames, EntityNode, SceneCommandResult, SceneError};
 
@@ -26,6 +27,7 @@ pub(crate) fn set_component<T: Clone + 'static>(
             |layers| validate_entity_layers(&node, "entities[0]", layers),
         )
         .map_err(|error| error.at_entity(id))?;
+    check_live_model(world, entity, &node)?;
     check_live_joined_bodies(world, entity, &node)?;
     if let Some(component) = component {
         world.insert_component(entity, component);

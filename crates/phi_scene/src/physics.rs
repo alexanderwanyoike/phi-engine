@@ -18,6 +18,7 @@ mod interpolated_pose_2d;
 mod interpolated_pose_3d;
 mod interpolation_enabled;
 mod live_joined_bodies;
+mod live_model;
 mod node_parts;
 mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
@@ -49,6 +50,7 @@ pub(crate) use interpolated_pose_3d::reset_interpolation_3d;
 pub use interpolated_pose_3d::{InterpolatedPose3D, PhysicsTeleport3D};
 pub use interpolation_enabled::PhysicsInterpolationEnabled;
 pub(crate) use live_joined_bodies::check_live_joined_bodies;
+pub(crate) use live_model::check_live_model;
 pub(crate) use node_parts::NodeParts;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
