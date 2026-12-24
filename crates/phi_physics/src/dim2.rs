@@ -3,6 +3,8 @@
 // `dim3.rs` gives the reason for the explicit paths.
 #[path = "shared/body.rs"]
 mod body;
+#[path = "shared/character_controller.rs"]
+mod character_controller;
 #[path = "shared/character_move.rs"]
 mod character_move;
 #[path = "shared/collider.rs"]
@@ -58,6 +60,8 @@ mod turning_tests;
 mod unit_square;
 #[cfg(test)]
 mod valley_tests;
+#[cfg(test)]
+mod walk_tests;
 #[cfg(test)]
 mod wall_tests;
 #[cfg(test)]

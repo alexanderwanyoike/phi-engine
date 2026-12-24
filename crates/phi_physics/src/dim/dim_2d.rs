@@ -7,10 +7,6 @@ use rapier2d::math::Vector;
 
 use crate::PhysicsSettings;
 
-// The controller of rapier2d gives the angle of a surface with a sign, so Phi uses a copy with the
-// correction. ADR 0013 gives the reason.
-#[path = "dim_2d/character_controller.rs"]
-mod character_controller;
 #[path = "dim_2d/compound_transforms.rs"]
 mod compound_transforms;
 #[path = "dim_2d/parent_space.rs"]
@@ -20,9 +16,6 @@ pub(crate) mod rapier_math;
 #[path = "dim_2d/shapes.rs"]
 mod shapes;
 
-pub(crate) use character_controller::{
-    CharacterAutostep, CharacterLength, KinematicCharacterController as CharacterController,
-};
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Transform2D as Transform, Vec2 as Vect};
@@ -56,6 +49,17 @@ pub(crate) const VALID_ROTATION: &str = "a finite angle, such as 0";
 
 pub(crate) fn rotate(rotation: Rot, vector: Vect) -> Vect {
     Vect::from_angle(rotation).rotate(vector)
+}
+
+/// `angle_to` gives a sign, and a surface that faces to the right gives a negative angle. Rapier
+/// uses it with the sign, so a wall to the left of the character was a floor.
+pub(crate) fn angle_with_no_sign(up: Vector, normal: Vector) -> f32 {
+    up.angle_to(normal).abs()
+}
+
+/// A 2D surface has only one tangent, and the controller counts it as the vertical one.
+pub(crate) fn horizontal_tangent_dir(_normal: Vector, _up: Vector) -> Vector {
+    Vector::ZERO
 }
 
 pub(crate) fn is_valid_rotation(rotation: Rot) -> bool {
