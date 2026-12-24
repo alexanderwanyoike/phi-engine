@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use phi_asset::AssetServer;
-use phi_core::{App, Entity, Name, Transform2D};
+use phi_core::{App, Entity, Name, Transform2D, Vec2};
 use phi_engine::LoadedProject;
-use phi_scene::{Collider2D, Sprite2D, TextureLink};
+use phi_scene::{Collider2D, ColliderShape2D, Sprite2D, TextureLink};
 use phi_script::{ScriptRuntime, ScriptSource};
 
 /// The 2D sensor, player and wall are at 1, 2 and 4 on the x axis. A 3D body is at the place of
@@ -69,6 +69,28 @@ fn a_wrong_value_for_a_ray_gives_an_error_that_names_the_2d_service() {
 #[test]
 fn a_shape_cast_stops_at_the_first_2d_collider_and_follows_its_options() {
     assert_probe_passes("CastProbe");
+}
+
+#[test]
+fn a_shape_cast_gives_the_distance_to_a_floor_that_is_much_larger_than_the_shape() {
+    let mut app = app("WideFloorProbe");
+    let floor = app.world.spawn();
+    app.world
+        .insert_component(floor, Name("Wide floor".to_owned()));
+    app.world
+        .insert_component(floor, Transform2D::from_xy(0.0, -100.0));
+    app.world.insert_component(
+        floor,
+        Collider2D {
+            shape: ColliderShape2D::Rectangle {
+                half_extents: Vec2::new(200.0, 0.5),
+            },
+            ..Default::default()
+        },
+    );
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(first_error(&app), None);
+    assert!(is_done(&app));
 }
 
 #[test]

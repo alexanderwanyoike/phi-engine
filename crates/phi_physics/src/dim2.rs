@@ -19,6 +19,8 @@ mod dim;
 mod floating;
 #[path = "shared/margin_cast.rs"]
 mod margin_cast;
+#[path = "shared/near_part.rs"]
+mod near_part;
 #[path = "shared/physics_plugin.rs"]
 mod physics_plugin;
 #[path = "shared/physics_world.rs"]
@@ -60,6 +62,8 @@ mod polygon_tests;
 mod same_shape_tests;
 #[cfg(test)]
 mod scene;
+#[cfg(test)]
+mod shape_cast_tests;
 #[cfg(test)]
 mod step_tests;
 #[cfg(test)]
