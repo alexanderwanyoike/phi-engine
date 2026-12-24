@@ -706,7 +706,8 @@ impl KinematicCharacterController {
 
             let slope_translation = horizontal_slope_translation + vertical_slope_translation;
 
-            let angle_with_floor = self.up.angle_to(hit.normal1);
+            // The angle has no sign, for the reason in `compute_hit_info`.
+            let angle_with_floor = self.up.angle_to(hit.normal1).abs();
             let climbing = self.up.dot(slope_translation) >= 0.0;
 
             if climbing && angle_with_floor > self.max_slope_climb_angle {
