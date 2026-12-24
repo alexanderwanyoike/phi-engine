@@ -23,18 +23,23 @@ struct WireQueryOptions {
     include_sensors: bool,
 }
 
+/// The dimension is on the outside, so one read gives the request with its types.
+#[derive(Deserialize)]
+enum Request {
+    #[serde(rename = "3d")]
+    Three(Request3D),
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
-enum Request {
+enum Request3D {
     IntersectRay {
-        dimension: u8,
         from: Vec3,
         direction: Vec3,
         max_distance: f32,
         options: WireQueryOptions,
     },
     CastShape {
-        dimension: u8,
         shape: ColliderShape3D,
         from: Vec3,
         direction: Vec3,
@@ -42,7 +47,6 @@ enum Request {
         options: WireQueryOptions,
     },
     IntersectShape {
-        dimension: u8,
         shape: ColliderShape3D,
         position: Vec3,
         options: WireQueryOptions,
@@ -126,8 +130,6 @@ enum PhysicsCallError {
     OutsidePhase,
     #[error("The project has no 3D physics world.")]
     NoWorld,
-    #[error("{call} needs dimension 3. It got {dimension}.")]
-    Dimension { call: &'static str, dimension: u8 },
     #[error("Invalid physics request: {0}")]
     Request(#[from] serde_json::Error),
     #[error(transparent)]
@@ -155,14 +157,6 @@ impl WireQueryOptions {
                 .collect(),
             include_sensors: self.include_sensors,
         }
-    }
-}
-
-fn require_3d(call: &'static str, dimension: u8) -> Result<(), PhysicsCallError> {
-    if dimension == 3 {
-        Ok(())
-    } else {
-        Err(PhysicsCallError::Dimension { call, dimension })
     }
 }
 
@@ -199,15 +193,14 @@ impl PhaseCalls {
             .three
             .as_mut()
             .ok_or(PhysicsCallError::NoWorld)?;
-        match serde_json::from_str(input)? {
-            Request::IntersectRay {
-                dimension,
+        let Request::Three(request) = serde_json::from_str(input)?;
+        match request {
+            Request3D::IntersectRay {
                 from,
                 direction,
                 max_distance,
                 options,
             } => {
-                require_3d("Physics.intersectRay", dimension)?;
                 let query = RayQuery3D {
                     from,
                     direction,
@@ -216,15 +209,13 @@ impl PhaseCalls {
                 };
                 wire_hit(physics.intersect_ray(&query)?, &context.world_to_js)
             }
-            Request::CastShape {
-                dimension,
+            Request3D::CastShape {
                 shape,
                 from,
                 direction,
                 max_distance,
                 options,
             } => {
-                require_3d("Physics.castShape", dimension)?;
                 let query = ShapeCastQuery3D {
                     shape,
                     ray: RayQuery3D {
@@ -236,13 +227,11 @@ impl PhaseCalls {
                 };
                 wire_hit(physics.cast_shape(&query)?, &context.world_to_js)
             }
-            Request::IntersectShape {
-                dimension,
+            Request3D::IntersectShape {
                 shape,
                 position,
                 options,
             } => {
-                require_3d("Physics.intersectShape", dimension)?;
                 let query = ShapeOverlapQuery3D {
                     shape,
                     position,
@@ -255,7 +244,7 @@ impl PhaseCalls {
                     .collect::<Result<Vec<_>, _>>()
                     .map(Response::Overlaps)
             }
-            Request::MoveAndSlide {
+            Request3D::MoveAndSlide {
                 entity,
                 position,
                 rotation,

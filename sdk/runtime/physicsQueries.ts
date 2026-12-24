@@ -57,7 +57,6 @@ function castInput(
     throw new RangeError(`${call} needs a nonzero direction, such as (1, 0, 0). It got (0, 0, 0).`);
   }
   return {
-    dimension: 3,
     from: from.toArray(),
     direction: direction.toArray(),
     max_distance: maxDistance,
@@ -73,7 +72,7 @@ export function intersectRay(
   findEntity: FindEntity,
 ): RayHit | null {
   const call = 'Physics.intersectRay';
-  const hit = callPhysics<WireHit | null>(call, {
+  const hit = callPhysics<WireHit | null>(call, '3d', {
     op: 'intersect_ray',
     ...castInput(call, from, direction, maxDistance, options),
   });
@@ -90,7 +89,7 @@ export function castShape(
 ): ShapeHit | null {
   const call = 'Physics.castShape';
   checkShape3D(shape, `${call} shape`);
-  const hit = callPhysics<WireHit | null>(call, {
+  const hit = callPhysics<WireHit | null>(call, '3d', {
     op: 'cast_shape',
     shape: writeShape3D(shape),
     ...castInput(call, from, direction, maxDistance, options),
@@ -107,9 +106,8 @@ export function intersectShape(
   const call = 'Physics.intersectShape';
   checkShape3D(shape, `${call} shape`);
   physicsVector3(position, `${call} position`, 'finite');
-  const hits = callPhysics<number[]>(call, {
+  const hits = callPhysics<number[]>(call, '3d', {
     op: 'intersect_shape',
-    dimension: 3,
     shape: writeShape3D(shape),
     position: position.toArray(),
     options: wireOptions(options),
