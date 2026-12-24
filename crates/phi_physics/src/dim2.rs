@@ -41,6 +41,8 @@ mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod margin_tests;
+#[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]
 mod parent_tests;
@@ -64,6 +66,8 @@ mod valley_tests;
 mod walk_tests;
 #[cfg(test)]
 mod wall_tests;
+#[cfg(test)]
+mod wide_floor_tests;
 #[cfg(test)]
 mod world_tests;
 
