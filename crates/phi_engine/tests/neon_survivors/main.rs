@@ -7,6 +7,7 @@ mod follow;
 mod hits;
 mod menu;
 mod saves;
+mod sensors;
 #[path = "../support/styled_text.rs"]
 mod styled_text;
 mod vibration;
