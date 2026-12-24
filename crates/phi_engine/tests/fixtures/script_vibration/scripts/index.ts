@@ -1,6 +1,7 @@
 import { registerComponents } from 'phi-engine/scene';
 import { FailedPulse } from './FailedPulse';
 import { PausedPulse } from './PausedPulse';
+import { PauseLater } from './PauseLater';
 import { PulseMessages } from './PulseMessages';
 import { PulseOnce } from './PulseOnce';
 import { PulseOnStart } from './PulseOnStart';
@@ -13,6 +14,7 @@ import { ThrowingDestroy } from './ThrowingDestroy';
 registerComponents({
   FailedPulse,
   PausedPulse,
+  PauseLater,
   PulseMessages,
   PulseOnce,
   PulseOnStart,
