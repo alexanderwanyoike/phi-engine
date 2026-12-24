@@ -29,7 +29,7 @@ fn scene(mut frame: FrameDesc) -> Scene {
         .iter()
         .position(|mesh| mesh.mesh == MeshSource3D::Shape(MeshShape3D::Cube))
         .unwrap();
-    let mut fitting = frame.meshes[cube].clone();
+    let mut fitting = frame.meshes[cube];
     fitting.transform = Mat4::from_translation(Vec3::new(1.8, 0.5, 2.0));
     fitting.layer_bit = names.layer(FITTINGS).unwrap().bit();
     frame.meshes.push(fitting);
@@ -85,6 +85,7 @@ fn assert_light_casts_its_layers(
 ) {
     for level in LEVELS {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        *mask(&mut scene.frame) = LayerMask::ALL;
         let every_layer = renderer.render_to_rgba8(&scene.frame, None).unwrap();
         let expected = renderer
             .render_to_rgba8(&without_fitting_shadow(&scene.frame), None)
@@ -107,6 +108,10 @@ fn assert_light_casts_its_layers(
         let unshadowed = renderer
             .render_to_rgba8(&without_shadows(&scene.frame), None)
             .unwrap();
+        assert!(
+            darkened_pixels(&unshadowed, &default_only) > 100,
+            "{name} {level:?}: the default box must still cast"
+        );
         assert!(
             no_layer == unshadowed,
             "{name} {level:?}: an empty mask casts no shadow"
@@ -149,6 +154,8 @@ fn the_sun_casts_only_the_meshes_on_its_layers() {
 fn a_mesh_outside_a_point_light_mask_keeps_its_sun_shadow() {
     let mut scene = sun_scene();
     let mut lamp = point_shadow_scene::frame(true).point_lights[0];
+    // A dim lamp, so that its light does not hide the sun shadow.
+    lamp.intensity = 1.0;
     lamp.shadow_caster_mask = scene.default_only;
     scene.frame.point_lights.push(lamp);
     for level in LEVELS {
@@ -157,9 +164,10 @@ fn a_mesh_outside_a_point_light_mask_keeps_its_sun_shadow() {
         let mut sun_only = scene.frame.clone();
         sun_only.sun.shadow_caster_mask = scene.default_only;
         let without_sun_shadow = renderer.render_to_rgba8(&sun_only, None).unwrap();
+        let sun_shadow = darkened_pixels(&without_sun_shadow, &shadowed);
         assert!(
-            darkened_pixels(&without_sun_shadow, &shadowed) > 100,
-            "{level:?}: the fitting keeps its sun shadow"
+            sun_shadow > 100,
+            "{level:?}: only {sun_shadow} pixels of the fitting sun shadow"
         );
         save("sun-and-point", level, shadowed);
     }
