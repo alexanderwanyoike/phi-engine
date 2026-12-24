@@ -50,3 +50,15 @@ impl ParentSpace {
         rotation - self.rotation
     }
 }
+
+/// A matrix shows only if the number of its mirrors is odd, not on which axes they are. So the
+/// signs come from the transform chain, as in Avian (MIT), and the matrix gives the lengths.
+pub(crate) fn signed_scale(global: GlobalTransform2D, signs: Vec2) -> Vec2 {
+    let matrix = global.affine.matrix2;
+    Vec2::new(matrix.x_axis.length(), matrix.y_axis.length()) * signs
+}
+
+/// A zero of either sign is no mirror. `Vec2::signum` gives -1 for a negative zero.
+pub(crate) fn scale_signs(scale: Vec2) -> Vec2 {
+    Vec2::select(scale.cmplt(Vec2::ZERO), Vec2::NEG_ONE, Vec2::ONE)
+}

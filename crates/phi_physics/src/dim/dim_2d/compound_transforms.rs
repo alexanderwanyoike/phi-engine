@@ -1,18 +1,28 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{ancestors, GlobalTransform2D};
 
+use super::parent_space::{scale_signs, signed_scale};
+
+/// The affine stretch of a body in the frame of its rotation, and the signs of its axes.
+#[derive(Clone, Copy)]
+pub(crate) struct BodyStretch {
+    global: GlobalTransform2D,
+    signs: Vec2,
+}
+
 /// Express a body's affine stretch in the body's unscaled rotation frame. The root rotation
 /// and every translation cancel. For a local rotation R and scale S, the stretch advances as
 /// R^-1 M R S. If M stretches both axes by the same length and with the same sign, then R^-1 M R is
 /// M. So rigid movement cannot change its bits. With different signs M is a mirror, and it changes
 /// with R.
-pub(crate) fn body_stretch(world: &World, body: Entity) -> GlobalTransform2D {
+pub(crate) fn body_stretch(world: &World, body: Entity) -> BodyStretch {
     let transform = |entity| world.get_component::<Transform2D>(entity).copied();
     let mut path = vec![transform(body).unwrap_or_default()];
     path.extend(ancestors(world, body).map_while(transform));
     let root = path.pop().expect("the path has the body");
     let mut stretch = scale_transform(root.scale);
     let mut uniform = equal_scale(root.scale);
+    let mut signs = scale_signs(root.scale);
     for local in path.into_iter().rev() {
         if let Some(factors) = uniform {
             let scale = local.scale * factors;
@@ -26,8 +36,12 @@ pub(crate) fn body_stretch(world: &World, body: Entity) -> GlobalTransform2D {
                 * turn(local.rotation)
                 * scale_transform(local.scale).affine;
         }
+        signs *= scale_signs(local.scale);
     }
-    stretch
+    BodyStretch {
+        global: stretch,
+        signs,
+    }
 }
 
 /// The scale, if it stretches both axes by the same length and with the same sign. A scale that
@@ -43,16 +57,11 @@ fn scale_transform(scale: Vec2) -> GlobalTransform2D {
     GlobalTransform2D::from(Transform2D::default().with_scale(scale.x, scale.y))
 }
 
-fn axis_lengths(global: GlobalTransform2D) -> Vec2 {
-    let matrix = global.affine.matrix2;
-    Vec2::new(matrix.x_axis.length(), matrix.y_axis.length())
-}
-
 /// The transform of the collider of the body itself. It has only the scale, because the body
 /// has the position and the rotation.
-pub(crate) fn own_transform(stretch: GlobalTransform2D) -> Transform2D {
+pub(crate) fn own_transform(stretch: BodyStretch) -> Transform2D {
     Transform2D {
-        scale: axis_lengths(stretch),
+        scale: signed_scale(stretch.global, stretch.signs),
         ..Default::default()
     }
 }
@@ -61,7 +70,7 @@ pub(crate) fn relative_transform(
     world: &World,
     entity: Entity,
     owner: Entity,
-    stretch: GlobalTransform2D,
+    stretch: BodyStretch,
 ) -> Transform2D {
     let mut path = vec![world
         .get_component::<Transform2D>(entity)
@@ -76,16 +85,20 @@ pub(crate) fn relative_transform(
                     .expect("the collider and owner share the 2D transform chain")
             }),
     );
-    let mut global = stretch;
+    let BodyStretch {
+        mut global,
+        mut signs,
+    } = stretch;
     let mut rotation = 0.0;
     for local in path.into_iter().rev() {
         global.affine *= GlobalTransform2D::from(local).affine;
         rotation += local.rotation;
+        signs *= scale_signs(local.scale);
     }
     Transform2D {
         position: global.affine.translation,
         rotation,
-        scale: axis_lengths(global),
+        scale: signed_scale(global, signs),
         ..Default::default()
     }
 }
