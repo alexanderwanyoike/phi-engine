@@ -27,7 +27,9 @@ pub(crate) fn set_component<T: Clone + 'static>(
             |layers| validate_entity_layers(&node, "entities[0]", layers),
         )
         .map_err(|error| error.at_entity(id))?;
-    check_live_model(world, entity, &node)?;
+    if component.is_some() {
+        check_live_model(world, entity, &node)?;
+    }
     check_live_joined_bodies(world, entity, &node)?;
     if let Some(component) = component {
         world.insert_component(entity, component);
