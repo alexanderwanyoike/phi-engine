@@ -24,10 +24,7 @@ fn burning_and_dark(lamps: &[&str]) -> [Game; 2] {
     [true, false].map(|burning| {
         let mut game = Game::start_without_glooms();
         for (index, lamp) in lamps.iter().enumerate() {
-            game.walk_to(lamp, 1.4);
-            game.hold("light", burning);
-            game.run(1.5);
-            game.hold("light", false);
+            game.light_or_wait_at(lamp, burning);
             if index + 1 < lamps.len() {
                 game.walk_to("Hearth", 2.0);
                 game.run(2.0);
