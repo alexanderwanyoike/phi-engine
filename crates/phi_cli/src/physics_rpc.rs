@@ -18,6 +18,10 @@ pub(crate) fn request(
             "physics.set_body",
             json!({ "id": entity_id(id)?, "body": component(body)? }),
         ),
+        ("set-character-body", [Word::Value(id), Word::Value(character)]) => (
+            "physics.set_character_body",
+            json!({ "id": entity_id(id)?, "character_body": component(character)? }),
+        ),
         (
             "set-collider",
             [Word::Value(id), Word::Value(dimension @ ("2d" | "3d")), Word::Value(collider)],
