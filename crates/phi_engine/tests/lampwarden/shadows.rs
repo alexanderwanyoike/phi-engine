@@ -7,8 +7,8 @@ use phi_scene::{
 
 use crate::game::{Game, LAMPS};
 
-/// The meshes that hold a light. A light inside its own mesh would be dark, so no light casts
-/// their shadows.
+/// The meshes that hold a light, with the bulbs `Lamp1` to `Lamp5`. A light inside its own mesh
+/// would be dark, so no light casts their shadows.
 const EMITTERS: [&str; 3] = ["Lantern", "Hearth", "FlameCore"];
 
 /// The fittings just below the light of a lamp. As casters of that light, the tray and the post
@@ -36,19 +36,22 @@ fn name(world: &World, entity: Entity) -> &str {
         .map_or("", |name| name.0.as_str())
 }
 
+/// Whether a light with this mask casts the shadow of the mesh.
+fn casts(world: &World, mesh: Entity, mask: LayerMask) -> bool {
+    let layer = world
+        .get_component::<ViewLayer>(mesh)
+        .copied()
+        .unwrap_or_default();
+    world.get_component::<NotShadowCaster>(mesh).is_none() && mask.includes(layer.bit())
+}
+
 /// The names of the meshes that do not cast a shadow from a light with this mask, sorted.
 fn not_cast(world: &World, mask: LayerMask) -> Vec<String> {
     let mut names: Vec<String> = world
         .query::<Mesh3D>()
         .into_iter()
         .map(|(entity, _)| entity)
-        .filter(|&entity| {
-            let layer = world
-                .get_component::<ViewLayer>(entity)
-                .copied()
-                .unwrap_or_default();
-            world.get_component::<NotShadowCaster>(entity).is_some() || !mask.includes(layer.bit())
-        })
+        .filter(|&entity| !casts(world, entity, mask))
         .map(|entity| name(world, entity).to_owned())
         .collect();
     names.sort();
@@ -64,7 +67,7 @@ fn expected(world: &World, fittings: &[&str]) -> Vec<String> {
         .map(|(entity, _)| name(world, entity).to_owned())
         .filter(|name| {
             EMITTERS.contains(&name.as_str())
-                || name.starts_with("Lamp") && name[4..].parse::<u8>().is_ok()
+                || LAMPS.contains(&name.as_str())
                 || fittings.contains(&name.as_str())
         })
         .collect();
@@ -124,7 +127,8 @@ fn the_lantern_and_the_moon_leave_out_only_the_emitters() {
 /// hearth cast their shadows.
 #[test]
 fn the_warden_and_the_glooms_cast_a_shadow_from_each_lamp() {
-    let (_, game, _) = scenes().into_iter().next().unwrap();
+    let mut game = Game::start();
+    game.run(0.1);
     let world = &game.app.world;
     let mut bodies: Vec<Entity> = world
         .query::<Tag>()
@@ -144,13 +148,8 @@ fn the_warden_and_the_glooms_cast_a_shadow_from_each_lamp() {
     for light in LAMPS.iter().copied().chain(["Hearth"]) {
         let mask = light_mask(&game, light);
         for &mesh in &meshes {
-            let layer = world
-                .get_component::<ViewLayer>(mesh)
-                .copied()
-                .unwrap_or_default();
             assert!(
-                world.get_component::<NotShadowCaster>(mesh).is_none()
-                    && mask.includes(layer.bit()),
+                casts(world, mesh, mask),
                 "{} casts no shadow from {light}",
                 name(world, mesh)
             );
