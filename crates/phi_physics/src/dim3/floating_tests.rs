@@ -83,7 +83,8 @@ impl Floating {
 }
 
 /// Each slant goes into one wall at about 27 degrees, so the character slides along it to the
-/// next corner. The character touches the floor, which is not a floor in floating mode.
+/// next corner. The character stands on the floor at the margin, but a floating character has
+/// no floor.
 #[test]
 fn a_floating_character_slides_along_the_four_walls_of_a_box() {
     let speed = Vec3::new(3.0, 0.0, 1.5).length();

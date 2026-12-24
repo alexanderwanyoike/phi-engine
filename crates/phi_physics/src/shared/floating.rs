@@ -10,8 +10,9 @@ use super::dim::rapier::utils;
 use super::dim::FLOATING_SLIDES;
 use super::margin_cast::cast_with_margin;
 
-/// Rapier moves a shape this far along the normal of each hit, so that the next cast starts
-/// outside the surface.
+/// The shape moves this far along the normal of each hit, so that the next cast starts outside
+/// the surface. Rapier's controller adds the same nudge to the motion that is left, but here no
+/// cast checks it.
 const NORMAL_NUDGE: Real = 1.0e-4;
 /// Godot gives `wall_min_slide_angle` 15 degrees and adds `FLOOR_ANGLE_THRESHOLD` to it.
 const MIN_SLIDE_ANGLE: Real = 15.0 * std::f32::consts::PI / 180.0 + 0.01;
