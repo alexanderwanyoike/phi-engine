@@ -1,7 +1,7 @@
 use phi_core::{Name, World};
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, PrefabDocument, SceneCommand,
-    SceneDocument, SetComponentsArgs, ViewLayerNames,
+    apply_scene_command, export_scene, load_scene_into_world, PointLight, PrefabDocument,
+    SceneCommand, SceneDocument, SetComponentsArgs, ViewLayerNames, ViewLayerSelection,
 };
 use serde_json::{json, Value};
 
@@ -189,4 +189,74 @@ fn a_live_command_with_an_unknown_layer_name_changes_nothing() {
         assert!(error.contains("unknown view layer \"missing\""), "{error}");
     }
     assert_eq!(exported(&world), before);
+}
+
+fn lamp_prefab(layers: Value) -> phi_scene::PrefabLibrary {
+    let prefab = json!({
+        "version": 24,
+        "root": {"name": "Lamp", "point_light": point_light(layers)}
+    });
+    phi_scene::PrefabLibrary::new(std::collections::BTreeMap::from([(
+        "prefabs/lamp.pfb".to_owned(),
+        serde_json::from_value(prefab).unwrap(),
+    )]))
+    .unwrap()
+}
+
+fn placed_lamp(world: &mut World, props: Value) -> Result<(), String> {
+    load(
+        world,
+        json!({"version": 24, "entities": [{"prefab": "prefabs/lamp.pfb", "props": props}]}),
+    )
+}
+
+#[test]
+fn a_prefab_placement_can_set_the_shadow_caster_layers_of_its_light() {
+    let mut world = world();
+    world.insert_resource(lamp_prefab(json!("all")));
+    placed_lamp(
+        &mut world,
+        json!({"PointLight": {"shadow_caster_layers": [FITTINGS]}}),
+    )
+    .unwrap();
+    let names = ViewLayerNames::new(vec![FITTINGS.to_owned()]).unwrap();
+    let fittings = names
+        .mask(&ViewLayerSelection::Names(vec![FITTINGS.to_owned()]))
+        .unwrap();
+    let lights: Vec<_> = world.query::<PointLight>().into_iter().collect();
+    assert_eq!(lights.len(), 1);
+    assert_eq!(lights[0].1.shadow_caster_layers, fittings);
+}
+
+#[test]
+fn an_unknown_layer_name_in_a_prefab_or_its_placement_is_a_load_error() {
+    let mut world = world();
+    world.insert_resource(lamp_prefab(json!(["fitings"])));
+    let error = placed_lamp(&mut world, json!({})).unwrap_err();
+    assert!(
+        error.contains("root.point_light.shadow_caster_layers: unknown view layer \"fitings\""),
+        "{error}"
+    );
+
+    let mut world = self::world();
+    world.insert_resource(lamp_prefab(json!(["default"])));
+    let error = placed_lamp(
+        &mut world,
+        json!({"PointLight": {"shadow_caster_layers": ["fitings"]}}),
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("point_light.shadow_caster_layers: unknown view layer \"fitings\""),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_single_layer_name_is_not_a_list_of_shadow_caster_layers() {
+    let error = load(&mut world(), scene(24, &json!(FITTINGS))).unwrap_err();
+    assert!(
+        error.contains("layers must be \"all\" or a list of view layer names")
+            && !error.contains("camera"),
+        "{error}"
+    );
 }
