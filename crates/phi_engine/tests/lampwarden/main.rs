@@ -12,6 +12,7 @@ mod journey;
 mod obstacles;
 mod parts;
 mod pause;
+mod pictures;
 mod project;
 mod replay;
 mod screens;
