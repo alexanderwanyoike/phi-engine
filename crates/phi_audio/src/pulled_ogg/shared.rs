@@ -45,7 +45,6 @@ impl Shared {
         self.frames.load(Ordering::SeqCst)
     }
 
-    /// Counts only in the tests and in the test-hooks build.
     pub(super) fn add_frame(&self) {
         #[cfg(any(test, feature = "test_hooks"))]
         self.frames.fetch_add(1, Ordering::SeqCst);
