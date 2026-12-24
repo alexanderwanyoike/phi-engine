@@ -1,5 +1,7 @@
 //! The MCP tools of the physics queries give the answers of the RPC cases.
 
+#[path = "../../phi_rpc/tests/physics_tools/cases.rs"]
+mod cases;
 #[path = "../../phi_rpc/tests/physics_tools/game.rs"]
 mod game;
 
@@ -44,12 +46,12 @@ impl Agent {
 
 #[test]
 fn the_physics_tools_give_the_answers_of_the_rpc_cases() {
-    for case in game::cases() {
+    for case in cases::all() {
         let params = &case["params"];
         let mut agent = Agent::new();
         agent.answer("scene_load_file", &json!({ "path": case["scene"] }));
         let tool = case["method"].as_str().unwrap().replace('.', "_");
-        game::assert_same(&agent.answer(&tool, params), &case["answer"], params);
+        cases::assert_same(&agent.answer(&tool, params), &case["answer"], params);
     }
 }
 

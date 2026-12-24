@@ -1,5 +1,7 @@
 //! The `phi rpc` program gives the answers of the RPC cases from a game that runs.
 
+#[path = "../../phi_rpc/tests/physics_tools/cases.rs"]
+mod cases;
 #[path = "../../phi_rpc/tests/physics_tools/game.rs"]
 mod game;
 
@@ -70,11 +72,11 @@ impl Drop for Game {
 
 #[test]
 fn the_physics_commands_give_the_answers_of_the_rpc_cases() {
-    for case in game::cases() {
+    for case in cases::all() {
         let output = Game::new(&case["scene"]).run(&case["cli"]);
         let answer = serde_json::from_slice(&output.stdout)
             .unwrap_or_else(|_| panic!("{}: {output:?}", case["cli"]));
-        game::assert_same(&answer, &case["answer"], &case["cli"]);
+        cases::assert_same(&answer, &case["answer"], &case["cli"]);
     }
 }
 
