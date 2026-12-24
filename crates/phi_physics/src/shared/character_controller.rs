@@ -257,9 +257,9 @@ impl KinematicCharacterController {
                 &(Pose::from_translation(result.translation) * *character_pos),
             );
         }
-        // If needed, and if we are not already grounded, snap to the ground. As in Godot (MIT), a character
-        // on a platform was on the floor before. A platform that turns back can be further away
-        // than the ground prediction.
+        // If needed, and if we are not already grounded, snap to the ground. As in Godot (MIT), a
+        // character on a platform was on the floor before. A platform that turns back can be
+        // further away than the ground prediction.
         if grounded_at_starting_pos || was_on_platform {
             self.snap_to_ground(
                 queries,
