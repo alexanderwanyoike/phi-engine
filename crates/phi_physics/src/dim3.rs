@@ -84,6 +84,8 @@ mod platform_scene;
 #[path = "shared/platform_tree_tests.rs"]
 mod platform_tree_tests;
 #[cfg(test)]
+mod platform_turn_tests;
+#[cfg(test)]
 mod push_path_tests;
 #[cfg(test)]
 mod query_tests;

@@ -190,3 +190,31 @@ fn a_second_move_in_one_step_has_no_second_carry() {
         }
     }
 }
+
+#[test]
+fn a_character_that_lands_on_a_platform_keeps_its_place() {
+    for shape in shapes() {
+        for speed in [Vect::X * SPEED, Vect::Y * SPEED, Vect::Y * -SPEED] {
+            let mut ride = Ride::new();
+            let mut rider = ride.rider(&shape, Gravity::InAir, 0.0);
+            ride.transform(rider.entity).position.y += 1.0;
+            let mut landing = None;
+            for step in 0..120 {
+                ride.step(&mut rider, speed);
+                let place = ride.place(&rider);
+                let case = format!("{shape:?} on a platform at {speed} is at {place} in {step}");
+                let Some(first) = landing else {
+                    landing = rider.is_on_floor().then_some((step, place.x));
+                    continue;
+                };
+                assert!(rider.is_on_floor(), "{case}, with no floor");
+                assert_eq!(rider.velocity, Vect::ZERO, "{case}");
+                assert!((place.x - first.1).abs() < 0.001, "{case}");
+                if step > first.0 + 1 {
+                    assert!((place.y - MARGIN).abs() < 0.001, "{case}");
+                }
+            }
+            assert!(landing.is_some(), "{shape:?} does not land at {speed}");
+        }
+    }
+}
