@@ -90,6 +90,7 @@ impl PhysicsWorld {
         };
         let floor_threshold = floor_dot(settings.floor_max_angle);
         let mut floor_contact = false;
+        let mut walls = Walls::default();
         let movement = controller.move_shape(
             request.fixed_dt,
             &pipeline,
@@ -109,6 +110,7 @@ impl PhysicsWorld {
                     slide_velocity(&mut output.velocity, normal);
                 } else {
                     output.wall_normal = Some(normal);
+                    walls.add(normal, 0.0);
                     slide_on_wall(&mut output.velocity, normal);
                 }
                 output.collisions.push(SlideCollision {
@@ -119,6 +121,13 @@ impl PhysicsWorld {
             },
         );
         output.position += Vect::from_array(movement.translation.to_array());
+        if output.floor_normal.is_none() {
+            if let Some(floor) = walls.floor(floor_threshold) {
+                output.floor_normal = Some(floor.normal);
+                output.wall_normal = None;
+                floor_contact = true;
+            }
+        }
         if movement.grounded && output.floor_normal.is_none() && grounded_move {
             let end = Pose::from_translation(movement.translation) * pose;
             let contact_distance = settings.safe_margin + controller.normal_nudge_factor;
@@ -190,6 +199,7 @@ fn find_floor_contact(
     colliders.sort_by_key(|(_, collider)| Entity::from_u64(collider.user_data as u64).index);
     let mut manifolds: Vec<ContactManifold> = Vec::new();
     let mut floor = None::<FloorContact>;
+    let mut walls = Walls::default();
     for (_, collider) in colliders {
         manifolds.clear();
         DefaultQueryDispatcher
@@ -208,15 +218,18 @@ fn find_floor_contact(
             })?;
         for manifold in &manifolds {
             let normal = Vect::from_array((-(pose.rotation * manifold.local_n1)).to_array());
-            if normal.y < floor_threshold {
-                continue;
-            }
             let distance = manifold
                 .points
                 .iter()
                 .map(|point| point.dist)
                 .filter(|distance| *distance <= prediction)
                 .min_by(f32::total_cmp);
+            if normal.y < floor_threshold {
+                if let Some(distance) = distance.filter(|_| normal.y > -floor_threshold) {
+                    walls.add(normal, distance);
+                }
+                continue;
+            }
             if let Some(distance) = distance {
                 if floor.as_ref().is_none_or(|best| {
                     let contact = distance <= contact_distance;
@@ -231,7 +244,33 @@ fn find_floor_contact(
             }
         }
     }
-    Ok(floor)
+    Ok(floor.or_else(|| walls.floor(floor_threshold)))
+}
+
+/// Like Godot's `_set_collision_direction` (MIT), two or more walls whose normals add up to a
+/// floor normal are a floor. Else a character in a V of two steep slopes has no floor, and its
+/// fall speed grows in each step.
+#[derive(Default)]
+struct Walls {
+    sum: Vect,
+    count: u32,
+    distance: f32,
+}
+
+impl Walls {
+    fn add(&mut self, normal: Vect, distance: f32) {
+        self.sum += normal;
+        self.count += 1;
+        self.distance = self.distance.max(distance);
+    }
+
+    fn floor(&self, floor_threshold: f32) -> Option<FloorContact> {
+        let normal = self.sum.normalize_or_zero();
+        (self.count >= 2 && normal.y >= floor_threshold).then_some(FloorContact {
+            normal,
+            distance: self.distance,
+        })
+    }
 }
 
 fn floor_dot(angle: f32) -> f32 {
