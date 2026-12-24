@@ -35,6 +35,8 @@ mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod mirror_tests;
+#[cfg(test)]
 mod parent_tests;
 #[cfg(test)]
 mod part_tests;
