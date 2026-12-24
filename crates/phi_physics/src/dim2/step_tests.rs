@@ -17,6 +17,14 @@ const WALK_SPEED: f32 = 3.0;
 const CHARACTER_HALF_EXTENTS: Vec2 = Vec2::new(0.25, 0.5);
 /// The character starts on the floor, with the default gap of 0.01 below it.
 const START: Vec2 = Vec2::new(0.0, 0.51);
+/// A character that can take steps up to 0.5.
+const HIGH_STEPS: CharacterBody = CharacterBody {
+    max_step_height: 0.5,
+    floor_max_angle: std::f32::consts::FRAC_PI_4,
+    floor_snap_length: 0.1,
+    safe_margin: 0.01,
+    min_step_width: 0.1,
+};
 /// The near edge of each step and slope.
 const EDGE: f32 = 1.0;
 const SLOPE_60: f32 = FRAC_PI_3;
@@ -122,6 +130,17 @@ fn simulate(
     walk: f32,
     steps: usize,
 ) -> Vec2 {
+    simulate_with(CharacterBody::default(), scene, side, start, walk, steps)
+}
+
+fn simulate_with(
+    settings: CharacterBody,
+    scene: impl FnOnce(&mut World),
+    side: Side,
+    start: Vec2,
+    walk: f32,
+    steps: usize,
+) -> Vec2 {
     let (world, character) = character_world(scene);
     let mut physics = PhysicsWorld2D::default();
     physics.prepare_queries(&world);
@@ -139,7 +158,7 @@ fn simulate(
                 position,
                 rotation: 0.0,
                 velocity,
-                settings: CharacterBody::default(),
+                settings,
                 fixed_dt: FIXED_DT,
             })
             .unwrap();
@@ -192,6 +211,29 @@ fn assert_on_top_of_the_step(position: Vec2, height: f32) {
     );
 }
 
+/// A low step with a steep ramp that starts at its top edge. With the default step height, the
+/// ramp is in the way of the move forward above the step, so the controller does not look at the
+/// angle of the ramp. A higher step limit lets the controller find the ramp below it.
+fn walk_onto_a_step_with_a_steep_ramp(side: Side) -> Vec2 {
+    let scene = |world: &mut World| {
+        step(world, side, 0.2);
+        slope(world, side, Vec2::new(EDGE, 0.2), SLOPE_60);
+    };
+    simulate_with(HIGH_STEPS, scene, side, START, WALK_SPEED, 90)
+}
+
+fn assert_at_the_foot(position: Vec2) {
+    let touch = EDGE - CHARACTER_HALF_EXTENTS.x;
+    assert!(
+        position.x.abs() < touch + 0.01,
+        "the character passed the edge: {position}"
+    );
+    assert!(
+        position.y < START.y + 0.02,
+        "the character went up: {position}"
+    );
+}
+
 #[test]
 fn a_character_takes_a_step_of_0_2_to_the_left() {
     let (left, _) = mirrored(|side| walk_onto_a_step(side, 0.2));
@@ -205,4 +247,15 @@ fn a_character_slides_down_a_slope_of_60_degrees_to_the_left() {
         left.x > -(EDGE + 0.5),
         "the character did not slide: {left}"
     );
+}
+
+#[test]
+fn a_steep_ramp_on_a_low_step_stops_a_character_to_the_right() {
+    assert_at_the_foot(walk_onto_a_step_with_a_steep_ramp(Side::Right));
+}
+
+#[test]
+fn a_steep_ramp_on_a_low_step_stops_a_character_to_the_left() {
+    let (left, _) = mirrored(walk_onto_a_step_with_a_steep_ramp);
+    assert_at_the_foot(left);
 }
