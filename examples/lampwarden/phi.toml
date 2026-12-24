@@ -10,6 +10,10 @@ height = 800
 [ui]
 fonts = ["fonts/Bangers-Regular.ttf"]
 
+# A character collides only with the obstacles, so the warden and the Glooms go through each other.
+[physics]
+layers = ["obstacle", "warden", "gloom"]
+
 [audio.buses]
 music = {}
 effects = {}

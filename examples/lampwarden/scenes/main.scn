@@ -1007,6 +1007,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["obstacle"]
       }
     },
     {
@@ -1046,6 +1049,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["obstacle"]
       }
     },
     {
@@ -1085,6 +1091,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["obstacle"]
       }
     },
     {
@@ -1124,6 +1133,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2056,6 +2068,12 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "shape": {
+          "cylinder": { "radius": 0.5, "height": 1.0 }
+        },
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2171,6 +2189,12 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "shape": {
+          "cylinder": { "radius": 0.5, "height": 1.0 }
+        },
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2286,6 +2310,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2306,6 +2333,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2345,6 +2375,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2365,6 +2398,12 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "shape": {
+          "cylinder": { "radius": 0.5, "height": 1.0 }
+        },
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2404,6 +2443,12 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "shape": {
+          "cylinder": { "radius": 0.5, "height": 1.0 }
+        },
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2443,6 +2488,12 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "shape": {
+          "cylinder": { "radius": 0.5, "height": 1.0 }
+        },
+        "layers": ["obstacle"]
       }
     },
     {
@@ -2481,6 +2532,14 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "character_body": { "floor_snap_length": 0.0, "max_step_height": 0.0 },
+      "collider3d": {
+        "shape": {
+          "cylinder": { "radius": 0.391304, "height": 1.0 }
+        },
+        "layers": ["warden"],
+        "mask": ["obstacle"]
       },
       "scripts": [
         {
