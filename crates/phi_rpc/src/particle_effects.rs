@@ -38,29 +38,27 @@ pub(crate) fn effects(world: &World) -> Result<Value, RpcErrorObject> {
             Some((server.path(handle)?, names.collect()))
         })
         .collect();
-    // A load in retry after a failed reload is not failed, but its error stays.
-    let errors: BTreeMap<&AssetPath, String> = server
-        .load_errors()
-        .map(|(path, error)| (path, error.to_string()))
-        .collect();
     let listings: Vec<EffectListing> = server
         .list()
         .into_iter()
         .filter(|listing| listing.path.kind() == Ok(AssetKind::Effect))
         .map(|listing| {
             let path = &listing.path;
+            let state = server.linked_state(path).unwrap_or(listing.state);
             let mut users = users.get(path).cloned().unwrap_or_default();
             users.sort_unstable();
             EffectListing {
                 path: path.to_string(),
-                state: match listing.state {
+                state: match state {
                     LoadState::Loading => "loading",
                     LoadState::Ready => "ready",
                     LoadState::Failed(_) => "failed",
                 },
                 emitters: emitters.get(path).cloned().unwrap_or_default(),
                 users,
-                error: errors.get(path).cloned(),
+                error: server
+                    .linked_load_error(path)
+                    .map(|error| error.to_string()),
             }
         })
         .collect();

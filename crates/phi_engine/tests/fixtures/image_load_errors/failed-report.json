@@ -1,0 +1,4 @@
+{
+  "particles": "Sparks (entity 4294967296): assets/images/spark.png: the file is not in the project",
+  "material": { "state": "failed", "reason": "assets/images/spark.png: the file is not in the project" }
+}
