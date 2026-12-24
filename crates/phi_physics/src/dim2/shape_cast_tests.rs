@@ -246,7 +246,7 @@ fn a_cast_that_starts_deep_in_a_large_rectangle_gives_the_normal_of_a_real_side(
         .flat_map(|size| shapes().map(|shape| (size, shape)))
     {
         let mut scene = Scene::new(Vec2::splat(half_size), 0.0);
-        for depth in [1.5, 3.0, 20.0] {
+        for depth in [0.45, 0.95, 1.05, 1.5, 3.0, 20.0] {
             for place in places() {
                 let from = scene.above(&shape, place, -depth);
                 for direction in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {

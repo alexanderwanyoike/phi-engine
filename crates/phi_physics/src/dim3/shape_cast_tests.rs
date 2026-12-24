@@ -258,7 +258,7 @@ fn a_cast_that_starts_deep_in_a_large_box_gives_the_normal_of_a_real_face() {
         .flat_map(|size| shapes().map(|shape| (size, shape)))
     {
         let mut scene = Scene::new(Vec3::splat(half_size), Quat::IDENTITY);
-        for depth in [1.5, 3.0, 20.0] {
+        for depth in [0.45, 0.95, 1.05, 1.5, 3.0, 20.0] {
             for place in places() {
                 let from = scene.above(&shape, place, -depth);
                 for direction in along().chain([Vec3::Y, Vec3::NEG_Y]) {
