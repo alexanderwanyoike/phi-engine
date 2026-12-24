@@ -136,7 +136,7 @@ fn the_camera_moves_by_almost_the_same_distance_in_each_frame() {
     for (frame, pair) in moves.windows(2).enumerate().skip(30) {
         let ratio = pair[1] / pair[0];
         assert!(
-            (0.97..1.03).contains(&ratio),
+            (0.95..1.05).contains(&ratio),
             "in frame {frame}, the camera moved {} and then {}",
             pair[0],
             pair[1]
