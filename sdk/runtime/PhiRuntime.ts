@@ -14,6 +14,7 @@ import { Body2D } from '../physics/Body2D';
 import { Body3D } from '../physics/Body3D';
 import { runtimePhysics } from '../physics/Physics';
 import { runtimePhysics2d } from '../physics/Physics2D';
+import { runtimeCharacters } from '../physics/RuntimeCharacters';
 import {
   markEntityDestroyed,
   engineData,
@@ -109,6 +110,7 @@ export class PhiRuntime {
   constructor() {
     runtimePhysics.attach(this.output);
     runtimePhysics2d.attach(this.output);
+    runtimeCharacters.attach(this.output);
     runtimeAudio.attach(this.output);
     assetBridge.attach(this.output);
     runtimeCamera.attach(this.output);
