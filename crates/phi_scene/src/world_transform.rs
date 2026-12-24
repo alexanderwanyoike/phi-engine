@@ -155,11 +155,23 @@ fn local_keeping_world<L: LocalTransform>(
     let Some(kept) = world_transform_now::<L>(world, entity) else {
         return Ok(None);
     };
+    // A matrix shows only if the number of its mirrors is odd, so the signs come from the chains,
+    // as the physics does. The product of the signs of a chain is the sign of its determinant,
+    // so the signs always agree with the relative matrix.
+    let signs = world_signs::<L>(world, entity)
+        * parent.map_or(L::NO_MIRROR, |parent| world_signs::<L>(world, parent));
     let parent = parent.and_then(|parent| world_transform_now::<L>(world, parent));
-    let signs = L::determinant_signs(&kept, parent.as_ref());
     L::local_for(&kept, parent.as_ref(), signs)
         .map(Some)
         .ok_or(HierarchyError::SingularTransform(entity.to_u64()))
+}
+
+/// The product of the scale signs from `entity` to the root of its chain.
+fn world_signs<L: LocalTransform>(world: &World, entity: Entity) -> L::Signs {
+    std::iter::once(entity)
+        .chain(ancestors(world, entity))
+        .map_while(|entity| world.get_component::<L>(entity))
+        .fold(L::NO_MIRROR, |signs, local| signs * local.scale_signs())
 }
 
 fn propagate<L: LocalTransform>(world: &mut World, fraction: f32) {

@@ -10,7 +10,10 @@ use super::{GlobalTransform2D, GlobalTransform3D};
 pub(super) trait LocalTransform: Copy + 'static {
     type Global: Copy + From<Self> + 'static;
     /// The sign of the scale on each axis, 1 or -1.
-    type Signs: Copy;
+    type Signs: Copy + std::ops::Mul<Output = Self::Signs>;
+
+    /// The signs of a transform with no mirror.
+    const NO_MIRROR: Self::Signs;
 
     /// The world transform of an entity with this local transform under `parent`.
     fn under(self, parent: &Self::Global) -> Self::Global;
@@ -29,13 +32,14 @@ pub(super) trait LocalTransform: Copy + 'static {
         signs: Self::Signs,
     ) -> Option<Self>;
 
-    /// The signs that glam gives: the x axis has the sign of the determinant.
-    fn determinant_signs(global: &Self::Global, parent: Option<&Self::Global>) -> Self::Signs;
+    /// The signs of the local scale. A zero of either sign is no mirror.
+    fn scale_signs(self) -> Self::Signs;
 }
 
 impl LocalTransform for Transform3D {
     type Global = GlobalTransform3D;
     type Signs = Vec3;
+    const NO_MIRROR: Vec3 = Vec3::ONE;
 
     fn under(self, parent: &GlobalTransform3D) -> GlobalTransform3D {
         GlobalTransform3D(parent.0 * GlobalTransform3D::from(self).0)
@@ -87,15 +91,15 @@ impl LocalTransform for Transform3D {
         })
     }
 
-    fn determinant_signs(global: &GlobalTransform3D, parent: Option<&GlobalTransform3D>) -> Vec3 {
-        let parent = parent.map_or(1.0, |parent| parent.0.matrix3.determinant().signum());
-        Vec3::new(global.0.matrix3.determinant().signum() * parent, 1.0, 1.0)
+    fn scale_signs(self) -> Vec3 {
+        Vec3::select(self.scale.cmplt(Vec3::ZERO), Vec3::NEG_ONE, Vec3::ONE)
     }
 }
 
 impl LocalTransform for Transform2D {
     type Global = GlobalTransform2D;
     type Signs = Vec2;
+    const NO_MIRROR: Vec2 = Vec2::ONE;
 
     fn under(self, parent: &GlobalTransform2D) -> GlobalTransform2D {
         let local = GlobalTransform2D::from(self);
@@ -144,9 +148,8 @@ impl LocalTransform for Transform2D {
         })
     }
 
-    fn determinant_signs(global: &GlobalTransform2D, parent: Option<&GlobalTransform2D>) -> Vec2 {
-        let parent = parent.map_or(1.0, |parent| parent.affine.matrix2.determinant().signum());
-        Vec2::new(global.affine.matrix2.determinant().signum() * parent, 1.0)
+    fn scale_signs(self) -> Vec2 {
+        Vec2::select(self.scale.cmplt(Vec2::ZERO), Vec2::NEG_ONE, Vec2::ONE)
     }
 }
 
