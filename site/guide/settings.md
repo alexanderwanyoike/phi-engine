@@ -15,6 +15,7 @@ The title and the pause menu open the same settings:
 <<< ../../examples/lampwarden/scripts/SettingsMenu.ts
 
 - `Settings.textScale` and `Audio.bus(name).volume` change the game at once, so the player sees and hears each change.
+- `Settings.vibration` also changes at once. [Make the gamepad vibrate](./vibration) shows its slider.
 - `close()` saves when the player goes back. One save writes all the settings, so the menu does not save each change.
 - `open()` reads the values again, because a tool or another menu can change them while the menu is closed.
 - A saved value can be between two options, such as a text size of 140%. The menu shows the nearest option, and it changes the setting only when the player selects an option.
