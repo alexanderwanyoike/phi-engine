@@ -1,22 +1,12 @@
 //! The drawn picture between two fixed steps, where physics shows a blend of the last two poses.
 
 use phi_core::Vec3;
-use phi_scene::{Camera3D, GlobalTransform3D};
+use phi_scene::Camera3D;
 
 use crate::game::{Game, FRAME};
 use crate::project::set_property;
 
 const TOLERANCE: f32 = 1e-4;
-
-fn drawn_position(game: &Game, name: &str) -> Vec3 {
-    game.app
-        .world
-        .get_component::<GlobalTransform3D>(game.entity(name))
-        .unwrap()
-        .0
-        .translation
-        .into()
-}
 
 #[test]
 fn the_camera_looks_at_the_drawn_warden_between_two_steps() {
@@ -33,7 +23,7 @@ fn the_camera_looks_at_the_drawn_warden_between_two_steps() {
         game.walk(x, z);
         for frame in 0..30 {
             game.run(FRAME);
-            let warden = drawn_position(&game, "Warden");
+            let warden = Vec3::from(game.drawn(game.entity("Warden")).translation);
             let target = game.app.world.get_resource::<Camera3D>().unwrap().target;
             assert!(
                 target.distance(Vec3::new(warden.x, 0.0, warden.z)) < TOLERANCE,
@@ -56,7 +46,7 @@ fn a_new_night_draws_the_warden_at_its_start_with_no_sweep() {
 
     game.start_again();
     for frame in 0..5 {
-        let drawn = drawn_position(&game, "Warden");
+        let drawn = Vec3::from(game.drawn(game.entity("Warden")).translation);
         assert!(
             drawn.distance(start) < TOLERANCE,
             "frame {frame} of the new night draws the warden at {drawn}, not at {start}"

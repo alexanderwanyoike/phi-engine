@@ -3,12 +3,13 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use glam::Affine3A;
 use phi_core::{App, Entity, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
 use phi_engine::asset::AssetServer;
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::{ReplayInput, RunOptions};
 use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
-use phi_scene::{Particles, ParticlesState, PointLight};
+use phi_scene::{GlobalTransform3D, Particles, ParticlesState, PointLight};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -300,6 +301,15 @@ impl Game {
 
     pub fn entity(&self, name: &str) -> Entity {
         project::entity(&self.app.world, name)
+    }
+
+    /// The pose in the picture, which physics blends between the last two fixed steps.
+    pub fn drawn(&self, entity: Entity) -> Affine3A {
+        self.app
+            .world
+            .get_component::<GlobalTransform3D>(entity)
+            .unwrap()
+            .0
     }
 
     pub fn position(&self, name: &str) -> Vec3 {

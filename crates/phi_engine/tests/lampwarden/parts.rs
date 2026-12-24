@@ -1,9 +1,7 @@
 //! The parts of the warden and of the Glooms, such as a hat or an eye, stay at their places on
 //! their owner in each drawn frame, also between two fixed steps.
 
-use glam::Affine3A;
 use phi_core::{Entity, Name, Vec3};
-use phi_scene::GlobalTransform3D;
 
 use crate::game::{Game, FRAME};
 use crate::project::set_property;
@@ -54,18 +52,10 @@ fn named(game: &Game, name: &str) -> Vec<Entity> {
         .collect()
 }
 
-fn drawn(game: &Game, entity: Entity) -> Affine3A {
-    game.app
-        .world
-        .get_component::<GlobalTransform3D>(entity)
-        .unwrap()
-        .0
-}
-
 /// True if the drawn part is at the offset of `part` on the drawn owner, with its turn and scale.
 fn is_on(game: &Game, owner: Entity, entity: Entity, part: &Part) -> bool {
-    let (_, owner_rotation, owner_position) = drawn(game, owner).to_scale_rotation_translation();
-    let (scale, rotation, position) = drawn(game, entity).to_scale_rotation_translation();
+    let (_, owner_rotation, owner_position) = game.drawn(owner).to_scale_rotation_translation();
+    let (scale, rotation, position) = game.drawn(entity).to_scale_rotation_translation();
     let offset = owner_rotation.inverse() * (position - owner_position);
     offset.distance(part.offset) < TOLERANCE
         && (rotation.abs_diff_eq(owner_rotation, TOLERANCE)
@@ -85,9 +75,9 @@ fn assert_parts_on(game: &Game, owner: &str, prefix: &str, parts: &[Part], when:
             "{name} is not at its place on {owner} {when}: {:?}, owner {:?}",
             named(game, &name)
                 .into_iter()
-                .map(|entity| drawn(game, entity).to_scale_rotation_translation())
+                .map(|entity| game.drawn(entity).to_scale_rotation_translation())
                 .collect::<Vec<_>>(),
-            drawn(game, owner_entity).to_scale_rotation_translation(),
+            game.drawn(owner_entity).to_scale_rotation_translation(),
         );
     }
 }
@@ -131,7 +121,9 @@ fn the_parts_of_a_gloom_stay_on_it_in_each_frame_while_it_bobs_and_turns() {
         for gloom in &glooms {
             let when = format!("in frame {frame}");
             assert_parts_on(&game, &format!("{gloom}Body"), gloom, &GLOOM_PARTS, &when);
-            let (_, rotation, _) = drawn(&game, game.entity(gloom)).to_scale_rotation_translation();
+            let (_, rotation, _) = game
+                .drawn(game.entity(gloom))
+                .to_scale_rotation_translation();
             largest_turn = largest_turn.max(rotation.w.abs().min(1.0).acos() * 2.0);
         }
     }
@@ -187,8 +179,8 @@ fn the_drawn_body_of_a_gloom_bobs_and_its_root_stays_at_its_height() {
                 (height - GLOOM_HEIGHT).abs() < TOLERANCE,
                 "in frame {frame} the root of {gloom} is at a height of {height}"
             );
-            let drawn_body = drawn(&game, body).translation;
-            let drawn_root = drawn(&game, root).translation;
+            let drawn_body = game.drawn(body).translation;
+            let drawn_root = game.drawn(root).translation;
             assert!(
                 (drawn_body.x - drawn_root.x).abs() < TOLERANCE
                     && (drawn_body.z - drawn_root.z).abs() < TOLERANCE,
