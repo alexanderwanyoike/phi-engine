@@ -2,8 +2,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::devices::{GamepadAxis, GamepadButton};
 use crate::gamepad_devices::GamepadDevices;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::motor_levels::MotorLevels;
 use crate::pad_event::PadEvent;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::rumble_effect::RumbleEffect;
 
 /// The gamepads of the computer, through gilrs.
@@ -12,6 +14,7 @@ pub(crate) struct GilrsDevices {
     /// The pads that were connected before the first event.
     connected_at_start: VecDeque<PadEvent>,
     /// gilrs stops an effect when its last handle drops.
+    #[cfg(not(target_arch = "wasm32"))]
     effect: Option<gilrs::ff::Effect>,
 }
 
@@ -27,6 +30,7 @@ impl GilrsDevices {
                 Some(Self {
                     gilrs,
                     connected_at_start,
+                    #[cfg(not(target_arch = "wasm32"))]
                     effect: None,
                 })
             }
@@ -37,6 +41,7 @@ impl GilrsDevices {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn gamepad(&self, pad: usize) -> Option<gilrs::Gamepad<'_>> {
         self.gilrs
             .gamepads()
@@ -73,11 +78,13 @@ impl GamepadDevices for GilrsDevices {
         read_state(&self.gilrs)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn has_motors(&self, pad: usize) -> bool {
         self.gamepad(pad)
             .is_some_and(|gamepad| gamepad.is_ff_supported())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn play(&mut self, pad: usize, levels: MotorLevels, seconds: f32) {
         let Some(id) = self.gamepad(pad).map(|gamepad| gamepad.id()) else {
             self.effect = None;
@@ -105,6 +112,7 @@ impl GamepadDevices for GilrsDevices {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn stop(&mut self) {
         self.effect = None;
     }

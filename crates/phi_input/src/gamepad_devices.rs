@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::devices::{GamepadAxis, GamepadButton};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::motor_levels::MotorLevels;
 use crate::pad_event::PadEvent;
 
@@ -13,12 +14,15 @@ pub(crate) trait GamepadDevices {
     /// The buttons that are down and the axes of all connected gamepads.
     fn state(&self) -> (HashSet<GamepadButton>, HashMap<GamepadAxis, f32>);
 
-    /// True when `pad` is connected and has motors.
+    /// True when `pad` is connected and has motors. gilrs has no vibration on a page.
+    #[cfg(not(target_arch = "wasm32"))]
     fn has_motors(&self, pad: usize) -> bool;
 
     /// Plays these levels on `pad` for this time. They replace the levels that play now.
+    #[cfg(not(target_arch = "wasm32"))]
     fn play(&mut self, pad: usize, levels: MotorLevels, seconds: f32);
 
     /// Stops the levels that play now.
+    #[cfg(not(target_arch = "wasm32"))]
     fn stop(&mut self);
 }

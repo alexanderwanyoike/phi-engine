@@ -2,75 +2,16 @@
 
 use std::collections::BTreeMap;
 use std::f32::consts::FRAC_PI_2;
-use std::path::Path;
 
-use phi_core::{App, Entity, Name, Transform2D, Vec2, World};
-use phi_engine::{LoadedProject, ProjectError};
-use phi_script::ScriptSource;
+use phi_core::{Transform2D, Vec2};
 use serde_json::{json, Value};
 
-const FIXED_DT: f32 = 1.0 / 60.0;
+#[path = "support/physics_2d_app.rs"]
+mod physics_2d_app;
 
-fn transform(position: [f32; 2], rotation: f32, scale: [f32; 2]) -> Value {
-    json!({"position": position, "rotation": rotation, "scale": scale, "z": 3})
-}
-
-fn unit_square() -> Value {
-    json!({"rectangle": {"half_extents": [0.5, 0.5]}})
-}
-
-fn floor() -> Value {
-    json!({
-        "name": "Floor",
-        "transform2d": transform([0.0, -0.5], 0.0, [8.0, 1.0]),
-        "collider2d": {"shape": unit_square()}
-    })
-}
-
-/// A dynamic body that cannot turn, so its height at rest shows the size of its shape.
-fn falling(position: [f32; 2], scale: [f32; 2], shape: Value) -> Value {
-    json!({
-        "name": "Falling",
-        "transform2d": transform(position, 0.0, scale),
-        "body": {"kind": "dynamic", "lock_rotation": true},
-        "collider2d": {"shape": shape}
-    })
-}
-
-fn load_project(entities: Value, settings: &str) -> Result<LoadedProject, ProjectError> {
-    let script_path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change/scripts/index.ts");
-    LoadedProject::from_sources(
-        &format!("[project]\nname = \"Headless 2D physics\"\n{settings}"),
-        BTreeMap::from([(
-            "scenes/main.scn".to_owned(),
-            json!({"version": 7, "entities": entities}).to_string(),
-        )]),
-        BTreeMap::new(),
-        BTreeMap::new(),
-        ScriptSource::Watched(script_path),
-    )
-}
-
-fn build_app(entities: Value, settings: &str) -> App {
-    load_project(entities, settings)
-        .unwrap()
-        .build_app(true)
-        .unwrap()
-}
-
-fn named(world: &World, name: &str) -> Entity {
-    world
-        .entities()
-        .into_iter()
-        .find(|&id| world.get_component::<Name>(id).is_some_and(|n| n.0 == name))
-        .expect("scene has the named entity")
-}
-
-fn falling_transform(app: &App) -> Transform2D {
-    let entity = named(&app.world, "Falling");
-    *app.world.get_component::<Transform2D>(entity).unwrap()
-}
+use physics_2d_app::{
+    build_app, falling, falling_transform, floor, load_project, transform, unit_square, FIXED_DT,
+};
 
 #[test]
 fn a_2d_box_falls_and_rests_on_a_floor_and_keeps_its_z_and_its_scale() {
@@ -151,6 +92,48 @@ fn each_shape_rests_at_the_height_that_its_scale_gives() {
     }
 }
 
+/// The polygon is a right triangle with its lowest edge at y = -0.5. The body can turn, so a wrong
+/// edge below it tips it over.
+#[test]
+fn a_polygon_rests_level_on_a_floor_for_each_order_of_its_points() {
+    let points = [[-0.5, -0.5], [1.0, -0.5], [-0.5, 0.5]];
+    let mut clockwise = points;
+    clockwise.reverse();
+    for points in [points, clockwise] {
+        for (scale, height) in [([1.0, 1.0], 0.5), ([2.0, 3.0], 1.5)] {
+            assert_rests_level(&points, scale, height);
+        }
+    }
+}
+
+/// The lowest edge has a point at x = -0.5, and the centre of mass is at x = 0.
+#[test]
+fn a_polygon_with_a_point_on_a_straight_edge_rests_level() {
+    let points = [
+        [-1.0, -0.5],
+        [-0.5, -0.5],
+        [1.0, -0.5],
+        [1.0, 0.5],
+        [-1.0, 0.5],
+    ];
+    assert_rests_level(&points, [1.0, 1.0], 0.5);
+}
+
+fn assert_rests_level(points: &[[f32; 2]], scale: [f32; 2], height: f32) {
+    let mut body = falling([0.0, 3.0], scale, json!({"polygon": {"points": points}}));
+    body["body"]["lock_rotation"] = json!(false);
+    let mut app = build_app(json!([floor(), body]), "");
+    app.step_frames(240, FIXED_DT);
+    let Transform2D {
+        position, rotation, ..
+    } = falling_transform(&app);
+    assert!(
+        (position.y - height).abs() < 0.02 && rotation.abs() < 0.02,
+        "{points:?} with the scale {scale:?} rests at {} with the angle {rotation}",
+        position.y
+    );
+}
+
 /// The rectangle is 1 wide and 0.5 high, with its centre at 2 on its own x axis.
 #[test]
 fn a_rectangle_with_an_offset_is_at_the_correct_place() {
@@ -189,7 +172,8 @@ fn a_rectangle_with_an_offset_is_at_the_correct_place() {
 #[test]
 fn a_body_in_which_no_collider_exists_falls_as_a_body_without_a_collider() {
     let polygon = json!({"polygon": {"points": [[-0.5, 0], [0.5, 0], [0, 1]]}});
-    let with_collider = falling([0.0, 4.0], [1.0, 1.0], polygon);
+    // The scale leaves the polygon no area.
+    let with_collider = falling([0.0, 4.0], [1.0, 0.0], polygon);
     let mut without_collider = with_collider.clone();
     without_collider
         .as_object_mut()
@@ -225,8 +209,12 @@ fn the_project_can_set_the_2d_gravity_on_each_axis() {
 
 #[test]
 fn the_project_rejects_a_2d_gravity_that_is_not_finite() {
-    let error = load_project(json!([]), "[physics]\ngravity_2d = [0.0, inf]\n")
-        .expect_err("infinite gravity is invalid");
+    let error = load_project(
+        json!([]),
+        "[physics]\ngravity_2d = [0.0, inf]\n",
+        BTreeMap::new(),
+    )
+    .expect_err("infinite gravity is invalid");
     assert!(
         error.to_string().contains("gravity must be finite"),
         "{error}"
