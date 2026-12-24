@@ -1,4 +1,4 @@
-//! The tools that ask the physics world what is at a place and that push a body.
+//! The physics tools. They ask what is at a place, push a body and change the settings.
 
 // `dim2` and `dim3` load `queries.rs` on purpose, each with its own module `dim`.
 #![allow(clippy::duplicate_mod)]
@@ -8,6 +8,7 @@ mod dim3;
 mod found_entity;
 mod impulse;
 mod query_args;
+mod settings;
 
 use phi_core::World;
 use serde::de::DeserializeOwned;
@@ -16,11 +17,14 @@ use serde_json::Value;
 use crate::RpcErrorObject;
 pub(crate) use impulse::apply_impulse;
 use query_args::{Dimension, OverlapArgs, RayCastArgs, ShapeCastArgs};
+pub(crate) use settings::{set_settings, settings};
 
 const RAY_CAST: &str = "physics.ray_cast";
 const SHAPE_CAST: &str = "physics.shape_cast";
 const OVERLAP: &str = "physics.overlap";
 const APPLY_IMPULSE: &str = "physics.apply_impulse";
+const SETTINGS: &str = "physics.settings";
+const SET_SETTINGS: &str = "physics.set_settings";
 
 pub(crate) fn ray_cast(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let args: RayCastArgs = arguments(RAY_CAST, params)?;

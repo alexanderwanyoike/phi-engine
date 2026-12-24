@@ -45,6 +45,23 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
                 }
             }))
         }),
+        json!({
+            "name": "physics_settings",
+            "rpcMethod": "physics.settings",
+            "description": "Read the physics settings of the running game. Gives gravity (3D), gravity_2d, interpolation, debug_view and layers, the names of the collision layers.",
+            "inputSchema": schema(&[], json!({}))
+        }),
+        json!({
+            "name": "physics_set_settings",
+            "rpcMethod": "physics.set_settings",
+            "description": "Change the physics settings of the running game. Give one or more of gravity, gravity_2d, interpolation and debug_view. A wrong value changes nothing. The change ends with the game, because phi.toml does not change. To keep a value, write it in [physics] of phi.toml. The layers cannot change in a running game. Gives the fields of physics.settings after the change.",
+            "inputSchema": schema(&[], json!({
+                "gravity": gravity(3, "The acceleration of the 3D bodies in world units per second squared, such as [0, -9.81, 0]."),
+                "gravity_2d": gravity(2, "The acceleration of the 2D bodies in world units per second squared, such as [0, -9.81]."),
+                "interpolation": { "type": "boolean", "description": "True draws a moving body between its last two steps." },
+                "debug_view": { "type": "boolean", "description": "True draws the lines of the 2D and the 3D colliders. The next render.capture shows them." }
+            }))
+        }),
     ]
 }
 
@@ -89,6 +106,16 @@ fn shape() -> Value {
     json!({
         "type": "object",
         "description": "The shape in the form of a collider in a scene file. 2d has rectangle, circle, capsule and polygon, such as {\"circle\": {\"radius\": 0.5}}. 3d has box, sphere, capsule and cylinder, such as {\"sphere\": {\"radius\": 0.5}}."
+    })
+}
+
+fn gravity(numbers: usize, description: &str) -> Value {
+    json!({
+        "type": "array",
+        "items": { "type": "number" },
+        "minItems": numbers,
+        "maxItems": numbers,
+        "description": description
     })
 }
 
