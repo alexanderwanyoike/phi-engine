@@ -227,18 +227,10 @@ impl KinematicCharacterController {
         };
         let dims = self.compute_dims(character_shape);
 
-        // 1. Depenetrate, but only when there is no desired movement: the shape-casting
-        //    loop below never runs then, so obstacles pushed into the character would
-        //    tunnel through it (#485). When it moves, the shape-casts handle them instead.
-        if utils::try_normalize_and_get_length(desired_translation, 1.0e-5).is_none() {
-            self.check_and_fix_penetrations(
-                queries,
-                character_shape,
-                character_pos,
-                dims,
-                &mut result,
-            );
-        }
+        // 1. Depenetrate, also when there is a desired movement, as in Godot (MIT). The shape-casting
+        //    loop below never runs without one, so obstacles pushed into the character would tunnel
+        //    through it (#485). The loop does not move the character out of a collider.
+        self.check_and_fix_penetrations(queries, character_shape, character_pos, dims, &mut result);
 
         let mut translation_remaining = desired_translation;
 
