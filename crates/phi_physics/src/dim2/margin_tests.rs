@@ -3,7 +3,8 @@
 use phi_core::Vec2;
 
 use super::character_scene::{
-    simulate, step, Run, CHARACTER_HALF_EXTENTS, EDGE, SIDES, START, WALK_SPEED, WALL_HEIGHT,
+    simulate, step, Run, CAPSULE, CHARACTER_HALF_EXTENTS, EDGE, SIDES, START, WALK_SPEED,
+    WALL_HEIGHT,
 };
 
 const MARGIN: f32 = 0.01;
@@ -47,6 +48,32 @@ fn a_character_that_starts_in_the_margin_goes_no_deeper() {
                     assert!(
                         step.position.y > start.y - 1.0e-4,
                         "the character goes from {start} to {}",
+                        step.position
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// A scene can put a character exactly on its floor. The cast of parry is not precise there.
+#[test]
+fn a_character_that_starts_on_the_surface_goes_no_deeper() {
+    for shape in [Run::default().shape, CAPSULE] {
+        for gap in [-1.0e-4, 0.0, 1.0e-6] {
+            for index in 0..400 {
+                let start = Vec2::new(index as f32 * 0.0137, CHARACTER_HALF_EXTENTS.y + gap);
+                let run = Run {
+                    shape: shape.clone(),
+                    start,
+                    gravity_on_floor: true,
+                    steps: 10,
+                    ..Run::default()
+                };
+                for step in simulate(|_| {}, SIDES[index % 2], run) {
+                    assert!(
+                        step.position.y > start.y - 1.0e-4,
+                        "{shape:?} goes from {start} to {}",
                         step.position
                     );
                 }

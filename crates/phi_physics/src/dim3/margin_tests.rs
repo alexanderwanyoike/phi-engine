@@ -3,8 +3,8 @@
 use phi_core::{Quat, Vec3, World};
 
 use super::character_scene::{
-    simulate, spawn_box, turned_wall, Run, CHARACTER_HALF_EXTENTS, EDGE, START, WALK_SPEED,
-    WALL_HEIGHT,
+    simulate, spawn_box, turned_wall, Run, CAPSULE, CHARACTER_HALF_EXTENTS, EDGE, START,
+    WALK_SPEED, WALL_HEIGHT,
 };
 
 const MARGIN: f32 = 0.01;
@@ -86,6 +86,34 @@ fn a_character_that_starts_in_the_margin_goes_no_deeper() {
                     "the character goes from {start} to {}",
                     step.position
                 );
+            }
+        }
+    }
+}
+
+/// A scene can put a character exactly on its floor. The cast of parry is not precise there.
+#[test]
+fn a_character_that_starts_on_the_surface_goes_no_deeper() {
+    for shape in [Run::default().shape, CAPSULE] {
+        for gap in [-1.0e-4, 0.0, 1.0e-6] {
+            for turn in (0..10).map(|index| Quat::from_rotation_y(index as f32 * 0.13)) {
+                for start in starts() {
+                    let start = start.with_y(CHARACTER_HALF_EXTENTS.y + gap);
+                    let run = Run {
+                        shape: shape.clone(),
+                        start,
+                        gravity_on_floor: true,
+                        steps: 10,
+                        ..Run::default()
+                    };
+                    for step in simulate(|_| {}, turn, run) {
+                        assert!(
+                            step.position.y > start.y - 1.0e-4,
+                            "{shape:?} goes from {start} to {}",
+                            step.position
+                        );
+                    }
+                }
             }
         }
     }
