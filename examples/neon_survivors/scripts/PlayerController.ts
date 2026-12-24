@@ -47,6 +47,10 @@ export class PlayerController extends Component {
 
   private body!: CharacterBody2D;
 
+  private nearestDist = 9999;
+
+  private nearestPos: Vector2 | null = null;
+
   /** The experience that the player needs for the next level. */
   get xpToNextLevel(): number {
     return this.level * 5;
@@ -112,6 +116,7 @@ export class PlayerController extends Component {
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
 
     const move = Input.vector('move_x', 'move_y');
+    this.turn(move);
     if (Input.action('dash', Press.WasPressed) && this.dashCooldown <= 0) {
       this.dashCooldown = DASH_COOLDOWN;
       this.dashTimer = 0.16;
@@ -133,25 +138,29 @@ export class PlayerController extends Component {
     this.body.moveAndSlide();
   }
 
-  override onUpdate(dt: number): void {
-    // Auto-target nearest threat or face movement direction
-    let nearestDist = 9999;
-    let nearestPos: Vector2 | null = null;
+  /**
+   * Faces the nearest threat, or the move direction. It runs in the fixed step, because a turn
+   * between two fixed steps is a teleport for physics.
+   */
+  private turn(move: Vector2): void {
+    this.nearestDist = 9999;
+    this.nearestPos = null;
     for (const enemy of this.scene.findByTag('enemy')) {
       const d = this.transform2d.position.distanceTo(enemy.transform2d.position);
-      if (d < nearestDist) {
-        nearestDist = d;
-        nearestPos = enemy.transform2d.position;
+      if (d < this.nearestDist) {
+        this.nearestDist = d;
+        this.nearestPos = enemy.transform2d.position;
       }
     }
 
-    const move = Input.vector('move_x', 'move_y');
-    if (nearestPos && nearestDist < 15.0) {
-      this.transform2d.rotation = nearestPos.sub(this.transform2d.position).angle();
+    if (this.nearestPos && this.nearestDist < 15.0) {
+      this.transform2d.rotation = this.nearestPos.sub(this.transform2d.position).angle();
     } else if (move.lengthSquared() > 0.04) {
       this.transform2d.rotation = move.angle();
     }
+  }
 
+  override onUpdate(dt: number): void {
     const sprite = this.get(Sprite2D);
     if (sprite) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 24) % 2 === 0) {
@@ -166,7 +175,7 @@ export class PlayerController extends Component {
     // Plasma blaster
     this.fireCooldown -= dt;
     const shouldFire =
-      Input.action('shoot', Press.IsDown) || (nearestPos !== null && nearestDist < 14.5);
+      Input.action('shoot', Press.IsDown) || (this.nearestPos !== null && this.nearestDist < 14.5);
     if (shouldFire && this.fireCooldown <= 0) {
       this.fireCooldown = Math.max(0.11, 0.24 - this.level * 0.015);
       const dir = Vector2.fromAngle(this.transform2d.rotation);
