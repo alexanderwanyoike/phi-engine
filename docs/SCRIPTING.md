@@ -1936,7 +1936,7 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 ### Physics Data
 
-Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. The other calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. `Physics2D` also has the two calls of [Physics Interpolation](#physics-interpolation). The other calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2042,7 +2042,7 @@ Queries work in all script phases. They see the physics state and scene edits fr
 
 ### Physics Interpolation
 
-The renderer blends the last two fixed poses of a moving 2D or 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
+The renderer blends the last two fixed poses of a moving 2D or 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` for a 3D body or `Physics2D.interpolatedPosition(entity)` for a 2D body to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2058,7 +2058,22 @@ export class FollowCamera extends Component {
 }
 ```
 
-The position is `null` for an entity without a moving root 3D body. A moving root body with a 3D collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off.
+In 2D, a camera that reads `transform2d` moves only at each fixed step, so the picture shakes. Read the shown position:
+
+```typescript
+import { Physics2D } from "phi-engine/physics";
+import { Camera } from "phi-engine/render";
+import { Component } from "phi-engine/scene";
+
+export class FollowCamera2D extends Component {
+  override onUpdate(): void {
+    const position = Physics2D.interpolatedPosition(this.entity);
+    if (position) Camera.set2D(position.x, position.y);
+  }
+}
+```
+
+The position is `null` for an entity without a moving root body of the dimension of the service. A moving root body with a collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` or `Physics2D.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off. A reset for a body of the wrong dimension gives an error with the name of the correct service.
 
 Interpolation is on by default. Set `interpolation = false` in the `[physics]` section of `phi.toml` to turn it off. When off, the call and the renderer give the current world position. A script position edit in the current phase takes precedence. The render pose can be one fixed step behind the simulation when interpolation is on.
 
