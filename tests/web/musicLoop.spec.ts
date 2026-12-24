@@ -1,5 +1,6 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
 import { type GameFiles, type HookedGame, MOST_STEPS_FOR_A_SOUND } from './testPage';
 
@@ -16,9 +17,11 @@ const musicFrames = 4_779_871;
 
 test.use({ launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
 
-test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than 10 MB of memory', async ({
-  page,
-}) => {
+/**
+ * Starts the music game with the first press, and steps it until the music plays, and then 30
+ * steps more. It gives the time of each step and the growth of the engine memory until the play.
+ */
+const startMusic = async (page: Page) => {
   const files: GameFiles = {
     manifest: await readFile(join(build, 'game/phi.toml'), 'utf8'),
     assets: [music],
@@ -42,7 +45,7 @@ test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than
   // WebAudio starts at the first press, and the engine keeps the loop until then.
   await page.locator('canvas').click({ position: { x: 1, y: 1 } });
 
-  const run = await page.evaluate(
+  return page.evaluate(
     async ({ path, mostSteps }) => {
       const game = window.musicGame;
       const memoryBefore = window.phi.memory.buffer.byteLength;
@@ -71,6 +74,12 @@ test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than
     },
     { path: music, mostSteps: MOST_STEPS_FOR_A_SOUND },
   );
+};
+
+test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than 10 MB of memory', async ({
+  page,
+}) => {
+  const run = await startMusic(page);
 
   expect(run.played).toBeLessThan(MOST_STEPS_FOR_A_SOUND);
   expect(run.audio.hardware_available).toBe(true);
