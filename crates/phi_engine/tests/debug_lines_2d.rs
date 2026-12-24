@@ -1,4 +1,5 @@
-//! The debug view draws the 2D colliders, and the 3D colliders, in a headless capture.
+//! The debug view draws the 2D colliders, and the 3D colliders, in a headless capture on each
+//! render level.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -192,4 +193,14 @@ fn full_draws_the_2d_and_the_3d_colliders_together() {
 #[test]
 fn standard_draws_the_2d_and_the_3d_colliders_together() {
     check_both_dimensions(RenderLevel::Standard);
+}
+
+#[test]
+fn basic_draws_the_lines_of_a_2d_box_only_with_the_debug_view() {
+    check_2d_box(RenderLevel::Basic);
+}
+
+#[test]
+fn basic_draws_the_2d_and_the_3d_colliders_together() {
+    check_both_dimensions(RenderLevel::Basic);
 }
