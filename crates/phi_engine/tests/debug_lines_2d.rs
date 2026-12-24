@@ -1,10 +1,12 @@
-//! The debug view draws the 2D colliders, and the 3D colliders, in a headless capture.
+//! The debug view draws the 2D colliders, and the 3D colliders, in a headless capture on each
+//! render level.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use phi_core::{App, Color};
 use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
+use phi_engine::render_cpu::CpuRenderer;
 use phi_engine::LoadedProject;
 use phi_script::ScriptSource;
 use serde_json::{json, Value};
@@ -59,7 +61,7 @@ fn project(entities: Value, debug_view: bool) -> App {
 }
 
 /// The capture and the colour of the first 2D line in 8-bit sRGB.
-fn capture(app: &mut App, renderer: &mut HeadlessRenderer) -> (Vec<u8>, Option<[u8; 3]>) {
+fn capture(app: &mut App, renderer: &mut Renderer) -> (Vec<u8>, Option<[u8; 3]>) {
     app.tick(1.0 / 60.0);
     with_frame(&mut app.world, |frame, fonts| {
         let colour = frame
@@ -67,7 +69,13 @@ fn capture(app: &mut App, renderer: &mut HeadlessRenderer) -> (Vec<u8>, Option<[
             .lines_2d
             .first()
             .map(|line| srgb8(line.color));
-        let pixels = renderer.render_to_rgba8(frame, fonts).unwrap();
+        let pixels = match renderer {
+            Renderer::Gpu(renderer) => renderer.render_to_rgba8(frame, fonts).unwrap(),
+            Renderer::Basic(renderer) => {
+                renderer.render(frame, fonts).unwrap();
+                renderer.rgba().to_vec()
+            }
+        };
         (pixels, colour)
     })
 }
@@ -110,10 +118,18 @@ fn changed(before: &[u8], after: &[u8]) -> usize {
     before.iter().zip(after).filter(|(a, b)| a != b).count()
 }
 
-fn renderer(level: RenderLevel) -> HeadlessRenderer {
+enum Renderer {
+    Gpu(Box<HeadlessRenderer>),
+    Basic(Box<CpuRenderer>),
+}
+
+fn renderer(level: RenderLevel) -> Renderer {
+    if level == RenderLevel::Basic {
+        return Renderer::Basic(Box::new(CpuRenderer::new(WIDTH, HEIGHT).unwrap()));
+    }
     let renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
     assert_eq!(renderer.caps().level, level);
-    renderer
+    Renderer::Gpu(Box::new(renderer))
 }
 
 fn check_2d_box(level: RenderLevel) {
@@ -142,20 +158,20 @@ fn check_2d_box(level: RenderLevel) {
 
 fn check_both_dimensions(level: RenderLevel) {
     let mut renderer = renderer(level);
-    let both = json!([box_2d(), cube_3d()]);
-    let (plain, _) = capture(&mut project(both.clone(), false), &mut renderer);
-    let (marked, colour) = capture(&mut project(both, true), &mut renderer);
-    let (only_3d, _) = capture(&mut project(json!([cube_3d()]), true), &mut renderer);
+    let (only_2d, _) = capture(&mut project(json!([box_2d()]), true), &mut renderer);
+    let (both, colour) = capture(
+        &mut project(json!([box_2d(), cube_3d()]), true),
+        &mut renderer,
+    );
     let colour = colour.expect("the debug view gives the lines of the 2D box");
 
-    assert!(has_colour_near(&marked, pixel_of(2.0, 1.0), colour));
     assert!(
-        changed(&plain, &only_3d) > 30,
-        "{level:?} draws no 3D lines"
+        has_colour_near(&both, pixel_of(2.0, 1.0), colour),
+        "{level:?} draws no 2D lines beside the 3D lines"
     );
     assert!(
-        changed(&only_3d, &marked) > 30,
-        "{level:?} draws no 2D lines beside the 3D lines"
+        changed(&only_2d, &both) > 30,
+        "{level:?} draws no 3D lines beside the 2D lines"
     );
 }
 
@@ -177,4 +193,14 @@ fn full_draws_the_2d_and_the_3d_colliders_together() {
 #[test]
 fn standard_draws_the_2d_and_the_3d_colliders_together() {
     check_both_dimensions(RenderLevel::Standard);
+}
+
+#[test]
+fn basic_draws_the_lines_of_a_2d_box_only_with_the_debug_view() {
+    check_2d_box(RenderLevel::Basic);
+}
+
+#[test]
+fn basic_draws_the_2d_and_the_3d_colliders_together() {
+    check_both_dimensions(RenderLevel::Basic);
 }
