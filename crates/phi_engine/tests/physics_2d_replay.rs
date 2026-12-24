@@ -147,6 +147,51 @@ fn the_sleeper_sleeps_with_the_same_bits_until_the_kick_and_then_wakes_and_moves
 }
 
 #[test]
+fn the_walker_climbs_the_step_to_its_left_and_walks_down_from_it() {
+    let run = Run::play();
+    let top = (1..=STEPS)
+        .map(|step| run.at(step, "Walker")[1])
+        .fold(f32::MIN, f32::max);
+    // The capsule stands 0.61 above a surface, and the step is 0.2 high.
+    assert!(
+        (top - 0.81).abs() < 0.02,
+        "the walker is at most {top} high"
+    );
+    let [x, y] = run.at(STEPS, "Walker");
+    assert!(
+        x < -18.3 && (y - 0.61).abs() < 0.02,
+        "the walker ends at {x}, {y}"
+    );
+}
+
+/// The box has its centre at (16, 8), and the centre of the floater stays 1.24 from it.
+#[test]
+fn the_floater_slides_into_each_corner_of_its_box() {
+    let run = Run::play();
+    let corner = 1.5 - 0.25 - 0.01;
+    for step in 1..=STEPS {
+        let [x, y] = run.at(step, "Floater");
+        assert!(
+            (x - 16.0).abs() <= corner + 1e-3 && (y - 8.0).abs() <= corner + 1e-3,
+            "the floater leaves its box at {x}, {y} in step {step}"
+        );
+    }
+    for (step, [cx, cy]) in [
+        (60, [1.0, 1.0]),
+        (120, [-1.0, 1.0]),
+        (180, [-1.0, -1.0]),
+        (240, [1.0, -1.0]),
+    ] {
+        let [x, y] = run.at(step, "Floater");
+        let expected = [16.0 + cx * corner, 8.0 + cy * corner];
+        assert!(
+            (x - expected[0]).abs() < 0.01 && (y - expected[1]).abs() < 0.01,
+            "the floater is at {x}, {y} in step {step}, not at {expected:?}"
+        );
+    }
+}
+
+#[test]
 fn the_2d_replay_gives_its_recording_exactly() {
     let run = Run::play();
     run.replay.assert_recording(&run.states);

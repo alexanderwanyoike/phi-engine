@@ -139,3 +139,23 @@ fn the_schemas_of_the_tools_that_change_the_physics_accept_only_the_documented_f
         assert_eq!(properties, expected, "{name}");
     }
 }
+
+#[test]
+fn the_character_body_tool_names_each_field_and_the_two_motion_modes() {
+    let list = Agent::new().send("tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let tool = tools
+        .iter()
+        .find(|tool| tool["name"] == "physics_set_character_body")
+        .unwrap();
+    let text = tool["inputSchema"]["properties"]["character_body"]["description"]
+        .as_str()
+        .unwrap();
+    let fields = serde_json::to_value(phi_scene::CharacterBody::default()).unwrap();
+    for field in fields.as_object().unwrap().keys() {
+        assert!(text.contains(field.as_str()), "{field}: {text}");
+    }
+    for mode in ["\"grounded\"", "\"floating\""] {
+        assert!(text.contains(mode), "{mode}: {text}");
+    }
+}

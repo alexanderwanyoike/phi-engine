@@ -13,7 +13,7 @@ export type { ColliderShape2D } from './ColliderShape2D';
 export type { ColliderShape3D } from './ColliderShape3D';
 export { CharacterBody2D } from './CharacterBody2D';
 export { CharacterBody3D } from './CharacterBody3D';
-export type { CharacterBodyOptions } from './CharacterBodyOptions';
+export type { CharacterBodyOptions, MotionMode } from './CharacterBodyOptions';
 export type { ColliderOptions } from './ColliderOptions';
 export type { PhysicsService } from './PhysicsService';
 export type { Physics2DService } from './Physics2DService';

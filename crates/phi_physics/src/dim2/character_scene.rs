@@ -162,7 +162,10 @@ pub(super) struct Step {
     pub(super) on_wall: bool,
 }
 
-fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape2D) -> (World, Entity) {
+pub(super) fn character_world(
+    scene: impl FnOnce(&mut World),
+    shape: ColliderShape2D,
+) -> (World, Entity) {
     let mut world = weightless_world();
     floor(&mut world);
     scene(&mut world);

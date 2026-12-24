@@ -129,3 +129,41 @@ fn only_null_removes_a_character_body() {
         assert_eq!(named(&mut agent, "scene.list", "Floor"), before, "{params}");
     }
 }
+
+#[test]
+fn a_character_floats_and_keeps_its_other_fields() {
+    for dimension in ["2d", "3d"] {
+        let mut agent = agent_with_crates(dimension);
+        let floor = id(&mut agent, "Floor");
+        set(&mut agent, floor, json!({ "max_step_height": 0.5 }));
+        let character = &named(&mut agent, "scene.list", "Floor")["character_body"];
+        assert_eq!(character["motion_mode"], "grounded", "{dimension}");
+        set(&mut agent, floor, json!({ "motion_mode": "floating" }));
+        set(&mut agent, floor, json!({ "floor_snap_length": 0.25 }));
+        for method in ["scene.list", "scene.export"] {
+            let character = &named(&mut agent, method, "Floor")["character_body"];
+            assert_eq!(character["motion_mode"], "floating", "{dimension}");
+            assert_eq!(character["max_step_height"], 0.5, "{dimension}");
+            assert_eq!(character["floor_snap_length"], 0.25, "{dimension}");
+        }
+    }
+}
+
+#[test]
+fn a_wrong_motion_mode_names_the_two_modes_and_changes_nothing() {
+    let mut agent = agent_with_crates("2d");
+    let floor = id(&mut agent, "Floor");
+    set(&mut agent, floor, json!({}));
+    let before = named(&mut agent, "scene.list", "Floor");
+    let params = json!({ "id": floor, "character_body": { "motion_mode": "flying" } });
+    let error = agent.error(METHOD, params);
+    assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
+    assert!(
+        error
+            .message
+            .contains("unknown variant `flying`, expected `grounded` or `floating`"),
+        "{}",
+        error.message
+    );
+    assert_eq!(named(&mut agent, "scene.list", "Floor"), before);
+}
