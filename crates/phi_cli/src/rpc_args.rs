@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::flags::{Flags, Word};
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc,
-    rpc_request_error::RpcRequestError, saves_rpc, settings_rpc,
+    rpc_request_error::RpcRequestError, saves_rpc, settings_rpc, vibration_rpc,
 };
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
@@ -117,6 +117,10 @@ fn rpc_flags(cmd: &str) -> Flags {
         },
         "settings-set" => Flags {
             values: &["--text-scale", "--vibration"],
+            switches: &[],
+        },
+        "vibrate" => Flags {
+            values: &["--strength", "--low", "--high", "--seconds"],
             switches: &[],
         },
         _ => Flags::NONE,
@@ -246,6 +250,9 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "settings-set",
     "settings-save",
     "settings-reset",
+    "vibration",
+    "vibrate",
+    "stop-vibration",
     "fonts",
     "capture",
     "mcp-bridge",
@@ -269,6 +276,7 @@ pub(crate) fn rpc_command(
         "settings-state" | "settings-set" | "settings-save" | "settings-reset" => {
             settings_rpc::request(command, args)
         }
+        "vibration" | "vibrate" | "stop-vibration" => vibration_rpc::request(command, args),
         "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
         | "confirm-display" | "revert-display" => display_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
