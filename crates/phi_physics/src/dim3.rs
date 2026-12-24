@@ -46,6 +46,8 @@ mod gravity_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod margin_cast_tests;
+#[cfg(test)]
 mod margin_tests;
 #[cfg(test)]
 mod mirror_tests;
