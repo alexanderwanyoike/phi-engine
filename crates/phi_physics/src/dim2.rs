@@ -55,6 +55,8 @@ mod turning_tests;
 #[cfg(test)]
 mod unit_square;
 #[cfg(test)]
+mod wall_tests;
+#[cfg(test)]
 mod world_tests;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};

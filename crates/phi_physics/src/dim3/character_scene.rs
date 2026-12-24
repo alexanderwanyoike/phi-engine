@@ -95,6 +95,8 @@ pub(super) struct Run {
     pub(super) start: Vec3,
     /// The horizontal speed in the direction of the turn in each step.
     pub(super) walk: f32,
+    /// The vertical speed at the start.
+    pub(super) jump: f32,
     pub(super) steps: usize,
 }
 
@@ -107,6 +109,7 @@ impl Default for Run {
             },
             start: START,
             walk: 0.0,
+            jump: 0.0,
             steps: 90,
         }
     }
@@ -115,6 +118,7 @@ impl Default for Run {
 /// The state of the character after one step, in the frame of the scene for +X.
 pub(super) struct Step {
     pub(super) position: Vec3,
+    pub(super) velocity: Vec3,
     pub(super) on_floor: bool,
 }
 
@@ -146,7 +150,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
     let mut physics = PhysicsWorld3D::default();
     physics.prepare_queries(&world);
     let mut position = turn * run.start;
-    let mut velocity = Vec3::ZERO;
+    let mut velocity = Vec3::Y * run.jump;
     let mut on_floor = false;
     let mut trace = Vec::with_capacity(run.steps);
     for _ in 0..run.steps {
@@ -171,6 +175,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
         on_floor = movement.floor_normal.is_some();
         trace.push(Step {
             position: turn.inverse() * position,
+            velocity: turn.inverse() * velocity,
             on_floor,
         });
     }

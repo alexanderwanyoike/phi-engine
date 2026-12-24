@@ -22,6 +22,8 @@ pub(super) const SLOPE_60: f32 = std::f32::consts::FRAC_PI_3;
 /// grows during a slide.
 const MIRROR_TOLERANCE: f32 = 0.05;
 
+pub(super) const SIDES: [Side; 2] = [Side::Right, Side::Left];
+
 /// The direction of a scene.
 #[derive(Clone, Copy)]
 pub(super) enum Side {
@@ -113,6 +115,8 @@ pub(super) struct Run {
     pub(super) start: Vec2,
     /// The horizontal speed to the side in each step.
     pub(super) walk: f32,
+    /// The vertical speed at the start.
+    pub(super) jump: f32,
     pub(super) steps: usize,
 }
 
@@ -125,6 +129,7 @@ impl Default for Run {
             },
             start: START,
             walk: 0.0,
+            jump: 0.0,
             steps: 90,
         }
     }
@@ -133,6 +138,7 @@ impl Default for Run {
 /// The state of the character after one step.
 pub(super) struct Step {
     pub(super) position: Vec2,
+    pub(super) velocity: Vec2,
     pub(super) on_floor: bool,
 }
 
@@ -160,7 +166,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), side: Side, run: Run) -> 
     let mut physics = PhysicsWorld2D::default();
     physics.prepare_queries(&world);
     let mut position = side.point(run.start);
-    let mut velocity = Vec2::ZERO;
+    let mut velocity = Vec2::Y * run.jump;
     let mut on_floor = false;
     let mut trace = Vec::with_capacity(run.steps);
     for _ in 0..run.steps {
@@ -181,7 +187,11 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), side: Side, run: Run) -> 
         position = movement.position;
         velocity = movement.velocity;
         on_floor = movement.floor_normal.is_some();
-        trace.push(Step { position, on_floor });
+        trace.push(Step {
+            position,
+            velocity,
+            on_floor,
+        });
     }
     trace
 }

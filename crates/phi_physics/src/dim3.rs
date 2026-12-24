@@ -51,6 +51,8 @@ mod step_tests;
 mod tests;
 #[cfg(test)]
 mod turning_tests;
+#[cfg(test)]
+mod wall_tests;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};
 pub use physics_plugin::PhysicsPlugin;
