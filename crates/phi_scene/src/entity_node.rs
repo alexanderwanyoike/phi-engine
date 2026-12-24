@@ -2,15 +2,17 @@ use phi_asset::{AssetPath, AssetServer};
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
-use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
+use crate::components::{
+    Mesh3D, PointLight, PointLightFile, ScriptAttachment, ScriptComponents, Sprite2D,
+};
 use crate::export_siblings::export_siblings;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
     Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
     MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile, RenderTextures,
-    SceneError, SceneNode, SpotLight, SpriteFile, TextureCamera2D, TextureCamera2DFile,
-    TextureCamera3D, TextureCamera3DFile, ViewLayer,
+    SceneError, SceneNode, SpotLight, SpotLightFile, SpriteFile, TextureCamera2D,
+    TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile, ViewLayer,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -50,9 +52,9 @@ pub struct EntityNode<Child = SceneNode> {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub not_shadow_receiver: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub point_light: Option<PointLight>,
+    pub point_light: Option<PointLightFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spot_light: Option<SpotLight>,
+    pub spot_light: Option<SpotLightFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Body>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -204,8 +206,14 @@ impl EntityNode {
                 .transpose()?,
             not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
             not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
-            point_light: world.get_component::<PointLight>(entity).copied(),
-            spot_light: world.get_component::<SpotLight>(entity).copied(),
+            point_light: world
+                .get_component::<PointLight>(entity)
+                .map(|light| light.to_file(crate::view_layer_names(world)))
+                .transpose()?,
+            spot_light: world
+                .get_component::<SpotLight>(entity)
+                .map(|light| light.to_file(crate::view_layer_names(world)))
+                .transpose()?,
             body: world.get_component::<Body>(entity).copied(),
             collider2d: world.get_component::<Collider2D>(entity).cloned(),
             collider3d: world.get_component::<Collider3D>(entity).cloned(),
@@ -306,10 +314,16 @@ impl EntityNode {
         if self.not_shadow_receiver {
             world.insert_component(entity, NotShadowReceiver);
         }
-        if let Some(light) = self.point_light {
+        if let Some(light) = &self.point_light {
+            let light = light
+                .resolve(crate::view_layer_names(world))
+                .expect("the prepared shadow caster layers are valid");
             world.insert_component(entity, light);
         }
-        if let Some(light) = self.spot_light {
+        if let Some(light) = &self.spot_light {
+            let light = light
+                .resolve(crate::view_layer_names(world))
+                .expect("the prepared shadow caster layers are valid");
             world.insert_component(entity, light.normalized());
         }
         if let Some(body) = self.body {

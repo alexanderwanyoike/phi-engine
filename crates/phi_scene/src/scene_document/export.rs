@@ -27,7 +27,8 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
         directional_light: world
             .get_resource::<DirectionalLight>()
             .copied()
-            .unwrap_or_default(),
+            .unwrap_or_default()
+            .to_file(view_layers)?,
         environment: crate::EnvironmentFile {
             lighting: world
                 .get_resource::<Environment>()

@@ -178,8 +178,14 @@ impl Camera3D {
 /// The sun of a 3D scene. The ambient light is in `Environment`. Unknown fields are an error,
 /// so that a version 2 scene with the old ambient light here fails.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DirectionalLight {
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "L: Serialize + Default + PartialEq",
+        deserialize = "L: Deserialize<'de> + Default"
+    )
+)]
+pub struct DirectionalLightData<L> {
     pub direction: Vec3,
     pub color: Color,
     pub intensity: f32,
@@ -189,7 +195,17 @@ pub struct DirectionalLight {
     pub shadow_depth_bias: f32,
     #[serde(default = "sun_normal_bias")]
     pub shadow_normal_bias: f32,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::view_layer_selection::is_default"
+    )]
+    pub shadow_caster_layers: L,
 }
+
+/// The sun resource of a 3D scene.
+pub type DirectionalLight = DirectionalLightData<LayerMask>;
+/// The sun in a scene file.
+pub type DirectionalLightFile = DirectionalLightData<ViewLayerSelection>;
 
 // Default directional shadow biases from Bevy 0.18.1 (MIT or Apache-2.0).
 const fn sun_depth_bias() -> f32 {
@@ -200,7 +216,7 @@ const fn sun_normal_bias() -> f32 {
     1.8
 }
 
-impl Default for DirectionalLight {
+impl<L: Default> Default for DirectionalLightData<L> {
     fn default() -> Self {
         Self {
             direction: Vec3::new(-0.55, -0.80, -0.45),
@@ -209,14 +225,53 @@ impl Default for DirectionalLight {
             shadows: false,
             shadow_depth_bias: sun_depth_bias(),
             shadow_normal_bias: sun_normal_bias(),
+            shadow_caster_layers: L::default(),
         }
     }
 }
 
-/// Dynamic 3D point light component (attach alongside `Transform3D`).
+impl<L> DirectionalLightData<L> {
+    fn with_layers<M>(&self, shadow_caster_layers: M) -> DirectionalLightData<M> {
+        DirectionalLightData {
+            direction: self.direction,
+            color: self.color,
+            intensity: self.intensity,
+            shadows: self.shadows,
+            shadow_depth_bias: self.shadow_depth_bias,
+            shadow_normal_bias: self.shadow_normal_bias,
+            shadow_caster_layers,
+        }
+    }
+}
+
+impl DirectionalLightFile {
+    pub(crate) fn resolve(
+        &self,
+        names: &ViewLayerNames,
+    ) -> Result<DirectionalLight, ViewLayerError> {
+        Ok(self.with_layers(names.mask(&self.shadow_caster_layers)?))
+    }
+}
+
+impl DirectionalLight {
+    /// Gives the sun's file fields with project layer names.
+    /// # Errors
+    /// Returns an error if a layer bit has no project name.
+    pub fn to_file(self, names: &ViewLayerNames) -> Result<DirectionalLightFile, ViewLayerError> {
+        Ok(self.with_layers(names.selection(self.shadow_caster_layers)?))
+    }
+}
+
+/// Dynamic 3D point light (attach alongside `Transform3D`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PointLight {
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "L: Serialize + Default + PartialEq",
+        deserialize = "L: Deserialize<'de> + Default"
+    )
+)]
+pub struct PointLightData<L> {
     pub color: Color,
     pub intensity: f32,
     pub radius: f32,
@@ -226,9 +281,19 @@ pub struct PointLight {
     pub shadow_depth_bias: f32,
     #[serde(default = "point_normal_bias")]
     pub shadow_normal_bias: f32,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::view_layer_selection::is_default"
+    )]
+    pub shadow_caster_layers: L,
 }
 
-impl PointLight {
+/// The point light component.
+pub type PointLight = PointLightData<LayerMask>;
+/// A point light in a scene or prefab file.
+pub type PointLightFile = PointLightData<ViewLayerSelection>;
+
+impl<L: Default> PointLightData<L> {
     pub fn new(color: Color, intensity: f32, radius: f32) -> Self {
         Self {
             color,
@@ -237,7 +302,37 @@ impl PointLight {
             shadows: false,
             shadow_depth_bias: point_depth_bias(),
             shadow_normal_bias: point_normal_bias(),
+            shadow_caster_layers: L::default(),
         }
+    }
+}
+
+impl<L> PointLightData<L> {
+    fn with_layers<M>(&self, shadow_caster_layers: M) -> PointLightData<M> {
+        PointLightData {
+            color: self.color,
+            intensity: self.intensity,
+            radius: self.radius,
+            shadows: self.shadows,
+            shadow_depth_bias: self.shadow_depth_bias,
+            shadow_normal_bias: self.shadow_normal_bias,
+            shadow_caster_layers,
+        }
+    }
+}
+
+impl PointLightFile {
+    pub(crate) fn resolve(&self, names: &ViewLayerNames) -> Result<PointLight, ViewLayerError> {
+        Ok(self.with_layers(names.mask(&self.shadow_caster_layers)?))
+    }
+}
+
+impl PointLight {
+    /// Gives the light's file fields with project layer names.
+    /// # Errors
+    /// Returns an error if a layer bit has no project name.
+    pub fn to_file(self, names: &ViewLayerNames) -> Result<PointLightFile, ViewLayerError> {
+        Ok(self.with_layers(names.selection(self.shadow_caster_layers)?))
     }
 }
 

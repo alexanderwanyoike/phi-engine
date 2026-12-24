@@ -51,18 +51,30 @@ pub(crate) fn validate_node(
             }
             for (field, selection) in [
                 (
-                    "texture_camera2d",
+                    "texture_camera2d.layers",
                     node.texture_camera2d.as_ref().map(|camera| &camera.layers),
                 ),
                 (
-                    "texture_camera3d",
+                    "texture_camera3d.layers",
                     node.texture_camera3d.as_ref().map(|camera| &camera.layers),
+                ),
+                (
+                    "point_light.shadow_caster_layers",
+                    node.point_light
+                        .as_ref()
+                        .map(|light| &light.shadow_caster_layers),
+                ),
+                (
+                    "spot_light.shadow_caster_layers",
+                    node.spot_light
+                        .as_ref()
+                        .map(|light| &light.shadow_caster_layers),
                 ),
             ] {
                 if let Some(selection) = selection {
                     layers.mask(selection).map_err(|source| {
                         let entity = node.name.as_deref().unwrap_or(path);
-                        source.at(format!("entity {entity:?} at {path}.{field}.layers"))
+                        source.at(format!("entity {entity:?} at {path}.{field}"))
                     })?;
                 }
             }
