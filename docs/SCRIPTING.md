@@ -2166,7 +2166,7 @@ If the SDK refuses a render value of a new entity, that component is `null` in t
 
 ### Shape Queries
 
-Use `Physics.castShape(shape, from, direction, maxDistance, options)` to move a 3D shape through the query snapshot. Use `Physics2D.castShape()` with a 2D shape and `Vector2` values in 2D. The call gives the first hit or `null`. The distance is how far the shape moves, and the point and normal belong to the surface that it hits.
+Use `Physics.castShape(shape, from, direction, maxDistance, options)` to move a 3D shape through the query snapshot. Use `Physics2D.castShape()` with a 2D shape and `Vector2` values in 2D. The call gives the first hit or `null`. The distance is how far the shape moves, and the point and normal belong to the surface that it hits. If the shape starts in a collider, the distance is 0. For large floors and walls, use boxes, or rectangles in 2D. The distance to another large shape, such as a polygon or a cylinder, is less precise at a flat angle. In the tests, at 10 degrees, the error was up to 0.014 units at a half size of 20, and up to 0.14 units at a half size of 100.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
