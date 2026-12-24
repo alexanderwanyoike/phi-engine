@@ -543,7 +543,8 @@ export class PhiRuntime {
     }
     const impulses = this.output.pendingImpulses.filter(({ id }) => {
       const entity = this.sync.entities.get(id);
-      return entity?.isAlive && entity[engineData].body?.kind === 'dynamic';
+      if (!entity || this.world.isLeaving(entity)) return false;
+      return entity[engineData].body?.kind === 'dynamic';
     });
     this.output.pendingCommands.push(...impulses, ...interfaceBridge.flush());
     return commandText(this.output.pendingCommands);
