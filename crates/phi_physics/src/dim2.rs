@@ -43,6 +43,8 @@ mod polygon_tests;
 #[cfg(test)]
 mod scene;
 #[cfg(test)]
+mod turning_tests;
+#[cfg(test)]
 mod unit_square;
 #[cfg(test)]
 mod world_tests;
