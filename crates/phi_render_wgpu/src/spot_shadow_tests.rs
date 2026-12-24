@@ -2,6 +2,7 @@ use phi_core::{Vec3, World};
 use phi_render::{
     FrameDesc, RenderLevel, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc,
 };
+use phi_scene::LayerMask;
 
 use crate::shadow_atlas_layout::ShadowAtlasLayout;
 use crate::spot_shadow::{selected_spot_lights, SpotProjection};
@@ -17,6 +18,7 @@ fn light(position: Vec3) -> SpotLightDesc {
         shadows: true,
         shadow_depth_bias: 0.02,
         shadow_normal_bias: 1.8,
+        shadow_caster_mask: LayerMask::ALL,
     }
 }
 

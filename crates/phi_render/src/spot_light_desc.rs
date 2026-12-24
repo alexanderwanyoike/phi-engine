@@ -1,4 +1,5 @@
 use phi_core::{Color, Vec3};
+use phi_scene::LayerMask;
 
 use crate::SpotCone;
 
@@ -14,4 +15,6 @@ pub struct SpotLightDesc {
     pub shadows: bool,
     pub shadow_depth_bias: f32,
     pub shadow_normal_bias: f32,
+    /// The view layers whose meshes cast shadows from this light.
+    pub shadow_caster_mask: LayerMask,
 }
