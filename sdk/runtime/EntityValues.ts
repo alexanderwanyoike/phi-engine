@@ -376,6 +376,7 @@ export class EntityValues {
   private readCharacterBody(character: CharacterBody2D | CharacterBody3D | null): void {
     this.read(character !== null);
     if (!character) return;
+    this.read(character.motionMode);
     this.read(character.floorMaxAngle);
     this.read(character.floorSnapLength);
     this.read(character.safeMargin);

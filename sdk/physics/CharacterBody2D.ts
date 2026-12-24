@@ -1,4 +1,4 @@
-import type { CharacterBodyOptions } from './CharacterBodyOptions';
+import type { CharacterBodyOptions, MotionMode } from './CharacterBodyOptions';
 import { CharacterLimits } from './CharacterLimits';
 import { Vector2 } from '../math/Vector2';
 import type { Entity } from '../scene/Entity';
@@ -52,6 +52,15 @@ export class CharacterBody2D {
 
   getSlideCollision(index: number): SlideCollision2D | null {
     return this.#motion.collision(index);
+  }
+
+  /** A floating character has no floor and no ceiling, takes no steps and does not snap. */
+  get motionMode(): MotionMode {
+    return this.#limits.motionMode;
+  }
+
+  set motionMode(value: MotionMode) {
+    this.#limits.motionMode = value;
   }
 
   get floorMaxAngle(): number {
