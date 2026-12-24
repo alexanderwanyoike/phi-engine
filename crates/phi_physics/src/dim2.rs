@@ -66,6 +66,9 @@ mod part_tests;
 #[path = "shared/platform_carry_tests.rs"]
 mod platform_carry_tests;
 #[cfg(test)]
+#[path = "shared/platform_crush_tests.rs"]
+mod platform_crush_tests;
+#[cfg(test)]
 #[path = "shared/platform_hold_tests.rs"]
 mod platform_hold_tests;
 #[cfg(test)]
