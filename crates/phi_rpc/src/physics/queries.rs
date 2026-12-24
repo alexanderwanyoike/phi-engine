@@ -1,23 +1,17 @@
 //! The physics queries of one dimension.
 
-use phi_core::{Entity, Name, World};
+use phi_core::World;
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use super::dim::{
-    ColliderShape, PhysicsWorld, QueryOptions, RayHit, RayQuery, ShapeCastQuery, Vect, DIMENSION,
-    NUMBERS,
+    ColliderShape, PhysicsWorld, QueryOptions, RayHit, RayQuery, ShapeCastQuery, ShapeOverlapQuery,
+    Vect, DIMENSION, NUMBERS,
 };
-use crate::physics::query_args::{FilterArgs, RayCastArgs, ShapeCastArgs};
-use crate::physics::{RAY_CAST, SHAPE_CAST};
+use crate::physics::found_entity::FoundEntity;
+use crate::physics::query_args::{FilterArgs, OverlapArgs, RayCastArgs, ShapeCastArgs};
+use crate::physics::{OVERLAP, RAY_CAST, SHAPE_CAST};
 use crate::RpcErrorObject;
-
-#[derive(Serialize)]
-struct FoundEntity {
-    id: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<String>,
-}
 
 #[derive(Serialize)]
 struct Hit {
@@ -26,17 +20,6 @@ struct Hit {
     point: Vect,
     normal: Vect,
     distance: f32,
-}
-
-impl FoundEntity {
-    fn new(world: &World, entity: Entity) -> Self {
-        Self {
-            id: entity.to_u64(),
-            name: world
-                .get_component::<Name>(entity)
-                .map(|name| name.0.clone()),
-        }
-    }
 }
 
 impl Hit {
@@ -73,6 +56,25 @@ pub(in crate::physics) fn shape_cast(
         physics.cast_shape(SHAPE_CAST, &query)
     })?;
     Ok(hit_answer(world, hit))
+}
+
+pub(in crate::physics) fn overlap(
+    world: &mut World,
+    args: OverlapArgs,
+) -> Result<Value, RpcErrorObject> {
+    let query = ShapeOverlapQuery {
+        shape: shape(OVERLAP, args.shape)?,
+        position: vector(OVERLAP, "position", &args.position)?,
+        options: options(world, args.filter)?,
+    };
+    let entities = with_physics(world, OVERLAP, |physics| {
+        physics.intersect_shape(OVERLAP, &query)
+    })?;
+    let entities: Vec<_> = entities
+        .into_iter()
+        .map(|entity| FoundEntity::new(world, entity))
+        .collect();
+    Ok(json!({ "entities": entities }))
 }
 
 fn hit_answer(world: &World, hit: Option<RayHit>) -> Value {

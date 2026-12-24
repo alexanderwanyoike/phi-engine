@@ -4,6 +4,7 @@ mod dim {
     pub(super) use phi_physics::{
         PhysicsWorld3D as PhysicsWorld, QueryOptions3D as QueryOptions, RayHit3D as RayHit,
         RayQuery3D as RayQuery, ShapeCastQuery3D as ShapeCastQuery,
+        ShapeOverlapQuery3D as ShapeOverlapQuery,
     };
     pub(super) use phi_scene::ColliderShape3D as ColliderShape;
 
@@ -17,4 +18,4 @@ mod dim {
 #[path = "queries.rs"]
 mod queries;
 
-pub(super) use queries::{ray_cast, shape_cast};
+pub(super) use queries::{overlap, ray_cast, shape_cast};

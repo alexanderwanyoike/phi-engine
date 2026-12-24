@@ -8,6 +8,9 @@ const SYNC: &str =
 pub(crate) fn physics_tool_definitions() -> Vec<Value> {
     let mut shape_cast = ray();
     shape_cast["shape"] = shape();
+    let mut overlap = filter();
+    overlap["shape"] = shape();
+    overlap["position"] = vector("The centre of the shape in the world.");
     vec![
         json!({
             "name": "physics_ray_cast",
@@ -20,6 +23,12 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
             "rpcMethod": "physics.shape_cast",
             "description": format!("Move a shape along a line and ask what it hits first in the 2D or the 3D physics world. {HIT} {SYNC}"),
             "inputSchema": schema(&["dimension", "shape", "from", "direction", "max_distance"], shape_cast)
+        }),
+        json!({
+            "name": "physics_overlap",
+            "rpcMethod": "physics.overlap",
+            "description": format!("Ask which entities a shape touches at a place in the 2D or the 3D physics world. Gives entities, a list with the id and the name of each one. {SYNC}"),
+            "inputSchema": schema(&["dimension", "shape", "position"], overlap)
         }),
     ]
 }

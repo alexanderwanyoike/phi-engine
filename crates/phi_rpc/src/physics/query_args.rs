@@ -35,6 +35,15 @@ pub(super) struct ShapeCastArgs {
 }
 
 #[derive(Deserialize)]
+pub(super) struct OverlapArgs {
+    pub(super) dimension: Dimension,
+    pub(super) shape: Value,
+    pub(super) position: Vec<f32>,
+    #[serde(flatten)]
+    pub(super) filter: FilterArgs,
+}
+
+#[derive(Deserialize)]
 pub(super) struct FilterArgs {
     pub(super) mask: Option<Vec<String>>,
     #[serde(default)]
