@@ -32,6 +32,7 @@ mod page_scripts;
 mod particle_commands;
 mod phase_calls;
 mod physics_calls;
+mod physics_worlds;
 mod play_animation;
 mod prefab_snapshots;
 mod protocol;

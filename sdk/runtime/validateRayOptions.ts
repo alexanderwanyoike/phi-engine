@@ -7,7 +7,7 @@ import { describeOption } from './describeOption';
 export function validateRayOptions(
   options: RayOptions,
   allowed: readonly string[],
-  call = 'Physics.intersectRay',
+  call: string,
 ): void {
   const input: unknown = options;
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {

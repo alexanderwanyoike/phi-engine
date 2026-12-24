@@ -3,7 +3,6 @@ use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, EntityHashMap, PauseReason, Time, World};
 use phi_input::{stop_vibration, InputSnapshot};
-use phi_physics::PhysicsWorld3D;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
     SceneDocument,
@@ -19,6 +18,7 @@ use crate::bridge::{
 use crate::command_error::CommandError;
 use crate::image_sizes::ImageSizes;
 use crate::phase_calls::PhaseContext;
+use crate::physics_worlds::PhysicsWorlds;
 use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
@@ -72,13 +72,6 @@ pub struct ScriptSession {
     accepted_animation_targets: AnimatorTargets,
     accepted_animator_markers: AnimatorMarkerNames,
     accepted_particles: AcceptedParticles,
-}
-
-/// A script step takes the physics world out for its queries, so each way out puts it back.
-fn put_back_physics(world: &mut World, physics: Option<PhysicsWorld3D>) {
-    if let Some(physics) = physics {
-        world.insert_resource(physics);
-    }
 }
 
 impl ScriptSession {
@@ -243,10 +236,7 @@ impl ScriptSession {
         )?;
         let views = WireMainViews::from_world(world)?;
         let (display, is_new_display) = self.display.take(world);
-        let mut physics = world.remove_resource::<PhysicsWorld3D>();
-        if let Some(physics) = &mut physics {
-            physics.prepare_queries(world);
-        }
+        let physics = PhysicsWorlds::take(world);
         let current_body_poses;
         let particles_snapshot;
         let (cmds_result, context, transforms) = {
@@ -266,7 +256,7 @@ impl ScriptSession {
                 ) {
                     Ok(entities) => entities,
                     Err(error) => {
-                        put_back_physics(world, physics);
+                        physics.put_back(world);
                         return Err(error.into());
                     }
                 };
@@ -299,7 +289,7 @@ impl ScriptSession {
                 {
                     Ok(updates) => updates,
                     Err(error) => {
-                        put_back_physics(world, physics);
+                        physics.put_back(world);
                         return Err(error.into());
                     }
                 }
@@ -389,7 +379,7 @@ impl ScriptSession {
         };
         self.js_to_world = context.js_to_world;
         self.world_to_js = context.world_to_js;
-        put_back_physics(world, context.physics);
+        context.physics.put_back(world);
 
         self.last_step_failed = cmds_result.is_err();
         let cmds = match cmds_result {
