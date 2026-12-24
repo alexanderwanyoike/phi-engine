@@ -138,6 +138,7 @@ pub(super) struct Run {
     pub(super) jump: f32,
     /// A script can add gravity in each step, also on the floor.
     pub(super) gravity_on_floor: bool,
+    pub(super) fixed_dt: f32,
     pub(super) steps: usize,
 }
 
@@ -152,6 +153,7 @@ impl Default for Run {
             walk: 0.0,
             jump: 0.0,
             gravity_on_floor: false,
+            fixed_dt: FIXED_DT,
             steps: 90,
         }
     }
@@ -198,7 +200,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
     let mut trace = Vec::with_capacity(run.steps);
     for _ in 0..run.steps {
         if !on_floor || run.gravity_on_floor {
-            velocity.y -= GRAVITY * FIXED_DT;
+            velocity.y -= GRAVITY * run.fixed_dt;
         }
         let horizontal = turn * Vec3::new(run.walk, 0.0, 0.0);
         velocity.x = horizontal.x;
@@ -210,7 +212,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
                 rotation: Quat::IDENTITY,
                 velocity,
                 settings: run.settings,
-                fixed_dt: FIXED_DT,
+                fixed_dt: run.fixed_dt,
             })
             .unwrap();
         position = movement.position;
