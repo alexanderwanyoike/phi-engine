@@ -157,8 +157,16 @@ fn steps_level(player: Value) -> Value {
 #[test]
 fn a_turned_character_that_walks_to_the_left_mirrors_the_walk_to_the_right() {
     let steps = 90;
-    let right = path(steps_level(walker(3.0, [0.0, 1.0], 1.0, 0.3)), steps, &["Player"]);
-    let left = path(steps_level(walker(-3.0, [0.0, 1.0], -1.0, 0.3)), steps, &["Player"]);
+    let right = path(
+        steps_level(walker(3.0, [0.0, 1.0], 1.0, 0.3)),
+        steps,
+        &["Player"],
+    );
+    let left = path(
+        steps_level(walker(-3.0, [0.0, 1.0], -1.0, 0.3)),
+        steps,
+        &["Player"],
+    );
     for (step, (right, left)) in right.iter().zip(&left).enumerate() {
         let (right, left) = (right[0], left[0]);
         // The casts at the corner of a step can differ by a few millimetres between the two
@@ -167,7 +175,10 @@ fn a_turned_character_that_walks_to_the_left_mirrors_the_walk_to_the_right() {
         assert!(right.x > -0.01, "step {step}: {right:?}");
     }
     let top = right.iter().map(|step| step[0].y).fold(f32::MIN, f32::max);
-    assert!(top > 0.2 + STANDING - 0.02, "the walker takes the step: {top}");
+    assert!(
+        top > 0.2 + STANDING - 0.02,
+        "the walker takes the step: {top}"
+    );
 }
 
 /// The rider adds gravity in each step, as the platformer of the HLDD does. Rapier moves a

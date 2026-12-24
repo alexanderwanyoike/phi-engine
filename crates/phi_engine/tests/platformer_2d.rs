@@ -71,7 +71,11 @@ fn a_script_player_lands_jumps_onto_a_platform_and_slides_along_a_wall() {
     let player = |step| value(&updates, step, "Player");
     let contacts = |step| value(&updates, step, "Contacts")[0];
 
-    assert!(close(player(WALK_FROM - 1)[1], STANDING), "{:?}", player(WALK_FROM - 1));
+    assert!(
+        close(player(WALK_FROM - 1)[1], STANDING),
+        "{:?}",
+        player(WALK_FROM - 1)
+    );
     assert_eq!(contacts(WALK_FROM - 1), FLOOR);
     assert!(player(FIRST_JUMP + 18)[1] > ON_THE_PLATFORM);
 
@@ -88,7 +92,11 @@ fn a_script_player_lands_jumps_onto_a_platform_and_slides_along_a_wall() {
     let climb = WALL_JUMP + 10;
     assert!(player(climb)[1] > STANDING + 1.0, "{:?}", player(climb));
     assert!(close(player(climb)[0], AT_THE_WALL), "{:?}", player(climb));
-    assert_eq!(contacts(climb), WALL, "the player slides along the wall in the air");
+    assert_eq!(
+        contacts(climb),
+        WALL,
+        "the player slides along the wall in the air"
+    );
     assert!(close(player(STEPS)[1], STANDING), "{:?}", player(STEPS));
     assert_eq!(contacts(STEPS), FLOOR + WALL);
 }
@@ -117,7 +125,11 @@ fn the_platformer_replays_its_recording_exactly() {
     let header = serde_json::json!({"positions": [], "lights": []});
     if std::env::var_os("PHI_RECORD_PLATFORMER_2D").is_some() {
         let mut lines = vec![header.to_string()];
-        lines.extend(updates.iter().map(|update| serde_json::to_string(update).unwrap()));
+        lines.extend(
+            updates
+                .iter()
+                .map(|update| serde_json::to_string(update).unwrap()),
+        );
         std::fs::write(&path, lines.join("\n") + "\n").unwrap();
     }
     let recorded = std::fs::read_to_string(&path).unwrap();
