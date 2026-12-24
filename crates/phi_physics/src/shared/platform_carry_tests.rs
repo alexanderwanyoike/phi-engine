@@ -1,8 +1,10 @@
 //! A platform carries the character that stands on it.
 
+use phi_scene::{set_parent, KeepTransform};
+
 use super::character_scene::{tilt, FIXED_DT};
-use super::dim::Vect;
-use super::platform_scene::{Gravity, Ride, EACH_GRAVITY, HALF_HEIGHT, MARGIN};
+use super::dim::{Collider, Vect};
+use super::platform_scene::{assert_near, Gravity, Ride, EACH_GRAVITY, HALF_HEIGHT, MARGIN};
 use super::wide_floor_tests::shapes;
 
 const SPEED: f32 = 3.0;
@@ -215,6 +217,46 @@ fn a_character_that_lands_on_a_platform_keeps_its_place() {
                 }
             }
             assert!(landing.is_some(), "{shape:?} does not land at {speed}");
+        }
+    }
+}
+
+/// The sum of the two wall normals is a floor, as in `valley_tests.rs`.
+#[test]
+fn a_platform_with_a_v_of_two_steep_slopes_carries_the_character() {
+    let angle = std::f32::consts::FRAC_PI_3;
+    let (sin, cos) = angle.sin_cos();
+    for shape in shapes() {
+        for speed in [Vect::X * SPEED, Vect::Y * SPEED, Vect::Y * -SPEED] {
+            let mut ride = Ride::new();
+            let platform = ride.platform;
+            ride.world.remove_component::<Collider>(platform);
+            for side in [-1.0, 1.0] {
+                let along = Vect::X * side * cos + Vect::Y * sin;
+                let normal = Vect::X * -side * sin + Vect::Y * cos;
+                let slope = ride.wall(along * 3.0 - normal * 0.5, 3.0, 0.5);
+                ride.transform(slope).rotation = tilt(side * angle);
+                set_parent(&mut ride.world, slope, Some(platform), KeepTransform::Local).unwrap();
+            }
+            let mut rider = ride.rider(&shape, Gravity::InAir, 0.0);
+            ride.transform(rider.entity).position.y = 1.5;
+            ride.physics.prepare_queries(&ride.world);
+            ride.steps(&mut rider, 60, Vect::ZERO);
+            assert!(rider.is_on_floor(), "{shape:?} does not stand in the V");
+            let start = ride.place(&rider);
+            for step in 0..60 {
+                ride.step(&mut rider, speed);
+                let place = ride.place(&rider);
+                let case = format!(
+                    "{shape:?} in a V at {speed} goes from {start} to {place} in step {step}"
+                );
+                assert!(rider.is_on_floor(), "{case}, with no floor");
+                assert!((place - start).length() < ONE_STEP + 0.002, "{case}");
+            }
+            rider.velocity = Vect::Y * 6.0;
+            rider.gravity = Gravity::Never;
+            ride.step(&mut rider, speed);
+            assert_near(rider.velocity, speed + Vect::Y * 6.0, "a jump from the V");
         }
     }
 }
