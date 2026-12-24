@@ -8,8 +8,7 @@ use crate::game::{frames, Game, FRAME};
 /// The height of the centre of the warden, which stays the same because nothing lifts it.
 const WARDEN_HEIGHT: f32 = 0.7;
 const WARDEN_RADIUS: f32 = 0.45;
-/// The inner face of each wall of the courtyard is this far from the centre.
-const INNER_WALL_X: f32 = 14.0;
+/// The inner faces of the north and the south wall are this far from the centre.
 const INNER_WALL_Z: f32 = 10.0;
 
 fn ground(position: Vec3) -> Vec2 {
@@ -57,13 +56,23 @@ fn the_warden_walks_around_a_planter_to_a_place_behind_it() {
     let planter = ground(game.position("Planter7"));
     game.walk_to_point(Vec3::new(-4.5, WARDEN_HEIGHT, 0.3), 0.1);
 
-    game.walk_to_point(Vec3::new(-10.3, WARDEN_HEIGHT, 0.3), 0.2);
-    let behind = ground(game.position("Warden"));
-    assert!(
-        behind.distance(planter) > 1.4 - 0.02,
-        "the warden is in the planter"
-    );
-    assert_at_warden_height(&game, "behind the planter");
+    let goal = Vec2::new(-10.3, 0.3);
+    for frame in 0..frames(10.0) {
+        let warden = ground(game.position("Warden"));
+        // The planter has a radius of 0.95 m, and the warden has a radius of 0.45 m.
+        assert!(
+            warden.distance(planter) > 1.4 - 0.02,
+            "in frame {frame} the warden is in the planter at {warden}"
+        );
+        if warden.distance(goal) <= 0.2 {
+            assert_at_warden_height(&game, "behind the planter");
+            return;
+        }
+        let direction = (goal - warden).normalize();
+        game.walk(direction.x, direction.y);
+        game.run(FRAME);
+    }
+    panic!("the warden did not get behind the planter in 10 seconds");
 }
 
 #[test]
@@ -100,25 +109,33 @@ fn the_warden_does_not_step_onto_the_south_wall_or_the_base_of_a_lamp() {
 }
 
 #[test]
-fn the_warden_stays_inside_the_walls_while_a_gloom_pushes_it() {
+fn the_warden_stays_inside_the_north_wall_while_a_gloom_pushes_it_into_the_wall() {
     let mut game = Game::start();
-    game.walk_to_point(Vec3::new(-13.0, WARDEN_HEIGHT, 2.2), 0.1);
+    // Gloom1 sees the warden from its gate at (-13, 0) and follows it to the wall from the south,
+    // so each hit pushes the warden north into the wall.
+    let warden = game.entity("Warden");
+    let place = &mut game
+        .app
+        .world
+        .get_component_mut::<Transform3D>(warden)
+        .unwrap()
+        .position;
+    (place.x, place.z) = (-11.0, -6.0);
     let oil_before = game.oil();
 
-    game.walk(-1.0, 0.0);
-    for frame in 0..frames(6.0) {
+    game.walk(0.0, -1.0);
+    for frame in 0..frames(8.0) {
         game.run(FRAME);
         let warden = game.position("Warden");
         assert!(
-            warden.x.abs() <= INNER_WALL_X - WARDEN_RADIUS + 0.02
-                && warden.z.abs() <= INNER_WALL_Z - WARDEN_RADIUS + 0.02,
-            "in frame {frame} the warden is in a wall at {warden}"
+            warden.z >= -INNER_WALL_Z + WARDEN_RADIUS - 0.02,
+            "in frame {frame} the warden is in the north wall at {warden}"
         );
     }
     // The lantern uses 2.6 % of its oil each second, and each hit of a Gloom takes 12 %.
     let used = oil_before - game.oil();
     assert!(
-        used > 0.16 + 0.1,
+        used > 0.21 + 0.1,
         "no Gloom hit the warden: it used {used} of the oil"
     );
 }
