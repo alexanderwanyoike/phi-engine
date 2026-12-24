@@ -65,6 +65,15 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
             }))
         }),
         json!({
+            "name": "physics_set_character_body",
+            "rpcMethod": "physics.set_character_body",
+            "description": format!("Add, change or remove the character body of an entity. {COMPONENT} A character body needs a collider and cannot share an entity with a body. Physics does not move it. In 3D, moveAndSlide() of a script uses these fields. In 2D, there is no moveAndSlide() yet, so they have no effect. Read the result with scene.list."),
+            "inputSchema": schema(&["id", "character_body"], json!({
+                "id": entity(),
+                "character_body": component("The fields of character_body in a scene file: floor_max_angle (in radians), floor_snap_length, safe_margin, max_step_height and min_step_width. Such as {\"max_step_height\": 0.5}.")
+            }))
+        }),
+        json!({
             "name": "physics_settings",
             "rpcMethod": "physics.settings",
             "description": "Read the physics settings of the running game. Gives gravity (3D), gravity_2d, interpolation, debug_view and layers, the names of the collision layers.",

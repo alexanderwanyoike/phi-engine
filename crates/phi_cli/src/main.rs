@@ -100,6 +100,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      \toverlap <2d|3d> --shape '<json>' --position <x,y[,z]> [<filter>]\n\
      \t                                    <filter> is [--mask <layer,layer>] [--exclude <id,id>] [--include-sensors]\n\
      \tset-body <id> '<json>|null' | set-collider <id> <2d|3d> '<json>|null'\n\
+     \tset-character-body <id> '<json>|null'\n\
      \tapply-impulse <id> --impulse <x,y[,z]> | physics\n\
      \tset-physics [--gravity <x,y,z>] [--gravity-2d <x,y>] [--interpolation <on|off>] [--debug-view <on|off>]\n\
      \taudio-state | audio-play <path> [--bus <name>] [--volume <v>] [--loop] [--fade-in <s>]\n\

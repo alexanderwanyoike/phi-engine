@@ -274,6 +274,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "overlap",
     "set-body",
     "set-collider",
+    "set-character-body",
     "apply-impulse",
     "physics",
     "set-physics",
@@ -310,8 +311,10 @@ pub(crate) fn rpc_command(
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
-        "ray-cast" | "shape-cast" | "overlap" | "set-body" | "set-collider" | "apply-impulse"
-        | "physics" | "set-physics" => physics_rpc::request(command, args),
+        "ray-cast" | "shape-cast" | "overlap" | "set-body" | "set-collider"
+        | "set-character-body" | "apply-impulse" | "physics" | "set-physics" => {
+            physics_rpc::request(command, args)
+        }
         "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
         | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
         "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
