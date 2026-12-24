@@ -33,9 +33,13 @@ mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod parent_tests;
+#[cfg(test)]
 mod part_tests;
 #[cfg(test)]
 mod polygon_tests;
+#[cfg(test)]
+mod scene;
 #[cfg(test)]
 mod unit_square;
 #[cfg(test)]
