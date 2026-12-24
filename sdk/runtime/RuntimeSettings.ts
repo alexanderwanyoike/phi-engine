@@ -8,8 +8,12 @@ const MIN_TEXT_SCALE = 1;
 const MAX_TEXT_SCALE = 2;
 /** The text scale of a game with no saved settings. Rust has the same value. */
 const START_TEXT_SCALE = 1;
+/** The smallest vibration strength, which is off. Rust makes the same check. */
+const MIN_VIBRATION = 0;
+/** The largest vibration strength. Rust makes the same check. */
+const MAX_VIBRATION = 1;
 /** The vibration strength of a game with no saved settings. Rust has the same value. */
-const START_VIBRATION = 1;
+export const START_VIBRATION = 1;
 
 /**
  * The settings of the player that Rust keeps, so that they stay when the scripts reload or
@@ -54,10 +58,11 @@ export class RuntimeSettings implements SettingsService {
     return this.pendingVibration ?? this.vibrationValue;
   }
 
-  // Rust makes the same check, but a script gets the error at the call.
   set vibration(value: number) {
-    if (!Number.isFinite(value) || value < 0 || value > 1) {
-      throw new Error(`Settings.vibration must be from 0 to 1, not ${value}.`);
+    if (!Number.isFinite(value) || value < MIN_VIBRATION || value > MAX_VIBRATION) {
+      throw new Error(
+        `Settings.vibration must be from ${MIN_VIBRATION} to ${MAX_VIBRATION}, not ${value}.`,
+      );
     }
     stepBus.outputFor('Settings.vibration').setVibration(value);
     this.pendingVibration = value;
