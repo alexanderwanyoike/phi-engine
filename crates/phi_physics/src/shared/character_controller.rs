@@ -514,19 +514,20 @@ impl KinematicCharacterController {
         result: &mut EffectiveCharacterMovement,
     ) -> Vector {
         let [_vertical_input, horizontal_input] = self.split_into_components(movement_input);
-        let horiz_input_decomp = self.decompose_hit(horizontal_input, &hit.toi);
         let decomp = self.decompose_hit(translation_remaining, &hit.toi);
+        let normal = hit.toi.normal1;
+        let remaining_climb = self.climb_along_surface(translation_remaining, normal);
 
         // An object is trying to slip if the tangential movement induced by its vertical movement
         // points downward.
-        let slipping_intent = self.up.dot(horiz_input_decomp.vertical_tangent) < 0.0;
+        let slipping_intent = self.climb_along_surface(horizontal_input, normal) < 0.0;
         // An object is slipping if its vertical movement points downward.
-        let slipping = self.up.dot(decomp.vertical_tangent) < 0.0;
+        let slipping = remaining_climb < 0.0;
 
         // An object is trying to climb if its vertical input motion points upward.
         let climbing_intent = self.up.dot(_vertical_input) > 0.0;
         // An object is climbing if the tangential movement induced by its vertical movement points upward.
-        let climbing = self.up.dot(decomp.vertical_tangent) > 0.0;
+        let climbing = remaining_climb > 0.0;
 
         let allowed_movement = if hit.is_wall && climbing && !climbing_intent {
             // Can’t climb the slope, remove the vertical tangent motion induced by the forward motion.
@@ -540,7 +541,20 @@ impl KinematicCharacterController {
             decomp.unconstrained_slide_part()
         };
 
-        allowed_movement + hit.toi.normal1 * normal_nudge_factor
+        allowed_movement + normal * normal_nudge_factor
+    }
+
+    /// The height that a slide of `translation` along the surface gives, negative for a slide down.
+    ///
+    /// Rapier takes this from `decompose_hit`, which subtracts the normal part. But the shape cast
+    /// can give a flat floor the normal (0, 0.99999994), and then a float error of about -1e-9
+    /// stays. The controller took it for a slip, and the whole step of a walk went away. The form
+    /// here is the same value for a unit normal, and it is exactly zero for a flat floor.
+    fn climb_along_surface(&self, translation: Vector, normal: Vector) -> Real {
+        let [vertical, horizontal] = self.split_into_components(translation);
+        let [vertical_normal, horizontal_normal] = self.split_into_components(normal);
+        self.up.dot(vertical) * horizontal_normal.length_squared()
+            - horizontal.dot(horizontal_normal) * self.up.dot(vertical_normal)
     }
 
     fn split_into_components(&self, translation: Vector) -> [Vector; 2] {
