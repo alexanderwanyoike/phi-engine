@@ -42,10 +42,13 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < u64::from(PHYSICS_SCENE_VERSION) {
         check_legacy_physics(scene)?;
     }
-    if version < u64::from(ANIMATOR_SCENE_VERSION) {
-        let entities = scene.get("entities").and_then(Value::as_array);
-        check_no_animators(entities.map_or(&[][..], Vec::as_slice), "entities", "scene")?;
-    }
+    let entities = scene.get("entities").and_then(Value::as_array);
+    check_new_fields(
+        entities.map_or(&[][..], Vec::as_slice),
+        "entities",
+        "scene",
+        version,
+    )?;
     if version < 2 {
         version_1_to_2(scene);
     }
@@ -157,22 +160,24 @@ fn clear_color_to_clear(camera: &mut Map<String, Value>) -> bool {
     true
 }
 
-/// Refuses an `animator` field in a prefab below version 23.
-pub(crate) fn check_prefab_animators(root: &Value) -> Result<(), String> {
-    check_no_animator(root, "root", "prefab")?;
-    check_no_animators(children(root), "root.children", "prefab")
+/// Refuses each field of a prefab that is newer than `version`.
+pub(crate) fn check_prefab_fields(root: &Value, version: u64) -> Result<(), String> {
+    check_node_fields(root, "root", "prefab", version)?;
+    check_new_fields(children(root), "root.children", "prefab", version)
 }
 
-/// Refuses an `animator` field in a file below version 23, so that an older file does not get
-/// a field that its version does not have. `file` is "scene" or "prefab".
-fn check_no_animators(roots: &[Value], prefix: &str, file: &str) -> Result<(), String> {
+/// Refuses each field that is newer than `version`, so that an older file does not get a field
+/// that its version does not have. `file` is "scene" or "prefab".
+fn check_new_fields(roots: &[Value], prefix: &str, file: &str, version: u64) -> Result<(), String> {
     visit_nodes_at(roots, prefix, children, |node, path| {
-        check_no_animator(node, path, file)
+        check_node_fields(node, path, file, version)
     })
 }
 
-fn check_no_animator(node: &Value, path: &str, file: &str) -> Result<(), String> {
-    if node.get("animator").is_some_and(|value| !value.is_null()) {
+fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Result<(), String> {
+    if version < u64::from(ANIMATOR_SCENE_VERSION)
+        && node.get("animator").is_some_and(|value| !value.is_null())
+    {
         return Err(format!(
             "{path}.animator: animator needs {file} version {ANIMATOR_SCENE_VERSION}"
         ));
