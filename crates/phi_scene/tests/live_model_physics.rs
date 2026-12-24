@@ -9,7 +9,7 @@ use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, Name, World};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, Body, Collider3D, GltfLoader, Model,
-    SceneCommand, SceneDocument, SceneError,
+    PhysicsFields, SceneCommand, SceneDocument, SceneError,
 };
 use serde_json::json;
 
@@ -90,4 +90,23 @@ fn an_entity_on_a_bone_takes_a_collider_and_no_body() {
     add_collider(&mut world, id).unwrap();
     let scene = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
     assert!(scene["entities"][1]["collider3d"].is_object(), "{scene}");
+}
+
+#[test]
+fn a_command_removes_the_physics_that_a_script_gave_to_a_model() {
+    let mut world = world_with_a_model();
+    let actor = named(&world, "Actor");
+    let id = actor.to_u64();
+    let fields = Box::new(PhysicsFields {
+        body: Some(Body::default()),
+        collider3d: Some(Box::default()),
+        ..PhysicsFields::default()
+    });
+    apply_scene_command(&mut world, SceneCommand::SetPhysics { id, fields }).unwrap();
+
+    set_body(&mut world, id, None).unwrap();
+    assert!(world.get_component::<Body>(actor).is_none());
+    let collider = None;
+    apply_scene_command(&mut world, SceneCommand::SetCollider3D { id, collider }).unwrap();
+    assert!(world.get_component::<Collider3D>(actor).is_none());
 }
