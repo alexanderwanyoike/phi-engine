@@ -333,6 +333,7 @@ These are the input schemas:
 - `collider` has `shape`, `offset`, `sensor`, `friction`, `restitution`, `density`, `layers`, `mask` and `contact_events`.
 - A field that the call does not give keeps its value. In a new component, it gets the default of a scene file. A new `shape` replaces the old one. `"mask": null` makes the collider hit all layers.
 - `null` for a component that the entity does not have also gives `updated`.
+- Physics sees a change at the next fixed step or query. So a body that goes away and comes back before that, for example in a paused game, keeps its velocity and the impulses that wait.
 - The checks are those of the scene loader. A refused change gives `-32602` and changes nothing, such as `entity 12.collider2d.shape.circle.radius: the size must be positive and finite`. An unknown field gives an error with its name.
 - An entity cannot have both colliders. Remove the old one before you add a collider of the other dimension.
 - A 2D collider without its own body cannot join a 3D body above it. A change of a body also gives this error, for a collider below that body.
