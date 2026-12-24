@@ -5,8 +5,7 @@ import type { Vector3 } from '../math/Vector3';
 import type { CharacterMovement } from '../runtime/moveCharacter';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { Entity } from '../scene/Entity';
-import { Body3D } from './Body3D';
-import { Collider2D } from './Collider2D';
+import { checkImpulse } from './checkImpulse';
 import type { PhysicsService } from './PhysicsService';
 import type { RayHit } from './RayHit';
 import type { RayOptions } from './RayOptions';
@@ -64,21 +63,8 @@ export class RuntimePhysics implements PhysicsService {
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */
   applyImpulse(entity: Entity, impulse: Vector3): void {
-    const body = entity.get(Body3D);
-    const collider2d = entity.get(Collider2D) !== null;
-    if (!entity.isAlive || body?.kind !== 'dynamic' || collider2d) {
-      throw new RangeError(
-        "Physics.applyImpulse needs a live 3D entity, such as a crate with Body3D.kind = 'dynamic'. " +
-          `It got entity ${entity.id} (body ${body?.kind ?? 'none'}, live ${entity.isAlive}, collider2d ${collider2d}).`,
-      );
-    }
     const numbers = impulse.toArray();
-    if (!numbers.every((number) => Number.isFinite(Math.fround(number)))) {
-      throw new RangeError(
-        'Physics.applyImpulse needs a finite Vector3, such as new Vector3(0, 1, 0). ' +
-          `It got (${numbers.join(', ')}).`,
-      );
-    }
+    checkImpulse('Physics', entity, numbers);
     this.bus?.applyImpulse(entity.id, numbers);
   }
 }

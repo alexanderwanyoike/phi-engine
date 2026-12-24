@@ -60,6 +60,7 @@ export interface EngineOutputBus {
   ): ShapeHit | null;
   intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[];
   applyImpulse(id: number, impulse: [number, number, number]): void;
+  applyImpulse2d(id: number, impulse: [number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void;
   setCamera3D(
     pos: [number, number, number],
