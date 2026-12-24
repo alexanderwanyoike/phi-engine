@@ -104,3 +104,21 @@ fn a_refused_character_body_leaves_the_entity_as_it_was() {
         assert_eq!(named(&mut agent, "scene.list", "Floor"), before);
     }
 }
+
+#[test]
+fn only_null_removes_a_character_body() {
+    let mut agent = agent_with_crates("3d");
+    let floor = id(&mut agent, "Floor");
+    set(&mut agent, floor, json!({}));
+    let before = named(&mut agent, "scene.list", "Floor");
+    let wrong = [json!("on"), json!(5), json!([]), json!(true), json!("{}")];
+    let calls = wrong
+        .into_iter()
+        .map(|value| json!({ "id": floor, "character_body": value }))
+        .chain([json!({ "id": floor })]);
+    for params in calls {
+        let error = agent.error(METHOD, params.clone());
+        assert_eq!(error.code, INVALID_PARAMS, "{params}: {}", error.message);
+        assert_eq!(named(&mut agent, "scene.list", "Floor"), before, "{params}");
+    }
+}
