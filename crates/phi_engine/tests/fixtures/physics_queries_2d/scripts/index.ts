@@ -136,4 +136,35 @@ class WrongCastProbe extends Probe {
   }
 }
 
-registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe });
+class OverlapProbe extends Probe {
+  override onFixedUpdate(): void {
+    const area = { kind: 'rectangle', halfExtents: new Vector2(2.1, 1) } as const;
+    const names = (options?: RayOptions): string[] =>
+      Physics2D.intersectShape(area, new Vector2(2.5, 0), options).map((entity) => entity.name);
+    expectEqual('overlap', names(), ['Player', 'Wall']);
+    expectEqual('mask', names({ mask: ['world'] }), ['Wall']);
+    expectEqual('exclude', names({ exclude: [this.find('Player')] }), ['Wall']);
+    expectEqual('sensors', names({ includeSensors: true }), ['Sensor', 'Player', 'Wall']);
+    expectEqual('no overlap', Physics2D.intersectShape(area, new Vector2(2.5, 9)), []);
+    this.finish();
+  }
+}
+
+class WrongOverlapProbe extends Probe {
+  override onFixedUpdate(): void {
+    const line = [Vector2.Zero, new Vector2(1, 0), new Vector2(2, 0)];
+    expectErrors([
+      [
+        () => Physics2D.intersectShape({ kind: 'polygon', points: line }, Vector2.Zero),
+        'Physics2D.intersectShape shape.polygon needs a convex polygon in boundary order, such as [[0,0],[1,0],[0,1]]. It got [[0,0],[1,0],[2,0]].',
+      ],
+      [
+        () => Physics2D.intersectShape({ kind: 'circle', radius: 1 }, new Vector2(0, Infinity)),
+        'Physics2D.intersectShape position.y needs a finite number, such as 0.5. It got Infinity.',
+      ],
+    ]);
+    this.finish();
+  }
+}
+
+registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe, OverlapProbe, WrongOverlapProbe });
