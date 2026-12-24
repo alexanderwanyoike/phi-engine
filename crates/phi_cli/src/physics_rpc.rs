@@ -14,6 +14,17 @@ pub(crate) fn request(
         ("apply-impulse", [Word::Value(id), Word::Flag("--impulse"), options @ ..]) => {
             ("physics.apply_impulse", impulse(id, options)?)
         }
+        ("set-body", [Word::Value(id), Word::Value(body)]) => (
+            "physics.set_body",
+            json!({ "id": entity_id(id)?, "body": component(body)? }),
+        ),
+        (
+            "set-collider",
+            [Word::Value(id), Word::Value(dimension @ ("2d" | "3d")), Word::Value(collider)],
+        ) => (
+            "physics.set_collider",
+            json!({ "id": entity_id(id)?, "dimension": dimension, "collider": component(collider)? }),
+        ),
         ("physics", []) => ("physics.settings", json!({})),
         ("set-physics", [_, ..]) => ("physics.set_settings", settings(args)?),
         _ => return query(command, args),
@@ -78,7 +89,7 @@ fn query_option(
     }
     let value = options.value().ok_or(RpcRequestError::InvalidArguments)?;
     Ok(match option {
-        Word::Flag("--shape") => ("shape", shape(value)?),
+        Word::Flag("--shape") => ("shape", json_object(value)?),
         Word::Flag("--from") => ("from", numbers(value, finite_number)?),
         Word::Flag("--direction") => ("direction", numbers(value, finite_number)?),
         Word::Flag("--position") => ("position", numbers(value, finite_number)?),
@@ -99,12 +110,20 @@ fn numbers<T: Into<Value>>(
         .collect()
 }
 
-fn shape(text: &str) -> Result<Value, RpcRequestError> {
-    let shape: Value = phi_json::parse(text.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
-    if !shape.is_object() {
+fn json_object(text: &str) -> Result<Value, RpcRequestError> {
+    let object: Value = phi_json::parse(text.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
+    if !object.is_object() {
         return Err(RpcRequestError::InvalidArguments);
     }
-    Ok(shape)
+    Ok(object)
+}
+
+/// The JSON object of a component, or `null` to remove the component.
+fn component(text: &str) -> Result<Value, RpcRequestError> {
+    if text == "null" {
+        return Ok(Value::Null);
+    }
+    json_object(text)
 }
 
 #[cfg(test)]
