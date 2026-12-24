@@ -9,6 +9,8 @@ mod drawn;
 mod game;
 mod hud;
 mod journey;
+#[path = "../level_render/mod.rs"]
+mod level_render;
 mod obstacles;
 mod parts;
 mod pause;

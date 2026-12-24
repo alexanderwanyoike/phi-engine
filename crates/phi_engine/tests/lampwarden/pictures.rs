@@ -3,9 +3,10 @@
 use std::path::Path;
 
 use phi_core::Vec3;
-use phi_engine::render::{with_frame, FrameDesc, HeadlessRenderer, RenderLevel};
+use phi_engine::render::{with_frame, FrameDesc, RenderLevel};
 
 use crate::game::{Game, LAMPS};
+use crate::level_render::render_frame;
 
 const WIDTH: u32 = 640;
 const HEIGHT: u32 = 400;
@@ -40,10 +41,7 @@ fn render(game: &mut Game, level: RenderLevel) -> Vec<u8> {
     with_frame(&mut game.app.world, |frame, _| {
         let mut frame = frame.clone();
         frame.ui = Default::default();
-        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
-            .expect("headless renderer")
-            .render_to_rgba8(&frame, None)
-            .expect("GPU picture")
+        render_frame(&frame, None, level, WIDTH, HEIGHT)
     })
 }
 
