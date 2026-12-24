@@ -20,7 +20,11 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn";
     layers:
-      | "default";
+      | "enemy"
+      | "pickup"
+      | "player"
+      | "projectile"
+      | "world";
     renderTextures:
       | "minimap";
     viewLayers:
