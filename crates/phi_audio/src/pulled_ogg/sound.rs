@@ -85,6 +85,14 @@ impl PulledOggSound {
     }
 }
 
+/// kira can drop a sound that did not stop, for example with its track or its manager. As in the
+/// kira stream, the handle then reads Stopped, so that the output does not keep the sound.
+impl Drop for PulledOggSound {
+    fn drop(&mut self) {
+        self.shared.set_state(PlaybackState::Stopped);
+    }
+}
+
 impl Sound for PulledOggSound {
     fn on_start_processing(&mut self) {
         self.volume.read_command(&mut self.set_volume);
