@@ -1,10 +1,10 @@
 import type { Entity } from '../scene/Entity';
-import type { QuerySpace } from './QuerySpace';
+import type { VectorSpace } from './QuerySpace';
 
 /** The parts of a character move that depend on the dimension. */
-export interface CharacterSpace<Vector, Numbers extends readonly number[]> extends Pick<
-  QuerySpace<Vector, Numbers, never>,
-  'dimension' | 'checkVector' | 'numbersOf' | 'vectorOf'
+export interface CharacterSpace<Vector, Numbers extends readonly number[]> extends VectorSpace<
+  Vector,
+  Numbers
 > {
   readonly call: 'CharacterBody2D.moveAndSlide' | 'CharacterBody3D.moveAndSlide';
   zero(): Vector;
