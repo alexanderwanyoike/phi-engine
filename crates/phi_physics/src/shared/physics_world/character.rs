@@ -186,19 +186,9 @@ impl PhysicsWorld {
             if is_first_move {
                 let shape = shape.as_ref();
                 let margin = settings.safe_margin;
-                // As in Godot, a hit of the carry changes the flags, but not the velocity.
                 let hit_other = |handle, hit: &ShapeCastHit| {
                     let collision = slide_collision(&pipeline, handle, hit);
-                    let normal = collision.normal;
-                    if normal.y >= floor_threshold {
-                        return;
-                    }
-                    if normal.y <= -floor_threshold {
-                        output.on_ceiling = true;
-                    } else {
-                        output.wall_normal = Some(normal);
-                    }
-                    output.collisions.push(collision);
+                    output.add_carry_hit(collision, floor_threshold);
                 };
                 let carried = carry(&pipeline, platform, shape, &end, motion, margin, hit_other);
                 output.position += Vect::from_array(carried.to_array());
@@ -215,7 +205,8 @@ impl PhysicsWorld {
         self.finish_character_move(request, world_rotation, carrier, output)
     }
 
-    /// Keeps the world pose and the platform of the move for the body, and gives the position in the script mirror.
+    /// Keeps the world pose and the platform of the move for the body, and gives the position in
+    /// the script mirror.
     fn finish_character_move(
         &mut self,
         request: &CharacterMove,

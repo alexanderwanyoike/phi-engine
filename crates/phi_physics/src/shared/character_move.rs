@@ -33,6 +33,23 @@ pub struct CharacterMovement {
     pub collisions: Vec<SlideCollision>,
 }
 
+impl CharacterMovement {
+    /// Adds a wall or a ceiling that the platform carried the character into. As in Godot, it
+    /// sets a flag, but it does not change the velocity.
+    pub(crate) fn add_carry_hit(&mut self, collision: SlideCollision, floor_threshold: f32) {
+        let normal = collision.normal;
+        if normal.y >= floor_threshold {
+            return;
+        }
+        if normal.y <= -floor_threshold {
+            self.on_ceiling = true;
+        } else {
+            self.wall_normal = Some(normal);
+        }
+        self.collisions.push(collision);
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum CharacterMoveError {
     #[error("{MOVE_AND_SLIDE} needs a character with a collider in physics. Entity {0:?} joins at the next sync.")]
