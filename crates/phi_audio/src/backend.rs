@@ -331,6 +331,18 @@ impl<B: Backend> AudioOutput<B> {
         changes
     }
 
+    /// The file frames that each pulled Ogg passed, over all passes of a loop.
+    #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+    pub fn pulled_frames(&self) -> Vec<u64> {
+        self.playing
+            .values()
+            .filter_map(|playing| match playing {
+                Playing::Device { handle, .. } => handle.pulled_frames(),
+                Playing::SilentLoop => None,
+            })
+            .collect()
+    }
+
     fn stop(&mut self, id: SoundId) {
         if let Some(mut playing) = self.playing.remove(&id) {
             playing.log_stream_error();

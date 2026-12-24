@@ -37,7 +37,7 @@ impl Shared {
         self.state.store(value, Ordering::SeqCst);
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test_hooks"))]
     pub(super) fn frames(&self) -> u64 {
         self.frames.load(Ordering::SeqCst)
     }

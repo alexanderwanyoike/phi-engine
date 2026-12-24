@@ -48,6 +48,14 @@ impl SoundHandle {
         }
     }
 
+    #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+    pub(crate) fn pulled_frames(&self) -> Option<u64> {
+        match self {
+            Self::Pulled(handle) => Some(handle.frames()),
+            _ => None,
+        }
+    }
+
     /// The decode error that stops a streamed sound. A static sound has no decode at play.
     pub(crate) fn take_error(&mut self) -> Option<OggStreamError> {
         match self {
