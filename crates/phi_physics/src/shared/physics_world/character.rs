@@ -11,7 +11,7 @@ use super::super::dim::rapier::math::Pose;
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use super::super::dim::{is_valid_rotation, rapier_math, Transform, Vect};
+use super::super::dim::{is_valid_rotation, rapier_math, Rot, Transform, Vect};
 use super::PhysicsWorld;
 
 impl PhysicsWorld {
@@ -152,10 +152,20 @@ impl PhysicsWorld {
         if floor_contact && grounded_move {
             output.velocity.y = 0.0;
         }
+        self.finish_character_move(request, world_rotation, output)
+    }
+
+    /// Keeps the world pose of the move for the body, and gives the position in the script mirror.
+    fn finish_character_move(
+        &mut self,
+        request: &CharacterMove,
+        world_rotation: Rot,
+        mut output: CharacterMovement,
+    ) -> Result<CharacterMovement, CharacterMoveError> {
         let character = self
             .bodies
             .get_mut(&request.entity.index)
-            .ok_or_else(missing)?;
+            .ok_or(CharacterMoveError::MissingCharacter(request.entity))?;
         output.position =
             character.remember_character_move(output.position, world_rotation, request.rotation);
         Ok(output)
