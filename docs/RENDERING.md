@@ -433,7 +433,7 @@ An entity in a scene or prefab can have one named `view_layer`. Without this fie
 
 Set `"layers": ["default"]` on `camera2d`, `camera3d`, `texture_camera2d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
 
-For example, the main camera can draw the portal layer while the texture camera draws only the default layer. Lights ignore layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. Layers do not hide the sky or the interface.
+For example, the main camera can draw the portal layer while the texture camera draws only the default layer. A light lights the meshes on all layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. See [Shadow caster layers](#shadow-caster-layers) to limit the shadows of a light to some layers. Layers do not hide the sky or the interface.
 
 Unknown layer names give a load error with the file, field and known names. For an entity, the error also gives its name.
 
@@ -1050,7 +1050,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. Version 21 adds the `particles` field of an entity: the `.vfx` effect path, `playing`, `seed`, `tint`, `despawn_when_done` and a patch for each emitter by name. Older scenes and prefabs load with no change. Version 22 moves `clear_color` of `camera2d` and of each `texture_camera2d` into `clear`, as on 3D cameras. The upgrade writes `{"color": ...}` with the old colour, in scenes and in prefabs. A version 22 file with `clear_color` gives an unknown field error. Version 23 adds the `animator` field of model nodes with animation markers. Its upgrade changes only the version. A scene or prefab below version 23 with an `animator` field gives an error. `scene.export` writes version 23. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. Version 21 adds the `particles` field of an entity: the `.vfx` effect path, `playing`, `seed`, `tint`, `despawn_when_done` and a patch for each emitter by name. Older scenes and prefabs load with no change. Version 22 moves `clear_color` of `camera2d` and of each `texture_camera2d` into `clear`, as on 3D cameras. The upgrade writes `{"color": ...}` with the old colour, in scenes and in prefabs. A version 22 file with `clear_color` gives an unknown field error. Version 23 adds the `animator` field of model nodes with animation markers. Its upgrade changes only the version. A scene or prefab below version 23 with an `animator` field gives an error. Version 24 adds `shadow_caster_layers` on `point_light`, `spot_light` and `directional_light`. A scene or prefab below version 24 with this field gives an error. `scene.export` writes version 24. A scene with a later version gives an error.
 
 #### Model nodes
 
@@ -1421,7 +1421,26 @@ See [ADR 0014](adr/0014-one-shadow-atlas.md) for the atlas layout.
 
 A mesh casts and receives shadows by default. The `NotShadowCaster` marker removes a mesh from the atlas depth pass. `NotShadowReceiver` lets the surface keep its full direct light. In a scene file, set `not_shadow_caster` or `not_shadow_receiver` to `true` on the entity. See [Scripting](SCRIPTING.md#mesh-shadow-markers) for live changes from a game.
 
-The sun, each point light and each spot light in `FrameDesc` have a `shadow_caster_mask`. A mesh casts into the shadow views of a light only if that mask includes the view layer of the mesh. Two meshes with the same mesh data stay in one instanced draw, and each shadow view draws only the instances on its layers. The sun depth range reads only the casters in the sun mask, so the mask of a local light does not change it. An empty mask casts no shadow, and a point or spot light with an empty mask takes no shadow slot. The extract step gives every light all layers.
+### Shadow caster layers
+
+Two fields decide which lights cast the shadow of a mesh:
+
+| Field | Where | Effect |
+| --- | --- | --- |
+| `not_shadow_caster` | On the mesh entity | The mesh casts no shadow from any light. |
+| `shadow_caster_layers` | On `point_light`, `spot_light` and `directional_light` | The light casts the shadows of the meshes on these view layers only. |
+
+`shadow_caster_layers` takes `"all"` or a list of view layer names from `[render] view_layers` in `phi.toml`. `"all"` is the default, and export does not write it. An empty list `[]` casts no shadow, the same as `"layers": []` on a camera draws no meshes. A point or spot light with `[]` takes no shadow slot, so a farther light with shadows can take that slot. An unknown name gives a load error with the path of the light, for example `entity "Lamp" at entities[0].point_light.shadow_caster_layers: unknown view layer "fitings"`.
+
+For example, a lamp post on the `lamp_fittings` layer does not cast a shadow from the light in its own lamp if that light has `"shadow_caster_layers": ["default"]`. The moon has `"all"`, so the post still casts a moon shadow.
+
+```json
+{ "name": "Lamp", "point_light": { "color": {"r": 1, "g": 0.8, "b": 0.5, "a": 1}, "intensity": 8, "radius": 6, "shadows": true, "shadow_caster_layers": ["default"] } }
+```
+
+A mesh has one view layer. The same layer also decides which texture cameras see the mesh. Thus a mesh that a light must not shadow and a texture camera must not see go on the same layer.
+
+The sun, each point light and each spot light in `FrameDesc` have a `shadow_caster_mask`. A mesh casts into the shadow views of a light only if that mask includes the view layer of the mesh. Two meshes with the same mesh data stay in one instanced draw, and each shadow view draws only the instances on its layers. The sun depth range reads only the casters in the sun mask, so the mask of a local light does not change it.
 
 ## Graphics Settings
 
