@@ -3,11 +3,15 @@ use tiny_skia::{Color, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
 use crate::clip::clip_line;
 
-/// Draws the debug lines of the frame on the output picture with aliased strokes of one pixel,
-/// as the line list of Full and Standard.
+/// Draws the debug lines of the frame on the output picture with aliased hairlines, as the line
+/// list of Full and Standard.
 pub(crate) fn draw(picture: &mut Pixmap, frame: &FrameDesc) {
     let (width, height) = (picture.width() as f32, picture.height() as f32);
-    let stroke = Stroke::default();
+    // A width of 0 gives the one-pixel hairline of tiny-skia, with no stroker.
+    let stroke = Stroke {
+        width: 0.0,
+        ..Stroke::default()
+    };
     for line in debug_line_vertices(frame, (picture.width(), picture.height())).chunks_exact(2) {
         let Some(ends) = clip_line(line[0].position, line[1].position) else {
             continue;
