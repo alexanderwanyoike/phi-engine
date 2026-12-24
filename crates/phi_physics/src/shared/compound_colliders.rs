@@ -9,8 +9,8 @@ use super::dim::rapier::dynamics::RigidBodyHandle;
 use super::dim::rapier::geometry::{ColliderBuilder, ColliderHandle};
 use super::dim::rapier::math::Pose;
 use super::dim::{
-    body_stretch, own_transform, rapier_math, relative_transform, rotate, Collider, RapierWorld,
-    Transform,
+    body_stretch, own_transform, rapier_math, relative_transform, rotate, same_shape, Collider,
+    RapierWorld, Transform, Vect,
 };
 
 pub(crate) struct ColliderPart<'a> {
@@ -83,6 +83,8 @@ struct BoundCollider {
     entity: Entity,
     handle: ColliderHandle,
     data: Collider,
+    /// The scale that made the collider. Small changes that keep the collider cannot add up.
+    made_scale: Vect,
     relative: Transform,
 }
 
@@ -115,7 +117,9 @@ impl ColliderBindings {
             .retain(|entity| parts.iter().any(|part| part.entity == *entity));
         for part in parts {
             if let Some(bound) = self.bound.get_mut(&part.entity.index) {
-                if &bound.data == part.data && bound.relative.scale == part.relative.scale {
+                if &bound.data == part.data
+                    && same_shape(&part.data.shape, bound.made_scale, part.relative.scale)
+                {
                     if bound.relative != part.relative {
                         changed = true;
                         let local = part.pose();
@@ -150,6 +154,7 @@ impl ColliderBindings {
                     entity: part.entity,
                     handle,
                     data: part.data.clone(),
+                    made_scale: part.relative.scale,
                     relative: part.relative,
                 },
             );
