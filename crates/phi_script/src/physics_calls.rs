@@ -1,3 +1,6 @@
+// `dim2` and `dim3` load `requests.rs` on purpose, each with its own module `dim`.
+#![allow(clippy::duplicate_mod)]
+
 mod dim2;
 mod dim3;
 

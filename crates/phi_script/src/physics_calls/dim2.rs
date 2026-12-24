@@ -17,7 +17,6 @@ mod dim {
     pub(super) const MOVE_AND_SLIDE: &str = "CharacterBody2D.moveAndSlide";
 }
 
-// The path is explicit, because the file is for each dimension with its own `dim`.
 #[path = "requests.rs"]
 mod requests;
 
