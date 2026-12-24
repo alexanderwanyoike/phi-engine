@@ -78,7 +78,7 @@ fn keep_the_enemies_away(world: &mut World) {
 }
 
 #[test]
-fn the_shown_player_moves_in_each_frame_while_it_turns_to_a_target() {
+fn the_shown_player_moves_in_each_short_frame_also_when_it_turns() {
     let mut app = start_moving_right();
     let mut last = shown_player(&app);
     let mut turns = 0;
