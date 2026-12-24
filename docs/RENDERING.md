@@ -1432,13 +1432,13 @@ Two fields decide which lights cast the shadow of a mesh:
 
 `shadow_caster_layers` takes `"all"` or a list of view layer names from `[render] view_layers` in `phi.toml`. `"all"` is the default, and export does not write it. An empty list `[]` casts no shadow, the same as `"layers": []` on a camera draws no meshes. A point or spot light with `[]` takes no shadow slot, so a farther light with shadows can take that slot. An unknown name gives a load error with the path of the light, for example `entity "Lamp" at entities[0].point_light.shadow_caster_layers: unknown view layer "fitings"`.
 
-For example, a lamp post on the `lamp_fittings` layer does not cast a shadow from the light in its own lamp if that light has `"shadow_caster_layers": ["default"]`. The moon has `"all"`, so the post still casts a moon shadow.
+For example, a lamp post on the `lamp_fittings` layer does not cast a shadow from the light in its own lamp if that light has `"shadow_caster_layers": ["default"]`. The `directional_light` has `"all"`, so the post still casts a shadow from the sun.
 
 ```json
 { "name": "Lamp", "point_light": { "color": {"r": 1, "g": 0.8, "b": 0.5, "a": 1}, "intensity": 8, "radius": 6, "shadows": true, "shadow_caster_layers": ["default"] } }
 ```
 
-A mesh has one view layer. The same layer also decides which texture cameras see the mesh. Thus a mesh that a light must not shadow and a texture camera must not see go on the same layer.
+A mesh has one view layer, and this layer also decides which texture cameras see the mesh. If a light must not shadow a mesh and a texture camera must not see it, put the mesh on one layer for both.
 
 The sun, each point light and each spot light in `FrameDesc` have a `shadow_caster_mask`. A mesh casts into the shadow views of a light only if that mask includes the view layer of the mesh. Two meshes with the same mesh data stay in one instanced draw, and each shadow view draws only the instances on its layers. The sun depth range reads only the casters in the sun mask, so the mask of a local light does not change it.
 
