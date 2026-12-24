@@ -50,6 +50,7 @@ const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'delete_save',
   'mark_save_damaged',
   'set_text_scale',
+  'set_vibration',
   'set_audio_volume',
   'set_bus',
   'reset_settings',
