@@ -58,6 +58,8 @@ mod parent_tests;
 #[cfg(test)]
 mod query_tests;
 #[cfg(test)]
+mod shape_cast_tests;
+#[cfg(test)]
 mod step_tests;
 #[cfg(test)]
 mod tests;
