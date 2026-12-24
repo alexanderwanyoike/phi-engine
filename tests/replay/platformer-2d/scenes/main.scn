@@ -1,10 +1,7 @@
 {
   "version": 7,
   "camera2d": {
-    "position": [
-      7,
-      3
-    ],
+    "position": [7, 3],
     "half_height": 8,
     "clear_color": {
       "r": 0.05,
@@ -17,15 +14,9 @@
     {
       "name": "Player",
       "transform2d": {
-        "position": [
-          0,
-          3
-        ],
+        "position": [0, 3],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ],
+        "scale": [1, 1],
         "z": 0
       },
       "character_body": {},
@@ -57,15 +48,9 @@
     {
       "name": "Floor",
       "transform2d": {
-        "position": [
-          7,
-          -0.5
-        ],
+        "position": [7, -0.5],
         "rotation": 0,
-        "scale": [
-          10,
-          0.5
-        ],
+        "scale": [10, 0.5],
         "z": 0
       },
       "collider2d": {}
@@ -73,15 +58,9 @@
     {
       "name": "Platform",
       "transform2d": {
-        "position": [
-          6,
-          1.25
-        ],
+        "position": [6, 1.25],
         "rotation": 0,
-        "scale": [
-          2,
-          0.25
-        ],
+        "scale": [2, 0.25],
         "z": 0
       },
       "collider2d": {}
@@ -89,15 +68,9 @@
     {
       "name": "Wall",
       "transform2d": {
-        "position": [
-          14.5,
-          3
-        ],
+        "position": [14.5, 3],
         "rotation": 0,
-        "scale": [
-          0.5,
-          3
-        ],
+        "scale": [0.5, 3],
         "z": 0
       },
       "collider2d": {}
@@ -106,15 +79,9 @@
       "name": "Coin",
       "tag": "coin",
       "transform2d": {
-        "position": [
-          10,
-          0.9
-        ],
+        "position": [10, 0.9],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ],
+        "scale": [1, 1],
         "z": 0
       },
       "collider2d": {
@@ -130,15 +97,9 @@
       "name": "Gem",
       "tag": "gem",
       "transform2d": {
-        "position": [
-          12,
-          0.9
-        ],
+        "position": [12, 0.9],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ],
+        "scale": [1, 1],
         "z": 0
       },
       "collider2d": {
@@ -161,60 +122,36 @@
     {
       "name": "Contacts",
       "transform2d": {
-        "position": [
-          0,
-          0
-        ],
+        "position": [0, 0],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ],
+        "scale": [1, 1],
         "z": 0
       }
     },
     {
       "name": "PlayerEvents",
       "transform2d": {
-        "position": [
-          0,
-          0
-        ],
+        "position": [0, 0],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ],
+        "scale": [1, 1],
         "z": 0
       }
     },
     {
       "name": "GemEvents",
       "transform2d": {
-        "position": [
-          0,
-          0
-        ],
+        "position": [0, 0],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ],
+        "scale": [1, 1],
         "z": 0
       }
     },
     {
       "name": "Coins",
       "transform2d": {
-        "position": [
-          0,
-          0
-        ],
+        "position": [0, 0],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ],
+        "scale": [1, 1],
         "z": 0
       }
     }
