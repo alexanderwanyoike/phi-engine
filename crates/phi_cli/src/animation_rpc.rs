@@ -2,7 +2,7 @@ use phi_engine::scene::ModelPath;
 use serde_json::{json, Value};
 
 use crate::flags::{Word, Words};
-use crate::rpc_params::{entity_id, set_once};
+use crate::rpc_params::{comma_names, entity_id, set_once};
 use crate::rpc_request_error::RpcRequestError;
 
 pub(crate) fn request(
@@ -38,7 +38,10 @@ pub(crate) fn request(
             let mut options = Words::new(options);
             while let Some(option) = options.next() {
                 let (field, value) = match option {
-                    Word::Flag("--bones") => ("bones", bones(options.value())?),
+                    Word::Flag("--bones") => (
+                        "bones",
+                        comma_names(options.value().ok_or(InvalidArguments)?)?,
+                    ),
                     Word::Flag("--weight") => ("weight", number(options.value())?),
                     _ => return Err(InvalidArguments),
                 };
@@ -96,18 +99,6 @@ fn model_file(path: Option<&str>) -> Result<Value, RpcRequestError> {
 
 fn layer_params(id: &str, layer: &str) -> Result<Value, RpcRequestError> {
     Ok(json!({ "id": entity_id(id)?, "layer": layer }))
-}
-
-/// `Spine01,Neck` gives two bone names. An empty name is a typing error.
-fn bones(value: Option<&str>) -> Result<Value, RpcRequestError> {
-    let names: Vec<&str> = value
-        .ok_or(RpcRequestError::InvalidArguments)?
-        .split(',')
-        .collect();
-    if names.iter().any(|name| name.is_empty()) {
-        return Err(RpcRequestError::InvalidArguments);
-    }
-    Ok(json!(names))
 }
 
 fn number(value: Option<&str>) -> Result<Value, RpcRequestError> {
