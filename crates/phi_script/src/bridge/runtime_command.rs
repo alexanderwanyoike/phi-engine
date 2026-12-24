@@ -141,6 +141,10 @@ pub enum RuntimeCommand {
         seconds: f32,
     },
     StopVibration,
+    /// The vibration strength of the player.
+    SetVibration {
+        strength: f32,
+    },
     SetTextScale {
         scale: f32,
     },

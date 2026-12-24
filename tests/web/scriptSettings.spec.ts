@@ -55,6 +55,19 @@ test('the volumes are still there after a reload of the page', async ({ page }) 
   );
 });
 
+test('the vibration strength is still there after a reload of the page', async ({ page }) => {
+  const saved = await playGame(
+    page,
+    scriptGame(GAME, 'SaveVibration', { strength: 0.6 }),
+    'saved vibration 2 ',
+  );
+  expect(saved).toEqual({ settings: 0.6 });
+
+  const read = await playGame(page, scriptGame(GAME, 'ReadVibration', {}), 'vibration ');
+  expect(read).toEqual({ settings: 0.6 });
+  expect((await storedValues(page))[KEY]).toContain('[input]\nvibration = 0.6\n');
+});
+
 test('two games on one origin have different settings', async ({ page }) => {
   await saveTextScale(page, 1.5, 'Game A');
   await saveTextScale(page, 2, 'Game B');

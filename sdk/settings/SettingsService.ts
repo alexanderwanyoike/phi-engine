@@ -7,6 +7,12 @@ export interface SettingsService {
    * this scale. A menu, such as a `Choice` of 100%, 150% and 200%, sets it.
    */
   textScale: number;
+  /**
+   * The strength of all gamepad vibration that the player selects, from 0 (off) to 1. It
+   * multiplies each pulse of `Input.vibrate`, also the pulses that play now. A menu, such as a
+   * `Slider` from 0 to 100%, sets it.
+   */
+  vibration: number;
   /** The state of the last save, such as `saving`. */
   readonly saveState: SettingsSaveState;
   /**
