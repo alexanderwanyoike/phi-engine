@@ -257,5 +257,40 @@
     "params": {"gravity": [0.0, 5.0, 0.0], "interpolation": false},
     "cli": ["set-physics", "--gravity=0,5,0", "--interpolation", "off"],
     "answer": {"gravity": [0.0, 5.0, 0.0], "gravity_2d": [0.0, -9.81], "debug_view": false, "layers": ["default", "walls"], "interpolation": false}
+  },
+  {
+    "scene": "falling-2d.scn",
+    "method": "physics.set_body",
+    "params": {"id": 4294967297, "body": {"kind": "kinematic", "gravity_scale": 0.5}},
+    "cli": ["set-body", "4294967297", "{\"kind\": \"kinematic\", \"gravity_scale\": 0.5}"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-3d.scn",
+    "method": "physics.set_body",
+    "params": {"id": 4294967297, "body": null},
+    "cli": ["set-body", "4294967297", "null"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-2d.scn",
+    "method": "physics.set_collider",
+    "params": {"id": 4294967297, "dimension": "2d", "collider": {"shape": {"circle": {"radius": 0.5}}, "layers": ["walls"]}},
+    "cli": ["set-collider", "4294967297", "2d", "{\"shape\": {\"circle\": {\"radius\": 0.5}}, \"layers\": [\"walls\"]}"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-3d.scn",
+    "method": "physics.set_collider",
+    "params": {"id": 4294967297, "dimension": "3d", "collider": {"shape": {"box": {"half_extents": [1.0, 0.5, 1.0]}}}},
+    "cli": ["set-collider", "4294967297", "3d", "{\"shape\": {\"box\": {\"half_extents\": [1.0, 0.5, 1.0]}}}"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-3d.scn",
+    "method": "physics.set_collider",
+    "params": {"id": 4294967297, "dimension": "3d", "collider": null},
+    "cli": ["set-collider", "4294967297", "3d", "null"],
+    "answer": {"kind": "updated", "id": 4294967297}
   }
 ]

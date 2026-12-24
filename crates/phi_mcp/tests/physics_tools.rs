@@ -99,7 +99,7 @@ fn the_physics_schemas_accept_only_the_documented_fields() {
 }
 
 #[test]
-fn the_impulse_and_settings_schemas_accept_only_the_documented_fields() {
+fn the_schemas_of_the_tools_that_change_the_physics_accept_only_the_documented_fields() {
     let list = Agent::new().send("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().unwrap();
     for (name, required, expected) in [
@@ -107,6 +107,16 @@ fn the_impulse_and_settings_schemas_accept_only_the_documented_fields() {
             "physics_apply_impulse",
             json!(["id", "impulse"]),
             vec!["id", "impulse"],
+        ),
+        (
+            "physics_set_body",
+            json!(["id", "body"]),
+            vec!["body", "id"],
+        ),
+        (
+            "physics_set_collider",
+            json!(["id", "dimension", "collider"]),
+            vec!["collider", "dimension", "id"],
         ),
         ("physics_settings", json!([]), vec![]),
         (
