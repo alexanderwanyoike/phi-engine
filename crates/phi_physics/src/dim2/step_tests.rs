@@ -210,9 +210,10 @@ fn a_character_slides_down_a_slope_of_60_degrees_to_the_left() {
     );
 }
 
-// A character on a floor that walks into a steep slope climbs it, to each side. The slide of the
-// velocity on the slope gives the velocity a part that goes up. This test checks only that the
-// two sides agree.
+// Fault: a character that walks into a steep slope climbs it, in 2D and 3D. On the slope, the
+// slide of the velocity in `slide_velocity` gives the velocity a part that goes up, so the next
+// move is not a grounded move. The Bug card of this fault adds a height limit here. Until then
+// the test checks only that the two sides agree.
 #[test]
 fn a_character_that_walks_into_a_slope_of_60_degrees_moves_as_the_mirror_of_the_right() {
     mirrored(|side| walk_into_a_slope(side, SLOPE_60));
