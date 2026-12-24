@@ -12,6 +12,8 @@ use super::character_scene::{
 
 const JUMP_SPEED: f32 = 6.0;
 const BOTTOM: f32 = EDGE + 1.0;
+/// The character falls into each V from here.
+const START_ABOVE: Vec3 = Vec3::new(BOTTOM + 0.3, START.y + 2.0, 0.0);
 
 fn turns() -> impl Iterator<Item = Quat> {
     DIRECTIONS.into_iter().map(Quat::from_rotation_y)
@@ -31,12 +33,16 @@ fn slope_and_wall(world: &mut World, turn: Quat) {
 }
 
 fn settle(scene: impl FnOnce(&mut World), turn: Quat) -> Vec<Step> {
+    fall_into(scene, turn).split_off(60)
+}
+
+fn fall_into(scene: impl FnOnce(&mut World), turn: Quat) -> Vec<Step> {
     let run = Run {
-        start: Vec3::new(BOTTOM + 0.3, START.y + 2.0, 0.0),
+        start: START_ABOVE,
         steps: 120,
         ..Run::default()
     };
-    simulate(scene, turn, run).split_off(60)
+    simulate(scene, turn, run)
 }
 
 fn assert_stands_still(steps: &[Step]) {
@@ -45,6 +51,11 @@ fn assert_stands_still(steps: &[Step]) {
         assert!(
             step.on_floor,
             "the character has no floor at {}",
+            step.position
+        );
+        assert!(
+            !step.on_wall,
+            "the floor of the V is a wall at {}",
             step.position
         );
         assert_eq!(
@@ -85,6 +96,24 @@ fn assert_stands_and_jumps(scene: impl Fn(&mut World, Quat)) {
             steps[0].position
         );
     }
+}
+
+fn assert_no_wall_with_the_floor(scene: impl Fn(&mut World, Quat)) {
+    for turn in turns() {
+        for step in fall_into(|world| scene(world, turn), turn) {
+            assert!(
+                !(step.on_floor && step.on_wall),
+                "the character has a floor and a wall at {}",
+                step.position
+            );
+        }
+    }
+}
+
+#[test]
+fn a_character_that_lands_in_a_v_has_no_wall_in_the_steps_with_its_floor() {
+    assert_no_wall_with_the_floor(two_slopes);
+    assert_no_wall_with_the_floor(slope_and_wall);
 }
 
 #[test]

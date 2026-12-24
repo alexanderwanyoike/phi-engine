@@ -158,6 +158,7 @@ pub(super) struct Step {
     pub(super) position: Vec3,
     pub(super) velocity: Vec3,
     pub(super) on_floor: bool,
+    pub(super) on_wall: bool,
 }
 
 fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape3D) -> (World, Entity) {
@@ -215,6 +216,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
             position: turn.inverse() * position,
             velocity: turn.inverse() * velocity,
             on_floor,
+            on_wall: movement.wall_normal.is_some(),
         });
     }
     trace

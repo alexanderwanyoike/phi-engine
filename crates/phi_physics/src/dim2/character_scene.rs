@@ -155,6 +155,7 @@ pub(super) struct Step {
     pub(super) position: Vec2,
     pub(super) velocity: Vec2,
     pub(super) on_floor: bool,
+    pub(super) on_wall: bool,
 }
 
 fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape2D) -> (World, Entity) {
@@ -206,6 +207,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), side: Side, run: Run) -> 
             position,
             velocity,
             on_floor,
+            on_wall: movement.wall_normal.is_some(),
         });
     }
     trace

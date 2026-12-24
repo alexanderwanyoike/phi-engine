@@ -10,6 +10,8 @@ use super::character_scene::{
 const JUMP_SPEED: f32 = 6.0;
 /// The bottom of each V, at 1 unit from the edge.
 const BOTTOM: f32 = EDGE + 1.0;
+/// The character falls into each V from here.
+const START_ABOVE: Vec2 = Vec2::new(BOTTOM + 0.3, START.y + 2.0);
 
 /// Two slopes of 60 degrees that meet at the bottom.
 fn two_slopes(world: &mut World, side: Side) {
@@ -27,12 +29,16 @@ fn slope_and_wall(world: &mut World, side: Side) {
 
 /// Drops the character into a V with no input, and gives the steps after it settles.
 fn settle(scene: impl FnOnce(&mut World), side: Side) -> Vec<Step> {
+    fall_into(scene, side).split_off(60)
+}
+
+fn fall_into(scene: impl FnOnce(&mut World), side: Side) -> Vec<Step> {
     let run = Run {
-        start: Vec2::new(BOTTOM + 0.3, START.y + 2.0),
+        start: START_ABOVE,
         steps: 120,
         ..Run::default()
     };
-    simulate(scene, side, run).split_off(60)
+    simulate(scene, side, run)
 }
 
 fn assert_stands_still(steps: &[Step]) {
@@ -41,6 +47,11 @@ fn assert_stands_still(steps: &[Step]) {
         assert!(
             step.on_floor,
             "the character has no floor at {}",
+            step.position
+        );
+        assert!(
+            !step.on_wall,
+            "the floor of the V is a wall at {}",
             step.position
         );
         assert_eq!(
@@ -82,6 +93,24 @@ fn assert_stands_and_jumps(scene: impl Fn(&mut World, Side)) {
             steps[0].position
         );
     }
+}
+
+fn assert_no_wall_with_the_floor(scene: impl Fn(&mut World, Side)) {
+    for side in SIDES {
+        for step in fall_into(|world| scene(world, side), side) {
+            assert!(
+                !(step.on_floor && step.on_wall),
+                "the character has a floor and a wall at {}",
+                step.position
+            );
+        }
+    }
+}
+
+#[test]
+fn a_character_that_lands_in_a_v_has_no_wall_in_the_steps_with_its_floor() {
+    assert_no_wall_with_the_floor(two_slopes);
+    assert_no_wall_with_the_floor(slope_and_wall);
 }
 
 #[test]
