@@ -118,6 +118,11 @@ fn the_schemas_of_the_tools_that_change_the_physics_accept_only_the_documented_f
             json!(["id", "dimension", "collider"]),
             vec!["collider", "dimension", "id"],
         ),
+        (
+            "physics_set_character_body",
+            json!(["id", "character_body"]),
+            vec!["character_body", "id"],
+        ),
         ("physics_settings", json!([]), vec![]),
         (
             "physics_set_settings",

@@ -100,6 +100,8 @@ fn a_wrong_physics_command_sends_no_call() {
         vec!["set-body", "12", "dynamic"],
         vec!["set-body", "12", "[]"],
         vec!["set-body", "12", "{}", "{}"],
+        vec!["set-character-body", "12"],
+        vec!["set-character-body", "12", "[]"],
         vec!["set-collider", "12", "{}"],
         vec!["set-collider", "12", "4d", "{}"],
         vec!["set-collider", "2d", "12", "{}"],
