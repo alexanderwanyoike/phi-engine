@@ -292,5 +292,19 @@
     "params": {"id": 4294967297, "dimension": "3d", "collider": null},
     "cli": ["set-collider", "4294967297", "3d", "null"],
     "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-2d.scn",
+    "method": "physics.set_character_body",
+    "params": {"id": 4294967296, "character_body": {"max_step_height": 0.5}},
+    "cli": ["set-character-body", "4294967296", "{\"max_step_height\": 0.5}"],
+    "answer": {"kind": "updated", "id": 4294967296}
+  },
+  {
+    "scene": "falling-3d.scn",
+    "method": "physics.set_character_body",
+    "params": {"id": 4294967296, "character_body": null},
+    "cli": ["set-character-body", "4294967296", "null"],
+    "answer": {"kind": "updated", "id": 4294967296}
   }
 ]

@@ -1,6 +1,5 @@
 import { registerComponents } from 'phi-engine/scene';
 import { ControlHelp } from './ControlHelp';
-import { Courtyard } from './Courtyard';
 import { FollowCamera } from './FollowCamera';
 import { Gloom } from './Gloom';
 import { GloomGates } from './GloomGates';
@@ -20,7 +19,6 @@ import { Warden } from './Warden';
 
 registerComponents({
   ControlHelp,
-  Courtyard,
   FollowCamera,
   Gloom,
   GloomGates,
