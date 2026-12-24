@@ -163,8 +163,11 @@ where
     }
 }
 
-/// The start and the end of the way on which the bounds of `g2` touch `cuboid`. A shorter way gives
-/// a smaller part, and a time with a smaller float error.
+/// The start and the end of the way on which `g2` can touch `cuboid` for the first time. A shorter
+/// way gives a smaller part, and a time with a smaller float error.
+///
+/// The way starts when the bounds of `g2` touch the box. It ends when they leave the box or when
+/// they are fully in it, because `g2` has then touched the box.
 ///
 /// The way is longer by the size of `g2` on each end. The bounds touch the box also at the distance
 /// `BOUNDS_TOLERANCE`, because a small error of the distance is a long time in a move that is nearly
@@ -183,7 +186,15 @@ fn way_to_box(
         .loosened(BOUNDS_TOLERANCE)
         .clip_line_parameters(bounds.center(), vel12)?;
     let start = (first - size).max(0.0);
-    let end = (last + size).min(max_time);
+    let mut end = (last + size).min(max_time);
+    let inside = cuboid.half_extents - bounds.half_extents();
+    if inside.min_element() > 0.0 {
+        let fully_in = Aabb::from_half_extents(Vector::ZERO, inside)
+            .clip_line_parameters(bounds.center(), vel12);
+        if let Some((first, _)) = fully_in {
+            end = end.min(first.max(0.0) + size);
+        }
+    }
     (start <= end).then_some((start, end))
 }
 
