@@ -1,12 +1,14 @@
 //! A shape cast of a script against small and large rectangles.
 
+use std::f32::consts::{FRAC_PI_2, PI};
+
 use phi_core::{Transform2D, Vec2, World};
 use phi_scene::{Collider2D, ColliderShape2D};
 
 use super::wide_floor_tests::{reach, shapes};
 use crate::{PhysicsWorld2D, QueryOptions2D, RayHit2D, RayQuery2D, ShapeCastQuery2D};
 
-/// A world with one rectangle at the origin.
+/// A world with one rectangle.
 struct Scene {
     physics: PhysicsWorld2D,
     half_extents: Vec2,
@@ -15,9 +17,16 @@ struct Scene {
 
 impl Scene {
     fn new(half_extents: Vec2, angle: f32) -> Self {
+        Self::at(Vec2::ZERO, half_extents, angle)
+    }
+
+    fn at(position: Vec2, half_extents: Vec2, angle: f32) -> Self {
         let mut world = World::new();
         let entity = world.spawn();
-        world.insert_component(entity, Transform2D::default().with_rotation(angle));
+        world.insert_component(
+            entity,
+            Transform2D::from_xy(position.x, position.y).with_rotation(angle),
+        );
         world.insert_component(
             entity,
             Collider2D {
@@ -250,6 +259,38 @@ fn a_cast_that_starts_deep_in_a_large_rectangle_gives_the_normal_of_a_real_side(
                     );
                 }
             }
+        }
+    }
+}
+
+/// The turned axes of these rectangles have a small float error, so the shape is not fully parallel
+/// to the side that it touches.
+#[test]
+fn a_cast_along_the_side_of_a_turned_rectangle_that_the_shape_touches_gives_0() {
+    let shape = &shapes()[0];
+    for (half_extents, turn, from, direction) in [
+        (
+            Vec2::new(1.0, 0.5),
+            FRAC_PI_2,
+            Vec2::new(-0.75, -0.35),
+            Vec2::Y,
+        ),
+        (
+            Vec2::new(1.0, 0.5),
+            FRAC_PI_2,
+            Vec2::new(-0.75, -0.35),
+            Vec2::NEG_Y,
+        ),
+        (Vec2::new(3.0, 0.5), PI, Vec2::new(-1.16, 1.0), Vec2::X),
+    ] {
+        for position in [Vec2::ZERO, Vec2::new(-1.61, 0.0), Vec2::new(0.0, 4.23)] {
+            let mut scene = Scene::at(position, half_extents, turn);
+            let hit = scene.cast(shape, position + from, direction, 0.4);
+            assert_eq!(
+                hit.map(|hit| hit.distance),
+                Some(0.0),
+                "a turn of {turn} at {position} along {direction}"
+            );
         }
     }
 }

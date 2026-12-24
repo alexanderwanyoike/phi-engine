@@ -1,12 +1,14 @@
 //! A shape cast of a script against small and large boxes.
 
+use std::f32::consts::{FRAC_PI_2, PI};
+
 use phi_core::{Quat, Transform3D, Vec3, World};
 use phi_scene::{Collider3D, ColliderShape3D};
 
 use super::wide_floor_tests::{reach, shapes};
 use crate::{PhysicsWorld3D, QueryOptions3D, RayHit3D, RayQuery3D, ShapeCastQuery3D};
 
-/// A world with one box at the origin.
+/// A world with one box.
 struct Scene {
     physics: PhysicsWorld3D,
     half_extents: Vec3,
@@ -15,11 +17,16 @@ struct Scene {
 
 impl Scene {
     fn new(half_extents: Vec3, rotation: Quat) -> Self {
+        Self::at(Vec3::ZERO, half_extents, rotation)
+    }
+
+    fn at(position: Vec3, half_extents: Vec3, rotation: Quat) -> Self {
         let mut world = World::new();
         let entity = world.spawn();
         world.insert_component(
             entity,
             Transform3D {
+                position,
                 rotation,
                 ..Default::default()
             },
@@ -264,6 +271,47 @@ fn a_cast_that_starts_deep_in_a_large_box_gives_the_normal_of_a_real_face() {
                     );
                 }
             }
+        }
+    }
+}
+
+/// The turned axes of these boxes have a small float error, so the shape is not fully parallel to
+/// the side that it touches.
+#[test]
+fn a_cast_along_the_side_of_a_turned_box_that_the_shape_touches_gives_0() {
+    let shape = &shapes()[0];
+    for (half_extents, turn, from, direction) in [
+        (
+            Vec3::new(1.0, 0.5, 1.0),
+            FRAC_PI_2,
+            Vec3::new(-0.75, -0.35, 0.0),
+            Vec3::Y,
+        ),
+        (
+            Vec3::new(1.0, 0.5, 1.0),
+            FRAC_PI_2,
+            Vec3::new(-0.75, -0.35, 0.0),
+            Vec3::NEG_Y,
+        ),
+        (
+            Vec3::new(3.0, 0.5, 3.0),
+            PI,
+            Vec3::new(-1.16, 1.0, 0.0),
+            Vec3::X,
+        ),
+    ] {
+        for position in [
+            Vec3::ZERO,
+            Vec3::new(-1.61, 0.0, 0.0),
+            Vec3::new(0.0, 4.23, 0.0),
+        ] {
+            let mut scene = Scene::at(position, half_extents, Quat::from_rotation_z(turn));
+            let hit = scene.cast(shape, position + from, direction, 0.4);
+            assert_eq!(
+                hit.map(|hit| hit.distance),
+                Some(0.0),
+                "a turn of {turn} at {position} along {direction}"
+            );
         }
     }
 }
