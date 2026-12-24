@@ -220,6 +220,11 @@ pub enum SceneCommand {
         id: u64,
         impulse: Vec3,
     },
+    #[serde(rename = "apply_impulse_2d")]
+    ApplyImpulse2D {
+        id: u64,
+        impulse: Vec2,
+    },
     DespawnEntity {
         id: u64,
     },
@@ -370,6 +375,8 @@ pub enum SceneError {
     Physics(#[from] ScenePhysicsError),
     #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
     ImpulseBody(u64),
+    #[error("entity {0} needs a dynamic 2D body to receive an impulse")]
+    ImpulseBody2D(u64),
     #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]
     InterpolationBody(u64),
     #[error("entity {id} cannot receive an impulse under singular parent {parent}")]
@@ -649,6 +656,10 @@ pub fn apply_scene_command(
         }
         SceneCommand::ApplyImpulse { id, impulse } => {
             crate::physics::apply_impulse_3d(world, id, impulse)?;
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::ApplyImpulse2D { id, impulse } => {
+            crate::physics::apply_impulse_2d(world, id, impulse)?;
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::DespawnEntity { id } => {

@@ -20,7 +20,7 @@ mod node_parts;
 mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
 
-pub(crate) use apply_impulse::apply_impulse_3d;
+pub(crate) use apply_impulse::{apply_impulse_2d, apply_impulse_3d};
 pub use body::{Body, BodyKind};
 pub(crate) use body_3d_above::{check_prefab_bodies, visit_with_body_above, Body3DAbove};
 pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};

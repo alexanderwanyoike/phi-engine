@@ -1,9 +1,30 @@
 //! The commands that push a body on the next fixed step.
 
-use phi_core::{Entity, Vec3, World};
+use phi_core::{Entity, Vec2, Vec3, World};
 
-use super::{physics_dimension, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, PhysicsDimension};
-use crate::{invertible_parent_transform_3d, SceneError};
+use super::{
+    physics_dimension, Body, BodyImpulse2D, BodyImpulse3D, BodyImpulses2D, BodyImpulses3D,
+    BodyKind, PhysicsDimension,
+};
+use crate::{invertible_parent_transform_2d, invertible_parent_transform_3d, SceneError};
+
+pub(crate) fn apply_impulse_2d(
+    world: &mut World,
+    id: u64,
+    impulse: Vec2,
+) -> Result<(), SceneError> {
+    let entity = live_target(world, id, impulse.is_finite())?;
+    if !is_dynamic(world, entity, PhysicsDimension::Two) {
+        return Err(SceneError::ImpulseBody2D(id));
+    }
+    invertible_parent_transform_2d(world, entity).map_err(|error| SceneError::ImpulseParent {
+        id,
+        parent: error.parent.to_u64(),
+    })?;
+    let impulses = world.resource_or_default::<BodyImpulses2D>();
+    impulses.0.push(BodyImpulse2D { entity, impulse });
+    Ok(())
+}
 
 pub(crate) fn apply_impulse_3d(
     world: &mut World,
