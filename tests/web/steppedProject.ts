@@ -48,7 +48,7 @@ export async function playProject(
   );
 }
 
-/** The desktop states as the page gives them: the page adds its audio state with no sound. */
+/** The desktop states as the page gives them. The page adds its audio state with no sound. */
 export const withSilentAudio = (states: readonly GameState[]) =>
   states.map((state) => ({
     ...state,

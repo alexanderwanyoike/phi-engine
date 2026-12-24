@@ -9,6 +9,6 @@ export interface CharacterSpace<Vector, Numbers extends readonly number[]> exten
   readonly call: 'CharacterBody2D.moveAndSlide' | 'CharacterBody3D.moveAndSlide';
   zero(): Vector;
   transform(entity: Entity): { position: Vector };
-  /** The rotation as the wire has it: an angle in 2D and a quaternion in 3D. */
+  /** The rotation as the wire has it. It is an angle in 2D and a quaternion in 3D. */
   rotation(entity: Entity): number | readonly number[];
 }
