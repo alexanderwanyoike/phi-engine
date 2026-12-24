@@ -3,6 +3,7 @@ use phi_core::Entity;
 use super::super::dim::rapier::math::Pose;
 use super::super::dim::rapier::parry::query::ShapeCastOptions;
 use super::super::dim::{self, rapier_math, validate_shape, Vect};
+use super::super::near_part;
 use super::super::ray_query::{PhysicsQueryError, RayHit};
 use super::super::shape_query::{ShapeCastQuery, ShapeOverlapQuery};
 use super::PhysicsWorld;
@@ -18,23 +19,23 @@ impl PhysicsWorld {
         let shape = dim::shape(&query.shape, Vect::ONE);
         let pose = Pose::from_translation(rapier_math::vector(query.ray.from));
         self.with_query(&query.ray.options, call, |pipeline| {
-            pipeline
-                .cast_shape(
-                    &pose,
-                    rapier_math::vector(direction),
-                    shape.as_ref()?.as_ref(),
-                    ShapeCastOptions {
-                        max_time_of_impact: query.ray.max_distance,
-                        compute_impact_geometry_on_penetration: true,
-                        ..Default::default()
-                    },
-                )
-                .map(|(handle, hit)| RayHit {
-                    entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
-                    point: Vect::from_array(hit.witness1.to_array()),
-                    normal: Vect::from_array(hit.normal1.to_array()),
-                    distance: hit.time_of_impact,
-                })
+            near_part::cast_shape(
+                &pipeline,
+                &pose,
+                rapier_math::vector(direction),
+                shape.as_ref()?.as_ref(),
+                ShapeCastOptions {
+                    max_time_of_impact: query.ray.max_distance,
+                    compute_impact_geometry_on_penetration: true,
+                    ..Default::default()
+                },
+            )
+            .map(|(handle, hit)| RayHit {
+                entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
+                point: Vect::from_array(hit.witness1.to_array()),
+                normal: Vect::from_array(hit.normal1.to_array()),
+                distance: hit.time_of_impact,
+            })
         })
     }
 

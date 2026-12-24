@@ -20,6 +20,8 @@ mod dim;
 mod floating;
 #[path = "shared/margin_cast.rs"]
 mod margin_cast;
+#[path = "shared/near_part.rs"]
+mod near_part;
 #[path = "shared/physics_plugin.rs"]
 mod physics_plugin;
 #[path = "shared/physics_world.rs"]
@@ -59,6 +61,8 @@ mod mirror_tests;
 mod parent_tests;
 #[cfg(test)]
 mod query_tests;
+#[cfg(test)]
+mod shape_cast_tests;
 #[cfg(test)]
 mod step_tests;
 #[cfg(test)]
