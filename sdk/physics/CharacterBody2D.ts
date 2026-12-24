@@ -1,6 +1,5 @@
-import { characterBodyOptionFields, type CharacterBodyOptions } from './CharacterBodyOptions';
-import { characterFloorAngle, physicsNumber } from './PhysicsValidation';
-import { checkOptions } from '../runtime/checkOptions';
+import type { CharacterBodyOptions } from './CharacterBodyOptions';
+import { CharacterLimits } from './CharacterLimits';
 import { Vector2 } from '../math/Vector2';
 import type { Entity } from '../scene/Entity';
 import { bindCharacter } from '../runtime/internal';
@@ -12,6 +11,8 @@ export class CharacterBody2D {
   declare private readonly engineDataBrand: void;
 
   readonly #motion = new CharacterMotion(characterSpace2d);
+
+  readonly #limits: CharacterLimits;
 
   velocity = new Vector2();
 
@@ -53,62 +54,47 @@ export class CharacterBody2D {
     return this.#motion.collision(index);
   }
 
-  #floorMaxAngle = Math.PI / 4;
-
   get floorMaxAngle(): number {
-    return this.#floorMaxAngle;
+    return this.#limits.floorMaxAngle;
   }
 
   set floorMaxAngle(value: number) {
-    this.#floorMaxAngle = characterFloorAngle(value, 'CharacterBody2D.floorMaxAngle');
+    this.#limits.floorMaxAngle = value;
   }
 
-  #floorSnapLength = 0.1;
-
   get floorSnapLength(): number {
-    return this.#floorSnapLength;
+    return this.#limits.floorSnapLength;
   }
 
   set floorSnapLength(value: number) {
-    this.#floorSnapLength = physicsNumber(value, 'CharacterBody2D.floorSnapLength');
+    this.#limits.floorSnapLength = value;
   }
 
-  #safeMargin = 0.01;
-
   get safeMargin(): number {
-    return this.#safeMargin;
+    return this.#limits.safeMargin;
   }
 
   set safeMargin(value: number) {
-    this.#safeMargin = physicsNumber(value, 'CharacterBody2D.safeMargin', 'positive');
+    this.#limits.safeMargin = value;
   }
 
-  #maxStepHeight = 0.3;
-
   get maxStepHeight(): number {
-    return this.#maxStepHeight;
+    return this.#limits.maxStepHeight;
   }
 
   set maxStepHeight(value: number) {
-    this.#maxStepHeight = physicsNumber(value, 'CharacterBody2D.maxStepHeight');
+    this.#limits.maxStepHeight = value;
   }
 
-  #minStepWidth = 0.1;
-
   get minStepWidth(): number {
-    return this.#minStepWidth;
+    return this.#limits.minStepWidth;
   }
 
   set minStepWidth(value: number) {
-    this.#minStepWidth = physicsNumber(value, 'CharacterBody2D.minStepWidth');
+    this.#limits.minStepWidth = value;
   }
 
   constructor(init?: CharacterBodyOptions) {
-    checkOptions('CharacterBody2D', init, characterBodyOptionFields, '{ maxStepHeight: 0.3 }');
-    this.floorMaxAngle = init?.floorMaxAngle ?? this.#floorMaxAngle;
-    this.floorSnapLength = init?.floorSnapLength ?? this.#floorSnapLength;
-    this.safeMargin = init?.safeMargin ?? this.#safeMargin;
-    this.maxStepHeight = init?.maxStepHeight ?? this.#maxStepHeight;
-    this.minStepWidth = init?.minStepWidth ?? this.#minStepWidth;
+    this.#limits = new CharacterLimits('CharacterBody2D', init);
   }
 }
