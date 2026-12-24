@@ -1876,7 +1876,7 @@ The web loader fetches the project prefabs before startup. It supplies their tex
 
 ### The Same Game on Both Targets
 
-A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,693 values is equal on both targets. These rules keep the two targets equal:
+A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 135,260 values is equal on both targets. These rules keep the two targets equal:
 
 - **Strict mode.** All the scripts run in strict mode on both targets. The page runs the bundle as a classic `<script>`. A classic script is not strict without a `"use strict"` directive, so the bundle starts with one (the `--banner` option of `bun build`). The modules of the game are ES modules, which are strict, so the bundle keeps their mode. QuickJS also runs the bundle as strict code. A class body is always strict. In the browser, other code is strict only because of the directive. Thus a mistake that strict mode finds stops the game on both targets, also in a function outside a class. For example, a write to a frozen value throws a `TypeError`. A write to a variable that the scripts did not declare throws a `ReferenceError`.
 - **Fixed updates from the first update.** A replay gives the input of each fixed update (`ReplayInput::step_fixed`). It starts at the first update of the game. The frame time is different in each browser, so a replay never gives input for each frame.

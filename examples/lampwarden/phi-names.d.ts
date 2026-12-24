@@ -21,7 +21,9 @@ declare module "phi-engine/game" {
       | "scenes/main.scn"
       | "scenes/title.scn";
     layers:
-      | "default";
+      | "gloom"
+      | "obstacle"
+      | "warden";
     renderTextures: never;
     viewLayers:
       | "default";
