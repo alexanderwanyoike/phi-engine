@@ -215,11 +215,13 @@ export class PlayerController extends Component {
       this.fireCooldown = Math.max(0.11, 0.24 - this.level * 0.015);
       const dir = Vector2.fromAngle(this.transform2d.rotation);
       const boltSpeed = 21.0;
+      // The physics pose can be up to one fixed step in front of the picture of the ship.
+      const from = Physics2D.interpolatedPosition(this.entity) ?? this.transform2d.position;
       this.scene.spawn({
         tag: 'projectile',
         transform2d: {
-          x: this.transform2d.x + dir.x * 0.85,
-          y: this.transform2d.y + dir.y * 0.85,
+          x: from.x + dir.x * 0.85,
+          y: from.y + dir.y * 0.85,
           rotation: this.transform2d.rotation,
           scaleX: BOLT_LENGTH,
           scaleY: 0.2,
