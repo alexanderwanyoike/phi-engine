@@ -344,6 +344,14 @@ impl AssetServer {
         result: Result<Vec<u8>, ReadError>,
         done: &mut BTreeMap<AssetPath, Result<LoadContext, AssetError>>,
     ) {
+        let dependents: Vec<_> = self
+            .pending
+            .iter()
+            .filter_map(|(file, job)| match job {
+                Job::Waiting(job) if job.missing.contains(path) => Some(file.clone()),
+                _ => None,
+            })
+            .collect();
         if matches!(self.pending.get(path), Some(Job::Reading(_))) {
             let Some(Job::Reading(loader)) = self.pending.remove(path) else {
                 unreachable!()
@@ -359,14 +367,6 @@ impl AssetServer {
                 }
             }
         }
-        let dependents: Vec<_> = self
-            .pending
-            .iter()
-            .filter_map(|(file, job)| match job {
-                Job::Waiting(job) if job.missing.contains(path) => Some(file.clone()),
-                _ => None,
-            })
-            .collect();
         for file in dependents {
             let Some(Job::Waiting(mut job)) = self.pending.remove(&file) else {
                 unreachable!()
