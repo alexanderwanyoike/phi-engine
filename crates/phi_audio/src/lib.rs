@@ -23,6 +23,8 @@ mod ogg_length;
 mod output_system;
 mod playback_system;
 mod player;
+#[cfg(test)]
+mod pulled_ogg;
 mod sound;
 mod sound_entry;
 mod sound_event;
