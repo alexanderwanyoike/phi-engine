@@ -156,10 +156,16 @@ test('the packaged Basic setting selects Basic before downloading an engine', as
       body: body.replace('data-render-level="auto"', 'data-render-level="basic"'),
     });
   });
+  const manifests: string[] = [];
   await page.route('**/build/game/phi.toml', async (route) => {
     const response = await route.fetch();
     const manifest = await response.text();
-    await route.fulfill({ response, body: `${manifest}\n[render]\nlevel = "basic"\n` });
+    manifests.push(manifest);
+    // Lampwarden has a render table for its view layers, and TOML does not allow a second one.
+    await route.fulfill({
+      response,
+      body: manifest.replace('\n[render]\n', '\n[render]\nlevel = "basic"\n'),
+    });
   });
   const requested: string[] = [];
   page.on('request', (request) => {
@@ -169,6 +175,12 @@ test('the packaged Basic setting selects Basic before downloading an engine', as
   await prepareGamePage(page);
   await page.goto(`${LOADER}?play&level=standard`);
 
+  await expect
+    .poll(() => manifests.length, { message: 'the loader did not read phi.toml' })
+    .toBeGreaterThan(0);
+  expect(manifests[0], 'the phi.toml of the game has no [render] table for the level').toContain(
+    '\n[render]\n',
+  );
   await expectGameRuns(page);
   expect(requested).toEqual(['/build/basic/phi_web_bg.wasm']);
 });
