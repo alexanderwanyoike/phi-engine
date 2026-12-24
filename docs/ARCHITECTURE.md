@@ -247,7 +247,7 @@ The project loader adds `Physics3DPlugin` and then `Physics2DPlugin` before the 
 The 2D physics is not complete:
 
 - Bodies fall, collide, rest and write their transforms, and sensors give their events.
-- A negative 2D scale does not yet mirror the offset of a collider or the turn of the entities below it. A body that turns below a mirror gets a new collider in many steps and loses its contacts.
+- A negative 2D scale does not yet mirror the offset of a collider, the points of a polygon or the turn of the entities below it. A body that turns below a mirror gets a new collider in many steps and loses its contacts.
 - `Physics.applyImpulse()` and `Physics.resetPhysicsInterpolation()` refuse a 2D body.
 - `scene.update` does not reset the interpolation of a 2D body. So the picture goes from the old place to the new place during one step, and it stays at the old place while the game is paused.
 - The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
