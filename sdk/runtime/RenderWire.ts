@@ -2,6 +2,7 @@ import { TextureCamera2D } from '../render/TextureCamera2D';
 import { TextureCamera3D } from '../render/TextureCamera3D';
 import { ViewLayer } from '../render/ViewLayer';
 import type { ViewLayerName } from '../render/ViewLayerName';
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import {
   textureCamera2dFromWire,
   textureCamera2dToWire,
@@ -33,6 +34,7 @@ const PointLightFields = Object.keys({
   shadows: true,
   shadowDepthBias: true,
   shadowNormalBias: true,
+  shadowCasterLayers: true,
 } satisfies Record<keyof PointLightOptions, true>);
 
 const ViewLayerFields = Object.keys({ name: true } satisfies Record<
@@ -50,6 +52,7 @@ function serializeSpotLight(light: SpotLight) {
     shadows: light.shadows,
     shadow_depth_bias: light.shadowDepthBias,
     shadow_normal_bias: light.shadowNormalBias,
+    shadow_caster_layers: light.shadowCasterLayers,
   };
 }
 
@@ -66,8 +69,12 @@ export interface WireRenderData {
     shadows: boolean;
     shadow_depth_bias: number;
     shadow_normal_bias: number;
+    shadow_caster_layers?: ViewLayerSelection;
   };
-  spot_light?: ReturnType<typeof serializeSpotLight>;
+  // Rust leaves out the layers when they are all layers.
+  spot_light?: Omit<ReturnType<typeof serializeSpotLight>, 'shadow_caster_layers'> & {
+    shadow_caster_layers?: ViewLayerSelection;
+  };
 }
 
 export function serializeRenderData(e: RuntimeEntity): WireRenderData {
@@ -87,6 +94,7 @@ export function serializeRenderData(e: RuntimeEntity): WireRenderData {
       shadows: pointLight.shadows,
       shadow_depth_bias: pointLight.shadowDepthBias,
       shadow_normal_bias: pointLight.shadowNormalBias,
+      shadow_caster_layers: pointLight.shadowCasterLayers,
     };
   }
   if (spotLight) {
@@ -140,6 +148,8 @@ export function spawnRenderData(
       blueprint.pointLight.shadowDepthBias ?? data.pointLight.shadowDepthBias;
     data.pointLight.shadowNormalBias =
       blueprint.pointLight.shadowNormalBias ?? data.pointLight.shadowNormalBias;
+    data.pointLight.shadowCasterLayers =
+      blueprint.pointLight.shadowCasterLayers ?? data.pointLight.shadowCasterLayers;
   }
 
   if (blueprint.spotLight !== undefined) {
@@ -164,6 +174,7 @@ function pointLightFromWire(wire: NonNullable<WireRenderData['point_light']>): P
   light.shadows = wire.shadows;
   light.shadowDepthBias = wire.shadow_depth_bias;
   light.shadowNormalBias = wire.shadow_normal_bias;
+  light.shadowCasterLayers = wire.shadow_caster_layers ?? 'all';
   return light;
 }
 
@@ -177,6 +188,7 @@ function spotLightFromWire(wire: NonNullable<WireRenderData['spot_light']>): Spo
     shadows,
     shadow_depth_bias: shadowDepthBias,
     shadow_normal_bias: shadowNormalBias,
+    shadow_caster_layers: shadowCasterLayers,
   } = wire;
   return new SpotLight({
     color: new Color(color[0], color[1], color[2], color[3]),
@@ -188,6 +200,7 @@ function spotLightFromWire(wire: NonNullable<WireRenderData['spot_light']>): Spo
     shadows,
     shadowDepthBias,
     shadowNormalBias,
+    shadowCasterLayers,
   });
 }
 

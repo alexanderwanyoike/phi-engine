@@ -291,6 +291,7 @@ export class EntityValues {
     this.read(p.shadows);
     this.read(p.shadowDepthBias);
     this.read(p.shadowNormalBias);
+    this.readLayerSelection(p.shadowCasterLayers);
   }
 
   private readSpotLight(s: SpotLight | null): void {
@@ -304,6 +305,7 @@ export class EntityValues {
     this.read(s.shadows);
     this.read(s.shadowDepthBias);
     this.read(s.shadowNormalBias);
+    this.readLayerSelection(s.shadowCasterLayers);
   }
 
   private readBody(body: Body2D | Body3D | null): void {
