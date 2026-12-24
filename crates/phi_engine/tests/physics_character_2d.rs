@@ -276,10 +276,10 @@ fn the_first_floating_move_clears_is_on_floor_and_hits_the_floor_as_a_wall() {
     assert_eq!(first_error(&app), None);
 }
 
-fn floater(position: [f32; 2]) -> Value {
+fn floater(position: [f32; 2], down: f32) -> Value {
     let mut floater = walker(0.0, position, 1.0, 0.0);
     floater["character_body"] = json!({"motion_mode": "floating"});
-    floater["scripts"] = json!([{"component": "Floater"}]);
+    floater["scripts"] = json!([{"component": "Floater", "props": {"down": down}}]);
     floater
 }
 
@@ -290,12 +290,14 @@ fn moving_block(name: &str, position: [f32; 2], half_extents: [f32; 2], speed: f
     block
 }
 
+/// The floater moves down into the lift in each step, because Rapier moves a grounded character
+/// with a kinematic body only in a move that touches the body.
 #[test]
 fn a_floating_character_does_not_move_with_a_platform_below_it() {
     let start = Vec2::new(0.0, STANDING);
     let scene = json!({"version": 24, "entities": [
         moving_block("Lift", [0.0, -0.25], [2.0, 0.25], 2.0),
-        floater(start.to_array())
+        floater(start.to_array(), 1.0)
     ]});
     for (step, positions) in path(scene, 60, &["Player", "Lift"]).iter().enumerate() {
         assert_eq!(
@@ -310,7 +312,7 @@ fn a_floating_character_does_not_move_with_a_platform_below_it() {
 fn a_kinematic_body_pushes_a_floating_character_out_of_its_way() {
     let scene = json!({"version": 24, "entities": [
         moving_block("Pusher", [-2.0, 1.0], [0.5, 1.0], 2.0),
-        floater([0.0, 1.0])
+        floater([0.0, 1.0], 0.0)
     ]});
     let path = path(scene, 120, &["Player", "Pusher"]);
     let [player, pusher] = [path[119][0], path[119][1]];
