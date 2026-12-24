@@ -70,3 +70,6 @@ fn apply(world: &mut World, command: SceneCommand) -> Result<Value, RpcErrorObje
     })?;
     serde_json::to_value(result).map_err(RpcErrorObject::server_error)
 }
+
+#[cfg(test)]
+mod tests;
