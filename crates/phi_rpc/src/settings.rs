@@ -1,4 +1,5 @@
 use phi_core::World;
+use phi_input::{Vibration, VibrationStrength};
 use phi_render::{DisplayChange, DisplayControl};
 use phi_storage::SettingsActions;
 use phi_ui::UiViewport;
@@ -12,7 +13,8 @@ use crate::RpcErrorObject;
 
 #[derive(Deserialize)]
 struct SetParams {
-    text_scale: f32,
+    text_scale: Option<f32>,
+    vibration: Option<f32>,
 }
 
 pub(crate) fn state(world: &mut World) -> Result<Value, RpcErrorObject> {
@@ -21,13 +23,33 @@ pub(crate) fn state(world: &mut World) -> Result<Value, RpcErrorObject> {
 }
 
 pub(crate) fn set(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
-    let SetParams { text_scale } =
-        serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    let SetParams {
+        text_scale,
+        vibration,
+    } = serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
     let actions = actions(world)?;
-    world
-        .resource_or_default::<UiViewport>()
-        .set_text_scale(text_scale)
+    if text_scale.is_none() && vibration.is_none() {
+        return Err(RpcErrorObject::invalid_params(
+            "settings.set (in MCP settings_set) needs text_scale or vibration, such as \
+             { \"vibration\": 0.5 }",
+        ));
+    }
+    // Both values are checked before a change, so that a wrong value changes nothing.
+    let strength = vibration
+        .map(VibrationStrength::new)
+        .transpose()
         .map_err(RpcErrorObject::invalid_params)?;
+    if let Some(scale) = text_scale {
+        world
+            .resource_or_default::<UiViewport>()
+            .set_text_scale(scale)
+            .map_err(RpcErrorObject::invalid_params)?;
+    }
+    if let Some(strength) = strength {
+        world
+            .resource_or_default::<Vibration>()
+            .set_strength(strength);
+    }
     answer(world, actions)
 }
 
