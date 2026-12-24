@@ -26,6 +26,8 @@ mod shape_query;
 mod trigger_collector;
 
 #[cfg(test)]
+mod character_scene;
+#[cfg(test)]
 mod collider_debug_tests;
 #[cfg(test)]
 mod compound_tests;

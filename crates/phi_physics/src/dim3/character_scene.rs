@@ -1,0 +1,209 @@
+//! The scenes of the 3D character tests. A scene is made for +X, and a turn about Y moves it to
+//! the other directions.
+
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_6, PI};
+
+use phi_core::{Entity, Quat, Transform3D, Vec3, World};
+use phi_scene::{CharacterBody, Collider3D, ColliderShape3D};
+
+use crate::{CharacterMove3D, PhysicsSettings, PhysicsWorld3D};
+
+const FIXED_DT: f32 = 1.0 / 60.0;
+const GRAVITY: f32 = 15.0;
+pub(super) const WALK_SPEED: f32 = 3.0;
+pub(super) const CHARACTER_HALF_EXTENTS: Vec3 = Vec3::new(0.25, 0.5, 0.25);
+/// The character starts on the floor, with the default gap of 0.01 below it.
+pub(super) const START: Vec3 = Vec3::new(0.0, 0.51, 0.0);
+/// The near edge of each step and slope.
+pub(super) const EDGE: f32 = 1.0;
+pub(super) const SLOPE_30: f32 = FRAC_PI_6;
+pub(super) const SLOPE_60: f32 = FRAC_PI_3;
+/// The results in two directions differ by less than this, because a turned box gives contact
+/// points with a small error.
+const TURN_TOLERANCE: f32 = 0.01;
+
+/// The turns about Y from +X to the four directions.
+const DIRECTIONS: [f32; 4] = [0.0, PI, FRAC_PI_2, -FRAC_PI_2];
+
+pub(super) fn spawn_box(
+    world: &mut World,
+    turn: Quat,
+    center: Vec3,
+    half_extents: Vec3,
+    angle: f32,
+) {
+    let entity = world.spawn();
+    let transform = Transform3D {
+        position: turn * center,
+        rotation: turn * Quat::from_rotation_z(angle),
+        scale: Vec3::ONE,
+    };
+    world.insert_component(entity, transform);
+    world.insert_component(
+        entity,
+        Collider3D {
+            shape: ColliderShape3D::Box { half_extents },
+            ..Default::default()
+        },
+    );
+}
+
+/// A flat floor with its top at 0.
+fn floor(world: &mut World) {
+    let half_extents = Vec3::new(20.0, 0.5, 20.0);
+    spawn_box(
+        world,
+        Quat::IDENTITY,
+        Vec3::new(0.0, -0.5, 0.0),
+        half_extents,
+        0.0,
+    );
+}
+
+/// A step of `height` from the edge.
+pub(super) fn step(world: &mut World, turn: Quat, height: f32) {
+    let half_extents = Vec3::new(2.0, height / 2.0, 4.0);
+    let center = Vec3::new(EDGE + 2.0, height / 2.0, 0.0);
+    spawn_box(world, turn, center, half_extents, 0.0);
+}
+
+/// A surface that goes up at `angle` from `start`.
+pub(super) fn slope(world: &mut World, turn: Quat, start: Vec3, angle: f32) {
+    let half_extents = Vec3::new(4.0, 0.5, 4.0);
+    let corner = Quat::from_rotation_z(angle) * Vec3::new(-half_extents.x, half_extents.y, 0.0);
+    spawn_box(world, turn, start - corner, half_extents, angle);
+}
+
+/// The height of the surface of a slope from the edge, at `x`.
+pub(super) fn slope_height(x: f32, angle: f32) -> f32 {
+    (x - EDGE) * angle.tan()
+}
+
+/// A character that can take steps up to 0.5.
+pub(super) fn high_steps() -> CharacterBody {
+    CharacterBody {
+        max_step_height: 0.5,
+        ..CharacterBody::default()
+    }
+}
+
+/// How a character moves in a scene.
+pub(super) struct Run {
+    pub(super) settings: CharacterBody,
+    pub(super) shape: ColliderShape3D,
+    /// The start for +X.
+    pub(super) start: Vec3,
+    /// The horizontal speed in the direction of the turn in each step.
+    pub(super) walk: f32,
+    pub(super) steps: usize,
+}
+
+impl Default for Run {
+    fn default() -> Self {
+        Self {
+            settings: CharacterBody::default(),
+            shape: ColliderShape3D::Box {
+                half_extents: CHARACTER_HALF_EXTENTS,
+            },
+            start: START,
+            walk: 0.0,
+            steps: 90,
+        }
+    }
+}
+
+/// The state of the character after one step, in the frame of the scene for +X.
+pub(super) struct Step {
+    pub(super) position: Vec3,
+}
+
+fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape3D) -> (World, Entity) {
+    let mut world = World::new();
+    world.insert_resource(PhysicsSettings {
+        gravity: Vec3::ZERO,
+        ..Default::default()
+    });
+    floor(&mut world);
+    scene(&mut world);
+    let character = world.spawn();
+    world.insert_component(character, Transform3D::from_xyz(START.x, START.y, START.z));
+    world.insert_component(character, CharacterBody::default());
+    world.insert_component(
+        character,
+        Collider3D {
+            shape,
+            ..Default::default()
+        },
+    );
+    (world, character)
+}
+
+/// Moves the character as a platformer does, and gives the state after each step. Gravity
+/// applies only when the last move had no floor.
+pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> Vec<Step> {
+    let (world, character) = character_world(scene, run.shape);
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let mut position = turn * run.start;
+    let mut velocity = Vec3::ZERO;
+    let mut on_floor = false;
+    let mut trace = Vec::with_capacity(run.steps);
+    for _ in 0..run.steps {
+        if !on_floor {
+            velocity.y -= GRAVITY * FIXED_DT;
+        }
+        let horizontal = turn * Vec3::new(run.walk, 0.0, 0.0);
+        velocity.x = horizontal.x;
+        velocity.z = horizontal.z;
+        let movement = physics
+            .move_and_slide(&CharacterMove3D {
+                entity: character,
+                position,
+                rotation: Quat::IDENTITY,
+                velocity,
+                settings: run.settings,
+                fixed_dt: FIXED_DT,
+            })
+            .unwrap();
+        position = movement.position;
+        velocity = movement.velocity;
+        on_floor = movement.floor_normal.is_some();
+        trace.push(Step {
+            position: turn.inverse() * position,
+        });
+    }
+    trace
+}
+
+/// The last position of a run, in the frame of the scene for +X.
+pub(super) fn last_position(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> Vec3 {
+    simulate(scene, turn, run)
+        .last()
+        .expect("a run has steps")
+        .position
+}
+
+/// Runs a scene in each direction, checks that all results agree, and gives the result for +X.
+pub(super) fn in_each_direction(run: impl Fn(Quat) -> Vec3) -> Vec3 {
+    let results = DIRECTIONS.map(|angle| run(Quat::from_rotation_y(angle)));
+    for (angle, result) in DIRECTIONS.iter().zip(results) {
+        assert!(
+            result.abs_diff_eq(results[0], TURN_TOLERANCE),
+            "the result {result} after a turn of {angle} is not the result {} for +X",
+            results[0]
+        );
+    }
+    results[0]
+}
+
+pub(super) fn assert_at_the_foot(position: Vec3) {
+    let touch = EDGE - CHARACTER_HALF_EXTENTS.x;
+    assert!(
+        position.x < touch + 0.01,
+        "the character passed the edge: {position}"
+    );
+    assert!(
+        position.y < START.y + 0.02,
+        "the character went up: {position}"
+    );
+}
