@@ -52,7 +52,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "lamp_fittings"
       },
       {
         "name": "LampTray",
@@ -72,7 +72,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "lamp_fittings"
       },
       {
         "name": "LampRoof",

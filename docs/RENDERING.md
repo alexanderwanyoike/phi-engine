@@ -1409,7 +1409,7 @@ The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_s
 
 A shadowed point light draws six 90-degree views into the same atlas. Full reserves up to eight point lights, and Standard reserves up to four. Each view uses its own square slot below the sun slots. The renderer selects the nearest emitting lights with shadows on, up to the level limit and the requested limit. The face with the largest absolute axis of the light-to-surface direction supplies the depth sample. The shader uses the same comparison filter as the sun. The normal offset scales with distance from the point light.
 
-Scene files use `shadows` (false by default), `shadow_depth_bias` (0.08) and `shadow_normal_bias` (0.6) in `point_light`. Scripts use `PointLight.shadows`, `shadowDepthBias` and `shadowNormalBias`. The Lampwarden light emitters use the caster marker because the light is inside the mesh.
+Scene files use `shadows` (false by default), `shadow_depth_bias` (0.08) and `shadow_normal_bias` (0.6) in `point_light`. Scripts use `PointLight.shadows`, `shadowDepthBias` and `shadowNormalBias`. The Lampwarden light emitters use the caster marker because the light is inside the mesh. Lampwarden puts the fittings next to a light on their own view layer, and that light leaves the layer out (see [Shadow caster layers](#shadow-caster-layers)).
 
 ### Spot light shadows
 

@@ -33,7 +33,7 @@
           },
           "layers": ["obstacle"]
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "HearthRim",
@@ -53,7 +53,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Coals",
@@ -73,7 +73,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Log1",
@@ -93,7 +93,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Log2",
@@ -113,7 +113,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Log3",
@@ -133,7 +133,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "FlameCore",
