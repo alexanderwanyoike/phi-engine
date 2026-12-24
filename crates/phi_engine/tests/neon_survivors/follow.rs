@@ -1,4 +1,4 @@
-//! The player moves in each frame, also when a frame is shorter than
+//! The player and the shield move in each frame, also when a frame is shorter than
 //! a fixed step.
 
 use phi_core::{App, Entity, Name, Time, Transform2D, Vec2};
@@ -62,6 +62,14 @@ fn player_rotation(app: &App) -> f32 {
         .rotation
 }
 
+fn shield(app: &App) -> Vec2 {
+    let shield = entity_named(app, "PlayerShieldRing");
+    app.world
+        .get_component::<Transform2D>(shield)
+        .unwrap()
+        .position
+}
+
 #[test]
 fn the_shown_player_moves_in_each_frame_while_it_turns_to_a_target() {
     let mut app = start_moving_right();
@@ -85,4 +93,19 @@ fn the_shown_player_moves_in_each_frame_while_it_turns_to_a_target() {
     }
     assert_no_script_error(&app);
     assert!(turns > 10, "the player turned in only {turns} frames");
+}
+
+#[test]
+fn the_shield_is_on_the_shown_player_in_each_frame() {
+    let mut app = start_moving_right();
+
+    for frame in 0..CHECKED_FRAMES {
+        app.step_frames(1, SHORT_FRAME);
+        let (shield, player) = (shield(&app), shown_player(&app));
+        assert!(
+            shield.distance(player) < 1e-4,
+            "in frame {frame}, the shield is at {shield} and the player at {player}"
+        );
+    }
+    assert_no_script_error(&app);
 }
