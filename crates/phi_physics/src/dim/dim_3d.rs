@@ -31,7 +31,7 @@ pub(crate) use rapier3d::control::{
     CharacterAutostep, CharacterLength, KinematicCharacterController as CharacterController,
 };
 pub(crate) use rapier3d::pipeline::PhysicsWorld as RapierWorld;
-pub(crate) use shapes::shape;
+pub(crate) use shapes::{same_shape, shape};
 
 /// Physics takes only the entities of this dimension.
 pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Three;

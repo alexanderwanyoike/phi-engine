@@ -1,6 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
-use phi_scene::{set_parent, BodyKind, Collider2D, KeepTransform};
+use phi_scene::{set_parent, world_transform_2d, BodyKind, Collider2D, KeepTransform};
 
+use super::dim::{body_stretch, own_transform};
 use super::scene::{add_body, collider_of, edit, spawn, spawn_part, weightless_world};
 use crate::PhysicsWorld2D;
 
@@ -11,14 +12,16 @@ const LONG: Transform2D = Transform2D {
     z: 0.0,
 };
 
-/// Parents that stretch both axes by the same length. One has the scale that a matrix can give
-/// for lengths of 1.
-fn uniform_parents() -> [Transform2D; 5] {
+/// Parents that stretch both axes by the same length. Two are also a mirror, one has two mirrors,
+/// which are a half turn, and one has the scale that a matrix can give for lengths of 1.
+fn uniform_parents() -> [Transform2D; 7] {
     let turned = Transform2D::default().with_rotation(0.7);
     [
         Transform2D::default(),
         Transform2D::default().with_scale(2.0, 2.0),
         turned.with_scale(1.7, 1.7),
+        turned.with_scale(-1.0, 1.0),
+        turned.with_scale(1.7, -1.7),
         turned.with_scale(-1.0, -1.0),
         turned.with_scale(1.000_000_1, 1.0),
     ]
@@ -35,26 +38,52 @@ fn spawn_box(
     entity
 }
 
+/// A scale with other bits keeps the collider, because the compare has a tolerance. But it moves the
+/// collider, which wakes the body and builds the query tree again.
+fn scale_bits(world: &World, body: Entity) -> [u32; 2] {
+    let scale = own_transform(body_stretch(world, body)).scale;
+    scale.to_array().map(f32::to_bits)
+}
+
 #[test]
 fn a_dynamic_child_that_spins_keeps_its_collider() {
-    for parent in uniform_parents() {
-        for child in [Transform2D::default(), LONG] {
-            let case = format!("the scale {} below {parent:?}", child.scale);
+    for parent_transform in uniform_parents() {
+        for child_transform in [Transform2D::default(), LONG] {
+            let scale = parent_transform.scale * child_transform.scale;
+            let case = format!(
+                "the scale {} below {parent_transform:?}",
+                child_transform.scale
+            );
             let mut world = weightless_world();
-            let parent = spawn(&mut world, parent, None);
-            let child = spawn_box(&mut world, BodyKind::Dynamic, child, Some(parent));
+            let parent = spawn(&mut world, parent_transform, None);
+            let child = spawn_box(&mut world, BodyKind::Dynamic, child_transform, Some(parent));
             let mut physics = PhysicsWorld2D::default();
             physics.prepare_queries(&world);
             let first = collider_of(&physics, child);
+            let bits = scale_bits(&world, child);
             let body = physics.bodies[&child.index].handle;
             physics.rapier.bodies[body].set_angvel(3.0, true);
 
             for step in 0..200 {
                 physics.step(&mut world);
                 assert_eq!(collider_of(&physics, child), first, "step {step}, {case}");
+                assert_eq!(scale_bits(&world, child), bits, "step {step}, {case}");
             }
-            let angle = edit(&mut world, child).rotation;
-            assert!(angle.abs() > 0.1, "the child turned, {case}");
+            // 200 steps are 10 radians. The scene then draws the child at the angle of its body.
+            let angle = parent_transform.rotation + 10.0;
+            let turn = physics.body(child).unwrap().rotation().angle();
+            assert!(Vec2::from_angle(turn).abs_diff_eq(Vec2::from_angle(angle), 1e-3));
+            let matrix = world_transform_2d(&world, child).unwrap().affine.matrix2;
+            let direction = Vec2::from_angle(angle);
+            for (axis, expected) in [
+                (matrix.x_axis, direction * scale.x),
+                (matrix.y_axis, direction.perp() * scale.y),
+            ] {
+                assert!(
+                    axis.abs_diff_eq(expected, 5e-3),
+                    "{axis} != {expected}, {case}"
+                );
+            }
         }
     }
 }
@@ -107,6 +136,7 @@ fn a_child_keeps_its_collider_below_a_group_that_left_a_stretched_parent() {
         let mut physics = PhysicsWorld2D::default();
         physics.prepare_queries(&world);
         let first = collider_of(&physics, child);
+        let bits = scale_bits(&world, child);
 
         for step in 0..50 {
             edit(&mut world, child).rotation = step as f32 * 0.2;
@@ -116,6 +146,7 @@ fn a_child_keeps_its_collider_below_a_group_that_left_a_stretched_parent() {
                 first,
                 "step {step}, the factor {factor}"
             );
+            assert_eq!(scale_bits(&world, child), bits, "the factor {factor}");
         }
     }
     assert!(unequal_scales > 0, "no matrix gave other bits");

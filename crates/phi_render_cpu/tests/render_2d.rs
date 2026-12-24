@@ -124,3 +124,25 @@ fn a_2d_camera_that_clears_to_the_sky_draws_the_basic_gradient_behind_the_sprite
         "the 2D sky is not the gradient of the 3D sky"
     );
 }
+
+#[test]
+fn a_half_height_below_the_limit_draws_as_the_limit_as_on_full_and_standard() {
+    let picture = |half_height: f32| {
+        let mut world = World::new();
+        world.insert_resource(Camera2D {
+            half_height,
+            clear: phi_scene::CameraClear::Color(Color::BLACK),
+            ..Default::default()
+        });
+        let entity = world.spawn();
+        world.insert_component(entity, Transform2D::from_xy(0.1, 0.0).with_scale(0.2, 0.2));
+        world.insert_component(entity, Sprite2D::neon(Color::NEON_CYAN, 1.0, Shape2D::Quad));
+        let mut renderer = CpuRenderer::new(64, 64).expect("CPU renderer");
+        renderer
+            .render(&FrameDesc::extract(&world), None)
+            .expect("2D frame");
+        renderer.rgba().to_vec()
+    };
+
+    assert!(picture(0.1) == picture(0.5), "the pictures differ");
+}
