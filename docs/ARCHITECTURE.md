@@ -251,7 +251,6 @@ The 2D physics is not complete:
 - `Physics.applyImpulse()` and `Physics.resetPhysicsInterpolation()` refuse a 2D body.
 - `scene.update` does not reset the interpolation of a 2D body. So the picture goes from the old place to the new place during one step, and it stays at the old place while the game is paused.
 - The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
-- The debug view does not draw the 2D colliders.
 
 A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. A polygon multiplies each point by the scale. The order of its points can be with or against the clock. A point on a straight edge has no effect. The default rectangle has `half_extents` of `[1.0, 1.0]`, and the default radius of a circle is 1. A sprite with an image goes from -1 to 1 at a scale of 1. So the default rectangle covers it, and the default circle touches its edges. A sprite with a shape and no image draws smaller (see [RENDERING.md](RENDERING.md)).
 
