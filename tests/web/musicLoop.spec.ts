@@ -1,7 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { recordAudioClock } from './audioClock';
+import { callbackTimes, recordAudioClock } from './audioClock';
 import { expect, openTestPage, test } from './fixtures';
 import { type GameFiles, type HookedGame, MOST_STEPS_FOR_A_SOUND } from './testPage';
 
@@ -80,7 +80,11 @@ const startMusic = async (page: Page) => {
 test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than 10 MB of memory', async ({
   page,
 }) => {
+  await recordAudioClock(page);
   const run = await startMusic(page);
+  const playedAt = await page.evaluate(() => window.audioClock.callbacks.length);
+  await page.waitForTimeout(2_000);
+  const callbacks = callbackTimes(await page.evaluate(() => window.audioClock.callbacks), playedAt);
 
   expect(run.played).toBeLessThan(MOST_STEPS_FOR_A_SOUND);
   expect(run.audio.hardware_available).toBe(true);
@@ -96,6 +100,7 @@ test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than
   const report = [
     `Browser Ogg load and first play of ${music} (${(musicFrames / 44_100).toFixed(1)} s): ${firstPlayMs.toFixed(0)} ms`,
     `Engine memory growth during the load and the first play: ${megabytes.toFixed(1)} MB`,
+    `Audio callbacks while the music plays: ${callbacks.longest.toFixed(2)} ms longest, ${callbacks.median.toFixed(2)} ms median`,
   ];
   test.info().annotations.push(...report.map((description) => ({ type: 'ogg', description })));
   // The job log keeps the numbers, because only a signed-in user can read the step summary.
