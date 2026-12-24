@@ -1,0 +1,62 @@
+[
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0},
+    "answer": {"hit": {"id": 4294967296, "name": "Wall", "point": [3.0, 1.0], "normal": [-1.0, 0.0], "distance": 3.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [-1.0, 0.0], "max_distance": 8.0},
+    "answer": {"hit": {"id": 4294967299, "point": [-3.0, 1.0], "normal": [1.0, 0.0], "distance": 3.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "mask": ["default"]},
+    "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0], "normal": [-1.0, 0.0], "distance": 6.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "exclude": [4294967296]},
+    "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0], "normal": [-1.0, 0.0], "distance": 6.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "include_sensors": true},
+    "answer": {"hit": {"id": 4294967297, "name": "Zone", "point": [1.0, 1.0], "normal": [-1.0, 0.0], "distance": 1.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "mask": ["walls"], "exclude": [4294967296]},
+    "answer": {"hit": null}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0},
+    "answer": {"hit": {"id": 4294967296, "name": "Wall", "point": [3.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 3.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [-1.0, 0.0, 0.0], "max_distance": 8.0},
+    "answer": {"hit": {"id": 4294967299, "point": [-3.0, 1.0, 0.0], "normal": [1.0, 0.0, 0.0], "distance": 3.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "mask": ["default"]},
+    "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 6.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "exclude": [4294967296]},
+    "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 6.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "include_sensors": true},
+    "answer": {"hit": {"id": 4294967297, "name": "Zone", "point": [1.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 1.0}}
+  },
+  {
+    "method": "physics.ray_cast",
+    "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "mask": ["walls"], "exclude": [4294967296]},
+    "answer": {"hit": null}
+  }
+]
