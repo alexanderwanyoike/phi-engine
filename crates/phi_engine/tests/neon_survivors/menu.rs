@@ -1,5 +1,7 @@
 //! The pause menu of Neon Survivors, with a slider for each bus and for the vibration.
 
+use std::path::Path;
+
 use phi_audio::{
     apply_audio_command, AudioCommand, AudioMixer, BusName, FadeSeconds, SetBusArgs, Volume,
 };
@@ -174,6 +176,14 @@ fn two_quick_opens_and_closes_of_the_pause_menu_end_the_track_at_1() {
     assert_near(track(&app), 1.0, "after the fades");
 }
 
+/// Closes the menu, waits for the files of the settings, and starts the game again.
+fn close_and_restart(mut app: App, folder: &Path) -> App {
+    tap_key(&mut app, KeyCode::Escape);
+    app.world.get_resource_mut::<Storage>().unwrap().finish();
+    drop(app);
+    start_with_files_in(folder)
+}
+
 #[test]
 fn a_bus_volume_of_the_menu_stays_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
@@ -183,11 +193,7 @@ fn a_bus_volume_of_the_menu_stays_after_a_restart() {
     tap_key(&mut app, KeyCode::Left);
     assert_near(bus(&app, "music"), 0.8, "music");
 
-    tap_key(&mut app, KeyCode::Escape);
-    app.world.get_resource_mut::<Storage>().unwrap().finish();
-    drop(app);
-
-    let next = start_with_files_in(folder.path());
+    let next = close_and_restart(app, folder.path());
     assert_near(bus(&next, "music"), 0.8, "music after a restart");
 }
 
@@ -257,11 +263,7 @@ fn the_vibration_strength_of_the_menu_stays_after_a_restart() {
     let mut app = start_with_files_in(folder.path());
     open_the_vibration_slider(&mut app);
     tap_key(&mut app, KeyCode::Left);
-    tap_key(&mut app, KeyCode::Escape);
-    app.world.get_resource_mut::<Storage>().unwrap().finish();
-    drop(app);
-
-    let mut next = start_with_files_in(folder.path());
+    let mut next = close_and_restart(app, folder.path());
     assert_near(
         vibration(&mut next).strength().get(),
         0.9,
