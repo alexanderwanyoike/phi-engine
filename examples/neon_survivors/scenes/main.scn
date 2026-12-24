@@ -17,6 +17,12 @@
         "shape": "triangle",
         "visible": true
       },
+      "character_body": { "motion_mode": "floating" },
+      "collider2d": {
+        "shape": { "circle": { "radius": 0.764706 } },
+        "layers": ["player"],
+        "mask": ["world"]
+      },
       "scripts": [
         {
           "component": "PlayerController",
@@ -2347,6 +2353,685 @@
         "shape": "quad",
         "visible": true
       }
+    },
+    {
+      "name": "Arena",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "body": { "kind": "static" },
+      "children": [
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [18.3107, 1.2001],
+            "rotation": 0.06545,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [17.9974, 3.5799],
+            "rotation": 0.19635,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [17.3762, 5.8984],
+            "rotation": 0.32725,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [16.4576, 8.116],
+            "rotation": 0.45815,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [15.2575, 10.1947],
+            "rotation": 0.58905,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [13.7963, 12.099],
+            "rotation": 0.71995,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [12.099, 13.7963],
+            "rotation": 0.85085,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [10.1947, 15.2575],
+            "rotation": 0.98175,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [8.116, 16.4576],
+            "rotation": 1.11265,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [5.8984, 17.3762],
+            "rotation": 1.24355,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [3.5799, 17.9974],
+            "rotation": 1.37445,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [1.2001, 18.3107],
+            "rotation": 1.50535,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-1.2001, 18.3107],
+            "rotation": 1.63625,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-3.5799, 17.9974],
+            "rotation": 1.76715,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-5.8984, 17.3762],
+            "rotation": 1.89805,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-8.116, 16.4576],
+            "rotation": 2.02895,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-10.1947, 15.2575],
+            "rotation": 2.15984,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-12.099, 13.7963],
+            "rotation": 2.29074,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-13.7963, 12.099],
+            "rotation": 2.42164,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-15.2575, 10.1947],
+            "rotation": 2.55254,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-16.4576, 8.116],
+            "rotation": 2.68344,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-17.3762, 5.8984],
+            "rotation": 2.81434,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-17.9974, 3.5799],
+            "rotation": 2.94524,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-18.3107, 1.2001],
+            "rotation": 3.07614,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-18.3107, -1.2001],
+            "rotation": 3.20704,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-17.9974, -3.5799],
+            "rotation": 3.33794,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-17.3762, -5.8984],
+            "rotation": 3.46884,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-16.4576, -8.116],
+            "rotation": 3.59974,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-15.2575, -10.1947],
+            "rotation": 3.73064,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-13.7963, -12.099],
+            "rotation": 3.86154,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-12.099, -13.7963],
+            "rotation": 3.99244,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-10.1947, -15.2575],
+            "rotation": 4.12334,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-8.116, -16.4576],
+            "rotation": 4.25424,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-5.8984, -17.3762],
+            "rotation": 4.38514,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-3.5799, -17.9974],
+            "rotation": 4.51604,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [-1.2001, -18.3107],
+            "rotation": 4.64694,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [1.2001, -18.3107],
+            "rotation": 4.77784,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [3.5799, -17.9974],
+            "rotation": 4.90874,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [5.8984, -17.3762],
+            "rotation": 5.03964,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [8.116, -16.4576],
+            "rotation": 5.17054,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [10.1947, -15.2575],
+            "rotation": 5.30144,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [12.099, -13.7963],
+            "rotation": 5.43234,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [13.7963, -12.099],
+            "rotation": 5.56324,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [15.2575, -10.1947],
+            "rotation": 5.69414,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [16.4576, -8.116],
+            "rotation": 5.82504,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [17.3762, -5.8984],
+            "rotation": 5.95594,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [17.9974, -3.5799],
+            "rotation": 6.08684,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        },
+        {
+          "name": "ArenaWall",
+          "transform2d": {
+            "position": [18.3107, -1.2001],
+            "rotation": 6.21774,
+            "scale": [1.0, 1.0],
+            "z": 0.0
+          },
+          "collider2d": {
+            "shape": { "rectangle": { "half_extents": [0.5, 1.25] } },
+            "layers": ["world"],
+            "mask": ["player"]
+          }
+        }
+      ]
     },
     {
       "name": "MinimapCamera",
