@@ -95,6 +95,10 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done] [--reset]\n\
      \tparticles-emitter <id> <emitter> [--set '<json>'] [--reset]\n\
      \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects\n\
+     \tray-cast <2d|3d> --from <x,y[,z]> --direction <x,y[,z]> --max-distance <d> [<filter>]\n\
+     \tshape-cast <2d|3d> --shape '<json>' --from <x,y[,z]> --direction <x,y[,z]> --max-distance <d> [<filter>]\n\
+     \toverlap <2d|3d> --shape '<json>' --position <x,y[,z]> [<filter>]\n\
+     \t                                    <filter> is [--mask <layer,layer>] [--exclude <id,id>] [--include-sensors]\n\
      \taudio-state | audio-play <path> [--bus <name>] [--volume <v>] [--loop] [--fade-in <s>]\n\
      \taudio-stop <id> [--fade <s>] | audio-sound-volume <id> <v> [--seconds <s>] | audio-volume <v>\n\
      \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]\n\
