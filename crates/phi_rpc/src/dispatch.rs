@@ -229,6 +229,7 @@ impl RpcDispatcher {
             "physics.ray_cast" => crate::physics::ray_cast(&mut app.world, params),
             "physics.shape_cast" => crate::physics::shape_cast(&mut app.world, params),
             "physics.overlap" => crate::physics::overlap(&mut app.world, params),
+            "physics.apply_impulse" => crate::physics::apply_impulse(&mut app.world, params),
             "input.vibration" => crate::vibration::state(&app.world),
             "input.vibrate" => crate::vibration::play(&mut app.world, params),
             "input.stop_vibration" => crate::vibration::stop(&mut app.world),

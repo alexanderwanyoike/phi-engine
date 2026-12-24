@@ -30,6 +30,21 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
             "description": format!("Ask which entities a shape touches at a place in the 2D or the 3D physics world. Gives entities, a list with the id and the name of each one. {SYNC}"),
             "inputSchema": schema(&["dimension", "shape", "position"], overlap)
         }),
+        json!({
+            "name": "physics_apply_impulse",
+            "rpcMethod": "physics.apply_impulse",
+            "description": "Push a dynamic body with an impulse, as applyImpulse() of a script does. The answer tells that the game took the impulse. The body moves at the next fixed step, and in a paused game the impulse waits for the end of the pause.",
+            "inputSchema": schema(&["id", "impulse"], json!({
+                "id": { "type": "integer", "description": "The entity with the body." },
+                "impulse": {
+                    "type": "array",
+                    "items": { "type": "number" },
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "description": "The mass times the change of the velocity. 2 numbers for an entity in 2D physics and 3 numbers for one in 3D physics."
+                }
+            }))
+        }),
     ]
 }
 
