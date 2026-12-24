@@ -36,6 +36,8 @@ mod event_tests;
 #[cfg(test)]
 mod floor_tests;
 #[cfg(test)]
+mod gravity_tests;
+#[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
 mod mirror_tests;
@@ -43,6 +45,8 @@ mod mirror_tests;
 mod parent_tests;
 #[cfg(test)]
 mod query_tests;
+#[cfg(test)]
+mod step_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
