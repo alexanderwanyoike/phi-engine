@@ -399,7 +399,14 @@ fn spot_light_schema() -> Value {
             "outer_angle": {"type": "number", "description": "Outer cone half-angle in radians."},
             "shadows": {"type": "boolean", "description": "Cast shadows on Full and Standard; defaults to false."},
             "shadow_depth_bias": {"type": "number", "description": "Offset toward the spot light; defaults to 0.02."},
-            "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."}
+            "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."},
+            "shadow_caster_layers": {
+                "description": "The view layers whose meshes cast shadows from this light. \"all\" is the default. An empty list casts no shadow.",
+                "oneOf": [
+                    {"const": "all"},
+                    {"type": "array", "items": {"type": "string"}}
+                ]
+            }
         },
         "additionalProperties": false
     })
