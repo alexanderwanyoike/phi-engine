@@ -253,7 +253,7 @@ The 2D physics is not complete:
 
 A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. A polygon multiplies each point by the scale. The order of its points can be with or against the clock. A point on a straight edge has no effect. The default rectangle has `half_extents` of `[1.0, 1.0]`, and the default radius of a circle is 1. A sprite with an image goes from -1 to 1 at a scale of 1. So the default rectangle covers it, and the default circle touches its edges. A sprite with a shape and no image draws smaller (see [RENDERING.md](RENDERING.md)).
 
-A game can turn a sprite around with a negative scale. A rectangle, a circle and a capsule then keep their collider, and only the offset goes to the other side. A polygon gets a new collider if its scale has another sign. In both cases, a sensor gives no event if the entity stays inside it.
+A game can turn a sprite around with a negative scale. A rectangle, a circle and a capsule then keep their collider, and it only moves to its new place. A polygon gets a new collider if its scale has another sign. In both cases, a sensor gives no event if the entity stays inside it.
 
 A polygon has no collider if its scale makes it as thin as a line, for example a scale of `[1, 0]`. It gives one warning, and a new one only after the collider was correct or absent in between. Its body stays, and with no other collider it has a mass of 1.
 
