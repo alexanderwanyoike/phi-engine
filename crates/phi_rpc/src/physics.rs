@@ -17,7 +17,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::RpcErrorObject;
-pub(crate) use components::{set_body, set_collider};
+pub(crate) use components::{set_body, set_character_body, set_collider};
 pub(crate) use impulse::apply_impulse;
 use query_args::{Dimension, OverlapArgs, RayCastArgs, ShapeCastArgs};
 pub(crate) use settings::{set_settings, settings};
@@ -27,6 +27,7 @@ const SHAPE_CAST: &str = "physics.shape_cast";
 const OVERLAP: &str = "physics.overlap";
 const APPLY_IMPULSE: &str = "physics.apply_impulse";
 const SET_BODY: &str = "physics.set_body";
+const SET_CHARACTER_BODY: &str = "physics.set_character_body";
 const SET_COLLIDER: &str = "physics.set_collider";
 const SETTINGS: &str = "physics.settings";
 const SET_SETTINGS: &str = "physics.set_settings";
