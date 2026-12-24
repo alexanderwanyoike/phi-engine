@@ -83,7 +83,7 @@ Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to mak
 
 ## Physics
 
-Use `this.get(Body3D)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
+Use `this.get(Body3D)` and `this.get(Collider3D)` to read physics data in a component. Use `Body2D` and `Collider2D` for a 2D entity. Read the latest body pose with `this.transform3d` or `this.transform2d`, and the velocities with `linearVelocity` and `angularVelocity` of the body. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
 For a player with a character body and a collider, call `moveAndSlide()` during the fixed step. Velocity is in world space. Movement changes the local transform under the parent.
 
