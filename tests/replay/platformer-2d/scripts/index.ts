@@ -3,7 +3,10 @@ import { CharacterBody2D } from 'phi-engine/physics';
 import { Component, type Entity, registerComponents } from 'phi-engine/scene';
 import { PlatformPlayer } from './PlatformPlayer';
 
-/** Writes the contacts of the last move to `Contacts`: the floor adds 1, a wall 2 and a ceiling 4. */
+/**
+ * Writes the contacts of the last move to `Contacts`. Its x is the sum of 1 for the floor, 2 for a
+ * wall and 4 for a ceiling, and its y is the count of slide collisions. `Coins` gets the coins.
+ */
 class PlayerReport extends Component {
   private readonly solids = ['Floor', 'Platform', 'Wall'];
 

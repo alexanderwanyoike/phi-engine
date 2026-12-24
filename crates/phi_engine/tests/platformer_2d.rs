@@ -94,7 +94,7 @@ fn a_script_player_lands_jumps_onto_a_platform_and_slides_along_a_wall() {
 }
 
 #[test]
-fn the_coin_and_the_gem_give_enter_and_exit_to_both_entities() {
+fn the_gem_gives_enter_and_exit_to_both_entities_and_the_destroyed_coin_gives_no_exit() {
     let updates = play();
     let last = &updates[STEPS - 1].state;
     assert_eq!(last.positions2d["Coins"][0], 1.0);
