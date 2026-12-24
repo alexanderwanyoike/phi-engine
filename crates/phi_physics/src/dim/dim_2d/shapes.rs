@@ -4,7 +4,7 @@ use rapier2d::geometry::SharedShape;
 
 use super::rapier_math::vector;
 
-/// `None` for a polygon that the scale leaves no area.
+/// `None` for a polygon that the scale leaves no area, or so little that it is a line.
 pub(crate) fn shape(shape: &ColliderShape2D, scale: Vec2) -> Option<SharedShape> {
     let size = scale.abs();
     match *shape {
@@ -36,9 +36,40 @@ fn polygon(mut points: Vec<Vec2>) -> Option<SharedShape> {
     if area < 0.0 {
         points.reverse();
     }
-    let points = points.iter().map(|&point| vector(point)).collect();
+    let corners = corners(&points).into_iter().map(vector).collect();
     // `convex_polyline` can remove all points of a very round polygon.
-    SharedShape::convex_polyline_unmodified(points)
+    SharedShape::convex_polyline_unmodified(corners)
+}
+
+/// Rapier stands a body on one edge. So a point on a straight edge would leave the body without
+/// support on one side of the point, and the body would tip over. Each edge starts at the last
+/// corner, so the small turns of a round polygon add up and it keeps enough points.
+fn corners(points: &[Vec2]) -> Vec<Vec2> {
+    let mut corners: Vec<Vec2> = Vec::with_capacity(points.len());
+    for (index, &point) in points.iter().enumerate() {
+        let next = points[(index + 1) % points.len()];
+        if corners
+            .last()
+            .is_none_or(|&last| is_corner(last, point, next))
+        {
+            corners.push(point);
+        }
+    }
+    // The loop had no edge before the first point.
+    if let [first, second, .., last] = corners[..] {
+        if !is_corner(last, first, second) {
+            corners.remove(0);
+        }
+    }
+    corners
+}
+
+/// A turn of less than about 0.001 radians is no corner. Rapier compares the normals of the edges
+/// in f32, which cannot separate two normals that are nearer than about 0.0005 radians.
+fn is_corner(before: Vec2, point: Vec2, after: Vec2) -> bool {
+    const STRAIGHT: f32 = 1e-3;
+    let (edge, next_edge) = (point - before, after - point);
+    edge.perp_dot(next_edge) > STRAIGHT * edge.dot(next_edge)
 }
 
 /// Positive if the order of the points is against the clock.
