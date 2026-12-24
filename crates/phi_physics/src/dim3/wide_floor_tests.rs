@@ -21,7 +21,7 @@ const LANDING: usize = 20;
 /// The margin is 0.01. A miss lowers the character by about 0.0027.
 const GAPS: std::ops::RangeInclusive<f32> = 0.0095..=0.0125;
 
-fn shapes() -> [ColliderShape3D; 4] {
+pub(super) fn shapes() -> [ColliderShape3D; 4] {
     [
         ColliderShape3D::Box {
             half_extents: CHARACTER_HALF_EXTENTS,
@@ -36,7 +36,7 @@ fn shapes() -> [ColliderShape3D; 4] {
 }
 
 /// The distance from the center of a shape to its last point against `normal`.
-fn reach(shape: &ColliderShape3D, normal: Vec3) -> f32 {
+pub(super) fn reach(shape: &ColliderShape3D, normal: Vec3) -> f32 {
     match *shape {
         ColliderShape3D::Box { half_extents } => half_extents.dot(normal.abs()),
         ColliderShape3D::Sphere { radius } => radius,

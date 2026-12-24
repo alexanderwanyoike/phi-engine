@@ -1,10 +1,10 @@
 //! The margin between a 2D character and the surfaces that it touches.
 
-use phi_core::Vec2;
+use phi_core::{Vec2, World};
 
 use super::character_scene::{
-    simulate, step, Run, Step, CAPSULE, CHARACTER_HALF_EXTENTS, EDGE, SIDES, START, WALK_SPEED,
-    WALL_HEIGHT,
+    simulate, spawn_box, step, Run, Side, Step, CAPSULE, CHARACTER_HALF_EXTENTS, EDGE, SIDES,
+    START, WALK_SPEED, WALL_HEIGHT,
 };
 
 const MARGIN: f32 = 0.01;
@@ -78,6 +78,42 @@ fn a_character_that_starts_on_the_surface_goes_no_deeper() {
                         step.position
                     );
                 }
+            }
+        }
+    }
+}
+
+/// The nearest side of the box is its top, so the character has a floor below it and no wall.
+#[test]
+fn a_character_that_starts_deep_in_a_large_box_goes_no_deeper() {
+    let half_size = 50.0;
+    let top = 60.0;
+    for shape in [Run::default().shape, CAPSULE] {
+        for depth in [1.5, 3.0, 20.0] {
+            for walk in [0.0, WALK_SPEED] {
+                let start = Vec2::new(0.1, top + CHARACTER_HALF_EXTENTS.y - depth);
+                let run = Run {
+                    shape: shape.clone(),
+                    start,
+                    walk,
+                    gravity_on_floor: true,
+                    steps: 60,
+                    ..Run::default()
+                };
+                let deep_box = |world: &mut World| {
+                    let center = Vec2::Y * (top - half_size);
+                    spawn_box(world, Side::Right, center, Vec2::splat(half_size), 0.0);
+                };
+                let trace = simulate(deep_box, Side::Right, run);
+                for step in &trace {
+                    assert!(
+                        step.position.y > start.y - 1.0e-3 && !step.on_wall,
+                        "{shape:?} at a depth of {depth} goes from {start} to {}",
+                        step.position
+                    );
+                }
+                let end = trace.last().expect("a run has steps").position;
+                assert!((end.x - start.x - walk).abs() < 0.01, "{shape:?}: {end}");
             }
         }
     }
