@@ -1,4 +1,5 @@
 export { Physics } from './Physics';
+export { Physics2D } from './Physics2D';
 export { Body2D } from './Body2D';
 export {
   Body3D,
@@ -15,6 +16,7 @@ export { CharacterBody3D } from './CharacterBody3D';
 export type { CharacterBodyOptions } from './CharacterBodyOptions';
 export type { ColliderOptions } from './ColliderOptions';
 export type { PhysicsService } from './PhysicsService';
+export type { Physics2DService } from './Physics2DService';
 export type { LayerName } from './LayerName';
 export type { ColliderLayerOptions } from './ColliderLayerOptions';
 export type { RayHit } from './RayHit';
