@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use js_sys::{Promise, Reflect, Uint8Array, JSON};
 use phi_engine::asset::{AssetPath, AssetServer, ReadError};
-use phi_engine::audio::{AudioState, AudioStats};
+use phi_engine::audio::{AudioOutput, AudioState, AudioStats};
 use phi_engine::core::App;
 use phi_engine::render::{with_current_frame, FrameRenderer};
 use phi_engine::script::ScriptRuntime;
@@ -128,6 +128,20 @@ impl GameHandle {
         self.run_hook(|app, _, settle| {
             let text = serde_json::to_string(&AudioState::read(&app.world))
                 .expect("the audio state is serializable");
+            settle.resolve(&JSON::parse(&text).expect("serde_json writes valid JSON"));
+        })
+    }
+
+    /// The file frames that each pulled Ogg passed, for a check against the audio clock.
+    #[wasm_bindgen(js_name = pulledFrames, unchecked_return_type = "Promise<number[]>")]
+    pub fn pulled_frames(&self) -> Promise {
+        self.run_hook(|app, _, settle| {
+            let frames = app
+                .world
+                .get_resource::<AudioOutput>()
+                .map(AudioOutput::pulled_frames)
+                .unwrap_or_default();
+            let text = serde_json::to_string(&frames).expect("frame counts are serializable");
             settle.resolve(&JSON::parse(&text).expect("serde_json writes valid JSON"));
         })
     }

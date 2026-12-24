@@ -1,0 +1,399 @@
+{
+  "version": 23,
+  "entities": [
+    {
+      "name": "Floor",
+      "transform2d": {
+        "position": [
+          0,
+          -0.5
+        ],
+        "rotation": 0,
+        "scale": [
+          20,
+          0.5
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Slope",
+      "transform2d": {
+        "position": [
+          -8,
+          1
+        ],
+        "rotation": 0.35,
+        "scale": [
+          3,
+          0.25
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Box",
+      "transform2d": {
+        "position": [
+          -9,
+          4
+        ],
+        "rotation": 0.3,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.5,
+              0.4
+            ]
+          }
+        }
+      },
+      "children": [
+        {
+          "name": "Box marker",
+          "transform2d": {
+            "position": [
+              0.5,
+              0
+            ],
+            "rotation": 0.0,
+            "scale": [
+              1,
+              1
+            ],
+            "z": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ball",
+      "transform2d": {
+        "position": [
+          -7,
+          5
+        ],
+        "rotation": 0.0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "circle": {
+            "radius": 0.5
+          }
+        }
+      },
+      "children": [
+        {
+          "name": "Ball marker",
+          "transform2d": {
+            "position": [
+              0.5,
+              0
+            ],
+            "rotation": 0.0,
+            "scale": [
+              1,
+              1
+            ],
+            "z": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pill",
+      "transform2d": {
+        "position": [
+          -2,
+          3
+        ],
+        "rotation": 1.0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "capsule": {
+            "radius": 0.3,
+            "height": 1.2
+          }
+        }
+      },
+      "children": [
+        {
+          "name": "Pill marker",
+          "transform2d": {
+            "position": [
+              0.5,
+              0
+            ],
+            "rotation": 0.0,
+            "scale": [
+              1,
+              1
+            ],
+            "z": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ledge",
+      "transform2d": {
+        "position": [
+          1.75,
+          0.15
+        ],
+        "rotation": 0.0,
+        "scale": [
+          0.3,
+          0.15
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Wedge",
+      "transform2d": {
+        "position": [
+          1,
+          3
+        ],
+        "rotation": -0.6,
+        "scale": [
+          -1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "polygon": {
+            "points": [
+              [
+                -0.5,
+                -0.5
+              ],
+              [
+                1.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ]
+          }
+        }
+      },
+      "children": [
+        {
+          "name": "Wedge marker",
+          "transform2d": {
+            "position": [
+              0.5,
+              0
+            ],
+            "rotation": 0.0,
+            "scale": [
+              1,
+              1
+            ],
+            "z": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compound",
+      "transform2d": {
+        "position": [
+          4,
+          4
+        ],
+        "rotation": 0.5,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "children": [
+        {
+          "name": "Left",
+          "transform2d": {
+            "position": [
+              -0.6,
+              0
+            ],
+            "rotation": 0.0,
+            "scale": [
+              1,
+              1
+            ],
+            "z": 0
+          },
+          "collider2d": {
+            "shape": {
+              "circle": {
+                "radius": 0.4
+              }
+            }
+          }
+        },
+        {
+          "name": "Right",
+          "transform2d": {
+            "position": [
+              0.6,
+              0
+            ],
+            "rotation": 0.0,
+            "scale": [
+              1,
+              1
+            ],
+            "z": 0
+          },
+          "collider2d": {
+            "shape": {
+              "rectangle": {
+                "half_extents": [
+                  0.4,
+                  0.4
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sleeper",
+      "transform2d": {
+        "position": [
+          8,
+          0.5
+        ],
+        "rotation": 0.0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.5,
+              0.5
+            ]
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "LateKick"
+        }
+      ]
+    },
+    {
+      "name": "Platform",
+      "transform2d": {
+        "position": [
+          12,
+          1
+        ],
+        "rotation": 0.0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "kinematic"
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              1.5,
+              0.2
+            ]
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "SwingPlatform"
+        }
+      ]
+    },
+    {
+      "name": "Rider",
+      "transform2d": {
+        "position": [
+          12,
+          1.6
+        ],
+        "rotation": 0.0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.4,
+              0.4
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
