@@ -1,23 +1,14 @@
 //! The bolts, the enemies and the crystals of Neon Survivors are kinematic bodies with a sensor
 //! on their own layer.
 
-use phi_core::{App, Entity, Tag};
+use phi_core::App;
 use phi_engine::scene::{Body, BodyKind, Collider2D};
 
-use crate::{assert_no_script_error, run_for, start_after_loads};
-
-fn tagged(app: &App, wanted: &str) -> Vec<Entity> {
-    app.world
-        .query::<Tag>()
-        .into_iter()
-        .filter(|(_, tag)| tag.0 == wanted)
-        .map(|(entity, _)| entity)
-        .collect()
-}
+use crate::{assert_no_script_error, run_for, start_after_loads, tagged};
 
 /// Each entity with the tag is a kinematic body with a sensor on `layer` that detects `mask`.
 fn assert_sensors(app: &App, tag: &str, layer: &str, mask: &[&str]) {
-    let entities = tagged(app, tag);
+    let entities = tagged(&app.world, tag);
     assert!(!entities.is_empty(), "no entity with the tag {tag}");
     for entity in entities {
         let body = app.world.get_component::<Body>(entity);

@@ -3,12 +3,12 @@
 
 use std::collections::HashSet;
 
-use phi_core::{App, Entity, Name, Stage, Tag, Time, Transform2D, Vec2, World};
+use phi_core::{App, Entity, Name, Stage, Time, Transform2D, Vec2, World};
 use phi_engine::scene::{Camera2D, InterpolatedPose2D};
 use phi_input::InputState;
 
 use crate::{
-    assert_no_script_error, build, entity_named, set_player, wait_for_loads, FRAME, STRONG,
+    assert_no_script_error, build, entity_named, set_player, tagged, wait_for_loads, FRAME, STRONG,
 };
 
 /// Two frames for each fixed step, as on a display at 120 Hz.
@@ -147,12 +147,7 @@ fn the_camera_moves_by_almost_the_same_distance_in_each_frame() {
 }
 
 fn bolts(app: &App) -> HashSet<Entity> {
-    app.world
-        .query::<Tag>()
-        .into_iter()
-        .filter(|(_, tag)| tag.0 == "projectile")
-        .map(|(entity, _)| entity)
-        .collect()
+    tagged(&app.world, "projectile").into_iter().collect()
 }
 
 #[test]

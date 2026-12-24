@@ -16,7 +16,7 @@ mod visible_elements;
 
 use std::path::{Path, PathBuf};
 
-use phi_core::{App, Entity, Name, Time};
+use phi_core::{App, Entity, Name, Tag, Time, World};
 use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::scene::ScriptComponents;
 use phi_engine::{LoadedProject, RunOptions};
@@ -129,4 +129,13 @@ fn assert_no_script_error(app: &App) {
 fn shown(app: &App, label: &str) -> u32 {
     let (text, _) = styled_text(app, &format!("{label} ")).unwrap_or_else(|| panic!("no {label}"));
     text.content[label.len() + 1..].parse().unwrap()
+}
+
+fn tagged(world: &World, wanted: &str) -> Vec<Entity> {
+    world
+        .query::<Tag>()
+        .into_iter()
+        .filter(|(_, tag)| tag.0 == wanted)
+        .map(|(entity, _)| entity)
+        .collect()
 }

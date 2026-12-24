@@ -12,7 +12,7 @@ use phi_input::{InputState, Vibration};
 use serde_json::json;
 
 use crate::{
-    assert_no_script_error, build, frames, set_player, shown, wait_for_loads, FRAME, STRONG,
+    assert_no_script_error, build, frames, set_player, shown, tagged, wait_for_loads, FRAME, STRONG,
 };
 
 const EXPLOSION: &str = "assets/sounds/explosion.wav";
@@ -41,15 +41,6 @@ fn named(world: &World, names: &[&str]) -> Vec<Entity> {
         .query::<Name>()
         .into_iter()
         .filter(|(_, name)| names.contains(&name.0.as_str()))
-        .map(|(entity, _)| entity)
-        .collect()
-}
-
-fn tagged(world: &World, wanted: &str) -> Vec<Entity> {
-    world
-        .query::<Tag>()
-        .into_iter()
-        .filter(|(_, tag)| tag.0 == wanted)
         .map(|(entity, _)| entity)
         .collect()
 }
