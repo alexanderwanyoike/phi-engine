@@ -13,21 +13,22 @@ struct Agent {
 }
 
 impl Agent {
-    /// A game that loaded the scene of `dimension` a moment ago, with no frame after it.
-    fn new(dimension: &str) -> Self {
-        let mut agent = Self {
+    fn empty() -> Self {
+        Self {
             app: game::game(),
             rpc: RpcDispatcher::new(64, 64, game::project()),
-        };
-        agent.load(dimension);
+        }
+    }
+
+    /// A game that loaded the scene of `dimension` a moment ago, with no frame after it.
+    fn new(dimension: &str) -> Self {
+        let mut agent = Self::empty();
+        agent.load(&json!(format!("scene-{dimension}.scn")));
         agent
     }
 
-    fn load(&mut self, dimension: &str) {
-        self.call(
-            "scene.load",
-            json!({ "path": game::scene(&json!(dimension)) }),
-        );
+    fn load(&mut self, scene: &Value) {
+        self.call("scene.load", json!({ "path": scene }));
     }
 
     fn try_call(&mut self, method: &str, params: Value) -> Result<Value, RpcErrorObject> {
@@ -146,7 +147,8 @@ fn a_query_between_two_steps_does_not_change_the_simulation() {
 #[test]
 fn each_case_gives_its_answer() {
     for case in game::cases() {
-        let mut agent = Agent::new(case["params"]["dimension"].as_str().unwrap());
+        let mut agent = Agent::empty();
+        agent.load(&case["scene"]);
         let method = case["method"].as_str().unwrap();
         let answer = agent.call(method, case["params"].clone());
         game::assert_same(&answer, &case["answer"], &case["params"]);

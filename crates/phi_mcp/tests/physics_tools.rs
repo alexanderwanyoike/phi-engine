@@ -47,8 +47,7 @@ fn the_physics_tools_give_the_answers_of_the_rpc_cases() {
     for case in game::cases() {
         let params = &case["params"];
         let mut agent = Agent::new();
-        let scene = json!({ "path": game::scene(&params["dimension"]) });
-        agent.answer("scene_load_file", &scene);
+        agent.answer("scene_load_file", &json!({ "path": case["scene"] }));
         let tool = case["method"].as_str().unwrap().replace('.', "_");
         game::assert_same(&agent.answer(&tool, params), &case["answer"], params);
     }
