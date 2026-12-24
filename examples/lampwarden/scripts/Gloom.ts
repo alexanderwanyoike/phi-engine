@@ -1,7 +1,7 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Euler, Vector2 } from 'phi-engine/math';
-import { Component } from 'phi-engine/scene';
+import { Component, type Entity } from 'phi-engine/scene';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { Courtyard } from './Courtyard';
 import { groundDistance } from './distance';
@@ -35,6 +35,9 @@ export class Gloom extends Component {
 
   private restSeconds = 0;
 
+  /** The child with the mesh, which bobs. The root stays at its height for the physics. */
+  private figure!: Entity;
+
   private courtyard!: Courtyard;
 
   private safeLights!: SafeLights;
@@ -47,6 +50,9 @@ export class Gloom extends Component {
 
   override onStart(): void {
     this.home = new Vector2(this.transform3d.x, this.transform3d.z);
+    const figure = this.entity.findChild(`${this.entity.name}Body`);
+    if (!figure) throw new Error(`${this.entity.name} needs a child named ${this.entity.name}Body`);
+    this.figure = figure;
     this.courtyard = findComponent(this.scene, Courtyard);
     this.safeLights = findComponent(this.scene, SafeLights);
     this.warden = findComponent(this.scene, Warden);
@@ -66,7 +72,7 @@ export class Gloom extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    this.transform3d.y = GLOOM_HEIGHT + Math.sin(Time.elapsed * 3 + this.home.x) * 0.08;
+    this.figure.transform3d.y = Math.sin(Time.elapsed * 3 + this.home.x) * 0.08;
   }
 
   private chooseDirection(): Vector2 {

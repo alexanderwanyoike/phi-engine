@@ -73,13 +73,19 @@ export class GloomGates extends Component {
     const gloom = this.scene.spawn({
       name,
       tag: 'gloom',
-      transform3d: { x, y: GLOOM_HEIGHT, z, scale: BODY_SCALE },
-      mesh3d: { shape: 'sphere', albedo: BODY, metallic: 0, roughness: 0.9 },
-      children: PARTS.map((part) => ({
-        name: `${name}${part.name}`,
-        transform3d: { position: inBody(part.offset), scale: inBody(part.scale) },
-        mesh3d: part.mesh3d,
-      })),
+      transform3d: { x, y: GLOOM_HEIGHT, z },
+      children: [
+        {
+          name: `${name}Body`,
+          transform3d: { scale: BODY_SCALE },
+          mesh3d: { shape: 'sphere', albedo: BODY, metallic: 0, roughness: 0.9 },
+          children: PARTS.map((part) => ({
+            name: `${name}${part.name}`,
+            transform3d: { position: inBody(part.offset), scale: inBody(part.scale) },
+            mesh3d: part.mesh3d,
+          })),
+        },
+      ],
     });
     gloom.addComponent(Gloom, { speed });
     this.glooms.push(gloom);
