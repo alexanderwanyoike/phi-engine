@@ -258,7 +258,7 @@ pub use physics::{
     BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D, BodyPoses3D, CharacterBody,
     CharacterSettingsError, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
     CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D,
-    PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
+    MotionMode, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
     PhysicsInterpolationEnabled, PhysicsTeleport2D, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};

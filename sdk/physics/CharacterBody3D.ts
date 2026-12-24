@@ -4,7 +4,7 @@ import { bindCharacter } from '../runtime/internal';
 import { characterSpace3d } from '../runtime/characterSpace3d';
 import { CharacterMotion } from './CharacterMotion';
 import type { SlideCollision3D } from './SlideCollision3D';
-import type { CharacterBodyOptions } from './CharacterBodyOptions';
+import type { CharacterBodyOptions, MotionMode } from './CharacterBodyOptions';
 import { CharacterLimits } from './CharacterLimits';
 /** The movement and limits of a 3D character. */
 export class CharacterBody3D {
@@ -52,6 +52,15 @@ export class CharacterBody3D {
 
   getSlideCollision(index: number): SlideCollision3D | null {
     return this.#motion.collision(index);
+  }
+
+  /** A floating character has no floor and no ceiling, takes no steps and does not snap. */
+  get motionMode(): MotionMode {
+    return this.#limits.motionMode;
+  }
+
+  set motionMode(value: MotionMode) {
+    this.#limits.motionMode = value;
   }
 
   get floorMaxAngle(): number {

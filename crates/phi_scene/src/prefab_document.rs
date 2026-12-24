@@ -13,8 +13,7 @@ use crate::physics::{check_prefab_bodies, validate_entity_layers, validate_physi
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
 use crate::scene_upgrade::{
-    check_prefab_animators, node_version_21_to_22, ANIMATOR_SCENE_VERSION, PHYSICS_SCENE_VERSION,
-    SCENE_VERSION,
+    check_prefab_fields, node_version_21_to_22, PHYSICS_SCENE_VERSION, SCENE_VERSION,
 };
 use crate::script_props::check_entity_props;
 use crate::{CollisionLayerNames, EntityNode, ModelInstanceNode, SceneNode, ScenePhysicsError};
@@ -66,9 +65,7 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         }
         // The first parse checks the nesting limit and selects node types.
         let mut value: Value = serde_json::from_str(root.get()).map_err(D::Error::custom)?;
-        if version < ANIMATOR_SCENE_VERSION {
-            check_prefab_animators(&value).map_err(D::Error::custom)?;
-        }
+        check_prefab_fields(&value, u64::from(version)).map_err(D::Error::custom)?;
         // The raw root stays when nothing changes, so a typed error gives its line and column.
         let root = if upgrade_prefab_root(version, &mut value) {
             to_raw_value(&value).map_err(D::Error::custom)?

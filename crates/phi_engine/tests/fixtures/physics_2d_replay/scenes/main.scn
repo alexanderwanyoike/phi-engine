@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 24,
   "entities": [
     {
       "name": "Floor",
@@ -394,6 +394,148 @@
           }
         }
       }
+    },
+    {
+      "name": "Step",
+      "transform2d": {
+        "position": [
+          -17,
+          0.1
+        ],
+        "rotation": 0.0,
+        "scale": [
+          1.0,
+          0.1
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Walker",
+      "transform2d": {
+        "position": [
+          -14,
+          0.61
+        ],
+        "rotation": 0.0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "character_body": {},
+      "collider2d": {
+        "shape": {
+          "capsule": {
+            "radius": 0.3,
+            "height": 1.2
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "StepWalker"
+        }
+      ]
+    },
+    {
+      "name": "Box right",
+      "transform2d": {
+        "position": [
+          17.75,
+          8.0
+        ],
+        "rotation": 0.0,
+        "scale": [
+          0.25,
+          2.0
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Box left",
+      "transform2d": {
+        "position": [
+          14.25,
+          8.0
+        ],
+        "rotation": 0.0,
+        "scale": [
+          0.25,
+          2.0
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Box top",
+      "transform2d": {
+        "position": [
+          16.0,
+          9.75
+        ],
+        "rotation": 0.0,
+        "scale": [
+          2.0,
+          0.25
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Box bottom",
+      "transform2d": {
+        "position": [
+          16.0,
+          6.25
+        ],
+        "rotation": 0.0,
+        "scale": [
+          2.0,
+          0.25
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Floater",
+      "transform2d": {
+        "position": [
+          16.0,
+          8.0
+        ],
+        "rotation": 0.0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "character_body": {
+        "motion_mode": "floating"
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.25,
+              0.25
+            ]
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "FloatingTour"
+        }
+      ]
     }
   ]
 }

@@ -15,6 +15,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_2d.rs"]
 mod dim;
+#[path = "shared/floating.rs"]
+mod floating;
 #[path = "shared/margin_cast.rs"]
 mod margin_cast;
 #[path = "shared/near_part.rs"]
@@ -38,6 +40,8 @@ mod angle_tests;
 mod character_scene;
 #[cfg(test)]
 mod compound_tests;
+#[cfg(test)]
+mod floating_tests;
 #[cfg(test)]
 mod gravity_tests;
 #[cfg(test)]

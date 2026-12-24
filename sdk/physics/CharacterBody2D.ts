@@ -1,4 +1,4 @@
-import type { CharacterBodyOptions } from './CharacterBodyOptions';
+import type { CharacterBodyOptions, MotionMode } from './CharacterBodyOptions';
 import { CharacterLimits } from './CharacterLimits';
 import { Vector2 } from '../math/Vector2';
 import type { Entity } from '../scene/Entity';
@@ -54,6 +54,15 @@ export class CharacterBody2D {
     return this.#motion.collision(index);
   }
 
+  /** A floating character has no floor and no ceiling, takes no steps and does not snap. */
+  get motionMode(): MotionMode {
+    return this.#limits.motionMode;
+  }
+
+  set motionMode(value: MotionMode) {
+    this.#limits.motionMode = value;
+  }
+
   get floorMaxAngle(): number {
     return this.#limits.floorMaxAngle;
   }
@@ -62,6 +71,7 @@ export class CharacterBody2D {
     this.#limits.floorMaxAngle = value;
   }
 
+  /** The maximum downward snap distance. Zero disables snap. */
   get floorSnapLength(): number {
     return this.#limits.floorSnapLength;
   }
@@ -78,6 +88,7 @@ export class CharacterBody2D {
     this.#limits.safeMargin = value;
   }
 
+  /** The maximum automatic step height. Zero disables steps. */
   get maxStepHeight(): number {
     return this.#limits.maxStepHeight;
   }
@@ -86,6 +97,7 @@ export class CharacterBody2D {
     this.#limits.maxStepHeight = value;
   }
 
+  /** The free space necessary to step forward. */
   get minStepWidth(): number {
     return this.#limits.minStepWidth;
   }

@@ -167,7 +167,10 @@ pub(super) struct Step {
     pub(super) on_wall: bool,
 }
 
-fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape3D) -> (World, Entity) {
+pub(super) fn character_world(
+    scene: impl FnOnce(&mut World),
+    shape: ColliderShape3D,
+) -> (World, Entity) {
     let mut world = World::new();
     world.insert_resource(PhysicsSettings {
         gravity: Vec3::ZERO,

@@ -1,4 +1,5 @@
 use phi_core::Entity;
+use phi_scene::MotionMode;
 
 use super::super::character_controller::{
     CharacterAutostep, CharacterLength, KinematicCharacterController,
@@ -6,12 +7,13 @@ use super::super::character_controller::{
 use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
-use super::super::dim::rapier::geometry::{ContactManifold, Shape};
-use super::super::dim::rapier::math::Pose;
+use super::super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
+use super::super::dim::rapier::math::{Pose, Vector};
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use super::super::dim::{is_valid_rotation, rapier_math, Transform, Vect};
+use super::super::dim::{is_valid_rotation, rapier_math, Rot, Transform, Vect};
+use super::super::floating::move_floating;
 use super::PhysicsWorld;
 
 impl PhysicsWorld {
@@ -88,6 +90,38 @@ impl PhysicsWorld {
             on_ceiling: false,
             collisions: Vec::new(),
         };
+        if settings.motion_mode == MotionMode::Floating {
+            // As in grounded mode, a push out of an overlap is not a hit.
+            let push = KinematicCharacterController {
+                offset: CharacterLength::Absolute(settings.safe_margin),
+                autostep: None,
+                snap_to_ground: None,
+                ..Default::default()
+            }
+            .move_shape(
+                request.fixed_dt,
+                &pipeline,
+                shape.as_ref(),
+                &pose,
+                Vector::ZERO,
+                |_| {},
+            )
+            .translation;
+            let slide = move_floating(
+                &pipeline,
+                shape.as_ref(),
+                &(Pose::from_translation(push) * pose),
+                rapier_math::vector(request.velocity * request.fixed_dt),
+                settings.safe_margin,
+                |handle, hit| {
+                    let collision = slide_collision(&pipeline, handle, hit);
+                    output.wall_normal = Some(collision.normal);
+                    output.collisions.push(collision);
+                },
+            );
+            output.position += Vect::from_array((push + slide).to_array());
+            return self.finish_character_move(request, world_rotation, output);
+        }
         let floor_threshold = floor_dot(settings.floor_max_angle);
         let mut floor_contact = false;
         let mut walls = Walls::default();
@@ -98,7 +132,8 @@ impl PhysicsWorld {
             &pose,
             rapier_math::vector(request.velocity * request.fixed_dt),
             |collision| {
-                let normal = Vect::from_array(collision.hit.normal1.to_array());
+                let collision = slide_collision(&pipeline, collision.handle, &collision.hit);
+                let normal = collision.normal;
                 if normal.y >= floor_threshold {
                     output.floor_normal = Some(normal);
                     floor_contact = true;
@@ -113,11 +148,7 @@ impl PhysicsWorld {
                     walls.add(normal, 0.0);
                     slide_on_wall(&mut output.velocity, normal);
                 }
-                output.collisions.push(SlideCollision {
-                    entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
-                    point: Vect::from_array(collision.hit.witness1.to_array()),
-                    normal,
-                });
+                output.collisions.push(collision);
             },
         );
         output.position += Vect::from_array(movement.translation.to_array());
@@ -152,13 +183,35 @@ impl PhysicsWorld {
         if floor_contact && grounded_move {
             output.velocity.y = 0.0;
         }
+        self.finish_character_move(request, world_rotation, output)
+    }
+
+    /// Keeps the world pose of the move for the body, and gives the position in the script mirror.
+    fn finish_character_move(
+        &mut self,
+        request: &CharacterMove,
+        world_rotation: Rot,
+        mut output: CharacterMovement,
+    ) -> Result<CharacterMovement, CharacterMoveError> {
         let character = self
             .bodies
             .get_mut(&request.entity.index)
-            .ok_or_else(missing)?;
+            .ok_or(CharacterMoveError::MissingCharacter(request.entity))?;
         output.position =
             character.remember_character_move(output.position, world_rotation, request.rotation);
         Ok(output)
+    }
+}
+
+fn slide_collision(
+    pipeline: &QueryPipeline<'_>,
+    handle: ColliderHandle,
+    hit: &ShapeCastHit,
+) -> SlideCollision {
+    SlideCollision {
+        entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
+        point: Vect::from_array(hit.witness1.to_array()),
+        normal: Vect::from_array(hit.normal1.to_array()),
     }
 }
 

@@ -17,6 +17,7 @@ import { bindCharacter, engineData } from './internal';
 import {
   characterBodyOptionFields,
   type CharacterBodyOptions,
+  type MotionMode,
 } from '../physics/CharacterBodyOptions';
 import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
 import { makeBody, matchBodyClass } from './bodyClass';
@@ -34,6 +35,7 @@ interface WireBody {
 }
 
 interface WireCharacterBody {
+  motion_mode: MotionMode;
   floor_max_angle: number;
   floor_snap_length: number;
   safe_margin: number;
@@ -65,6 +67,7 @@ type WireShape3D =
 
 export function writeCharacter(characterBody: Required<CharacterBodyOptions>): WireCharacterBody {
   return {
+    motion_mode: characterBody.motionMode,
     floor_max_angle: characterBody.floorMaxAngle,
     floor_snap_length: characterBody.floorSnapLength,
     safe_margin: characterBody.safeMargin,
@@ -188,6 +191,7 @@ function characterFromWire(
   c: WireCharacterBody,
 ): CharacterBody2D | CharacterBody3D {
   const options = {
+    motionMode: c.motion_mode,
     floorMaxAngle: c.floor_max_angle,
     floorSnapLength: c.floor_snap_length,
     safeMargin: c.safe_margin,
