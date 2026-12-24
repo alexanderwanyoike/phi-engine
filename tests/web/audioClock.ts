@@ -55,13 +55,14 @@ export const recordAudioClock = async (page: Page): Promise<void> => {
   });
 };
 
-/** The longest and the middle time of the callbacks from `from` on. */
+/** The count, the longest and the middle time of the callbacks from `from` on. */
 export const callbackTimes = (
   callbacks: number[],
   from = 0,
-): { longest: number; median: number } => {
+): { count: number; longest: number; median: number } => {
   const sorted = callbacks.slice(from).sort((a, b) => a - b);
   return {
+    count: sorted.length,
     longest: sorted[sorted.length - 1] ?? 0,
     median: sorted[Math.floor(sorted.length / 2)] ?? 0,
   };
