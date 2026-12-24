@@ -1,6 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { recordAudioClock } from './audioClock';
 import { expect, openTestPage, test } from './fixtures';
 import { type GameFiles, type HookedGame, MOST_STEPS_FOR_A_SOUND } from './testPage';
 
@@ -105,5 +106,26 @@ test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than
   // The stream decodes while the music plays, so the load keeps only the file bytes.
   expect(firstPlayMs).toBeLessThan(100);
   expect(megabytes).toBeLessThan(10);
+  await page.evaluate(() => window.musicGame.stop());
+});
+
+test('the position of the music follows the audio clock', async ({ page }) => {
+  await recordAudioClock(page);
+  await startMusic(page);
+  const clock = () =>
+    page.evaluate(async () => {
+      const [frames] = await window.musicGame.pulledFrames();
+      return { seconds: frames / 44_100, audioTime: window.audioClock.contexts[0].currentTime };
+    });
+  const before = await clock();
+  await page.waitForTimeout(5_000);
+  const after = await clock();
+
+  const played = after.seconds - before.seconds;
+  const audioTime = after.audioTime - before.audioTime;
+  expect(audioTime).toBeGreaterThan(5);
+  // kira mixes up to two output buffers of 2048 frames before the audio clock plays them. A late
+  // decode would leave the position behind the clock.
+  expect(Math.abs(played - audioTime)).toBeLessThan(0.1);
   await page.evaluate(() => window.musicGame.stop());
 });
