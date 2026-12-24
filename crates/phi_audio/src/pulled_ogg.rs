@@ -247,12 +247,26 @@ mod tests {
                 true,
             ))
             .unwrap();
-        manager.backend_mut().frames(4000);
+        let frames = manager.backend_mut().frames(4000);
         assert_eq!(handle.state(), PlaybackState::Stopped);
         assert!(matches!(
             handle.pop_error(),
             Some(OggStreamError::EndedEarly)
         ));
         assert!(handle.pop_error().is_none());
+        // The window reads two frames ahead, so the sound stops two frames before the error.
+        let file = pairs(&frames_before_the_error(bytes));
+        let played = file.len() - 2;
+        assert_eq!(frames[..played], file[..played]);
+        assert!(frames[played..].iter().all(|&frame| frame == (0.0, 0.0)));
+    }
+
+    fn frames_before_the_error(bytes: &[u8]) -> Vec<Frame> {
+        let mut decoder = OggDecoder::new(Arc::from(bytes)).unwrap();
+        let mut frames = Vec::new();
+        while let Ok(packet) = decoder.next_frames() {
+            frames.extend(packet);
+        }
+        frames
     }
 }
