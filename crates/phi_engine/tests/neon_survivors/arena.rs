@@ -72,7 +72,7 @@ fn press_dash(app: &mut App, pressed: bool) {
 
 /// Runs one frame, and dashes at each `DASH_EVERY` seconds.
 fn step_with_dashes(app: &mut App, frame: u32) {
-    let dash = frame % frames(DASH_EVERY) == 0;
+    let dash = frame.is_multiple_of(frames(DASH_EVERY));
     press_dash(app, dash);
     app.step_frames(1, FRAME);
 }
