@@ -30,6 +30,9 @@ use phi_scene::{descendants, Camera3D, NotShadowCaster};
 use game::{Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 use project::{project_dir, set_property};
 
+/// Physics keeps a character this far from a surface. This is the default of a character body.
+const SAFE_MARGIN: f32 = 0.01;
+
 #[test]
 fn the_warden_walks_until_a_wall_stops_it() {
     let mut game = Game::start_without_glooms();
@@ -60,7 +63,7 @@ fn the_warden_walks_until_the_base_of_the_hearth_stops_it() {
     let gap = game.position("Warden").z - game.position("Hearth").z;
     // The base has a radius of 0.9 m, and the warden has a radius of 0.45 m.
     assert!(
-        (gap - 1.35).abs() < 0.01,
+        (gap - 1.35 - SAFE_MARGIN).abs() < 0.005,
         "the warden stopped {gap} m from the hearth"
     );
 }
@@ -83,7 +86,7 @@ fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
     let gap = game.position("Warden").z - game.position("Lamp3").z;
     // The base has a radius of 0.4 m, and the warden has a radius of 0.45 m.
     assert!(
-        (gap - 0.85).abs() < 0.01,
+        (gap - 0.85 - SAFE_MARGIN).abs() < 0.005,
         "the warden stopped {gap} m from the lamp"
     );
 }
