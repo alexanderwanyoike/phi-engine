@@ -21,8 +21,8 @@ const START: Vec3 = Vec3::new(0.0, 0.51, 0.0);
 const EDGE: f32 = 1.0;
 const SLOPE_30: f32 = FRAC_PI_6;
 const SLOPE_60: f32 = FRAC_PI_3;
-/// The results in two directions differ by less than this. A turned box gives contact points with
-/// a small error, so the tolerance is larger than in 2D.
+/// The results in two directions differ by less than this, because a turned box gives contact
+/// points with a small error.
 const TURN_TOLERANCE: f32 = 0.01;
 
 /// The turns about Y from +X to the four directions. The scenes are made for +X.

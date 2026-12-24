@@ -596,7 +596,7 @@ impl KinematicCharacterController {
         Vector2::new(side_extent, up_extent)
     }
 
-    // Rapier allows this lint for its crate. The copy keeps the arguments of the original.
+    // Rapier allows this lint for its crate. The copy keeps the other arguments of the original.
     #[allow(clippy::too_many_arguments)]
     fn handle_stairs(
         &self,
