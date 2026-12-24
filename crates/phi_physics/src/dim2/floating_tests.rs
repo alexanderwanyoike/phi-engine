@@ -183,7 +183,34 @@ fn a_floating_character_that_walks_straight_into_a_wall_stops_without_a_drift() 
     );
 }
 
-/// A move straight into a wall that is shorter than the margin is taken back.
+/// Godot stops a move that hits a wall less than 15 degrees plus 0.01 rad from straight on.
+#[test]
+fn a_floating_character_slides_only_at_more_than_the_limit_angle() {
+    for (degrees, slides) in [(14.0_f32, false), (17.0, true)] {
+        let start = Vec2::new(0.0, 1.0);
+        let mut character = Floating::in_the_box(start);
+        let velocity = Vec2::from_angle(degrees.to_radians()) * 3.0;
+        let mut trace = Vec::new();
+        for _ in 0..60 {
+            trace.push(character.step(velocity));
+        }
+        let [before, last] = [&trace[49], &trace[59]];
+        assert!(
+            last.on_wall,
+            "{degrees} degrees: no wall at {}",
+            last.position
+        );
+        let slide = last.position.y - before.position.y;
+        let expected = if slides { 10.0 * 3.0 * FIXED_DT } else { 0.0 };
+        assert!(
+            (slide - expected).abs() < 1e-3,
+            "{degrees} degrees: the last 10 steps move {slide} along the wall"
+        );
+    }
+}
+
+/// A move straight into a wall that is shorter than the margin is taken back. Godot has this rule
+/// only in `CharacterBody3D`, and Phi uses it in both dimensions.
 #[test]
 fn a_floating_move_into_a_wall_that_is_shorter_than_the_margin_is_taken_back() {
     let start = Vec2::new(CORNER.x - 0.002, INSIDE);
