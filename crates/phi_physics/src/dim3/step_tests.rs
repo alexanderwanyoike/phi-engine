@@ -8,8 +8,8 @@ use phi_core::{Quat, Vec3, World};
 
 use super::character_scene::{
     assert_at_the_foot, assert_same_result, high_steps, in_each_direction, last_position, simulate,
-    slope, slope_height, step, until_the_floor, Run, Step, CHARACTER_HALF_EXTENTS, DIRECTIONS,
-    EDGE, SLOPE_30, SLOPE_60, START, WALK_SPEED,
+    slope, slope_height, spawn_box, step, turns, until_the_floor, Run, Step,
+    CHARACTER_HALF_EXTENTS, DIRECTIONS, EDGE, SLOPE_30, SLOPE_60, START, WALK_SPEED,
 };
 
 fn walk_onto_a_step(turn: Quat, height: f32) -> Vec3 {
@@ -76,6 +76,42 @@ fn a_character_takes_a_step_of_0_2_in_each_direction() {
         (position.y - top).abs() < 0.02,
         "the character is not on the step: {position}"
     );
+}
+
+/// The corner of the step touches the flat side of the character. A float error can turn the
+/// normal of this contact down, and only some of the starts give such an error.
+#[test]
+fn a_character_takes_a_turned_step_from_each_start() {
+    let angle = 10.0_f32.to_radians();
+    let half_extents = Vec3::new(2.0, 1.0, 4.0);
+    let corner = Quat::from_rotation_z(angle) * Vec3::new(-half_extents.x, half_extents.y, 0.0);
+    for turn in turns() {
+        for start in 0..40 {
+            let back = start as f32 * 0.00125;
+            let run = Run {
+                start: START - Vec3::X * back,
+                walk: WALK_SPEED,
+                ..Run::default()
+            };
+            let end = last_position(
+                |world| {
+                    spawn_box(
+                        world,
+                        turn,
+                        Vec3::new(EDGE, 0.2, 0.0) - corner,
+                        half_extents,
+                        angle,
+                    )
+                },
+                turn,
+                run,
+            );
+            assert!(
+                end.x > EDGE + 1.0,
+                "the character that starts {back} back did not pass the edge: {end}"
+            );
+        }
+    }
 }
 
 #[test]
