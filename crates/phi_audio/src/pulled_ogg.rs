@@ -269,4 +269,15 @@ mod tests {
         }
         frames
     }
+
+    #[test]
+    fn a_file_with_no_ogg_header_is_an_error_at_play() {
+        let wav = crate::test_files::wav(0);
+        let (_manager, mut track) = manager(TONE_RATE);
+        let played = track.play(PulledOggData::new(Arc::from(wav), Decibels(0.0), false));
+        assert!(matches!(
+            played,
+            Err(kira::PlaySoundError::IntoSoundError(_))
+        ));
+    }
 }
