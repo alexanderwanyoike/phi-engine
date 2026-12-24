@@ -188,6 +188,7 @@ mod tests {
 mod point_shadow;
 mod shadow_atlas_layout;
 mod shadow_pass;
+mod shadow_view;
 mod shadowed_lights;
 mod spot_shadow;
 mod sun_projection;

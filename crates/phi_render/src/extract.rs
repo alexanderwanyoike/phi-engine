@@ -4,8 +4,9 @@ use phi_core::{Entity, Mat4, Name, Time, Transform2D, Vec2, Vec3, World};
 use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
     render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
-    GlobalTransform2D, GlobalTransform3D, Mesh3D, MeshSource3D, NotShadowCaster, NotShadowReceiver,
-    ParticleDraws, PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
+    GlobalTransform2D, GlobalTransform3D, LayerMask, Mesh3D, MeshSource3D, NotShadowCaster,
+    NotShadowReceiver, ParticleDraws, PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight,
+    Sprite2D, ViewLayer,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -87,6 +88,7 @@ impl FrameDesc {
                 shadows: sun.shadows,
                 shadow_depth_bias: sun.shadow_depth_bias,
                 shadow_normal_bias: sun.shadow_normal_bias,
+                shadow_caster_mask: LayerMask::ALL,
             },
             point_lights: point_lights(world, transform_3d),
             spot_lights: spot_lights(world, transform_3d),
@@ -138,6 +140,7 @@ fn point_lights(
                 shadows: light.shadows,
                 shadow_depth_bias: light.shadow_depth_bias,
                 shadow_normal_bias: light.shadow_normal_bias,
+                shadow_caster_mask: LayerMask::ALL,
             })
         })
         .collect()
@@ -167,6 +170,7 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
                 shadows: light.shadows,
                 shadow_depth_bias: light.shadow_depth_bias,
                 shadow_normal_bias: light.shadow_normal_bias,
+                shadow_caster_mask: LayerMask::ALL,
             })
         })
         .collect()

@@ -52,6 +52,7 @@ fn a_spot_light_lights_a_soft_cone_on_full_and_standard() {
 fn a_mesh_receives_both_point_and_spot_lights() {
     use phi_core::{Color, Vec3};
     use phi_render::PointLightDesc;
+    use phi_scene::LayerMask;
     let mut frame = spot_scene::frame(6.0);
     let spot = frame.spot_lights[0];
     frame.point_lights.push(PointLightDesc {
@@ -62,6 +63,7 @@ fn a_mesh_receives_both_point_and_spot_lights() {
         shadows: false,
         shadow_depth_bias: 0.08,
         shadow_normal_bias: 0.6,
+        shadow_caster_mask: LayerMask::ALL,
     });
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(SIDE, SIDE, Some(level)).unwrap();
