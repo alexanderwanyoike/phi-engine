@@ -116,3 +116,38 @@ fn touch_keeps_a_box_on_each_clip_plane_and_rejects_boxes_outside() {
         assert!(!clip.touches(&Bounds::of(&mesh, &frame.assets).unwrap()));
     }
 }
+
+#[test]
+fn two_layers_of_one_mesh_share_a_draw_and_split_its_shadow_ranges() {
+    use crate::frustum::Frustum;
+    use crate::shadow_view::ShadowView;
+    use phi_scene::{LayerMask, ViewLayerNames, ViewLayerSelection};
+    let renderer = HeadlessRenderer::new_with_level(16, 16, Some(RenderLevel::Standard)).unwrap();
+    let store = MeshStore::new(&renderer.device);
+    let names = ViewLayerNames::new(vec!["fittings".to_owned()]).unwrap();
+    let mut frame = scene();
+    frame.meshes[0].transform = phi_core::Mat4::from_translation(Vec3::new(-1.0, 0.0, -5.0));
+    let mut fitting = frame.meshes[0];
+    fitting.transform = phi_core::Mat4::from_translation(Vec3::new(1.0, 0.0, -5.0));
+    fitting.layer_bit = names.layer("fittings").unwrap().bit();
+    frame.meshes.push(fitting);
+    let camera = frame.camera_3d;
+    let view = |casters| ShadowView {
+        frustum: Frustum::new(camera.view_projection(1.0)),
+        casters,
+    };
+    let default_only = names
+        .mask(&ViewLayerSelection::Names(vec!["default".to_owned()]))
+        .unwrap();
+    let batches = prepare(
+        &frame,
+        &store,
+        camera.projection(1.0),
+        &[view(LayerMask::ALL), view(default_only)],
+    );
+    assert_eq!(batches.ranges.len(), 1, "one instanced draw");
+    assert_eq!(batches.instances.len(), 2);
+    let ranges = |slot| batches.ranges[0].shadow_ranges(slot).collect::<Vec<_>>();
+    assert_eq!(ranges(0), [0..1, 1..2]);
+    assert_eq!(ranges(1), [0..1]);
+}
