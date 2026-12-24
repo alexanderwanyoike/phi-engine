@@ -17,6 +17,9 @@ pub(crate) fn set_component<T: Clone + 'static>(
     if !world.is_alive(entity) {
         return Err(SceneError::EntityNotFound(id));
     }
+    if component.is_none() && world.get_component::<T>(entity).is_none() {
+        return Ok(SceneCommandResult::Updated { id });
+    }
     let mut node = EntityNode::from_entity(world, entity)?;
     patch_node(&mut node, component.clone());
     validate_physics_entity(&node, "entities[0]").map_err(|error| error.at_entity(id))?;
