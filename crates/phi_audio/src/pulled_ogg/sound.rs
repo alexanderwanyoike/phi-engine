@@ -13,9 +13,9 @@ use super::frames::Frames;
 use super::shared::Shared;
 use crate::ogg_decoder::OggStreamError;
 
-/// After the last frame of a one-shot, the window gets zero frames. With this many, the current
-/// frame is a zero frame, and the sound ends.
-const PADDING_AT_THE_END: usize = 3;
+/// After the last frame of a one-shot, the window gets zero frames. As in kira, the sound ends
+/// when all four frames of the window are zero frames.
+const PADDING_AT_THE_END: usize = 4;
 
 pub(super) struct PulledOggSound {
     frames: Frames,
@@ -73,9 +73,10 @@ impl PulledOggSound {
                 return;
             }
         }
-        self.shared.add_frame();
         if self.padding >= PADDING_AT_THE_END {
             self.shared.set_state(PlaybackState::Stopped);
+        } else {
+            self.shared.add_frame();
         }
     }
 
