@@ -1,4 +1,4 @@
-use crate::{SceneNode, ViewLayerNames};
+use crate::{EntityNode, SceneNode, ViewLayerNames};
 
 /// One project-local view layer. Layer 0 is the default layer.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -42,47 +42,54 @@ pub(crate) fn validate_node(
     layers: &ViewLayerNames,
 ) -> Result<(), ViewLayerError> {
     match node {
-        SceneNode::Entity(node) => {
-            if let Some(name) = &node.view_layer {
-                layers.layer(name).map_err(|source| {
-                    let entity = node.name.as_deref().unwrap_or(path);
-                    source.at(format!("entity {entity:?} at {path}.view_layer"))
-                })?;
-            }
-            for (field, selection) in [
-                (
-                    "texture_camera2d.layers",
-                    node.texture_camera2d.as_ref().map(|camera| &camera.layers),
-                ),
-                (
-                    "texture_camera3d.layers",
-                    node.texture_camera3d.as_ref().map(|camera| &camera.layers),
-                ),
-                (
-                    "point_light.shadow_caster_layers",
-                    node.point_light
-                        .as_ref()
-                        .map(|light| &light.shadow_caster_layers),
-                ),
-                (
-                    "spot_light.shadow_caster_layers",
-                    node.spot_light
-                        .as_ref()
-                        .map(|light| &light.shadow_caster_layers),
-                ),
-            ] {
-                if let Some(selection) = selection {
-                    layers.mask(selection).map_err(|source| {
-                        let entity = node.name.as_deref().unwrap_or(path);
-                        source.at(format!("entity {entity:?} at {path}.{field}"))
-                    })?;
-                }
-            }
-        }
+        SceneNode::Entity(node) => validate_entity(node, path, layers)?,
         SceneNode::Model(node) => {
             node.resolve_view_layer(layers, path)?;
         }
         SceneNode::Prefab(_) => {}
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_entity(
+    node: &EntityNode,
+    path: &str,
+    layers: &ViewLayerNames,
+) -> Result<(), ViewLayerError> {
+    if let Some(name) = &node.view_layer {
+        layers.layer(name).map_err(|source| {
+            let entity = node.name.as_deref().unwrap_or(path);
+            source.at(format!("entity {entity:?} at {path}.view_layer"))
+        })?;
+    }
+    for (field, selection) in [
+        (
+            "texture_camera2d.layers",
+            node.texture_camera2d.as_ref().map(|camera| &camera.layers),
+        ),
+        (
+            "texture_camera3d.layers",
+            node.texture_camera3d.as_ref().map(|camera| &camera.layers),
+        ),
+        (
+            "point_light.shadow_caster_layers",
+            node.point_light
+                .as_ref()
+                .map(|light| &light.shadow_caster_layers),
+        ),
+        (
+            "spot_light.shadow_caster_layers",
+            node.spot_light
+                .as_ref()
+                .map(|light| &light.shadow_caster_layers),
+        ),
+    ] {
+        if let Some(selection) = selection {
+            layers.mask(selection).map_err(|source| {
+                let entity = node.name.as_deref().unwrap_or(path);
+                source.at(format!("entity {entity:?} at {path}.{field}"))
+            })?;
+        }
     }
     Ok(())
 }
