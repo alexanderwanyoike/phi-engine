@@ -7,11 +7,8 @@
 // keep the order of the original, so that a comparison with a new Rapier release is simple.
 
 use super::dim::rapier::control::{CharacterCollision, EffectiveCharacterMovement};
-use super::dim::rapier::geometry::{
-    Collider, ColliderHandle, ContactManifold, Shape, ShapeCastHit,
-};
+use super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
-use super::dim::rapier::na::Vector2;
 use super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
 use super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
@@ -19,7 +16,7 @@ use super::dim::rapier::pipeline::{QueryFilterFlags, QueryPipeline};
 use super::dim::rapier::utils;
 use super::dim::{angle_with_no_sign, horizontal_tangent_dir};
 use super::margin_cast::cast_with_margin;
-use super::near_part::overlap;
+use super::push_out::push_out;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 /// A length measure used for various options of a character controller.
@@ -135,81 +132,6 @@ impl Default for KinematicCharacterController {
 }
 
 impl KinematicCharacterController {
-    /// Pushes the character out of any non-sensor collider it is overlapping with, which is
-    /// what stops an obstacle pushed into a non-moving character from tunneling through it
-    /// ([`Self::move_shape`]'s shape-casts never run on a zero desired translation).
-    ///
-    /// The total correction per call is capped relative to the character’s height.
-    fn check_and_fix_penetrations(
-        &self,
-        queries: &QueryPipeline,
-        character_shape: &dyn Shape,
-        character_pos: &Pose,
-        dims: Vector2<Real>,
-        result: &mut EffectiveCharacterMovement,
-    ) {
-        let offset = self.offset.get();
-        let max_correction = dims.y * 0.25;
-        let mut applied = 0.0;
-
-        // Run a few passes so that getting pushed out of one collider doesn’t leave the
-        // character stuck inside another one.
-        for _ in 0..4 {
-            let character_aabb = character_shape
-                .compute_aabb(&(Pose::from_translation(result.translation) * *character_pos))
-                .loosened(offset);
-            let mut corrected = false;
-
-            for (_, collider) in queries.intersect_aabb_conservative(character_aabb) {
-                if collider.is_sensor() {
-                    continue;
-                }
-
-                let character_pos = Pose::from_translation(result.translation) * *character_pos;
-                let pos12 = collider.position().inv_mul(&character_pos);
-
-                if let Some((normal, depth)) = overlap(&pos12, collider.shape(), character_shape) {
-                    // Push out until the usual `offset` gap is restored.
-                    let push = (offset + depth).min(max_correction - applied);
-                    if push <= 0.0 {
-                        return; // The per-call correction budget is exhausted.
-                    }
-
-                    // A collider that the character does not overlap stops the push. Else a push out
-                    // of a floor can go through a thin ceiling.
-                    let direction = collider.position().rotation * normal;
-                    let is_free = |_: ColliderHandle, other: &Collider| {
-                        let pos12 = other.position().inv_mul(&character_pos);
-                        overlap(&pos12, other.shape(), character_shape).is_none()
-                    };
-                    let mut others = *queries;
-                    others.filter.predicate = Some(&is_free);
-                    let push = cast_with_margin(
-                        &others,
-                        &character_pos,
-                        direction,
-                        character_shape,
-                        ShapeCastOptions {
-                            target_distance: offset,
-                            stop_at_penetration: false,
-                            max_time_of_impact: push,
-                            compute_impact_geometry_on_penetration: true,
-                        },
-                    )
-                    .map_or(push, |(_, hit)| hit.time_of_impact);
-
-                    result.translation += direction * push;
-                    applied += push;
-                    corrected |= push > 0.0;
-                }
-            }
-
-            if !corrected {
-                break;
-            }
-        }
-    }
-
     /// Computes the possible movement for a shape.
     pub fn move_shape(
         &self,
@@ -225,12 +147,11 @@ impl KinematicCharacterController {
             grounded: false,
             is_sliding_down_slope: false,
         };
-        let dims = self.compute_dims(character_shape);
 
         // 1. Depenetrate, also when there is a desired movement, as in Godot (MIT). The shape-casting
         //    loop below never runs without one, so obstacles pushed into the character would tunnel
         //    through it (#485). The loop does not move the character out of a collider.
-        self.check_and_fix_penetrations(queries, character_shape, character_pos, dims, &mut result);
+        result.translation = push_out(queries, character_shape, character_pos, self.offset.get());
 
         let mut translation_remaining = desired_translation;
 
@@ -620,13 +541,6 @@ impl KinematicCharacterController {
             horizontal_tangent,
             vertical_tangent,
         }
-    }
-
-    fn compute_dims(&self, character_shape: &dyn Shape) -> Vector2<Real> {
-        let extents = character_shape.compute_local_aabb().extents();
-        let up_extent = extents.dot(self.up.abs());
-        let side_extent = (extents - (self.up).abs() * up_extent).length();
-        Vector2::new(side_extent, up_extent)
     }
 
     // Rapier allows this lint for its crate. The copy keeps the other arguments of the original.

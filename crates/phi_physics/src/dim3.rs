@@ -26,6 +26,8 @@ mod near_part;
 mod physics_plugin;
 #[path = "shared/physics_world.rs"]
 mod physics_world;
+#[path = "shared/push_out.rs"]
+mod push_out;
 #[path = "shared/ray_query.rs"]
 mod ray_query;
 #[path = "shared/shape_query.rs"]
