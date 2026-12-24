@@ -7,10 +7,11 @@ use phi_scene::{
 use super::unit_square::unit_square;
 use crate::{PhysicsSettings, PhysicsWorld2D, QueryOptions2D, ShapeOverlapQuery2D};
 
-fn polygon() -> Collider2D {
+/// A polygon with no area, as after a scale of zero on one axis. Physics cannot make its shape.
+fn flat_polygon() -> Collider2D {
     Collider2D {
         shape: ColliderShape2D::Polygon {
-            points: vec![Vec2::new(-0.5, 0.0), Vec2::new(0.5, 0.0), Vec2::Y],
+            points: vec![Vec2::new(-0.5, 0.0), Vec2::new(0.5, 0.0), Vec2::ZERO],
         },
         ..Default::default()
     }
@@ -52,7 +53,7 @@ fn velocity_after_an_impulse(
 
 #[test]
 fn only_the_colliders_that_exist_give_a_body_its_mass() {
-    let (mut world, entity) = world_with(polygon());
+    let (mut world, entity) = world_with(flat_polygon());
     let mut physics = PhysicsWorld2D::default();
     let absent = velocity_after_an_impulse(&mut world, &mut physics, entity);
     assert!((absent - 1.0).abs() < 1e-5, "a mass of 1: {absent}");
@@ -68,14 +69,14 @@ fn only_the_colliders_that_exist_give_a_body_its_mass() {
     let square = velocity_after_an_impulse(&mut world, &mut physics, entity);
     assert!((square - 0.25).abs() < 1e-5, "a mass of 4: {square}");
 
-    world.insert_component(entity, polygon());
+    world.insert_component(entity, flat_polygon());
     let absent = velocity_after_an_impulse(&mut world, &mut physics, entity);
     assert!((absent - 1.0).abs() < 1e-5, "a mass of 1 again: {absent}");
 }
 
 #[test]
 fn a_collider_that_does_not_exist_gives_one_warning_until_the_fault_goes_away() {
-    let (mut world, entity) = world_with(polygon());
+    let (mut world, entity) = world_with(flat_polygon());
     let mut physics = PhysicsWorld2D::default();
     let mut steps = |world: &mut World, collider: Option<Collider2D>| {
         world.remove_component::<Collider2D>(entity);
@@ -89,17 +90,17 @@ fn a_collider_that_does_not_exist_gives_one_warning_until_the_fault_goes_away() 
     };
 
     let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
-        steps(&mut world, Some(polygon()));
+        steps(&mut world, Some(flat_polygon()));
         steps(&mut world, Some(unit_square()));
-        steps(&mut world, Some(polygon()));
+        steps(&mut world, Some(flat_polygon()));
         steps(&mut world, None);
-        steps(&mut world, Some(polygon()));
+        steps(&mut world, Some(flat_polygon()));
     });
 
     assert_eq!(log.matches("cannot make its shape").count(), 3, "{log}");
 }
 
-/// The sensor changes to a polygon and back. A second body is inside it all the time.
+/// The sensor changes to a flat polygon and back. A second body is inside it all the time.
 #[test]
 fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_directions() {
     let (mut world, sensor) = world_with(Collider2D {
@@ -144,7 +145,7 @@ fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_direction
     };
     let absent = Collider2D {
         sensor: true,
-        ..polygon()
+        ..flat_polygon()
     };
 
     assert_eq!(
@@ -170,7 +171,7 @@ fn a_new_part_with_the_index_of_an_old_part_gives_its_own_warning() {
     let mut spawn_part = |world: &mut World| {
         let part = world.spawn();
         world.insert_component(part, Transform2D::default());
-        world.insert_component(part, polygon());
+        world.insert_component(part, flat_polygon());
         set_parent(world, part, Some(body), KeepTransform::Local).unwrap();
         physics.step(world);
         part

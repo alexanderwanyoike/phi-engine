@@ -51,16 +51,27 @@ impl FocusPause {
         self.apply(world);
     }
 
-    /// True when the window is visible and has the focus. A window that never had the focus
-    /// counts as focused for the game, but not here, so that a game in Xvfb, as agents and
-    /// tests run it, does not shake a real gamepad on the same computer.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// True when the pulses can play. On the desktop, the window must be visible and have the
+    /// focus. A window that never had the focus counts as focused for the game, but not here, so
+    /// that a game in Xvfb, as agents and tests run it, does not shake a real gamepad on the same
+    /// computer. A page uses the focus of the game, because a player can start a browser game
+    /// with only the gamepad. The browser shows a gamepad to a page only after a press on it
+    /// while the page is visible, and it refuses an effect on a hidden page.
     pub(crate) fn has_window_focus(&self) -> bool {
-        self.visible && self.focused
+        if cfg!(target_arch = "wasm32") {
+            self.has_focus()
+        } else {
+            self.visible && self.focused
+        }
+    }
+
+    /// The focus for the game. A window that never had the focus counts as focused.
+    fn has_focus(&self) -> bool {
+        self.visible && (self.focused || !self.had_focus)
     }
 
     fn apply(&self, world: &mut World) {
-        let has_focus = self.visible && (self.focused || !self.had_focus);
+        let has_focus = self.has_focus();
         if let Some(input) = world.get_resource_mut::<InputState>() {
             input.set_focused(has_focus);
         }

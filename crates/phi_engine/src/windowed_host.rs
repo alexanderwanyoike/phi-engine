@@ -3,7 +3,6 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use phi_core::App;
-#[cfg(not(target_arch = "wasm32"))]
 use phi_input::Vibration;
 use phi_input::{Cursor, CursorState};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
@@ -61,7 +60,6 @@ use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::last_saves::finish_last_saves;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::motor_output::MotorOutput;
 use crate::mouse_motion::mouse_motion;
 #[cfg(target_arch = "wasm32")]
@@ -113,7 +111,6 @@ pub(crate) struct WindowedHost<L: HostListener> {
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
     pacer: FramePacer,
-    #[cfg(not(target_arch = "wasm32"))]
     motors: MotorOutput,
     #[cfg(not(target_arch = "wasm32"))]
     cursor_grab: CursorGrab,
@@ -175,7 +172,6 @@ impl<L: HostListener> WindowedHost<L> {
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
             pacer: FramePacer::new(None),
-            #[cfg(not(target_arch = "wasm32"))]
             motors: MotorOutput::new(Instant::now()),
             #[cfg(not(target_arch = "wasm32"))]
             cursor_grab: CursorGrab::default(),
@@ -257,7 +253,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             .world
             .resource_or_default::<Cursor>()
             .use_window_host();
-        #[cfg(not(target_arch = "wasm32"))]
         self.app
             .world
             .resource_or_default::<Vibration>()
@@ -324,27 +319,21 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         // The saves come before the close of the window modes, because winit panics if the
         // system refuses the mode of the desktop, and a panic must not lose a save.
         #[cfg(not(target_arch = "wasm32"))]
-        self.motors.leave(
-            &mut self.app.world,
-            Instant::now,
-            finish_last_saves,
-            std::thread::sleep,
-        );
+        let wait = std::thread::sleep;
+        // A page cannot block, and `reset()` reaches the browser at once.
         #[cfg(target_arch = "wasm32")]
-        finish_last_saves(&mut self.app.world);
+        let wait = |_| {};
+        self.motors
+            .leave(&mut self.app.world, Instant::now, finish_last_saves, wait);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(modes) = &mut self.window_modes {
             modes.close();
         }
     }
 
-    /// A hidden window draws no frame, and its display change must end in time too.
-    #[cfg(not(target_arch = "wasm32"))]
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.play_motors();
-        self.advance_display_clock();
-        let next = self.update_window_modes();
-        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+        self.follow_display(event_loop);
     }
 
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {
@@ -352,7 +341,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         // The wait before these events goes to the pulses that played in it. Without this, a
         // pulse that the next frame starts would also count the wait, for example the start of
         // the renderer.
-        #[cfg(not(target_arch = "wasm32"))]
         self.play_motors();
     }
 
@@ -667,6 +655,18 @@ impl<L: HostListener> WindowedHost<L> {
         self.presentation_clock.reset();
     }
 
+    /// A hidden window draws no frame, and its display change must end in time too.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn follow_display(&mut self, event_loop: &ActiveEventLoop) {
+        self.advance_display_clock();
+        let next = self.update_window_modes();
+        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    }
+
+    /// A page has no window modes, and its frames follow the browser.
+    #[cfg(target_arch = "wasm32")]
+    fn follow_display(&mut self, _event_loop: &ActiveEventLoop) {}
+
     fn advance_display_clock(&mut self) {
         self.display_clock.advance(
             Instant::now(),
@@ -674,7 +674,6 @@ impl<L: HostListener> WindowedHost<L> {
         );
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn play_motors(&mut self) {
         self.motors.play(
             Instant::now(),
