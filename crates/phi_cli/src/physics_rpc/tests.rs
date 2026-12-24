@@ -91,6 +91,16 @@ fn a_wrong_physics_command_sends_no_call() {
         vec!["ray-cast", "2d", "--from", "0,1", "--direction", "1,0"],
         vec!["overlap", "2d", "--shape", "{\"circle\":{}}"],
         vec!["overlap", "2d", "--position", "0,1"],
+        vec!["apply-impulse", "--impulse", "0,5"],
+        vec!["apply-impulse", "12"],
+        vec!["apply-impulse", "Crate", "--impulse", "0,5"],
+        vec!["apply-impulse", "12", "--impulse", "0,up"],
+        vec!["physics", "2d"],
+        vec!["set-physics"],
+        vec!["set-physics", "--debug-view"],
+        vec!["set-physics", "--debug-view", "yes"],
+        vec!["set-physics", "--gravity", "0,1", "--gravity", "0,2"],
+        vec!["set-physics", "--layers", "default"],
     ] {
         assert!(request(&words).is_err(), "{words:?}");
     }

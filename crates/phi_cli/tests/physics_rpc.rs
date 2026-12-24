@@ -1,7 +1,11 @@
 //! The `phi rpc` program gives the answers of the RPC cases from a game that runs.
 
+#[path = "../../phi_rpc/tests/physics_tools/cases.rs"]
+mod cases;
 #[path = "../../phi_rpc/tests/physics_tools/game.rs"]
 mod game;
+#[path = "../../phi_rpc/tests/physics_tools/project.rs"]
+mod project;
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
@@ -20,16 +24,15 @@ struct Game {
 }
 
 impl Game {
-    fn new(dimension: &Value) -> Self {
+    fn new(scene: &Value) -> Self {
         let mut app = game::game();
-        let mut rpc = RpcDispatcher::new(64, 64, game::project());
-        let scene = json!({ "path": game::scene(dimension) });
-        rpc.dispatch(&mut app, "scene.load", scene).unwrap();
+        let mut rpc = RpcDispatcher::new(64, 64, project::folder());
+        rpc.dispatch(&mut app, "scene.load", json!({ "path": scene }))
+            .unwrap();
         let folder = std::env::temp_dir().join(format!(
-            "phi-cli-physics-{}-{:?}-{}",
+            "phi-cli-physics-{}-{:?}",
             std::process::id(),
-            std::thread::current().id(),
-            dimension.as_str().unwrap()
+            std::thread::current().id()
         ));
         std::fs::create_dir_all(&folder).unwrap();
         let lock = GameLock::acquire(&folder).unwrap();
@@ -71,23 +74,17 @@ impl Drop for Game {
 
 #[test]
 fn the_physics_commands_give_the_answers_of_the_rpc_cases() {
-    for dimension in ["2d", "3d"] {
-        let mut game = Game::new(&json!(dimension));
-        for case in game::cases() {
-            if case["params"]["dimension"] != dimension {
-                continue;
-            }
-            let output = game.run(&case["cli"]);
-            let answer = serde_json::from_slice(&output.stdout)
-                .unwrap_or_else(|_| panic!("{}: {output:?}", case["cli"]));
-            game::assert_same(&answer, &case["answer"], &case["cli"]);
-        }
+    for case in cases::all() {
+        let output = Game::new(&case["scene"]).run(&case["cli"]);
+        let answer = serde_json::from_slice(&output.stdout)
+            .unwrap_or_else(|_| panic!("{}: {output:?}", case["cli"]));
+        cases::assert_same(&answer, &case["answer"], &case["cli"]);
     }
 }
 
 #[test]
 fn a_wrong_count_of_numbers_shows_the_error_of_the_game() {
-    let mut game = Game::new(&json!("2d"));
+    let mut game = Game::new(&json!("scene-2d.scn"));
     let words = [
         "overlap",
         "2d",
