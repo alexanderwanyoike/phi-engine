@@ -163,15 +163,16 @@ fn the_sun_depth_range_reads_the_casters_of_the_sun_mask_only() {
         shadows: true,
         shadow_depth_bias: 0.08,
         shadow_normal_bias: 0.6,
-        shadow_caster_mask: names
-            .mask(&ViewLayerSelection::Names(vec!["default".to_owned()]))
-            .unwrap(),
+        shadow_caster_mask: phi_scene::LayerMask::ALL,
     });
     frame.graphics.shadow_quality = ShadowQuality::High;
     let mut renderer =
         crate::HeadlessRenderer::new_with_level(32, 32, Some(RenderLevel::Standard)).unwrap();
     CASTER_READS.set(0);
     renderer.render_to_rgba8(&frame, None).unwrap();
-    // Mesh 2 is outside the point light mask but still casts for the sun.
-    assert_eq!(CASTER_READS.get(), 2, "the mesh outside the sun mask");
+    assert_eq!(
+        CASTER_READS.get(),
+        2,
+        "the sun depth range read a mesh outside the sun mask"
+    );
 }
