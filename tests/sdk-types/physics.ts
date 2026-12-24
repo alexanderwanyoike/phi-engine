@@ -1,6 +1,7 @@
-import { Vector3 } from 'phi-engine/math';
+import { Vector2, Vector3 } from 'phi-engine/math';
 import {
-  Body,
+  Body2D,
+  Body3D,
   CharacterBody2D,
   CharacterBody3D,
   Collider2D,
@@ -12,15 +13,17 @@ import type { Entity, EntityBlueprint } from 'phi-engine/scene';
 export function readPhysics(
   entity: Entity,
 ): [
-  Body | null,
+  Body2D | null,
+  Body3D | null,
   Collider2D | null,
   Collider3D | null,
   CharacterBody2D | null,
   CharacterBody3D | null,
 ] {
-  const body = entity.get(Body);
+  const body = entity.get(Body3D);
   if (body?.kind === 'dynamic') Physics.applyImpulse(entity, new Vector3(1, 0, 0));
   return [
+    entity.get(Body2D),
     body,
     entity.get(Collider2D),
     entity.get(Collider3D),
@@ -32,6 +35,12 @@ export function readPhysics(
 export function rejectWrongDimension(entity: Entity): CharacterBody2D | null {
   // @ts-expect-error A 3D character is a different engine data type.
   return entity.get(CharacterBody3D);
+}
+
+export function readVelocities(body2d: Body2D, body3d: Body3D): [Vector2, number, Vector3, Vector3] {
+  // @ts-expect-error A 3D velocity is not a 2D velocity.
+  const wrong: Vector2 = body3d.linearVelocity;
+  return [wrong, body2d.angularVelocity, body3d.linearVelocity, body3d.angularVelocity];
 }
 
 export const crate: EntityBlueprint = {
