@@ -1,9 +1,17 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import { hideRealGamepads } from './testGamepad';
 
 export { expect };
 
-/** Fails each test that writes an error to the console of the page, or that throws in it. */
+/**
+ * Fails each test that writes an error to the console of the page, or that throws in it. The pages
+ * see only the fake gamepads of `testGamepad.ts`.
+ */
 export const test = base.extend<{ pageErrors: string[] }>({
+  context: async ({ context }, use) => {
+    await hideRealGamepads(context);
+    await use(context);
+  },
   baseURL: async ({ baseURL }, use) => {
     const url = baseURL ?? process.env.PHI_WEB_TEST_URL;
     if (!url) throw new Error('The browser test server did not give its URL.');
