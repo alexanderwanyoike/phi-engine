@@ -17,6 +17,8 @@ pub(super) const START: Vec2 = Vec2::new(0.0, 0.51);
 pub(super) const EDGE: f32 = 1.0;
 pub(super) const SLOPE_30: f32 = std::f32::consts::FRAC_PI_6;
 pub(super) const SLOPE_60: f32 = std::f32::consts::FRAC_PI_3;
+/// A step that is higher than each jump is a wall.
+pub(super) const WALL_HEIGHT: f32 = 4.0;
 /// The two results of a scene and its mirror differ by less than this. The shape cast of parry2d
 /// gives about 0.5 mm of difference at the first contact of a shape and of its mirror, and this
 /// grows during a slide.
@@ -98,6 +100,12 @@ pub(super) fn slope(world: &mut World, side: Side, start: Vec2, angle: f32) {
 pub(super) fn slope_height(x: f32, angle: f32) -> f32 {
     (x - EDGE) * angle.tan()
 }
+
+/// A capsule with the size of the box character.
+pub(super) const CAPSULE: ColliderShape2D = ColliderShape2D::Capsule {
+    radius: 0.25,
+    height: 1.0,
+};
 
 /// A character that can take steps up to 0.5.
 pub(super) fn high_steps() -> CharacterBody {

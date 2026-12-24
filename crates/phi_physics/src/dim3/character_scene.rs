@@ -1,7 +1,7 @@
 //! The scenes of the 3D character tests. A scene is made for +X, and a turn about Y moves it to
 //! the other directions.
 
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_6, PI};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4, FRAC_PI_6, PI};
 
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 use phi_scene::{CharacterBody, Collider3D, ColliderShape3D};
@@ -18,6 +18,8 @@ pub(super) const START: Vec3 = Vec3::new(0.0, 0.51, 0.0);
 pub(super) const EDGE: f32 = 1.0;
 pub(super) const SLOPE_30: f32 = FRAC_PI_6;
 pub(super) const SLOPE_60: f32 = FRAC_PI_3;
+/// A step that is higher than each jump is a wall.
+pub(super) const WALL_HEIGHT: f32 = 4.0;
 /// The results in two directions differ by less than this, because a turned box gives contact
 /// points with a small error.
 const TURN_TOLERANCE: f32 = 0.01;
@@ -67,6 +69,36 @@ pub(super) fn step(world: &mut World, turn: Quat, height: f32) {
     spawn_box(world, turn, center, half_extents, 0.0);
 }
 
+/// A vertical wall whose face goes through `point`, with the normal `-X` turned by `angle` about
+/// Y. The center of the face is at `along` from `point` along the face.
+pub(super) fn turned_wall(
+    world: &mut World,
+    turn: Quat,
+    angle: f32,
+    point: Vec3,
+    half_length: f32,
+    along: f32,
+) {
+    let wall_turn = Quat::from_rotation_y(angle);
+    let half_extents = Vec3::new(0.5, WALL_HEIGHT / 2.0, half_length);
+    let normal = wall_turn * -Vec3::X;
+    let center =
+        point + Vec3::Y * half_extents.y - normal * half_extents.x + wall_turn * Vec3::Z * along;
+    spawn_box(
+        world,
+        turn * wall_turn,
+        wall_turn.inverse() * center,
+        half_extents,
+        0.0,
+    );
+}
+
+/// Two vertical walls at 90 degrees, with the corner at `point` and the open side to -X.
+pub(super) fn corner_of_two_walls(world: &mut World, turn: Quat, point: Vec3) {
+    turned_wall(world, turn, FRAC_PI_4, point, 2.0, -2.0);
+    turned_wall(world, turn, -FRAC_PI_4, point, 2.0, 2.0);
+}
+
 /// A surface that goes up at `angle` from `start`.
 pub(super) fn slope(world: &mut World, turn: Quat, start: Vec3, angle: f32) {
     let half_extents = Vec3::new(4.0, 0.5, 4.0);
@@ -78,6 +110,12 @@ pub(super) fn slope(world: &mut World, turn: Quat, start: Vec3, angle: f32) {
 pub(super) fn slope_height(x: f32, angle: f32) -> f32 {
     (x - EDGE) * angle.tan()
 }
+
+/// A capsule with the size of the box character.
+pub(super) const CAPSULE: ColliderShape3D = ColliderShape3D::Capsule {
+    radius: 0.25,
+    height: 1.0,
+};
 
 /// A character that can take steps up to 0.5.
 pub(super) fn high_steps() -> CharacterBody {
