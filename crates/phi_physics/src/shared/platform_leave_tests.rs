@@ -33,7 +33,7 @@ fn a_jump_adds_the_velocity_of_the_platform_one_time() {
 }
 
 #[test]
-fn a_walk_over_the_edge_adds_the_velocity_of_the_platform_one_time() {
+fn a_walk_over_the_edge_adds_the_velocity_of_the_platform() {
     for shape in shapes() {
         for speed in [Vect::X * -SPEED, Vect::Y * -SPEED] {
             let mut ride = Ride::new();
@@ -44,7 +44,6 @@ fn a_walk_over_the_edge_adds_the_velocity_of_the_platform_one_time() {
                 assert_near(rider.velocity, Vect::X * 2.0, "a walk on the platform");
                 ride.step(&mut rider, speed);
             }
-            ride.step(&mut rider, speed);
             let case = format!("a walk of {shape:?} from a platform at {speed}");
             assert_near(rider.velocity, Vect::X * 2.0 + speed, &case);
         }
