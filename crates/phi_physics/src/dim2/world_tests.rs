@@ -74,6 +74,18 @@ fn a_scene_load_in_render_resets_rapier_before_the_next_step() {
 }
 
 #[test]
+fn a_collider_with_no_transform_starts_at_the_origin() {
+    let mut app = app();
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, unit_square());
+    app.tick(DT);
+
+    let physics = app.world.get_resource::<PhysicsWorld2D>().unwrap();
+    let place = physics.body(entity).expect("a body").translation();
+    assert_eq!(place.to_array(), [0.0, 0.0]);
+}
+
+#[test]
 fn a_dynamic_collider_without_a_transform_starts_at_the_origin_and_writes_its_pose() {
     let mut app = app();
     let entity = app.world.spawn();

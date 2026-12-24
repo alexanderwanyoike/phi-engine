@@ -136,25 +136,98 @@ fn removing_a_collider_still_gives_the_exit_to_both_live_entities() {
 #[test]
 fn a_collider_that_gets_a_new_size_inside_a_sensor_gives_no_event() {
     for resized in [&["Player"][..], &["Sensor"], &["Sensor", "Player"]] {
-        let mut app = build_app(scene("static", &[("Player", "player")]));
-        set_x(&mut app, "Player", 0.0);
-        step(&mut app);
-        assert_eq!(callback_order(&app), 112.0, "the player starts inside");
-        for scale in [1.5, 0.8] {
-            for name in resized {
-                set_scale(&mut app, name, scale);
-            }
+        for player_kind in ["static", "kinematic", "dynamic"] {
+            let mut document = scene("static", &[("Player", "player")]);
+            document["entities"][1]["body"]["kind"] = json!(player_kind);
+            let mut app = build_app(document);
+            set_x(&mut app, "Player", 0.0);
             step(&mut app);
-            assert_eq!(
-                callback_order(&app),
-                112.0,
-                "{resized:?} got the scale {scale}"
-            );
+            assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+            for scale in [1.5, 0.8] {
+                for name in resized {
+                    set_scale(&mut app, name, scale);
+                }
+                step(&mut app);
+                assert_eq!(
+                    callback_order(&app),
+                    112.0,
+                    "{resized:?} of a {player_kind} player got the scale {scale}"
+                );
+            }
+            set_x(&mut app, "Player", 5.0);
+            step(&mut app);
+            assert_eq!(callback_order(&app), 11256.0, "the player leaves one time");
         }
-        set_x(&mut app, "Player", 5.0);
-        step(&mut app);
-        assert_eq!(callback_order(&app), 11256.0, "the player leaves one time");
     }
+}
+
+#[test]
+fn a_new_size_that_leaves_the_sensor_gives_an_exit_and_one_that_reaches_it_gives_an_enter() {
+    let mut app = build_app(scene("static", &[("Player", "player")]));
+    set_x(&mut app, "Player", 1.4);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+    set_scale(&mut app, "Player", 0.2);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 11256.0, "the small player is outside");
+    set_scale(&mut app, "Player", 1.0);
+    step(&mut app);
+    assert_eq!(
+        callback_order(&app),
+        1125612.0,
+        "the large player is inside"
+    );
+}
+
+/// The digits of a removed entity cannot come, so only the enter is in the order.
+#[test]
+fn a_removed_entity_does_not_receive_trigger_events() {
+    let mut app = build_app(scene("static", &[("Player", "player")]));
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 112.0, "the player starts inside");
+    let player = entity(&app, "Player");
+    app.world.despawn(player);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 112.0);
+}
+
+#[test]
+fn events_of_different_kinds_are_sorted_before_the_entities() {
+    let players = [("PlayerA", "player"), ("PlayerB", "player")];
+    let mut app = build_app(scene("static", &players));
+    set_x(&mut app, "PlayerA", 0.0);
+    step(&mut app);
+    set_x(&mut app, "PlayerA", 5.0);
+    set_x(&mut app, "PlayerB", 0.0);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 1121356.0, "B enters, then A exits");
+}
+
+/// Digits 1 and 2 are the 2D entities, and digits 3 and 4 are the 3D entities. The 3D world steps
+/// before the 2D world.
+#[test]
+fn a_2d_sensor_and_a_3d_sensor_give_their_events_in_the_same_step() {
+    let entity_3d = |name: &str, digit: u32, kind: &str, collider: Value| {
+        json!({
+            "name": name,
+            "transform3d": {"position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+            "body": {"kind": kind},
+            "collider3d": collider,
+            "scripts": [{"component": "TriggerProbe", "props": {"digit": digit}}]
+        })
+    };
+    let mut document = scene("static", &[("Player", "player")]);
+    document["entities"][1]["transform2d"] = transform(0.0, [1.0; 2]);
+    document["entities"].as_array_mut().unwrap().extend([
+        entity_3d("Sensor 3D", 3, "static", json!({"sensor": true})),
+        entity_3d("Player 3D", 4, "kinematic", json!({})),
+    ]);
+    let mut app = build_app(document);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 13412.0);
+    step(&mut app);
+    assert_eq!(callback_order(&app), 13412.0, "no event stays in the list");
 }
 
 #[test]
