@@ -1,6 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{BodyKind, Collider2D, ColliderShape2D, PhysicsEventKind, PhysicsEvents};
 
+use super::dim::same_shape;
 use super::scene::{add_body, collider_of, edit, spawn, spawn_part, weightless_world};
 use crate::{PhysicsWorld2D, QueryOptions2D, ShapeOverlapQuery2D};
 
@@ -155,4 +156,38 @@ fn a_sleeping_body_that_turns_its_sprite_away_from_its_floor_falls() {
     assert!((center(&physics) + 2.0).abs() < 1e-3);
     let y = edit(&mut world, body).position.y;
     assert!(y < -2.0, "the body falls: {y}");
+}
+
+#[test]
+fn a_new_scale_of_one_axis_changes_only_the_shapes_that_use_this_axis() {
+    let rectangle = ColliderShape2D::Rectangle {
+        half_extents: Vec2::ONE,
+    };
+    let circle = ColliderShape2D::Circle { radius: 1.0 };
+    let capsule = ColliderShape2D::Capsule {
+        radius: 0.5,
+        height: 2.0,
+    };
+    let polygon = ColliderShape2D::Polygon {
+        points: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
+    };
+    for (shape, made, now, same) in [
+        (&rectangle, [1.0, 1.0], [1.0, 0.5], false),
+        (&rectangle, [1.0, 1.0], [0.5, 1.0], false),
+        (&rectangle, [0.0, 1.0], [-0.0, 1.0], true),
+        (&rectangle, [0.0, 1.0], [0.001, 1.0], false),
+        (&circle, [1.0, 1.0], [1.0, 0.5], true),
+        (&circle, [1.0, 1.0], [1.0, 2.0], false),
+        (&capsule, [1.0, 1.0], [1.0, 0.8], false),
+        // A capsule is never shorter than two radii.
+        (&capsule, [1.0, 0.4], [1.0, 0.2], true),
+        (&polygon, [1.0, 1.0], [1.0, 0.5], false),
+        (&polygon, [1.0, 1.0], [-1.0, 1.0], false),
+    ] {
+        assert_eq!(
+            same_shape(shape, made.into(), now.into()),
+            same,
+            "{shape:?} from {made:?} to {now:?}"
+        );
+    }
 }

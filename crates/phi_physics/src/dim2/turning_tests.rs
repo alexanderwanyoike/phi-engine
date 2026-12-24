@@ -1,6 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{set_parent, world_transform_2d, BodyKind, Collider2D, KeepTransform};
 
+use super::dim::{body_stretch, own_transform};
 use super::scene::{add_body, collider_of, edit, spawn, spawn_part, weightless_world};
 use crate::PhysicsWorld2D;
 
@@ -37,6 +38,13 @@ fn spawn_box(
     entity
 }
 
+/// A scale with other bits keeps the collider, because the compare has a tolerance. But it moves the
+/// collider, which wakes the body and builds the query tree again.
+fn scale_bits(world: &World, body: Entity) -> [u32; 2] {
+    let scale = own_transform(body_stretch(world, body)).scale;
+    scale.to_array().map(f32::to_bits)
+}
+
 #[test]
 fn a_dynamic_child_that_spins_keeps_its_collider() {
     for parent_transform in uniform_parents() {
@@ -52,12 +60,14 @@ fn a_dynamic_child_that_spins_keeps_its_collider() {
             let mut physics = PhysicsWorld2D::default();
             physics.prepare_queries(&world);
             let first = collider_of(&physics, child);
+            let bits = scale_bits(&world, child);
             let body = physics.bodies[&child.index].handle;
             physics.rapier.bodies[body].set_angvel(3.0, true);
 
             for step in 0..200 {
                 physics.step(&mut world);
                 assert_eq!(collider_of(&physics, child), first, "step {step}, {case}");
+                assert_eq!(scale_bits(&world, child), bits, "step {step}, {case}");
             }
             // 200 steps are 10 radians. The scene then draws the child at the angle of its body.
             let angle = parent_transform.rotation + 10.0;
@@ -126,6 +136,7 @@ fn a_child_keeps_its_collider_below_a_group_that_left_a_stretched_parent() {
         let mut physics = PhysicsWorld2D::default();
         physics.prepare_queries(&world);
         let first = collider_of(&physics, child);
+        let bits = scale_bits(&world, child);
 
         for step in 0..50 {
             edit(&mut world, child).rotation = step as f32 * 0.2;
@@ -135,6 +146,7 @@ fn a_child_keeps_its_collider_below_a_group_that_left_a_stretched_parent() {
                 first,
                 "step {step}, the factor {factor}"
             );
+            assert_eq!(scale_bits(&world, child), bits, "the factor {factor}");
         }
     }
     assert!(unequal_scales > 0, "no matrix gave other bits");
