@@ -11,9 +11,14 @@ use super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
 use super::dim::rapier::parry::query::{
     ClosestPoints, Contact, DefaultQueryDispatcher, NonlinearRigidMotion, QueryDispatcher,
-    ShapeDistance, ShapeIntersection, Unsupported,
+    ShapeCastStatus, ShapeDistance, ShapeIntersection, Unsupported,
 };
 use super::dim::rapier::pipeline::QueryPipeline;
+
+/// Two shapes that are nearer than this touch.
+const TOUCH_DISTANCE: Real = 0.001;
+/// The way from the start to the place that gives the normal of a touch.
+const NORMAL_DISTANCE: Real = 0.005;
 
 /// Casts `shape` along the unit vector `direction`, and stops at the target distance of `options`
 /// before the first collider. A start inside this distance gives the time 0 if the cast goes
@@ -62,7 +67,10 @@ impl MarginDispatcher {
             max_time_of_impact: Real::MAX,
             ..options
         };
-        let hit = DefaultQueryDispatcher.cast_shapes(pos12, vel12, g1, g2, bare)?;
+        let hit = match touch(pos12, vel12, g1, g2)? {
+            Some(touch) => Some(touch),
+            None => DefaultQueryDispatcher.cast_shapes(pos12, vel12, g1, g2, bare)?,
+        };
         Ok(hit.and_then(|hit| {
             let closing = -hit.normal1.dot(vel12);
             let time = (hit.time_of_impact - options.target_distance / closing).max(0.0);
@@ -157,6 +165,37 @@ impl QueryDispatcher for MarginDispatcher {
             stop_at_penetration,
         )
     }
+}
+
+/// The hit of two shapes that touch at the start.
+///
+/// The cast of parry can miss them, and its contact query gives a wrong normal at a gap of 0. The
+/// normal thus comes from a place a little before the start, or after it if the shapes overlap.
+fn touch(
+    pos12: &Pose,
+    vel12: Vector,
+    g1: &dyn Shape,
+    g2: &dyn Shape,
+) -> Result<Option<ShapeCastHit>, Unsupported> {
+    let Some(start) = DefaultQueryDispatcher.contact(pos12, g1, g2, TOUCH_DISTANCE)? else {
+        return Ok(None);
+    };
+    if start.dist < -TOUCH_DISTANCE {
+        return Ok(None);
+    }
+    let mut apart = *pos12;
+    apart.translation -= vel12 * NORMAL_DISTANCE.copysign(start.dist);
+    let contact = DefaultQueryDispatcher.contact(&apart, g1, g2, Real::MAX)?;
+    Ok(contact.map(|contact| ShapeCastHit {
+        time_of_impact: 0.0,
+        witness1: contact.point1,
+        witness2: contact.point2,
+        normal1: contact.normal1,
+        normal2: contact.normal2,
+        status: ShapeCastStatus::PenetratingOrWithinTargetDist,
+        subshape1: contact.subshape1,
+        subshape2: contact.subshape2,
+    }))
 }
 
 /// The part of `cuboid` that `g2` can reach, and the center of this part. The precision of parry
