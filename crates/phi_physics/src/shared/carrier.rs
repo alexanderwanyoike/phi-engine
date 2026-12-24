@@ -3,7 +3,7 @@
 //! carries the character apart from the move of the script.
 
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyHandle};
-use super::dim::rapier::geometry::{Collider, ColliderHandle, ColliderSet, Shape};
+use super::dim::rapier::geometry::{Collider, ColliderHandle, ColliderSet, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
 use super::dim::rapier::pipeline::QueryPipeline;
@@ -39,6 +39,7 @@ pub(super) fn carry(
     pose: &Pose,
     motion: Vector,
     margin: Real,
+    mut hit_other: impl FnMut(ColliderHandle, &ShapeCastHit),
 ) -> Vector {
     let is_other = |_: ColliderHandle, collider: &Collider| collider.parent() != Some(platform);
     let mut others = *queries;
@@ -50,7 +51,7 @@ pub(super) fn carry(
         else {
             break;
         };
-        let Some((_, hit)) = cast_with_margin(
+        let Some((handle, hit)) = cast_with_margin(
             &others,
             &(Pose::from_translation(translation) * *pose),
             direction,
@@ -67,6 +68,7 @@ pub(super) fn carry(
         };
         let travel = direction * hit.time_of_impact;
         translation += travel;
+        hit_other(handle, &hit);
         remaining -= travel;
         remaining -= hit.normal1 * remaining.dot(hit.normal1).min(0.0);
     }

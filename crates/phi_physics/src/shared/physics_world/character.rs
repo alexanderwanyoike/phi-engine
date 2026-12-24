@@ -185,14 +185,22 @@ impl PhysicsWorld {
         if let Some((platform, motion)) = carrier {
             if is_first_move {
                 let shape = shape.as_ref();
-                let carried = carry(
-                    &pipeline,
-                    platform,
-                    shape,
-                    &end,
-                    motion,
-                    settings.safe_margin,
-                );
+                let margin = settings.safe_margin;
+                // As in Godot, a hit of the carry changes the flags, but not the velocity.
+                let hit_other = |handle, hit: &ShapeCastHit| {
+                    let collision = slide_collision(&pipeline, handle, hit);
+                    let normal = collision.normal;
+                    if normal.y >= floor_threshold {
+                        return;
+                    }
+                    if normal.y <= -floor_threshold {
+                        output.on_ceiling = true;
+                    } else {
+                        output.wall_normal = Some(normal);
+                    }
+                    output.collisions.push(collision);
+                };
+                let carried = carry(&pipeline, platform, shape, &end, motion, margin, hit_other);
                 output.position += Vect::from_array(carried.to_array());
             }
             // As in Godot, a character that ends its move with no floor and no wall left the
