@@ -118,5 +118,45 @@
     "method": "physics.shape_cast",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.5}}, "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "mask": ["walls"], "exclude": [4294967296]},
     "answer": {"hit": null}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0]},
+    "answer": {"entities": [{"id": 4294967296, "name": "Wall"}]}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0], "include_sensors": true},
+    "answer": {"entities": [{"id": 4294967296, "name": "Wall"}, {"id": 4294967297, "name": "Zone"}]}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0], "mask": ["default"]},
+    "answer": {"entities": []}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0], "exclude": [4294967296], "include_sensors": true},
+    "answer": {"entities": [{"id": 4294967297, "name": "Zone"}]}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0]},
+    "answer": {"entities": [{"id": 4294967296, "name": "Wall"}]}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0], "include_sensors": true},
+    "answer": {"entities": [{"id": 4294967296, "name": "Wall"}, {"id": 4294967297, "name": "Zone"}]}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0], "mask": ["default"]},
+    "answer": {"entities": []}
+  },
+  {
+    "method": "physics.overlap",
+    "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0], "exclude": [4294967296], "include_sensors": true},
+    "answer": {"entities": [{"id": 4294967297, "name": "Zone"}]}
   }
 ]

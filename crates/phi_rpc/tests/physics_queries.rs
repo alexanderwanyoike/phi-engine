@@ -151,6 +151,26 @@ fn a_wrong_vector_of_a_ray_gives_an_error_that_names_the_method() {
 }
 
 #[test]
+fn a_wrong_position_of_an_overlap_gives_an_error_that_names_the_method() {
+    let cases = [
+        (
+            json!([0.0, 1.0]),
+            "physics.overlap with dimension 3d needs position with 3 numbers. It got 2.",
+        ),
+        (
+            json!([1e300, 0.0, 0.0]),
+            "physics.overlap needs a finite origin, such as",
+        ),
+    ];
+    for (position, text) in cases {
+        let params = json!({ "dimension": "3d", "shape": { "box": {} }, "position": position });
+        let error = Agent::new("3d").error("physics.overlap", params);
+        assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
+        assert!(error.message.starts_with(text), "{}", error.message);
+    }
+}
+
+#[test]
 fn a_wrong_shape_gives_an_error_that_names_the_method() {
     let cases = [
         (
