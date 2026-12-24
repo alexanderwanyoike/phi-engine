@@ -252,6 +252,43 @@ fn a_refused_change_leaves_the_entity_as_it_was() {
 }
 
 #[test]
+fn only_null_removes_a_component() {
+    for dimension in ["2d", "3d"] {
+        let mut agent = agent_with_crates(dimension);
+        let crate_1 = id(&mut agent, "Crate 1");
+        let before = entity(&mut agent, "Crate 1");
+        for (method, field, object) in [
+            (SET_BODY, "body", r#"{"kind":"static"}"#),
+            (SET_COLLIDER, "collider", r#"{"sensor":true}"#),
+        ] {
+            let mut params = json!({ "id": crate_1 });
+            if method == SET_COLLIDER {
+                params["dimension"] = json!(dimension);
+            }
+            let wrong = [
+                json!("dynamic"),
+                json!(5),
+                json!([]),
+                json!(true),
+                json!(object),
+            ];
+            for value in wrong.into_iter().map(Some).chain([None]) {
+                let mut params = params.clone();
+                if let Some(value) = &value {
+                    params[field] = value.clone();
+                }
+                let error = agent.error(method, params);
+                assert_eq!(error.code, INVALID_PARAMS, "{value:?}: {}", error.message);
+                for name in [method, field] {
+                    assert!(error.message.contains(name), "{value:?}: {}", error.message);
+                }
+                assert_eq!(entity(&mut agent, "Crate 1"), before, "{value:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn an_entity_that_a_despawn_removed_gives_an_error() {
     let mut agent = agent_with_crates("2d");
     let gone = id(&mut agent, "Crate 1");
