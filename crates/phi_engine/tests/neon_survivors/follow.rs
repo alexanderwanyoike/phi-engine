@@ -1,8 +1,8 @@
-//! The player and the shield move in each frame, also when a frame is shorter than
+//! The player, the shield and the camera move in each frame, also when a frame is shorter than
 //! a fixed step.
 
 use phi_core::{App, Entity, Name, Time, Transform2D, Vec2};
-use phi_engine::scene::InterpolatedPose2D;
+use phi_engine::scene::{Camera2D, InterpolatedPose2D};
 use phi_input::InputState;
 use phi_script::ScriptRuntime;
 
@@ -70,6 +70,10 @@ fn shield(app: &App) -> Vec2 {
         .position
 }
 
+fn camera(app: &App) -> Vec2 {
+    app.world.get_resource::<Camera2D>().unwrap().position
+}
+
 #[test]
 fn the_shown_player_moves_in_each_frame_while_it_turns_to_a_target() {
     let mut app = start_moving_right();
@@ -108,4 +112,30 @@ fn the_shield_is_on_the_shown_player_in_each_frame() {
         );
     }
     assert_no_script_error(&app);
+}
+
+#[test]
+fn the_camera_moves_by_almost_the_same_distance_in_each_frame() {
+    let mut app = start_moving_right();
+    let mut moves = Vec::new();
+    let mut last = camera(&app);
+
+    for _ in 0..CHECKED_FRAMES {
+        app.step_frames(1, SHORT_FRAME);
+        let next = camera(&app);
+        moves.push(next.x - last.x);
+        last = next;
+    }
+
+    assert_no_script_error(&app);
+    // The camera eases to the player, so the moves grow in the first frames.
+    for (frame, pair) in moves.windows(2).enumerate().skip(30) {
+        let ratio = pair[1] / pair[0];
+        assert!(
+            (0.97..1.03).contains(&ratio),
+            "in frame {frame}, the camera moved {} and then {}",
+            pair[0],
+            pair[1]
+        );
+    }
 }
