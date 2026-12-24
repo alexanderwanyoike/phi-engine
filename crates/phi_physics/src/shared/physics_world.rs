@@ -11,7 +11,7 @@ use super::dim::rapier::dynamics::RigidBody;
 use super::dim::rapier::parry::partitioning::Bvh;
 use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
-    PhysicsTeleport, RapierWorld,
+    PhysicsTeleport, RapierWorld, Vect,
 };
 use super::trigger_collector::TriggerCollector;
 use crate::PhysicsSettings;
@@ -26,6 +26,8 @@ pub struct PhysicsWorld {
     query_layers: CollisionLayerNames,
     /// The bodies under a singular parent in the last sync, so that each logs once.
     singular: HashSet<Entity>,
+    /// The gravity of the last step, or `None` before the first step.
+    last_gravity: Option<Vect>,
     #[cfg(test)]
     pub(super) input_reads: usize,
     #[cfg(test)]
@@ -179,7 +181,7 @@ impl PhysicsWorld {
         let mut events = Vec::new();
         if !self.bodies.is_empty() || self.triggers.has_known_colliders() {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
-            self.rapier.gravity = rapier_math::vector(dim::gravity(&settings));
+            self.set_gravity(dim::gravity(&settings));
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
             events = self.triggers.step(&mut self.rapier, world);
             // An independent child pose must use the parent's new pose, not the previous step.
@@ -220,6 +222,19 @@ impl PhysicsWorld {
             .resource_or_default::<PhysicsEvents>()
             .0
             .extend(events);
+    }
+
+    /// Rapier does not apply a new gravity to a body that sleeps, so a change wakes the bodies.
+    fn set_gravity(&mut self, gravity: Vect) {
+        if self.last_gravity.is_some_and(|last| last != gravity) {
+            for body in self.bodies.values() {
+                if self.rapier.bodies[body.handle].is_dynamic() {
+                    self.rapier.bodies[body.handle].wake_up(true);
+                }
+            }
+        }
+        self.last_gravity = Some(gravity);
+        self.rapier.gravity = rapier_math::vector(gravity);
     }
 
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
