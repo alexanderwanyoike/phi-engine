@@ -157,3 +157,15 @@ fn the_warden_is_a_character_with_a_round_shape_from_the_ground_to_its_top() {
     let center = game.position("Warden");
     assert_shape(&mut game, warden, center, 0.45, 0.0, 1.4);
 }
+
+#[test]
+fn each_gloom_is_a_character_with_a_round_shape_from_the_ground() {
+    let mut game = Game::start();
+    for number in 1..=3 {
+        let name = format!("Gloom{number}");
+        let gloom = game.entity(&name);
+        assert_character(&game, gloom, "gloom");
+        let center = game.position(&name);
+        assert_shape(&mut game, gloom, center, 0.45, 0.0, 1.5);
+    }
+}
