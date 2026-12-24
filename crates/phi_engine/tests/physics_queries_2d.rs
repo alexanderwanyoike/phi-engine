@@ -100,27 +100,43 @@ fn both_worlds_answer_after_a_script_error_in_the_phase_before() {
     assert!(is_done(&app));
 }
 
+/// The scripts cannot get the path of an image handle that comes from another server.
+fn sprite_with_an_unknown_image() -> Sprite2D {
+    let image = AssetServer::default().load("assets/other.png").unwrap();
+    Sprite2D {
+        image: Some(TextureLink::Image(image)),
+        ..Default::default()
+    }
+}
+
+/// Gives the sprite to the entity for one step, so the phases of this step stop before the
+/// scripts run. The next step needs both worlds again.
+#[track_caller]
+fn assert_worlds_return_after_a_bad_sprite(app: &mut App, entity: Entity) {
+    let done = find(app, "Done");
+    app.world.insert_component(done, Transform2D::default());
+    app.world
+        .insert_component(entity, sprite_with_an_unknown_image());
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(!is_done(app), "the scripts did run");
+
+    app.world.remove_component::<Sprite2D>(entity);
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(is_done(app));
+}
+
 #[test]
-fn both_worlds_answer_after_an_error_before_the_scripts_run() {
+fn both_worlds_answer_after_an_error_in_the_data_of_a_known_entity() {
     let mut app = app("BothWorldsProbe");
     app.step_frames(1, 1.0 / 60.0);
-    let known = find(&app, "Wall");
-    let done = find(&app, "Done");
-    let new = app.world.spawn();
-    for entity in [known, new] {
-        app.world.insert_component(done, Transform2D::default());
-        // This handle comes from another server, so the scripts cannot get its path.
-        let image = AssetServer::default().load("assets/other.png").unwrap();
-        let sprite = Sprite2D {
-            image: Some(TextureLink::Image(image)),
-            ..Default::default()
-        };
-        app.world.insert_component(entity, sprite);
-        app.step_frames(1, 1.0 / 60.0);
-        assert!(!is_done(&app), "the phase did not stop before the scripts");
+    let wall = find(&app, "Wall");
+    assert_worlds_return_after_a_bad_sprite(&mut app, wall);
+}
 
-        app.world.remove_component::<Sprite2D>(entity);
-        app.step_frames(1, 1.0 / 60.0);
-        assert!(is_done(&app), "a world is missing");
-    }
+#[test]
+fn both_worlds_answer_after_an_error_in_the_data_of_a_new_entity() {
+    let mut app = app("BothWorldsProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    let new = app.world.spawn();
+    assert_worlds_return_after_a_bad_sprite(&mut app, new);
 }
