@@ -4,6 +4,8 @@
 // files and `dim_3d.rs` name each child with an explicit path.
 #[path = "shared/body.rs"]
 mod body;
+#[path = "shared/carrier.rs"]
+mod carrier;
 #[path = "shared/character_controller.rs"]
 mod character_controller;
 #[path = "shared/character_move.rs"]
@@ -63,6 +65,26 @@ mod mirror_tests;
 mod overlap_tests;
 #[cfg(test)]
 mod parent_tests;
+#[cfg(test)]
+#[path = "shared/platform_carry_tests.rs"]
+mod platform_carry_tests;
+#[cfg(test)]
+#[path = "shared/platform_crush_tests.rs"]
+mod platform_crush_tests;
+#[cfg(test)]
+#[path = "shared/platform_hold_tests.rs"]
+mod platform_hold_tests;
+#[cfg(test)]
+#[path = "shared/platform_leave_tests.rs"]
+mod platform_leave_tests;
+#[cfg(test)]
+#[path = "shared/platform_scene.rs"]
+mod platform_scene;
+#[cfg(test)]
+#[path = "shared/platform_tree_tests.rs"]
+mod platform_tree_tests;
+#[cfg(test)]
+mod platform_turn_tests;
 #[cfg(test)]
 mod push_path_tests;
 #[cfg(test)]

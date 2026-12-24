@@ -135,11 +135,11 @@ impl KinematicCharacterController {
     /// Computes the possible movement for a shape.
     pub fn move_shape(
         &self,
-        dt: Real,
         queries: &QueryPipeline,
         character_shape: &dyn Shape,
         character_pos: &Pose,
         desired_translation: Vector,
+        was_on_platform: bool,
         mut events: impl FnMut(CharacterCollision),
     ) -> EffectiveCharacterMovement {
         let mut result = EffectiveCharacterMovement {
@@ -156,17 +156,13 @@ impl KinematicCharacterController {
         result.translation = push;
         let mut translation_remaining = desired_translation;
 
-        let grounded_at_starting_pos = self.detect_grounded_status_and_apply_friction(
-            dt,
+        let grounded_at_starting_pos = self.detect_grounded_status(
             queries,
             character_shape,
             &(Pose::from_translation(result.translation) * *character_pos),
-            None,
-            None,
         );
 
         let mut max_iters = 20;
-        let mut kinematic_friction_translation = Vector::ZERO;
         let offset = self.offset.get();
         let mut is_moving = false;
 
@@ -235,43 +231,36 @@ impl KinematicCharacterController {
             } else {
                 // No interference along the path.
                 result.translation += translation_remaining;
-                result.grounded = self.detect_grounded_status_and_apply_friction(
-                    dt,
+                result.grounded = self.detect_grounded_status(
                     queries,
                     character_shape,
                     &(Pose::from_translation(result.translation) * *character_pos),
-                    None,
-                    None,
                 );
                 break;
             }
-            result.grounded = self.detect_grounded_status_and_apply_friction(
-                dt,
+            result.grounded = self.detect_grounded_status(
                 queries,
                 character_shape,
                 &(Pose::from_translation(result.translation) * *character_pos),
-                Some(&mut kinematic_friction_translation),
-                Some(&mut translation_remaining),
             );
 
             if !self.slide {
                 break;
             }
         }
-        // When not moving, `detect_grounded_status_and_apply_friction` is not reached
+        // When not moving, `detect_grounded_status` is not reached
         // so we call it explicitly here.
         if !is_moving {
-            result.grounded = self.detect_grounded_status_and_apply_friction(
-                dt,
+            result.grounded = self.detect_grounded_status(
                 queries,
                 character_shape,
                 &(Pose::from_translation(result.translation) * *character_pos),
-                None,
-                None,
             );
         }
-        // If needed, and if we are not already grounded, snap to the ground.
-        if grounded_at_starting_pos {
+        // If needed, and if we are not already grounded, snap to the ground. As in Godot (MIT), a
+        // character on a platform was on the floor before. A platform that turns back can be
+        // further away than the ground prediction.
+        if grounded_at_starting_pos || was_on_platform {
             self.snap_to_ground(
                 queries,
                 character_shape,
@@ -325,14 +314,11 @@ impl KinematicCharacterController {
         self.offset.get() + 0.05
     }
 
-    fn detect_grounded_status_and_apply_friction(
+    fn detect_grounded_status(
         &self,
-        dt: Real,
         queries: &QueryPipeline,
         character_shape: &dyn Shape,
         character_pos: &Pose,
-        mut kinematic_friction_translation: Option<&mut Vector>,
-        mut translation_remaining: Option<&mut Vector>,
     ) -> bool {
         let prediction = self.predict_ground();
 
@@ -344,9 +330,7 @@ impl KinematicCharacterController {
             .compute_aabb(character_pos)
             .loosened(prediction);
 
-        let mut grounded = false;
-
-        'outer: for (_, collider) in queries.intersect_aabb_conservative(character_aabb) {
+        for (_, collider) in queries.intersect_aabb_conservative(character_aabb) {
             manifolds.clear();
             let pos12 = character_pos.inv_mul(collider.position());
             let _ = dispatcher.contact_manifolds(
@@ -358,73 +342,13 @@ impl KinematicCharacterController {
                 &mut None,
             );
 
-            if let (Some(kinematic_friction_translation), Some(translation_remaining)) = (
-                kinematic_friction_translation.as_deref_mut(),
-                translation_remaining.as_deref_mut(),
-            ) {
-                let init_kinematic_friction_translation = *kinematic_friction_translation;
-                // The field `parent` is private outside Rapier, so the copy calls `parent()`.
-                let kinematic_parent = collider
-                    .parent()
-                    .and_then(|handle| queries.bodies.get(handle))
-                    .filter(|rb| rb.is_kinematic());
-
-                for m in &manifolds {
-                    if self.is_grounded_at_contact_manifold(m, character_pos) {
-                        grounded = true;
-                    }
-
-                    if let Some(kinematic_parent) = kinematic_parent {
-                        let mut num_active_contacts = 0;
-                        let mut manifold_center = Vector::ZERO;
-                        let normal = -(character_pos.rotation * m.local_n1);
-
-                        for contact in &m.points {
-                            if contact.dist <= prediction {
-                                num_active_contacts += 1;
-                                let contact_point = collider.position() * contact.local_p2;
-                                let target_vel = kinematic_parent.velocity_at_point(contact_point);
-
-                                let normal_target_mvt = target_vel.dot(normal) * dt;
-                                let normal_current_mvt = translation_remaining.dot(normal);
-
-                                manifold_center += contact_point;
-                                *translation_remaining +=
-                                    normal * (normal_target_mvt - normal_current_mvt);
-                            }
-                        }
-
-                        if num_active_contacts > 0 {
-                            let target_vel = kinematic_parent
-                                .velocity_at_point(manifold_center / num_active_contacts as Real);
-                            let tangent_platform_mvt =
-                                (target_vel - normal * target_vel.dot(normal)) * dt;
-                            // Apply larger-absolute-value-wins component-wise
-                            let mut friction = kinematic_friction_translation.to_array();
-                            for (kept, new) in
-                                friction.iter_mut().zip(tangent_platform_mvt.to_array())
-                            {
-                                if new.abs() > kept.abs() {
-                                    *kept = new;
-                                }
-                            }
-                            *kinematic_friction_translation = Vector::from_array(friction);
-                        }
-                    }
-                }
-
-                *translation_remaining +=
-                    *kinematic_friction_translation - init_kinematic_friction_translation;
-            } else {
-                for m in &manifolds {
-                    if self.is_grounded_at_contact_manifold(m, character_pos) {
-                        grounded = true;
-                        break 'outer; // We can stop the search early.
-                    }
+            for m in &manifolds {
+                if self.is_grounded_at_contact_manifold(m, character_pos) {
+                    return true;
                 }
             }
         }
-        grounded
+        false
     }
 
     fn is_grounded_at_contact_manifold(

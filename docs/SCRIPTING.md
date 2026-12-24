@@ -2023,7 +2023,24 @@ export class PlatformPlayer extends Component {
 }
 ```
 
-A character on a kinematic body, such as a moving platform, moves with it when its move touches the body, as Rapier does. A script that adds gravity in each step, as above, gives such a move. A character with no velocity does not move with the body. A 2D character can turn around with a negative x scale, as [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells for colliders.
+A character that stands on a kinematic body, such as a moving platform, moves with it, as in Godot. The first `moveAndSlide()` of each step adds the motion of the platform, also when the velocity of the character is zero. Move the platform in `onFixedUpdate()`. A change in another hook is a teleport, so it does not carry a character. The rules are:
+
+- **`velocity` stays the velocity of the script.** It does not include the motion of the platform. A platform that turns moves the character along the circle, but it does not turn the character.
+- **The motion is the motion of the platform in the last step.** Thus the order of the scripts of the platform and the character has no effect. When the platform starts or stops, the character follows one step later.
+- **A character that leaves the platform gets its velocity one time.** This occurs when a move ends with no floor and no wall, for example after a jump or a walk over the edge. A jump from a platform that goes down is thus lower. A script that sets `velocity.x` in each step, as `PlatformPlayer` does, replaces the sideways part in the next step.
+- **Other colliders stop the character.** A wall or a ceiling that the platform carries the character into is a hit of the move. It does not change `velocity`.
+- **A teleport ends the hold.** The platform also lets go when it is destroyed or gets another body kind, and when the character becomes floating. Each edit of the position of the character by a script is a teleport. When the script of a platform moves it to another place in `onFixedUpdate()`, for example back to its start, call `Physics.resetPhysicsInterpolation()` for the platform (or the call of `Physics2D`). Without the call, the jump is a motion, and the character gets it.
+- **The ground snap must reach the change of the platform motion in one step.** With the default `floorSnapLength` of 0.1 and 60 steps each second, a lift can start down at almost 6 units each second, or turn from almost 3 up to 3 down. Use a larger value for a lift with a larger change.
+- **One floor carries the character.** When the character stands on two floors of the same height, the physics engine selects one of them.
+
+A lift can crush a character against a ceiling. The character then stays below the ceiling, the lift goes into it, and `isOnFloor()` and `isOnCeiling()` are both `true`. The engine does nothing more, so a script decides what a crush does:
+
+```typescript
+body.moveAndSlide();
+if (body.isOnFloor() && body.isOnCeiling()) this.entity.destroy();
+```
+
+A 2D character can turn around with a negative x scale, as [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells for colliders.
 
 Set the limits on the character before a move. Distances use engine units.
 
@@ -2052,7 +2069,7 @@ A top-down or flying character has no floor. Set `motionMode = 'floating'` on it
 | `velocity` after the call | Changes at a hit | Does not change |
 | `floorMaxAngle`, `floorSnapLength`, `maxStepHeight` and `minStepWidth` | Used | Not used. They keep their values. |
 | `safeMargin` | Used | Used |
-| A moving platform | Moves the character | Only pushes it out |
+| A moving platform | Carries the character | Only pushes it out |
 
 A change of `motionMode` has no effect on the results of the last call. Thus `isOnFloor()` can stay `true` after a change to `'floating'`, until the next `moveAndSlide()`. A value that is not `'grounded'` or `'floating'` gives an error that names the two modes, such as `CharacterBody2D.motionMode needs 'grounded' or 'floating'. It got "flying".`
 
