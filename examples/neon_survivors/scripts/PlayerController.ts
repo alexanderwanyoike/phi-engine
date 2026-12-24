@@ -3,6 +3,7 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
+import { CharacterBody2D } from 'phi-engine/physics';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
 import { reportScore } from './bestScore';
@@ -10,8 +11,6 @@ import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
 import { PULSES } from './pulses';
-
-const ARENA_RADIUS = 17.2;
 
 const DASH_COOLDOWN = 1.1;
 
@@ -46,6 +45,8 @@ export class PlayerController extends Component {
 
   private shake = 0;
 
+  private body!: CharacterBody2D;
+
   /** The experience that the player needs for the next level. */
   get xpToNextLevel(): number {
     return this.level * 5;
@@ -58,6 +59,9 @@ export class PlayerController extends Component {
 
   override onStart(): void {
     Assets.preload([HIT_BURST, ...Object.values(EFFECT_SOUNDS)]);
+    const body = this.get(CharacterBody2D);
+    if (!body) throw new Error('The player needs a 2D character body');
+    this.body = body;
     this.hp = this.maxHp;
     this.log('Neon Survivors PlayerController initialized');
   }
@@ -122,20 +126,11 @@ export class PlayerController extends Component {
 
     if (this.dashTimer > 0) {
       this.dashTimer -= dt;
-      this.transform2d.translate(
-        this.dashDir.x * this.dashSpeed * dt,
-        this.dashDir.y * this.dashSpeed * dt,
-      );
+      this.body.velocity = this.dashDir.scale(this.dashSpeed);
     } else {
-      this.transform2d.translate(move.x * this.speed * dt, move.y * this.speed * dt);
+      this.body.velocity = move.scale(this.speed);
     }
-
-    // Clamp to glowing arena perimeter
-    const pos = this.transform2d.position;
-    if (pos.length() > ARENA_RADIUS) {
-      const clamped = pos.normalized().scale(ARENA_RADIUS);
-      this.transform2d.position = clamped;
-    }
+    this.body.moveAndSlide();
   }
 
   override onUpdate(dt: number): void {
