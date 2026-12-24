@@ -5,6 +5,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use phi_core::{App, World};
+use phi_input::Vibration;
 use phi_rpc::{ProjectFolder, RpcDispatcher, INVALID_PARAMS};
 use phi_storage::{SettingsActions, SettingsError, Storage, StorageTarget};
 use phi_ui::UiViewport;
@@ -82,6 +83,11 @@ impl SettingsRpc {
         (error.code, error.message)
     }
 
+    fn vibration(&mut self) -> f32 {
+        let vibration = self.app.world.resource_or_default::<Vibration>();
+        vibration.strength().get()
+    }
+
     fn text_scale(&mut self) -> f32 {
         self.app
             .world
@@ -145,9 +151,23 @@ fn a_failed_save_gives_its_reason_and_the_state_keeps_it() {
 }
 
 #[test]
+fn an_agent_sets_the_vibration_strength_the_text_scale_or_both() {
+    let mut rpc = SettingsRpc::in_memory();
+
+    rpc.call("settings.set", json!({ "vibration": 0.5 }));
+    assert_eq!((rpc.text_scale(), rpc.vibration()), (1.0, 0.5));
+
+    rpc.call("settings.set", json!({ "text_scale": 1.5, "vibration": 0 }));
+    assert_eq!((rpc.text_scale(), rpc.vibration()), (1.5, 0.0));
+}
+
+#[test]
 fn a_wrong_name_or_value_changes_nothing_and_the_error_names_the_field() {
     let mut rpc = SettingsRpc::in_memory();
-    rpc.call("settings.set", json!({ "text_scale": 1.5 }));
+    rpc.call(
+        "settings.set",
+        json!({ "text_scale": 1.5, "vibration": 0.3 }),
+    );
     let limits = "/text_scale must be between 1.0 and 2.0";
     for (params, text) in [
         (json!({ "text_scale": 0.99 }), limits),
@@ -155,7 +175,14 @@ fn a_wrong_name_or_value_changes_nothing_and_the_error_names_the_field() {
         (json!({ "text_scale": 1e300 }), limits),
         (json!({ "text_scale": "2" }), "/text_scale"),
         (json!({ "text_scale": null }), "/text_scale"),
-        (json!({}), "text_scale"),
+        (json!({}), "needs text_scale or vibration"),
+        (
+            json!({ "vibration": 1.01 }),
+            "/vibration must be between 0.0 and 1.0",
+        ),
+        (json!({ "vibration": -0.1 }), "/vibration"),
+        (json!({ "text_scale": 2, "vibration": 2 }), "/vibration"),
+        (json!({ "text_scale": 3, "vibration": 0.5 }), limits),
         (json!({ "text_size": 2 }), "Accepted names: text_scale"),
         (
             json!({ "text_scale": 2, "vsync": true }),
@@ -166,6 +193,7 @@ fn a_wrong_name_or_value_changes_nothing_and_the_error_names_the_field() {
         assert_eq!(code, INVALID_PARAMS, "{message}");
         assert!(message.contains(text), "{message}");
         assert_eq!(rpc.text_scale(), 1.5, "{message}");
+        assert_eq!(rpc.vibration(), 0.3, "{message}");
     }
 }
 
