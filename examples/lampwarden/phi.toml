@@ -14,6 +14,10 @@ fonts = ["fonts/Bangers-Regular.ttf"]
 [physics]
 layers = ["obstacle", "warden", "gloom"]
 
+# The fittings next to a light go on their own layer, so that light does not cast their shadow.
+[render]
+view_layers = ["lamp_fittings", "hearth_fittings"]
+
 [audio.buses]
 music = {}
 effects = {}
