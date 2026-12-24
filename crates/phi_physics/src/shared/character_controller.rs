@@ -7,7 +7,9 @@
 // keep the order of the original, so that a comparison with a new Rapier release is simple.
 
 use super::dim::rapier::control::{CharacterCollision, EffectiveCharacterMovement};
-use super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
+use super::dim::rapier::geometry::{
+    Collider, ColliderHandle, ContactManifold, Shape, ShapeCastHit,
+};
 use super::dim::rapier::math::{Pose, Real, Vector};
 use super::dim::rapier::na::Vector2;
 use super::dim::rapier::parry::bounding_volume::BoundingVolume;
@@ -173,9 +175,32 @@ impl KinematicCharacterController {
                         return; // The per-call correction budget is exhausted.
                     }
 
-                    result.translation += (collider.position().rotation * normal) * push;
+                    // A collider that the character does not overlap stops the push. Else a push out
+                    // of a floor can go through a thin ceiling.
+                    let direction = collider.position().rotation * normal;
+                    let is_free = |_: ColliderHandle, other: &Collider| {
+                        let pos12 = other.position().inv_mul(&character_pos);
+                        overlap(&pos12, other.shape(), character_shape).is_none()
+                    };
+                    let mut others = *queries;
+                    others.filter.predicate = Some(&is_free);
+                    let push = cast_with_margin(
+                        &others,
+                        &character_pos,
+                        direction,
+                        character_shape,
+                        ShapeCastOptions {
+                            target_distance: offset,
+                            stop_at_penetration: false,
+                            max_time_of_impact: push,
+                            compute_impact_geometry_on_penetration: true,
+                        },
+                    )
+                    .map_or(push, |(_, hit)| hit.time_of_impact);
+
+                    result.translation += direction * push;
                     applied += push;
-                    corrected = true;
+                    corrected |= push > 0.0;
                 }
             }
 
