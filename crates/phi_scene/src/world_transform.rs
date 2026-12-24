@@ -156,7 +156,8 @@ fn local_keeping_world<L: LocalTransform>(
         return Ok(None);
     };
     let parent = parent.and_then(|parent| world_transform_now::<L>(world, parent));
-    L::local_for(&kept, parent.as_ref())
+    let signs = L::determinant_signs(&kept, parent.as_ref());
+    L::local_for(&kept, parent.as_ref(), signs)
         .map(Some)
         .ok_or(HierarchyError::SingularTransform(entity.to_u64()))
 }
