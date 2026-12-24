@@ -498,7 +498,8 @@ fn a_scene_load_clears_the_marker_events() {
 fn the_prefab_export_keeps_the_key_order_of_the_file() {
     // The keys are not in sorted order, so a sorted map would write another text.
     let text = format!(
-        r#"{{"version":23,"root":{{"name":"Harrow","children":[{{"name":"Body","model":"{HARROW}","animator":{{"markers":{{"Walk":{{"step":0.5}}}}}},"hidden":true}}],"tag":"enemy"}}}}"#
+        r#"{{"version":{version},"root":{{"name":"Harrow","children":[{{"name":"Body","model":"{HARROW}","animator":{{"markers":{{"Walk":{{"step":0.5}}}}}},"hidden":true}}],"tag":"enemy"}}}}"#,
+        version = phi_scene::SCENE_VERSION
     );
     let mut world = world();
     let prefab: Value = serde_json::from_str(&text).unwrap();

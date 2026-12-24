@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 24,
   "environment": {
     "sky": {
       "material": "assets/materials/dusk-sky.mat"
