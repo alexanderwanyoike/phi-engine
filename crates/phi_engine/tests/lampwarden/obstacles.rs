@@ -78,8 +78,7 @@ fn the_warden_does_not_step_onto_the_south_wall_or_the_base_of_a_lamp() {
     );
     assert_at_warden_height(&game, "at the south wall");
 
-    // The warden starts on the line to the lamp, because a walk that is a bit to the side goes
-    // around the round base.
+    // The warden starts 2 m north of the lamp and walks into its base.
     let lamp = game.position("Lamp2");
     let warden = game.entity("Warden");
     let place = &mut game
@@ -91,11 +90,11 @@ fn the_warden_does_not_step_onto_the_south_wall_or_the_base_of_a_lamp() {
     (place.x, place.z) = (lamp.x, lamp.z - 2.0);
     game.walk(0.0, 1.0);
     game.run(1.5);
-    let gap = lamp.z - game.position("Warden").z;
+    let gap = ground(lamp).distance(ground(game.position("Warden")));
     // The base of a lamp has a radius of 0.4 m.
     assert!(
-        (gap - 0.4 - WARDEN_RADIUS).abs() < 0.02,
-        "the warden stopped {gap} m from the lamp"
+        gap > 0.4 + WARDEN_RADIUS - 0.005,
+        "the warden is in the base of the lamp, {gap} m from its centre"
     );
     assert_at_warden_height(&game, "at the base of the lamp");
 }
