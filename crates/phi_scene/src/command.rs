@@ -648,12 +648,7 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             fields.apply(world, entity)?;
-            if !crate::has_interpolated_body_2d(world, entity) {
-                world.remove_component::<crate::InterpolatedPose2D>(entity);
-            }
-            if !crate::has_interpolated_body_3d(world, entity) {
-                world.remove_component::<crate::InterpolatedPose3D>(entity);
-            }
+            crate::physics::remove_unused_poses(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::ResetPhysicsInterpolation { id } => {

@@ -38,7 +38,7 @@ pub use dimension::{physics_dimension, PhysicsDimension};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
 pub(crate) use interpolated_body::{
-    can_render_interpolated_body_2d, can_render_interpolated_body_3d,
+    can_render_interpolated_body_2d, can_render_interpolated_body_3d, remove_unused_poses,
 };
 pub use interpolated_body::{
     has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_2d, has_root_body_3d,
