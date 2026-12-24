@@ -13,7 +13,7 @@ use phi_scene::{
 };
 use serde::Serialize;
 
-use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_body_pose::{WireBodyPose3D, WireBodyPoses};
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D, WireTransforms};
@@ -186,10 +186,13 @@ impl ScriptCopies {
         &self,
         world: &'w World,
         js_to_world: &HashMap<i64, Entity>,
-        body_poses: &[WireBodyPose3D],
+        body_poses: &WireBodyPoses,
     ) -> Result<Vec<WireEntityUpdate<'w>>, SceneError> {
-        let poses: HashMap<i64, &WireBodyPose3D> =
-            body_poses.iter().map(|pose| (pose.id, pose)).collect();
+        let poses: HashMap<i64, &WireBodyPose3D> = body_poses
+            .three
+            .iter()
+            .map(|pose| (pose.id, pose))
+            .collect();
         let tables = SharedTables::new(world);
         let mut updates = Vec::new();
         for (&id, copy) in &self.copies {
@@ -285,7 +288,7 @@ mod tests {
         copies.refresh(&world, &world_to_js);
 
         assert!(copies
-            .updates(&world, &js_to_world, &[])
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
             .unwrap()
             .is_empty());
     }
@@ -300,7 +303,9 @@ mod tests {
             .unwrap()
             .position = Vec2::new(3.0, 0.0);
 
-        let updates = copies.updates(&world, &js_to_world, &[]).unwrap();
+        let updates = copies
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
+            .unwrap();
 
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].changed, [WireDataKey::Transform2d]);
@@ -313,7 +318,9 @@ mod tests {
         copies.refresh(&world, &world_to_js);
         world.remove_component::<Transform3D>(entity);
 
-        let updates = copies.updates(&world, &js_to_world, &[]).unwrap();
+        let updates = copies
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
+            .unwrap();
 
         assert_eq!(updates[0].changed, [WireDataKey::Transform3d]);
         assert!(updates[0].transforms.transform3d.is_none());
@@ -330,7 +337,9 @@ mod tests {
             .unwrap()
             .emissive = 2.0;
 
-        let updates = copies.updates(&world, &js_to_world, &[]).unwrap();
+        let updates = copies
+            .updates(&world, &js_to_world, &WireBodyPoses::default())
+            .unwrap();
 
         assert_eq!(updates[0].changed, [WireDataKey::Sprite2d]);
         assert!(updates[0].render.as_ref().unwrap().sprite2d.is_some());
@@ -353,9 +362,13 @@ mod tests {
             linear_velocity: [0.0; 3],
             angular_velocity: [0.0; 3],
         };
+        let poses = WireBodyPoses {
+            three: vec![pose],
+            ..WireBodyPoses::default()
+        };
 
         assert!(copies
-            .updates(&world, &js_to_world, &[pose])
+            .updates(&world, &js_to_world, &poses)
             .unwrap()
             .is_empty());
     }

@@ -36,6 +36,14 @@ export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderD
 export type WirePrefabNode = Omit<WireEntity, 'id' | 'parent'> & {
   parent_index: number | null;
 };
+export interface WireBodyPose2D {
+  id: number;
+  position: [number, number];
+  rotation: number;
+  linear_velocity: [number, number];
+  angular_velocity: number;
+}
+
 export interface WireBodyPose3D {
   id: number;
   position: [number, number, number];
@@ -92,6 +100,7 @@ export interface StepInputWire {
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   body_poses: WireBodyPose3D[];
+  body_poses_2d: WireBodyPose2D[];
   physics_events?: WirePhysicsEvent[];
   /** The markers of the fixed step, in the markers phase only. */
   marker_events?: MarkerEventWire[];

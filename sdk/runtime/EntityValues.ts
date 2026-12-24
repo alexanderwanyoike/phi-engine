@@ -235,6 +235,15 @@ export class EntityValues {
     old.rotation = t.rotation;
   }
 
+  /** Accept the pose without accepting changes of the scale or `z` that the script has not sent. */
+  acceptPhysicsPose2d({ transform2d: t }: RuntimeEntity): void {
+    this.transform2d ??= transform2DValues(t);
+    const old = this.transform2d;
+    old.x = t.x;
+    old.y = t.y;
+    old.rotation = t.rotation;
+  }
+
   hasPositionChange({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
     const old = this.transform3d;
     if (!old) return hasTransform3d;

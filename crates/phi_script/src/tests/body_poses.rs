@@ -54,6 +54,7 @@ fn step<'a>(
         particles_updates: Vec::new(),
         new_entities,
         body_poses,
+        body_poses_2d: Vec::new(),
         physics_events: Vec::new(),
         marker_events: Vec::new(),
         interpolated_poses: Vec::new(),

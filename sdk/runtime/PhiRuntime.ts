@@ -8,7 +8,9 @@ import { withCleanupErrors } from './scriptErrors';
 import type { DataKey } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Quaternion } from '../math/Quaternion';
+import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
+import { Body2D } from '../physics/Body2D';
 import { Body3D } from '../physics/Body3D';
 import { runtimePhysics } from '../physics/Physics';
 import {
@@ -37,7 +39,13 @@ import { runtimeSettings } from './RuntimeSettings';
 import { stepBus } from './StepBus';
 import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
-import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from './StepInputWire';
+import type {
+  WireEntity,
+  StepInputWire,
+  WireBodyPose2D,
+  WireBodyPose3D,
+  WirePhysicsEvent,
+} from './StepInputWire';
 import { spawnIds } from './StepInputWire';
 import { RuntimeWorld } from './RuntimeWorld';
 
@@ -156,6 +164,24 @@ export class PhiRuntime {
           );
         }
         this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
+      }
+    }
+  }
+
+  private applyBodyPoses2d(poses: WireBodyPose2D[]): void {
+    for (const pose of poses) {
+      const entity = this.sync.entities.get(pose.id);
+      if (entity) {
+        const [x, y] = pose.position;
+        entity.hasTransform2d = true;
+        entity.transform2d.x = x;
+        entity.transform2d.y = y;
+        entity.transform2d.rotation = pose.rotation;
+        const { body } = entity[engineData];
+        if (body instanceof Body2D) {
+          body[physicsVelocity](new Vector2(...pose.linear_velocity), pose.angular_velocity);
+        }
+        this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose2d(entity);
       }
     }
   }
@@ -450,6 +476,7 @@ export class PhiRuntime {
     }
 
     this.applyBodyPoses(payload.body_poses);
+    this.applyBodyPoses2d(payload.body_poses_2d);
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.

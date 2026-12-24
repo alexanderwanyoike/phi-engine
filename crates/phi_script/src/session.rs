@@ -32,7 +32,7 @@ use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::wire_animation::{AnimatorMarkerNames, AnimatorTargets};
-use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
+use crate::wire_body_pose::WireBodyPoses;
 use crate::wire_display::WireDisplay;
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_main_views::WireMainViews;
@@ -61,7 +61,7 @@ pub struct ScriptSession {
     last_accepted_id: i64,
     last_step_failed: bool,
     prefab_snapshots: PrefabSnapshots,
-    last_body_poses: HashMap<i64, WireBodyPose3D>,
+    last_body_poses: WireBodyPoses,
     rejected_spawns: Vec<i64>,
     /// The ids of the entities that left the world and of the refused spawns since the last
     /// accepted step, sorted.
@@ -99,7 +99,7 @@ impl ScriptSession {
             last_accepted_id: 0,
             last_step_failed: false,
             prefab_snapshots: PrefabSnapshots::default(),
-            last_body_poses: HashMap::new(),
+            last_body_poses: WireBodyPoses::default(),
             rejected_spawns: Vec::new(),
             dead_ids: Vec::new(),
             asset_states: AssetStates::default(),
@@ -185,7 +185,7 @@ impl ScriptSession {
         }
         self.js_to_world.clear();
         self.world_to_js.clear();
-        self.last_body_poses.clear();
+        self.last_body_poses = WireBodyPoses::default();
         self.accepted_animation_targets.clear();
         self.accepted_animator_markers.clear();
         self.accepted_particles.clear();
@@ -283,7 +283,7 @@ impl ScriptSession {
                 );
                 (new_entities, transforms)
             };
-            current_body_poses = read_body_poses(world, &self.world_to_js);
+            current_body_poses = WireBodyPoses::read(world, &self.world_to_js);
             particles_snapshot = read_particles_updates(
                 world,
                 &self.world_to_js,
@@ -304,11 +304,7 @@ impl ScriptSession {
                     }
                 }
             };
-            let body_poses = current_body_poses
-                .iter()
-                .copied()
-                .filter(|pose| self.last_body_poses.get(&pose.id) != Some(pose))
-                .collect();
+            let body_poses = current_body_poses.changed_since(&self.last_body_poses);
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -357,7 +353,8 @@ impl ScriptSession {
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
                 dead_ids: &self.dead_ids,
-                body_poses,
+                body_poses: body_poses.three,
+                body_poses_2d: body_poses.two,
                 physics_events: if phase == ScriptPhase::Physics {
                     read_physics_events(world, &self.world_to_js)
                 } else {
@@ -424,9 +421,7 @@ impl ScriptSession {
         if let Some(revision) = sound_paths_revision {
             self.sound_paths_revision = Some(revision);
         }
-        self.last_body_poses.clear();
-        self.last_body_poses
-            .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
+        self.last_body_poses = current_body_poses;
         self.rejected_spawns.clear();
         let spawn_ids: Vec<i64> = cmds
             .iter()
