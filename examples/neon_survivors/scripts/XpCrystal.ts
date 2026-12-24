@@ -16,8 +16,6 @@ export const MAGNET_RADIUS = 4.6;
 export class XpCrystal extends Component {
   public phase = 0;
 
-  private collected = false;
-
   /** Moves the crystal toward `target` for one step. The pull is stronger near the target. */
   public pull(target: Vector2, dt: number): void {
     const dx = target.x - this.transform2d.x;
@@ -29,13 +27,9 @@ export class XpCrystal extends Component {
     }
   }
 
-  /** Removes the crystal. Gives true one time only, so a crystal gives its experience once. */
-  public collect(): boolean {
-    if (this.collected) return false;
-    this.collected = true;
+  public collect(): void {
     Audio.play(EFFECT_SOUNDS.pickup, { bus: 'effects' });
     this.entity.destroy();
-    return true;
   }
 
   override onUpdate(_dt: number): void {

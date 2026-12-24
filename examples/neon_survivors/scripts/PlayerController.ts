@@ -150,7 +150,10 @@ export class PlayerController extends Component {
   }
 
   override onTriggerEnter(other: Entity): void {
-    if (other.getComponent(XpCrystal)?.collect()) this.grantXp(1);
+    const crystal = other.getComponent(XpCrystal);
+    if (!crystal) return;
+    crystal.collect();
+    this.grantXp(1);
   }
 
   /** Each crystal in the magnet gets one pull in each step, from this one query. */
