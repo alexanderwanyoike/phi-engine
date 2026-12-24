@@ -194,7 +194,11 @@ impl PhaseCalls {
     fn dispatch(&self, input: &str) -> Result<Response, PhysicsCallError> {
         let mut slot = self.0.borrow_mut();
         let context = slot.as_mut().ok_or(PhysicsCallError::OutsidePhase)?;
-        let physics = context.physics.as_mut().ok_or(PhysicsCallError::NoWorld)?;
+        let physics = context
+            .physics
+            .three
+            .as_mut()
+            .ok_or(PhysicsCallError::NoWorld)?;
         match serde_json::from_str(input)? {
             Request::IntersectRay {
                 dimension,
