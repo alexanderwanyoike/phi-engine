@@ -1,4 +1,4 @@
-//! The pause menu of Neon Survivors, with a slider for each bus.
+//! The pause menu of Neon Survivors, with a slider for each bus and for the vibration.
 
 use phi_audio::{
     apply_audio_command, AudioCommand, AudioMixer, BusName, FadeSeconds, SetBusArgs, Volume,
@@ -6,7 +6,7 @@ use phi_audio::{
 use phi_core::{App, PauseReason, Time};
 use phi_engine::storage::Storage;
 use phi_engine::ui::{ElementProps, UiFocus, UiTree};
-use phi_input::{InputState, KeyCode};
+use phi_input::{InputState, KeyCode, Vibration, VibrationStatus, VibrationStrength};
 
 use crate::{run_for, start_after_loads, start_with_files_in, FRAME};
 
@@ -189,4 +189,82 @@ fn a_bus_volume_of_the_menu_stays_after_a_restart() {
 
     let next = start_with_files_in(folder.path());
     assert_near(bus(&next, "music"), 0.8, "music after a restart");
+}
+
+fn vibration(app: &mut App) -> &mut Vibration {
+    app.world.get_resource_mut::<Vibration>().unwrap()
+}
+
+/// Opens the pause menu and moves the focus to the third slider.
+fn open_the_vibration_slider(app: &mut App) -> (String, f32) {
+    tap_key(app, KeyCode::Escape);
+    tap_key(app, KeyCode::Down);
+    tap_key(app, KeyCode::Down);
+    focused_slider(app)
+}
+
+#[test]
+fn the_vibration_slider_sets_the_strength_and_plays_one_short_pulse() {
+    let mut app = start_after_loads();
+    assert_eq!(
+        open_the_vibration_slider(&mut app),
+        ("Vibration".to_owned(), 100.0)
+    );
+
+    tap_key(&mut app, KeyCode::Left);
+
+    assert_near(vibration(&mut app).strength().get(), 0.9, "the strength");
+    let pulses: Vec<_> = vibration(&mut app)
+        .log()
+        .iter()
+        .map(|pulse| (pulse.low, pulse.high, pulse.seconds))
+        .collect();
+    assert_eq!(pulses, [(0.6, 0.6, 0.15)]);
+}
+
+#[test]
+fn a_drag_of_the_vibration_slider_leaves_one_live_pulse() {
+    let mut app = start_after_loads();
+    // A pad with no device: the test reads the levels, and no motor moves.
+    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    open_the_vibration_slider(&mut app);
+
+    // Each step comes before the pulse of the step before it ends.
+    for _ in 0..5 {
+        tap_key(&mut app, KeyCode::Left);
+    }
+
+    let motors = vibration(&mut app).motors();
+    assert_near(motors.low(), 0.6 * 0.5, "one pulse at the strength 0.5");
+    assert_eq!(vibration(&mut app).log().iter().count(), 5);
+}
+
+#[test]
+fn the_vibration_slider_shows_a_strength_that_a_tool_set_while_the_menu_was_closed() {
+    let mut app = start_after_loads();
+    vibration(&mut app).set_strength(VibrationStrength::new(0.5).unwrap());
+    app.step_frames(1, FRAME);
+
+    assert_eq!(
+        open_the_vibration_slider(&mut app),
+        ("Vibration".to_owned(), 50.0)
+    );
+}
+
+#[test]
+fn the_vibration_strength_of_the_menu_stays_after_a_restart() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = start_with_files_in(folder.path());
+    open_the_vibration_slider(&mut app);
+    tap_key(&mut app, KeyCode::Left);
+    tap_key(&mut app, KeyCode::Escape);
+    app.world.get_resource_mut::<Storage>().unwrap().finish();
+    drop(app);
+
+    let mut next = start_with_files_in(folder.path());
+    assert_near(
+        vibration(&mut next).strength().get(),
+        0.9,
+        "after a restart",
+    );
 }
