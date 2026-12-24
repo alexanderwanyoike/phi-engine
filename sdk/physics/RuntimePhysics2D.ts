@@ -39,6 +39,12 @@ export class RuntimePhysics2D implements Physics2DService {
     return this.bus.queries2d.castShape(shape, from, direction, maxDistance, options);
   }
 
+  intersectShape(shape: ColliderShape2D, position: Vector2, options: RayOptions = {}): Entity[] {
+    if (!this.bus)
+      throw new Error('Physics2D.intersectShape needs an active physics script phase.');
+    return this.bus.queries2d.intersectShape(shape, position, options);
+  }
+
   interpolatedPosition(entity: Entity): Vector2 | null {
     return this.bus?.interpolatedPosition2d(entity.id) ?? null;
   }

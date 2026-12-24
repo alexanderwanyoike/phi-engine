@@ -23,6 +23,9 @@ export interface Physics2DService {
     options?: RayOptions,
   ): ShapeHit2D | null;
 
+  /** Gives the entities with a 2D collider that overlap the shape, in entity index order. */
+  intersectShape(shape: ColliderShape2D, position: Vector2, options?: RayOptions): Entity[];
+
   /** Gives the render position of a moving root 2D body, or null. */
   interpolatedPosition(entity: Entity): Vector2 | null;
 
