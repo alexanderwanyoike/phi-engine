@@ -1,9 +1,80 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
 use phi_asset::{
-    AssetError, AssetLoader, AssetPath, AssetServer, DependencyBytes, LoadContext, MemoryReader,
+    AssetError, AssetLoader, AssetPath, AssetServer, DependencyBytes, FileReader, LoadContext,
+    MemoryReader, ReadResult,
 };
 
 const MUSIC: &str = "assets/sounds/music.ogg";
 const INTRO: &str = "assets/sounds/intro.ogg";
+
+/// Gives each started file at the next poll, and keeps the address of the bytes it gave.
+#[derive(Default)]
+struct AddressReader {
+    started: Vec<AssetPath>,
+    given: Arc<AtomicUsize>,
+}
+
+impl FileReader for AddressReader {
+    fn start(&mut self, path: &AssetPath) {
+        self.started.push(path.clone());
+    }
+
+    fn poll(&mut self) -> Vec<ReadResult> {
+        self.started
+            .drain(..)
+            .map(|path| {
+                let bytes = vec![7; 4096];
+                self.given.store(bytes.as_ptr() as usize, Ordering::SeqCst);
+                (path, Ok(bytes))
+            })
+            .collect()
+    }
+}
+
+/// Keeps the address of the bytes that it loads.
+struct AddressLoader {
+    loaded: Arc<AtomicUsize>,
+}
+
+impl AssetLoader for AddressLoader {
+    fn extensions(&self) -> &'static [&'static str] {
+        &["ogg"]
+    }
+
+    fn load(
+        &self,
+        bytes: &[u8],
+        _: &DependencyBytes,
+        context: &mut LoadContext,
+    ) -> Result<(), AssetError> {
+        self.loaded.store(bytes.as_ptr() as usize, Ordering::SeqCst);
+        context.set_asset(bytes.len());
+        Ok(())
+    }
+}
+
+#[test]
+fn a_file_with_no_dependents_reaches_its_loader_without_a_copy_of_its_bytes() {
+    let reader = AddressReader::default();
+    let given = Arc::clone(&reader.given);
+    let loaded = Arc::new(AtomicUsize::new(0));
+    let mut server = AssetServer::new(reader);
+    server.add_loader(AddressLoader {
+        loaded: Arc::clone(&loaded),
+    });
+
+    let handle = server.load::<usize>(MUSIC).unwrap();
+    server.poll();
+
+    assert_eq!(**server.assets::<usize>().get(handle).unwrap(), 4096);
+    assert_eq!(
+        loaded.load(Ordering::SeqCst),
+        given.load(Ordering::SeqCst),
+        "the loader got a copy of the bytes that the reader gave"
+    );
+}
 
 /// Gives each file its own bytes, and after them the bytes of the file that it waits for.
 struct ChainLoader;
