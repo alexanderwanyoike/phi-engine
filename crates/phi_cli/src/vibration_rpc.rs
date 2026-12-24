@@ -39,3 +39,6 @@ fn vibrate_params(args: &[Word]) -> Result<Value, RpcRequestError> {
         .ok_or(RpcRequestError::InvalidArguments)?;
     Ok(params)
 }
+
+#[cfg(test)]
+mod tests;
