@@ -52,3 +52,6 @@ const readRecording = async (file: string): Promise<Recording> => {
 export const readLampwardenRecording = (): Promise<Recording> => readRecording('lampwarden.jsonl');
 
 export const readJumpBufferRecording = (): Promise<Recording> => readRecording('jump-buffer.jsonl');
+
+export const readPlatformer2dRecording = (): Promise<Recording> =>
+  readRecording('platformer-2d.jsonl');
