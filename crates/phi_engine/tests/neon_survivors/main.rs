@@ -12,9 +12,11 @@ mod visible_elements;
 
 use std::path::Path;
 
-use phi_core::{App, Time};
+use phi_core::{App, Name, Time};
 use phi_engine::asset::step_frames_after_held_loads;
+use phi_engine::scene::ScriptComponents;
 use phi_engine::LoadedProject;
+use serde_json::json;
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -51,4 +53,37 @@ fn frames(seconds: f32) -> u32 {
 
 fn run_for(app: &mut App, seconds: f32) {
     app.step_frames(frames(seconds), FRAME);
+}
+
+/// The first hit empties the shield, because a player with no input can keep the shield of the
+/// game for more than five minutes. At level 2, the hit comes before the next level up, which also
+/// saves the score.
+const ONE_HIT: Player = Player {
+    max_hp: 1,
+    level: 2,
+};
+/// The shield of this player is never empty.
+const STRONG: Player = Player {
+    max_hp: 1000,
+    level: 1,
+};
+
+struct Player {
+    max_hp: u32,
+    level: u32,
+}
+
+/// Gives the player of the next start a shield and a level.
+fn set_player(app: &mut App, player: Player) {
+    let names = app.world.query::<Name>();
+    let (entity, _) = names
+        .into_iter()
+        .find(|(_, name)| name.0 == "Player")
+        .unwrap();
+    let scripts = app.world.get_component_mut::<ScriptComponents>(entity);
+    let controller = &mut scripts.unwrap().0[0];
+    assert_eq!(controller.component, "PlayerController");
+    let props = [("maxHp", player.max_hp), ("level", player.level)];
+    let props = props.map(|(name, value)| (name.to_owned(), json!(value)));
+    controller.props.extend(props);
 }
