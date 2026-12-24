@@ -315,3 +315,31 @@ fn a_cast_along_the_side_of_a_turned_box_that_the_shape_touches_gives_0() {
         }
     }
 }
+
+#[test]
+fn a_long_cast_at_a_flat_angle_gives_the_exact_distance_to_a_thick_box() {
+    let down = 5.0_f32.to_radians();
+    for (half_size, tilt) in [(50.0, 0.0_f32), (200.0, 0.0), (200.0, 10.0)] {
+        let mut scene = Scene::new(
+            Vec3::splat(half_size),
+            Quat::from_rotation_z(tilt.to_radians()),
+        );
+        let direction = scene.rotation * Vec3::new(down.cos(), -down.sin(), 0.0);
+        for shape in shapes() {
+            for place in places() {
+                for way in [1.0, 4.0, 40.0] {
+                    let from = scene.above(&shape, place, way * down.sin());
+                    for longest in [50.0, 1000.0, f32::MAX] {
+                        let hit = scene.cast(&shape, from, direction, longest);
+                        assert!(
+                            hit.as_ref()
+                                .is_some_and(|hit| (hit.distance - way).abs() < 0.02),
+                            "{shape:?} to a box of half size {half_size} at {tilt} degrees: \
+                             the way is {way}, and the hit is {hit:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
