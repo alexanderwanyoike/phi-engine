@@ -75,6 +75,7 @@ export class RuntimeSettings implements SettingsService {
   reset(): void {
     stepBus.outputFor('Settings.reset()').resetSettings();
     this.pendingTextScale = START_TEXT_SCALE;
+    this.pendingVibration = START_VIBRATION;
   }
 }
 
