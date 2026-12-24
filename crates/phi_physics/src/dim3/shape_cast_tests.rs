@@ -133,3 +133,87 @@ fn a_cast_along_a_floor_hits_it_only_if_the_shape_touches_it() {
         }
     }
 }
+
+/// Casts down to the top of a large floor from different sides, over a way of up to `longest`.
+fn assert_the_distance_is_exact(longest: f32, tolerance: f32) {
+    for half_size in [40.0, 200.0, 1000.0] {
+        for tilt in [0.0, 10.0, 45.0] {
+            let mut scene = Scene::floor(half_size, tilt);
+            for shape in shapes() {
+                for down in [10.0_f32, 45.0, 90.0].map(f32::to_radians) {
+                    for way in [0.002, 0.02, 0.2, 0.9].map(|part| part * longest) {
+                        for (place, side) in places().zip(along()) {
+                            let from = scene.above(&shape, place, way * down.sin());
+                            let direction =
+                                scene.rotation * (side * down.cos() - Vec3::Y * down.sin());
+                            let hit = scene.cast(&shape, from, direction, longest);
+                            assert!(
+                                hit.as_ref()
+                                    .is_some_and(|hit| (hit.distance - way).abs() < tolerance),
+                                "{shape:?} to a floor of half size {half_size} at {tilt} degrees: \
+                                 the way is {way}, and the hit is {hit:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_cast_that_starts_in_a_large_box_gives_the_distance_0_in_each_direction() {
+    assert_a_start_inside_gives_0(200.0);
+}
+
+#[test]
+fn a_cast_gives_the_exact_distance_to_a_large_floor() {
+    assert_the_distance_is_exact(0.5, 0.005);
+    assert_the_distance_is_exact(5.0, 0.01);
+}
+
+/// The top of the scene is the long side of a wall here.
+#[test]
+fn a_cast_along_a_large_wall_hits_only_its_end() {
+    let length = 200.0;
+    for tilt in [0.0, 45.0] {
+        let mut scene = Scene::floor(length, tilt);
+        let direction = scene.rotation * Vec3::X;
+        for shape in shapes() {
+            for place in places() {
+                let beside = scene.above(&shape, place - Vec3::X * 20.0, 0.03);
+                let hit = scene.cast(&shape, beside, direction, 40.0);
+                assert!(hit.is_none(), "{shape:?} beside the wall: {hit:?}");
+
+                let to_shape = length + 3.0 + reach(&shape, -direction);
+                let before = -direction * to_shape + scene.rotation * place.with_x(0.0);
+                let hit = scene.cast(&shape, before, direction, 10.0);
+                assert!(
+                    hit.as_ref()
+                        .is_some_and(|hit| (hit.distance - 3.0).abs() < 0.01),
+                    "{shape:?} to the end of the wall: {hit:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_cast_past_the_edge_of_a_large_box_hits_nothing() {
+    let half_size = 200.0;
+    for tilt in [0.0, 45.0] {
+        let mut scene = Scene::floor(half_size, tilt);
+        let side = scene.rotation * Vec3::X;
+        let down = scene.rotation * Vec3::NEG_Y;
+        for shape in shapes() {
+            for place in places() {
+                let above = scene.rotation * place.with_x(0.0) - down * 3.0;
+                let start = |gap: f32| above + side * (half_size + reach(&shape, side) + gap);
+                let past = scene.cast(&shape, start(0.03), down, 10.0);
+                assert!(past.is_none(), "{shape:?} past the edge: {past:?}");
+                let onto = scene.cast(&shape, start(-0.03), down, 10.0);
+                assert!(onto.is_some(), "{shape:?} does not hit the edge");
+            }
+        }
+    }
+}
