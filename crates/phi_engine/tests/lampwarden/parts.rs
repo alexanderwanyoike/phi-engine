@@ -71,14 +71,11 @@ fn is_on(game: &Game, owner: Entity, entity: Entity, part: &Part) -> bool {
         && scale.distance(part.scale) < TOLERANCE
 }
 
-fn assert_parts_on(game: &Game, owner: &str, parts: &[Part], when: &str) {
+/// Each part has the name of `prefix` and then its own name.
+fn assert_parts_on(game: &Game, owner: &str, prefix: &str, parts: &[Part], when: &str) {
     let owner_entity = game.entity(owner);
     for part in parts {
-        let name = if owner.starts_with("Gloom") {
-            format!("{owner}{}", part.name)
-        } else {
-            part.name.to_owned()
-        };
+        let name = format!("{prefix}{}", part.name);
         assert!(
             named(game, &name)
                 .into_iter()
@@ -103,14 +100,14 @@ fn gloom_names(game: &Game) -> Vec<String> {
 #[test]
 fn the_parts_of_the_warden_stay_on_it_while_it_walks_turns_and_stands() {
     let mut game = Game::start_without_glooms();
-    assert_parts_on(&game, "Warden", &WARDEN_PARTS, "at the start");
+    assert_parts_on(&game, "Warden", "", &WARDEN_PARTS, "at the start");
 
     for (x, z) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.5), (0.0, -1.0), (0.0, 0.0)] {
         game.walk(x, z);
         for frame in 0..30 {
             game.run(FRAME);
             let when = format!("in frame {frame} of the walk to ({x}, {z})");
-            assert_parts_on(&game, "Warden", &WARDEN_PARTS, &when);
+            assert_parts_on(&game, "Warden", "", &WARDEN_PARTS, &when);
         }
     }
 }
@@ -125,7 +122,13 @@ fn the_parts_of_a_gloom_stay_on_it_in_each_frame() {
     for frame in 0..60 {
         game.run(FRAME);
         for gloom in &glooms {
-            assert_parts_on(&game, gloom, &GLOOM_PARTS, &format!("in frame {frame}"));
+            assert_parts_on(
+                &game,
+                gloom,
+                gloom,
+                &GLOOM_PARTS,
+                &format!("in frame {frame}"),
+            );
         }
     }
 }
