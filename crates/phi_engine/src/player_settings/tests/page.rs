@@ -3,6 +3,7 @@
 
 use phi_audio::{AudioMixer, AudioSettings};
 use phi_core::World;
+use phi_input::{Vibration, VibrationStrength};
 use phi_render::{
     DisplayControl, DisplaySettings, DisplayValues, GraphicsSettings, Msaa, RenderPreference,
     RenderSettings, WindowMode,
@@ -19,6 +20,7 @@ fn world() -> World {
         level: RenderPreference::Standard,
     });
     world.insert_resource(AudioMixer::new(&AudioSettings::default()));
+    world.insert_resource(Vibration::default());
     world
 }
 
@@ -26,7 +28,7 @@ fn world() -> World {
 fn a_page_uses_no_saved_level_and_only_the_window_mode_of_the_display() {
     let mut world = world();
     let saved = "[display]\nvsync = false\nwindow_mode = 'fullscreen'\n[graphics]\nmsaa = 1\n\
-                 [render]\nlevel = 'basic'\n[ui]\ntext_scale = 1.5\n";
+                 [render]\nlevel = 'basic'\n[input]\nvibration = 0.4\n[ui]\ntext_scale = 1.5\n";
 
     let settings = PlayerSettings::parse(saved.as_bytes()).unwrap();
     settings.for_page().apply(&mut world);
@@ -43,6 +45,8 @@ fn a_page_uses_no_saved_level_and_only_the_window_mode_of_the_display() {
     assert_eq!(graphics.msaa, Msaa::Off);
     let viewport = world.get_resource::<UiViewport>().unwrap();
     assert_eq!(viewport.text_scale, 1.5);
+    let vibration = world.get_resource::<Vibration>().unwrap();
+    assert_eq!(vibration.strength(), VibrationStrength::new(0.4).unwrap());
 }
 
 #[test]
@@ -53,7 +57,10 @@ fn a_page_saves_no_level_and_only_the_window_mode_of_the_display() {
 
     let mut names: Vec<_> = file.keys().map(String::as_str).collect();
     names.sort_unstable();
-    assert_eq!(names, ["audio", "display", "graphics", "ui", "version"]);
+    assert_eq!(
+        names,
+        ["audio", "display", "graphics", "input", "ui", "version"]
+    );
     assert_eq!(
         file["display"].as_table().unwrap(),
         &toml::toml! { window_mode = "windowed" }

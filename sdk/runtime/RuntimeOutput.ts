@@ -224,6 +224,10 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'stop_vibration' });
   }
 
+  setVibration(strength: number): void {
+    this.pendingCommands.push({ op: 'set_vibration', strength });
+  }
+
   setTextScale(scale: number): void {
     this.pendingCommands.push({ op: 'set_text_scale', scale });
   }

@@ -278,6 +278,7 @@ Input.vibrate({ strength: 0.5, seconds: 0.15 });
 ```
 
 - A pulse adds to the pulses that play now. The engine adds the levels for each motor, up to 1, and then multiplies them by the strength of the player.
+- `Settings.vibration` from `phi-engine/settings` is the strength of the player, from 0 to 1. A new strength changes the pulses that play now, and 0 ends them. `Settings.save()` keeps it, and `Settings.reset()` gives 1. A value outside 0 to 1 gives an error at the call.
 - `Input.stopVibration()` stops all pulses.
 - `Input.vibration` tells if a pulse can play: `ready`, `off` (the player set the strength to 0), `no-gamepad`, `no-motors` or `unsupported`. It has the value from the start of the script step. It differs between computers, as `Input.lastDevice` does, so use it for menus and not for game rules. A pulse where vibration is not possible does nothing and gives no error.
 - The status tells only about the gamepad and the strength of the player. A pulse can also end or not play when the status is `ready`. A game pause ends the pulses from before the pause, and a pulse that a script plays during the pause plays, for example in a pause menu. When the window has no focus or a load holds the game, all pulses end and a new pulse does not play. `Input.vibration` does not show these cases.
@@ -1363,8 +1364,9 @@ export class TextSizeMenu extends Component {
 | `Settings` member | Use |
 | :--- | :--- |
 | `textScale` | The text size that the player selects, from 1 to 2. See [Text Size](#text-size). |
-| `save()` | Saves all settings of the player, which are the text size, the volumes and the mutes of `Audio`, the display, the graphics and the render level. During a fade of a bus, it saves the volume at the end of the fade. A change with no save is only for this run. |
-| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml`, the text size 1, a master volume of 1 and no mute. A `reset()` alone does not change the settings file, so call `save()` after it. |
+| `vibration` | The strength of all gamepad vibration that the player selects, from 0 (off) to 1. It multiplies each pulse of `Input.vibrate`, also the pulses that play now. At 0, `Input.vibration` is `off`. See [Gamepad vibration](#gamepad-vibration). |
+| `save()` | Saves all settings of the player, which are the text size, the vibration strength, the volumes and the mutes of `Audio`, the display, the graphics and the render level. During a fade of a bus, it saves the volume at the end of the fade. A change with no save is only for this run. |
+| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml`, the text size 1, the vibration strength 1, a master volume of 1 and no mute. A `reset()` alone does not change the settings file, so call `save()` after it. |
 | `saveState` | Tells what happened to the last save in this run. |
 
 | `saveState.state` | The last save |
@@ -1375,11 +1377,11 @@ export class TextSizeMenu extends Component {
 | `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
 
 - **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. A script confirms with `Display.confirm()` (see [Change the display](#change-the-display)).
-- **Values after a `reset()`**: only `textScale` has its start value at once. The volumes and mutes of `Audio`, and the values of `Display`, are new in the next step. So a menu that also shows volumes sets its sliders again in that step.
+- **Values after a `reset()`**: only `textScale` and `vibration` have their start values at once. The volumes and mutes of `Audio`, and the values of `Display`, are new in the next step. So a menu that also shows volumes sets its sliders again in that step.
 - **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
-- `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
-- If a step fails, Phi keeps the changes of the text size and of the volumes of `Audio`, the resets and the saves that the scripts made in it before the error.
-- **In a browser**: a page saves the text size, the volumes, the graphics and the window mode in its storage, and uses them again after a reload. It does not save the other display values and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
+- `save()`, `reset()` and a set of `textScale` or `vibration` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
+- If a step fails, Phi keeps the changes of the text size, of the vibration strength and of the volumes of `Audio`, the resets and the saves that the scripts made in it before the error.
+- **In a browser**: a page saves the text size, the vibration strength, the volumes, the graphics and the window mode in its storage, and uses them again after a reload. It does not save the other display values and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
 - A run with no window keeps the settings only in memory, unless `--saves` gives a folder.
 
 [RENDERING.md](RENDERING.md#the-settings-file) describes the file.
@@ -1849,6 +1851,7 @@ hud.bloom = false; // The layer draws over the scene again.
 | Rust to script | `viewport` in the step data | `width` and `height` in UI units, `scale` and `text_scale` |
 | Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
 | Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
+| Script to Rust | `set_vibration` | `strength`, from 0 to 1 |
 | Script to Rust | `set_paused` | `paused`, true or false |
 | Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"`, `"loading"` or null |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |

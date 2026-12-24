@@ -4,7 +4,7 @@ title: Keep the settings of the player
 
 # Keep the settings of the player
 
-A player sets the text size, the volumes and the display one time, and wants the same values at the next start. `Settings.save()` saves all of them. Phi uses them again before the first step of the game, so your game has no code to load them.
+A player sets the text size, the volumes, the gamepad vibration and the display one time, and wants the same values at the next start. `Settings.save()` saves all of them. Phi uses them again before the first step of the game, so your game has no code to load them.
 
 The code on this page is the code of the 3D game in `examples/lampwarden`. CI runs its menus on the desktop, so the code is always correct for this version of Phi. A 2D game can use the same menus.
 
