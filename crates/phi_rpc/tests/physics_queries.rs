@@ -105,7 +105,7 @@ fn each_case_gives_its_answer() {
         let mut agent = Agent::new(case["params"]["dimension"].as_str().unwrap());
         let method = case["method"].as_str().unwrap();
         let answer = agent.call(method, case["params"].clone());
-        assert_eq!(answer, case["answer"], "{method} {}", case["params"]);
+        game::assert_same(&answer, &case["answer"], &case["params"]);
     }
 }
 
@@ -145,6 +145,28 @@ fn a_wrong_vector_of_a_ray_gives_an_error_that_names_the_method() {
     ];
     for (dimension, wrong, text) in cases {
         let error = Agent::new(dimension).error("physics.ray_cast", with(ray(dimension), wrong));
+        assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
+        assert!(error.message.starts_with(text), "{}", error.message);
+    }
+}
+
+#[test]
+fn a_wrong_shape_gives_an_error_that_names_the_method() {
+    let cases = [
+        (
+            "2d",
+            json!({ "sphere": { "radius": 1.0 } }),
+            "physics.shape_cast with dimension 2d got a wrong shape: unknown variant `sphere`, expected one of `rectangle`, `circle`, `capsule`, `polygon`",
+        ),
+        (
+            "3d",
+            json!({ "sphere": { "radius": -1.0 } }),
+            "physics.shape_cast.collider3d.shape.sphere.radius: ",
+        ),
+    ];
+    for (dimension, shape, text) in cases {
+        let wrong = with(ray(dimension), json!({ "shape": shape }));
+        let error = Agent::new(dimension).error("physics.shape_cast", wrong);
         assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
         assert!(error.message.starts_with(text), "{}", error.message);
     }
