@@ -147,7 +147,7 @@ fn two_layers_of_one_mesh_share_a_draw_and_split_its_shadow_ranges() {
     );
     assert_eq!(batches.ranges.len(), 1, "one instanced draw");
     assert_eq!(batches.instances.len(), 2);
-    let ranges = |slot| batches.ranges[0].shadow_ranges(slot).collect::<Vec<_>>();
-    assert_eq!(ranges(0), [0..1, 1..2]);
-    assert_eq!(ranges(1), [0..1]);
+    let ranges = &batches.ranges[0];
+    assert!(ranges.shadow_ranges(0).eq([0..1, 1..2]));
+    assert!(ranges.shadow_ranges(1).eq(std::iter::once(0..1)));
 }
