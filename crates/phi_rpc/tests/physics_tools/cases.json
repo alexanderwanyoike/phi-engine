@@ -1,194 +1,261 @@
 [
   {
+    "scene": "scene-2d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0},
     "cli": ["ray-cast", "2d", "--from", "0,1", "--direction", "1,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967296, "name": "Wall", "point": [3.0, 1.0], "normal": [-1.0, 0.0], "distance": 3.0}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [-1.0, 0.0], "max_distance": 8.0},
     "cli": ["ray-cast", "2d", "--from", "0,1", "--direction", "-1,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967299, "point": [-3.0, 1.0], "normal": [1.0, 0.0], "distance": 3.0}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "mask": ["default"]},
     "cli": ["ray-cast", "2d", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--mask", "default"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0], "normal": [-1.0, 0.0], "distance": 6.0}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "exclude": [4294967296]},
     "cli": ["ray-cast", "2d", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--exclude", "4294967296"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0], "normal": [-1.0, 0.0], "distance": 6.0}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "include_sensors": true},
     "cli": ["ray-cast", "2d", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--include-sensors"],
     "answer": {"hit": {"id": 4294967297, "name": "Zone", "point": [1.0, 1.0], "normal": [-1.0, 0.0], "distance": 1.0}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "2d", "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "mask": ["walls"], "exclude": [4294967296]},
     "cli": ["ray-cast", "2d", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--mask", "walls", "--exclude", "4294967296"],
     "answer": {"hit": null}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0},
     "cli": ["ray-cast", "3d", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967296, "name": "Wall", "point": [3.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 3.0}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [-1.0, 0.0, 0.0], "max_distance": 8.0},
     "cli": ["ray-cast", "3d", "--from", "0,1,0", "--direction", "-1,0,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967299, "point": [-3.0, 1.0, 0.0], "normal": [1.0, 0.0, 0.0], "distance": 3.0}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "mask": ["default"]},
     "cli": ["ray-cast", "3d", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--mask", "default"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 6.0}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "exclude": [4294967296]},
     "cli": ["ray-cast", "3d", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--exclude", "4294967296"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 6.0}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "include_sensors": true},
     "cli": ["ray-cast", "3d", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--include-sensors"],
     "answer": {"hit": {"id": 4294967297, "name": "Zone", "point": [1.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 1.0}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.ray_cast",
     "params": {"dimension": "3d", "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "mask": ["walls"], "exclude": [4294967296]},
     "cli": ["ray-cast", "3d", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--mask", "walls", "--exclude", "4294967296"],
     "answer": {"hit": null}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.5}}, "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0},
     "cli": ["shape-cast", "2d", "--shape", "{\"circle\":{\"radius\":0.5}}", "--from", "0,1", "--direction", "1,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967296, "name": "Wall", "point": [3.0, 1.0], "normal": [-1.0, 0.0], "distance": 2.5}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.5}}, "from": [0.0, 1.0], "direction": [-1.0, 0.0], "max_distance": 8.0},
     "cli": ["shape-cast", "2d", "--shape", "{\"circle\":{\"radius\":0.5}}", "--from", "0,1", "--direction", "-1,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967299, "point": [-3.0, 1.0], "normal": [1.0, 0.0], "distance": 2.5}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.5}}, "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "mask": ["default"]},
     "cli": ["shape-cast", "2d", "--shape", "{\"circle\":{\"radius\":0.5}}", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--mask", "default"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0], "normal": [-1.0, 0.0], "distance": 5.5}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.5}}, "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "exclude": [4294967296]},
     "cli": ["shape-cast", "2d", "--shape", "{\"circle\":{\"radius\":0.5}}", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--exclude", "4294967296"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0], "normal": [-1.0, 0.0], "distance": 5.5}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.5}}, "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "include_sensors": true},
     "cli": ["shape-cast", "2d", "--shape", "{\"circle\":{\"radius\":0.5}}", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--include-sensors"],
     "answer": {"hit": {"id": 4294967297, "name": "Zone", "point": [1.0, 1.0], "normal": [-1.0, 0.0], "distance": 0.5}}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.5}}, "from": [0.0, 1.0], "direction": [1.0, 0.0], "max_distance": 8.0, "mask": ["walls"], "exclude": [4294967296]},
     "cli": ["shape-cast", "2d", "--shape", "{\"circle\":{\"radius\":0.5}}", "--from", "0,1", "--direction", "1,0", "--max-distance", "8", "--mask", "walls", "--exclude", "4294967296"],
     "answer": {"hit": null}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.5}}, "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0},
     "cli": ["shape-cast", "3d", "--shape", "{\"sphere\":{\"radius\":0.5}}", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967296, "name": "Wall", "point": [3.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 2.5}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.5}}, "from": [0.0, 1.0, 0.0], "direction": [-1.0, 0.0, 0.0], "max_distance": 8.0},
     "cli": ["shape-cast", "3d", "--shape", "{\"sphere\":{\"radius\":0.5}}", "--from", "0,1,0", "--direction", "-1,0,0", "--max-distance", "8"],
     "answer": {"hit": {"id": 4294967299, "point": [-3.0, 1.0, 0.0], "normal": [1.0, 0.0, 0.0], "distance": 2.5}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.5}}, "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "mask": ["default"]},
     "cli": ["shape-cast", "3d", "--shape", "{\"sphere\":{\"radius\":0.5}}", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--mask", "default"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 5.5}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.5}}, "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "exclude": [4294967296]},
     "cli": ["shape-cast", "3d", "--shape", "{\"sphere\":{\"radius\":0.5}}", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--exclude", "4294967296"],
     "answer": {"hit": {"id": 4294967298, "name": "Crate", "point": [6.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 5.5}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.5}}, "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "include_sensors": true},
     "cli": ["shape-cast", "3d", "--shape", "{\"sphere\":{\"radius\":0.5}}", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--include-sensors"],
     "answer": {"hit": {"id": 4294967297, "name": "Zone", "point": [1.0, 1.0, 0.0], "normal": [-1.0, 0.0, 0.0], "distance": 0.5}}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.shape_cast",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.5}}, "from": [0.0, 1.0, 0.0], "direction": [1.0, 0.0, 0.0], "max_distance": 8.0, "mask": ["walls"], "exclude": [4294967296]},
     "cli": ["shape-cast", "3d", "--shape", "{\"sphere\":{\"radius\":0.5}}", "--from", "0,1,0", "--direction", "1,0,0", "--max-distance", "8", "--mask", "walls", "--exclude", "4294967296"],
     "answer": {"hit": null}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0]},
     "cli": ["overlap", "2d", "--shape", "{\"circle\":{\"radius\":0.75}}", "--position", "2.5,0"],
     "answer": {"entities": [{"id": 4294967296, "name": "Wall"}]}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0], "include_sensors": true},
     "cli": ["overlap", "2d", "--shape", "{\"circle\":{\"radius\":0.75}}", "--position", "2.5,0", "--include-sensors"],
     "answer": {"entities": [{"id": 4294967296, "name": "Wall"}, {"id": 4294967297, "name": "Zone"}]}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0], "mask": ["default"]},
     "cli": ["overlap", "2d", "--shape", "{\"circle\":{\"radius\":0.75}}", "--position", "2.5,0", "--mask", "default"],
     "answer": {"entities": []}
   },
   {
+    "scene": "scene-2d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "2d", "shape": {"circle": {"radius": 0.75}}, "position": [2.5, 0.0], "exclude": [4294967296], "include_sensors": true},
     "cli": ["overlap", "2d", "--shape", "{\"circle\":{\"radius\":0.75}}", "--position", "2.5,0", "--exclude", "4294967296", "--include-sensors"],
     "answer": {"entities": [{"id": 4294967297, "name": "Zone"}]}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0]},
     "cli": ["overlap", "3d", "--shape", "{\"sphere\":{\"radius\":0.75}}", "--position", "2.5,0,0"],
     "answer": {"entities": [{"id": 4294967296, "name": "Wall"}]}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0], "include_sensors": true},
     "cli": ["overlap", "3d", "--shape", "{\"sphere\":{\"radius\":0.75}}", "--position", "2.5,0,0", "--include-sensors"],
     "answer": {"entities": [{"id": 4294967296, "name": "Wall"}, {"id": 4294967297, "name": "Zone"}]}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0], "mask": ["default"]},
     "cli": ["overlap", "3d", "--shape", "{\"sphere\":{\"radius\":0.75}}", "--position", "2.5,0,0", "--mask", "default"],
     "answer": {"entities": []}
   },
   {
+    "scene": "scene-3d.scn",
     "method": "physics.overlap",
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0], "exclude": [4294967296], "include_sensors": true},
     "cli": ["overlap", "3d", "--shape", "{\"sphere\":{\"radius\":0.75}}", "--position", "2.5,0,0", "--exclude", "4294967296", "--include-sensors"],
     "answer": {"entities": [{"id": 4294967297, "name": "Zone"}]}
+  },
+  {
+    "scene": "falling-2d.scn",
+    "method": "physics.apply_impulse",
+    "params": {"id": 4294967297, "impulse": [0.0, 5.0]},
+    "cli": ["apply-impulse", "4294967297", "--impulse", "0,5"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-3d.scn",
+    "method": "physics.apply_impulse",
+    "params": {"id": 4294967297, "impulse": [-1.5, 5.0, 0.0]},
+    "cli": ["apply-impulse", "4294967297", "--impulse", "-1.5,5,0"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "scene-2d.scn",
+    "method": "physics.settings",
+    "params": {},
+    "cli": ["physics"],
+    "answer": {"gravity": [0.0, -9.81, 0.0], "gravity_2d": [0.0, -9.81], "debug_view": false, "layers": ["default", "walls"], "interpolation": true}
+  },
+  {
+    "scene": "scene-2d.scn",
+    "method": "physics.set_settings",
+    "params": {"debug_view": true, "gravity_2d": [0.0, -20.0]},
+    "cli": ["set-physics", "--debug-view", "on", "--gravity-2d", "0,-20"],
+    "answer": {"gravity": [0.0, -9.81, 0.0], "gravity_2d": [0.0, -20.0], "debug_view": true, "layers": ["default", "walls"], "interpolation": true}
+  },
+  {
+    "scene": "scene-2d.scn",
+    "method": "physics.set_settings",
+    "params": {"gravity": [0.0, 5.0, 0.0], "interpolation": false},
+    "cli": ["set-physics", "--gravity=0,5,0", "--interpolation", "off"],
+    "answer": {"gravity": [0.0, 5.0, 0.0], "gravity_2d": [0.0, -9.81], "debug_view": false, "layers": ["default", "walls"], "interpolation": false}
   }
 ]

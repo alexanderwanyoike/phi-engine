@@ -14,6 +14,14 @@ pub(crate) fn finite_number(text: &str) -> Result<f64, RpcRequestError> {
         .ok_or(RpcRequestError::InvalidArguments)
 }
 
+pub(crate) fn on_off(text: &str) -> Result<bool, RpcRequestError> {
+    match text {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        _ => Err(RpcRequestError::InvalidArguments),
+    }
+}
+
 /// `Spine01,Neck` gives two names. An empty name is a typing error.
 pub(crate) fn comma_names(text: &str) -> Result<Value, RpcRequestError> {
     let names: Vec<&str> = text.split(',').collect();

@@ -1,46 +1,21 @@
 //! An agent asks the physics world what is at a place. The game has no scripts.
 
+#[path = "physics_tools/agent.rs"]
+mod agent;
+#[path = "physics_tools/cases.rs"]
+mod cases;
 #[path = "physics_tools/game.rs"]
 mod game;
+#[path = "physics_tools/project.rs"]
+mod project;
 
+use agent::Agent;
 use phi_core::{App, PauseReason, Time};
-use phi_rpc::{RpcDispatcher, RpcErrorObject, INVALID_PARAMS};
+use phi_rpc::INVALID_PARAMS;
 use serde_json::{json, Value};
 
-struct Agent {
-    app: App,
-    rpc: RpcDispatcher,
-}
-
-impl Agent {
-    /// A game that loaded the scene of `dimension` a moment ago, with no frame after it.
-    fn new(dimension: &str) -> Self {
-        let mut agent = Self {
-            app: game::game(),
-            rpc: RpcDispatcher::new(64, 64, game::project()),
-        };
-        agent.load(dimension);
-        agent
-    }
-
-    fn load(&mut self, dimension: &str) {
-        self.call(
-            "scene.load",
-            json!({ "path": game::scene(&json!(dimension)) }),
-        );
-    }
-
-    fn try_call(&mut self, method: &str, params: Value) -> Result<Value, RpcErrorObject> {
-        self.rpc.dispatch_with_code(&mut self.app, method, params)
-    }
-
-    fn call(&mut self, method: &str, params: Value) -> Value {
-        self.try_call(method, params).unwrap()
-    }
-
-    fn error(&mut self, method: &str, params: Value) -> RpcErrorObject {
-        self.try_call(method, params).unwrap_err()
-    }
+fn agent_at_the_wall(dimension: &str) -> Agent {
+    Agent::with_scene(&format!("scene-{dimension}.scn"))
 }
 
 /// A ray to the right from the left side of the Wall.
@@ -72,7 +47,7 @@ fn with(mut value: Value, other: Value) -> Value {
 #[test]
 fn a_ray_hits_a_collider_of_a_scene_that_loaded_a_moment_ago() {
     for dimension in ["2d", "3d"] {
-        let hit = Agent::new(dimension).call("physics.ray_cast", ray(dimension));
+        let hit = agent_at_the_wall(dimension).call("physics.ray_cast", ray(dimension));
         assert_eq!(hit["hit"]["name"], "Wall", "{dimension}: {hit}");
     }
 }
@@ -80,7 +55,7 @@ fn a_ray_hits_a_collider_of_a_scene_that_loaded_a_moment_ago() {
 #[test]
 fn a_ray_sees_an_update_and_a_despawn_with_no_frame_between() {
     for dimension in ["2d", "3d"] {
-        let mut agent = Agent::new(dimension);
+        let mut agent = agent_at_the_wall(dimension);
         let only_wall = with(ray(dimension), json!({ "mask": ["walls"] }));
         let wall = agent.call("physics.ray_cast", only_wall.clone())["hit"]["id"].clone();
 
@@ -102,7 +77,7 @@ fn a_ray_sees_an_update_and_a_despawn_with_no_frame_between() {
 #[test]
 fn a_ray_sees_an_update_while_the_game_is_paused() {
     for dimension in ["2d", "3d"] {
-        let mut agent = Agent::new(dimension);
+        let mut agent = agent_at_the_wall(dimension);
         let wall = agent.call("physics.ray_cast", ray(dimension))["hit"]["id"].clone();
         agent.app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
         agent.app.step_frames(5, 1.0 / 60.0);
@@ -115,9 +90,7 @@ fn a_ray_sees_an_update_while_the_game_is_paused() {
 
 /// Steps the crates of the falling scene onto the floor and gives the scene after each step.
 fn falling_crates(dimension: &str, with_queries: bool) -> Vec<Value> {
-    let mut agent = Agent::new(dimension);
-    let path = format!("falling-{dimension}.scn");
-    agent.call("scene.load", json!({ "path": path }));
+    let mut agent = Agent::with_scene(&format!("falling-{dimension}.scn"));
     (0..180)
         .map(|_| {
             if with_queries {
@@ -145,11 +118,11 @@ fn a_query_between_two_steps_does_not_change_the_simulation() {
 
 #[test]
 fn each_case_gives_its_answer() {
-    for case in game::cases() {
-        let mut agent = Agent::new(case["params"]["dimension"].as_str().unwrap());
+    for case in cases::all() {
+        let mut agent = Agent::with_scene(case["scene"].as_str().unwrap());
         let method = case["method"].as_str().unwrap();
         let answer = agent.call(method, case["params"].clone());
-        game::assert_same(&answer, &case["answer"], &case["params"]);
+        cases::assert_same(&answer, &case["answer"], &case["params"]);
     }
 }
 
@@ -193,7 +166,8 @@ fn a_wrong_vector_of_a_ray_gives_an_error_that_names_the_method() {
         ),
     ];
     for (dimension, wrong, text) in cases {
-        let error = Agent::new(dimension).error("physics.ray_cast", with(ray(dimension), wrong));
+        let error =
+            agent_at_the_wall(dimension).error("physics.ray_cast", with(ray(dimension), wrong));
         assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
         assert!(error.message.starts_with(text), "{}", error.message);
     }
@@ -213,7 +187,7 @@ fn a_wrong_position_of_an_overlap_gives_an_error_that_names_the_method() {
     ];
     for (position, text) in cases {
         let params = json!({ "dimension": "3d", "shape": { "box": {} }, "position": position });
-        let error = Agent::new("3d").error("physics.overlap", params);
+        let error = agent_at_the_wall("3d").error("physics.overlap", params);
         assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
         assert!(error.message.starts_with(text), "{}", error.message);
     }
@@ -235,7 +209,7 @@ fn a_wrong_shape_gives_an_error_that_names_the_method() {
     ];
     for (dimension, shape, text) in cases {
         let wrong = with(ray(dimension), json!({ "shape": shape }));
-        let error = Agent::new(dimension).error("physics.shape_cast", wrong);
+        let error = agent_at_the_wall(dimension).error("physics.shape_cast", wrong);
         assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
         assert!(error.message.starts_with(text), "{}", error.message);
     }
@@ -244,7 +218,7 @@ fn a_wrong_shape_gives_an_error_that_names_the_method() {
 #[test]
 fn an_excluded_entity_must_exist() {
     for dimension in ["2d", "3d"] {
-        let mut agent = Agent::new(dimension);
+        let mut agent = agent_at_the_wall(dimension);
         let wall = agent.call("physics.ray_cast", ray(dimension))["hit"]["id"].clone();
         let wrong = with(ray(dimension), json!({ "exclude": [wall, 4000] }));
         let error = agent.error("physics.ray_cast", wrong);
@@ -254,10 +228,7 @@ fn an_excluded_entity_must_exist() {
 
 #[test]
 fn a_game_without_the_physics_of_a_dimension_gives_an_error() {
-    let mut agent = Agent {
-        app: App::new(),
-        rpc: RpcDispatcher::new(64, 64, game::project()),
-    };
+    let mut agent = Agent::new(App::new());
     for dimension in ["2d", "3d"] {
         assert_eq!(
             agent.error("physics.ray_cast", ray(dimension)).message,

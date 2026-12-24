@@ -13,7 +13,7 @@ pub struct PhysicsSettings {
     /// The 2D acceleration from gravity in world units per second squared.
     #[serde(deserialize_with = "finite_gravity_2d")]
     pub gravity_2d: Vec2,
-    /// Shows 3D collider shapes in the debug overlay.
+    /// Draws the lines of the 2D and the 3D colliders.
     pub debug_view: bool,
     pub layers: CollisionLayerNames,
     pub interpolation: bool,

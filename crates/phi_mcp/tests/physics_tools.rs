@@ -1,7 +1,11 @@
 //! The MCP tools of the physics queries give the answers of the RPC cases.
 
+#[path = "../../phi_rpc/tests/physics_tools/cases.rs"]
+mod cases;
 #[path = "../../phi_rpc/tests/physics_tools/game.rs"]
 mod game;
+#[path = "../../phi_rpc/tests/physics_tools/project.rs"]
+mod project;
 
 use phi_core::App;
 use phi_mcp::McpServer;
@@ -17,7 +21,7 @@ impl Agent {
     fn new() -> Self {
         Self {
             app: game::game(),
-            mcp: McpServer::new(64, 64, game::project()),
+            mcp: McpServer::new(64, 64, project::folder()),
         }
     }
 
@@ -44,13 +48,12 @@ impl Agent {
 
 #[test]
 fn the_physics_tools_give_the_answers_of_the_rpc_cases() {
-    for case in game::cases() {
+    for case in cases::all() {
         let params = &case["params"];
         let mut agent = Agent::new();
-        let scene = json!({ "path": game::scene(&params["dimension"]) });
-        agent.answer("scene_load_file", &scene);
+        agent.answer("scene_load_file", &json!({ "path": case["scene"] }));
         let tool = case["method"].as_str().unwrap().replace('.', "_");
-        game::assert_same(&agent.answer(&tool, params), &case["answer"], params);
+        cases::assert_same(&agent.answer(&tool, params), &case["answer"], params);
     }
 }
 
@@ -89,6 +92,33 @@ fn the_physics_schemas_accept_only_the_documented_fields() {
         let mut expected = required;
         expected.extend(["mask", "exclude", "include_sensors"]);
         expected.sort_unstable();
+        let mut properties: Vec<_> = schema["properties"].as_object().unwrap().keys().collect();
+        properties.sort_unstable();
+        assert_eq!(properties, expected, "{name}");
+    }
+}
+
+#[test]
+fn the_impulse_and_settings_schemas_accept_only_the_documented_fields() {
+    let list = Agent::new().send("tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().unwrap();
+    for (name, required, expected) in [
+        (
+            "physics_apply_impulse",
+            json!(["id", "impulse"]),
+            vec!["id", "impulse"],
+        ),
+        ("physics_settings", json!([]), vec![]),
+        (
+            "physics_set_settings",
+            json!([]),
+            vec!["debug_view", "gravity", "gravity_2d", "interpolation"],
+        ),
+    ] {
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        let schema = &tool["inputSchema"];
+        assert_eq!(schema["required"], required, "{name}");
+        assert_eq!(schema["additionalProperties"], false, "{name}");
         let mut properties: Vec<_> = schema["properties"].as_object().unwrap().keys().collect();
         properties.sort_unstable();
         assert_eq!(properties, expected, "{name}");

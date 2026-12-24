@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::flags::{Flags, Word};
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc, physics_rpc,
-    rpc_request_error::RpcRequestError, saves_rpc, settings_rpc, vibration_rpc,
+    rpc_params::on_off, rpc_request_error::RpcRequestError, saves_rpc, settings_rpc, vibration_rpc,
 };
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
@@ -116,6 +116,19 @@ fn rpc_flags(cmd: &str) -> Flags {
             values: &["--shape", "--position", "--mask", "--exclude"],
             switches: &["--include-sensors"],
         },
+        "apply-impulse" => Flags {
+            values: &["--impulse"],
+            switches: &[],
+        },
+        "set-physics" => Flags {
+            values: &[
+                "--gravity",
+                "--gravity-2d",
+                "--interpolation",
+                "--debug-view",
+            ],
+            switches: &[],
+        },
         "audio-play" => Flags {
             values: &["--bus", "--volume", "--fade-in"],
             switches: &["--loop"],
@@ -176,11 +189,7 @@ fn rpc_request(
             ("render.environment", json!({ "fog_density": density }))
         }
         "vsync" => {
-            let vsync = match arg.ok_or(InvalidArguments)? {
-                "on" => true,
-                "off" => false,
-                _ => return Err(InvalidArguments),
-            };
+            let vsync = on_off(arg.ok_or(InvalidArguments)?)?;
             ("render.set_display", json!({ "vsync": vsync }))
         }
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
@@ -263,6 +272,9 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "ray-cast",
     "shape-cast",
     "overlap",
+    "apply-impulse",
+    "physics",
+    "set-physics",
     "audio-state",
     "audio-play",
     "audio-stop",
@@ -296,7 +308,9 @@ pub(crate) fn rpc_command(
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
-        "ray-cast" | "shape-cast" | "overlap" => physics_rpc::request(command, args),
+        "ray-cast" | "shape-cast" | "overlap" | "apply-impulse" | "physics" | "set-physics" => {
+            physics_rpc::request(command, args)
+        }
         "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
         | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
         "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
