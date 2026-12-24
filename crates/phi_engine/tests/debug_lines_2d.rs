@@ -5,6 +5,7 @@ use std::path::Path;
 
 use phi_core::{App, Color};
 use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
+use phi_engine::render_cpu::CpuRenderer;
 use phi_engine::LoadedProject;
 use phi_script::ScriptSource;
 use serde_json::{json, Value};
@@ -59,7 +60,7 @@ fn project(entities: Value, debug_view: bool) -> App {
 }
 
 /// The capture and the colour of the first 2D line in 8-bit sRGB.
-fn capture(app: &mut App, renderer: &mut HeadlessRenderer) -> (Vec<u8>, Option<[u8; 3]>) {
+fn capture(app: &mut App, renderer: &mut Renderer) -> (Vec<u8>, Option<[u8; 3]>) {
     app.tick(1.0 / 60.0);
     with_frame(&mut app.world, |frame, fonts| {
         let colour = frame
@@ -67,7 +68,13 @@ fn capture(app: &mut App, renderer: &mut HeadlessRenderer) -> (Vec<u8>, Option<[
             .lines_2d
             .first()
             .map(|line| srgb8(line.color));
-        let pixels = renderer.render_to_rgba8(frame, fonts).unwrap();
+        let pixels = match renderer {
+            Renderer::Gpu(renderer) => renderer.render_to_rgba8(frame, fonts).unwrap(),
+            Renderer::Basic(renderer) => {
+                renderer.render(frame, fonts).unwrap();
+                renderer.rgba().to_vec()
+            }
+        };
         (pixels, colour)
     })
 }
@@ -110,10 +117,18 @@ fn changed(before: &[u8], after: &[u8]) -> usize {
     before.iter().zip(after).filter(|(a, b)| a != b).count()
 }
 
-fn renderer(level: RenderLevel) -> HeadlessRenderer {
+enum Renderer {
+    Gpu(Box<HeadlessRenderer>),
+    Basic(CpuRenderer),
+}
+
+fn renderer(level: RenderLevel) -> Renderer {
+    if level == RenderLevel::Basic {
+        return Renderer::Basic(CpuRenderer::new(WIDTH, HEIGHT).unwrap());
+    }
     let renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
     assert_eq!(renderer.caps().level, level);
-    renderer
+    Renderer::Gpu(Box::new(renderer))
 }
 
 fn check_2d_box(level: RenderLevel) {
