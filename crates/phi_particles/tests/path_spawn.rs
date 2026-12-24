@@ -157,6 +157,26 @@ fn reset_physics_interpolation_resets_the_path() {
 }
 
 #[test]
+fn reset_physics_interpolation_of_a_2d_body_resets_the_path() {
+    let base = json!({ "name": "trail", "lifetime": 10, "space": "world", "rate_per_unit": 2 });
+    let mut app = ParticleApp::new(base);
+    let world = &mut app.app.world;
+    world.insert_component(app.entity, Transform2D::default());
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    world.insert_component(app.entity, body);
+    app.step(1, STEP);
+    let world = &mut app.app.world;
+    world.insert_component(app.entity, Transform2D::from_xy(100.0, 0.0));
+    let id = app.entity.to_u64();
+    apply_scene_command(world, SceneCommand::ResetPhysicsInterpolation { id }).unwrap();
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().len(), 0);
+}
+
+#[test]
 fn a_world_particle_inherits_the_velocity_of_its_emitter() {
     let mut app = moving_emitter(json!({ "rate": 256, "inherit_velocity": 0.5 }));
     // 4 units in a step of 1/64 s is 256 units each second.
