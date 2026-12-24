@@ -119,3 +119,20 @@ fn a_script_change_to_a_sprite_does_not_move_its_2d_body() {
         assert_eq!(report.rotation, body.rotation, "step {step}");
     }
 }
+
+#[test]
+fn a_script_impulse_moves_a_2d_body_by_its_mass() {
+    let mut app = build_app(Some("ImpulseByMass"));
+    app.step_frames(1, DT);
+    let light = read(&app, "Light").position.x - 10.0;
+    assert!((light - 3.0 * DT).abs() < 1e-4, "a mass of 1: {light}");
+    let heavy = read(&app, "Crate").position.x;
+    assert!((heavy - 2.0 * DT).abs() < 1e-4, "a mass of 2: {heavy}");
+}
+
+#[test]
+fn an_impulse_has_no_effect_on_a_2d_body_that_the_same_phase_stops_or_removes() {
+    let mut app = build_app(Some("CancelledImpulses"));
+    app.step_frames(3, DT);
+    assert_eq!(read(&app, "Crate").position, Vec2::new(0.0, 3.0));
+}
