@@ -5,10 +5,10 @@ use std::collections::HashSet;
 use phi_core::{App, Color, Entity, Name, Stage, Time, Transform2D, World};
 use phi_engine::scene::Particles;
 use phi_input::{InputState, LoggedPulse, Vibration};
-use phi_script::ScriptRuntime;
 
 use crate::{
-    build, frames, run_for, set_player, start_after_loads, wait_for_loads, FRAME, ONE_HIT,
+    assert_no_script_error, build, frames, run_for, set_player, start_after_loads, wait_for_loads,
+    FRAME, ONE_HIT,
 };
 
 /// The time of immunity after an accepted hit.
@@ -43,11 +43,6 @@ fn pulses(app: &App) -> Vec<LoggedPulse> {
 /// The levels and the time of a pulse, before the strength of the player.
 fn shape(pulse: &LoggedPulse) -> (f32, f32, f32) {
     (pulse.low, pulse.high, pulse.seconds)
-}
-
-fn assert_no_script_error(app: &App) {
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert_eq!(runtime.first_error(), None);
 }
 
 /// Runs the game with no input until an enemy hits the player.

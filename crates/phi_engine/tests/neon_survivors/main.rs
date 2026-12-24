@@ -1,6 +1,8 @@
 //! Plays Neon Survivors without a window.
 
+mod arena;
 mod audio;
+mod follow;
 mod hits;
 mod menu;
 mod saves;
@@ -12,10 +14,11 @@ mod visible_elements;
 
 use std::path::{Path, PathBuf};
 
-use phi_core::{App, Name, Time};
+use phi_core::{App, Entity, Name, Time};
 use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::scene::ScriptComponents;
 use phi_engine::{LoadedProject, RunOptions};
+use phi_script::ScriptRuntime;
 use serde_json::json;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -96,15 +99,25 @@ struct Player {
 
 /// Gives the player of the next start a shield and a level.
 fn set_player(app: &mut App, player: Player) {
-    let names = app.world.query::<Name>();
-    let (entity, _) = names
-        .into_iter()
-        .find(|(_, name)| name.0 == "Player")
-        .unwrap();
+    let entity = entity_named(app, "Player");
     let scripts = app.world.get_component_mut::<ScriptComponents>(entity);
     let controller = &mut scripts.unwrap().0[0];
     assert_eq!(controller.component, "PlayerController");
     let props = [("maxHp", player.max_hp), ("level", player.level)];
     let props = props.map(|(name, value)| (name.to_owned(), json!(value)));
     controller.props.extend(props);
+}
+
+fn entity_named(app: &App, wanted: &str) -> Entity {
+    let names = app.world.query::<Name>();
+    let (entity, _) = names
+        .into_iter()
+        .find(|(_, name)| name.0 == wanted)
+        .unwrap_or_else(|| panic!("no entity {wanted}"));
+    entity
+}
+
+fn assert_no_script_error(app: &App) {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
 }
