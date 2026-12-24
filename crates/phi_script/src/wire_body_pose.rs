@@ -116,3 +116,35 @@ fn physics_moves(world: &World, entity: Entity) -> bool {
         .is_some_and(|body| body.kind == BodyKind::Dynamic)
         || world.get_component::<CharacterBody>(entity).is_some()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pose(id: i64, y: f32) -> WireBodyPose2D {
+        WireBodyPose2D {
+            id,
+            position: [0.0, y],
+            rotation: 0.0,
+            linear_velocity: [0.0; 2],
+            angular_velocity: 0.0,
+        }
+    }
+
+    fn poses(two: &[WireBodyPose2D]) -> WireBodyPoses {
+        WireBodyPoses {
+            two: two.to_vec(),
+            ..WireBodyPoses::default()
+        }
+    }
+
+    #[test]
+    fn only_a_new_or_changed_pose_goes_to_the_scripts() {
+        let last = poses(&[pose(1, 0.0), pose(2, 0.0)]);
+        let current = poses(&[pose(1, 0.0), pose(2, 5.0), pose(3, 0.0)]);
+        assert_eq!(
+            current.changed_since(&last).two,
+            [pose(2, 5.0), pose(3, 0.0)]
+        );
+    }
+}
