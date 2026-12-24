@@ -10,13 +10,13 @@ use crate::components::{
     PostProcessSettings, Shape2D, Sprite2D,
 };
 use crate::{
-    animation_command, animation_layer_command, collider_command, components_command, despawn_tree,
-    particles_command, physics_dimension, set_parent, set_world_position_2d, set_world_position_3d,
-    spot_light_command, AnimationError, AnimatorState, BurstParticlesArgs, Collider2D, Collider3D,
-    Environment, EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields,
-    PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs,
-    SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
-    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
+    animation_command, animation_layer_command, components_command, despawn_tree,
+    particles_command, physics_command, physics_dimension, set_parent, set_world_position_2d,
+    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, BurstParticlesArgs,
+    Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform, MaterialPatch,
+    PhysicsDimension, PhysicsFields, PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs,
+    SetComponentsArgs, SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs,
+    ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -435,12 +435,12 @@ pub fn apply_scene_command(
         SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
         SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
         SceneCommand::SetCollider2D { id, collider } => {
-            collider_command::set_collider(world, id, collider, |node, collider| {
+            physics_command::set_component(world, id, collider, |node, collider| {
                 node.collider2d = collider
             })
         }
         SceneCommand::SetCollider3D { id, collider } => {
-            collider_command::set_collider(world, id, collider, |node, collider| {
+            physics_command::set_component(world, id, collider, |node, collider| {
                 node.collider3d = collider
             })
         }
