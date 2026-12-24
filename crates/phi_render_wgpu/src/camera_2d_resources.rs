@@ -55,13 +55,12 @@ impl Camera2DResources {
     }
 
     pub(crate) fn write(&self, queue: &wgpu::Queue, camera: &Camera2DDesc, size: (u32, u32)) {
-        let aspect = size.0 as f32 / size.1.max(1) as f32;
         queue.write_buffer(
             &self.buffer,
             0,
             bytemuck::bytes_of(&Camera2DUniform {
                 view_pos: camera.position.to_array(),
-                half_size: [camera.half_height * aspect, camera.half_height],
+                half_size: camera.half_size(size).to_array(),
                 // Only the background of a colour clear reads it. A sky clear draws the sky.
                 clear_color: match camera.clear {
                     CameraClear::Color(color) => color.to_array(),
