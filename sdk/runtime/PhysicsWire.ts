@@ -145,8 +145,13 @@ function writeCollider(collider: Collider2D | Collider3D): WireCollider {
   };
 }
 
-function makeCharacter3D(entity: RuntimeEntity, options: CharacterBodyOptions): CharacterBody3D {
-  const body = new CharacterBody3D(options);
+function makeCharacter(
+  entity: RuntimeEntity,
+  options: CharacterBodyOptions,
+): CharacterBody2D | CharacterBody3D {
+  const body = entity[engineData].collider2d
+    ? new CharacterBody2D(options)
+    : new CharacterBody3D(options);
   body[bindCharacter](entity);
   return body;
 }
@@ -189,9 +194,7 @@ function characterFromWire(
     maxStepHeight: c.max_step_height,
     minStepWidth: c.min_step_width,
   };
-  return entity[engineData].collider2d
-    ? new CharacterBody2D(options)
-    : makeCharacter3D(entity, options);
+  return makeCharacter(entity, options);
 }
 
 export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData): void {
@@ -297,9 +300,7 @@ export function spawnPhysicsData(
   if (blueprint.collider3d !== undefined) data.collider3d = new Collider3D(blueprint.collider3d);
   if (blueprint.body !== undefined) data.body = makeBody(entity, blueprint.body);
   if (blueprint.characterBody !== undefined) {
-    data.characterBody = data.collider2d
-      ? new CharacterBody2D(blueprint.characterBody)
-      : makeCharacter3D(entity, blueprint.characterBody);
+    data.characterBody = makeCharacter(entity, blueprint.characterBody);
   }
 }
 

@@ -71,9 +71,9 @@ fn a_script_player_lands_jumps_onto_a_platform_and_slides_along_a_wall() {
     let player = |step| value(&updates, step, "Player");
     let contacts = |step| value(&updates, step, "Contacts")[0];
 
-    assert!(close(player(WALK_FROM - 1)[1], STANDING), "{:?}", player(30));
+    assert!(close(player(WALK_FROM - 1)[1], STANDING), "{:?}", player(WALK_FROM - 1));
     assert_eq!(contacts(WALK_FROM - 1), FLOOR);
-    assert!(player(FIRST_JUMP + 10)[1] > ON_THE_PLATFORM);
+    assert!(player(FIRST_JUMP + 18)[1] > ON_THE_PLATFORM);
 
     let on_platform = (FIRST_JUMP + 20..FIRST_JUMP + 60)
         .find(|&step| contacts(step) == FLOOR && close(player(step)[1], ON_THE_PLATFORM))

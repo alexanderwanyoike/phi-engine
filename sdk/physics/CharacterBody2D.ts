@@ -1,9 +1,57 @@
 import { characterBodyOptionFields, type CharacterBodyOptions } from './CharacterBodyOptions';
 import { characterFloorAngle, physicsNumber } from './PhysicsValidation';
 import { checkOptions } from '../runtime/checkOptions';
-/** The movement limits of a 2D character. */
+import { Vector2 } from '../math/Vector2';
+import type { Entity } from '../scene/Entity';
+import { bindCharacter } from '../runtime/internal';
+import { characterSpace2d } from '../runtime/characterSpace2d';
+import { CharacterMotion } from './CharacterMotion';
+import type { SlideCollision2D } from './SlideCollision2D';
+/** The movement and limits of a 2D character. */
 export class CharacterBody2D {
   declare private readonly engineDataBrand: void;
+
+  readonly #motion = new CharacterMotion(characterSpace2d);
+
+  velocity = new Vector2();
+
+  [bindCharacter](owner: Entity): void {
+    this.#motion.bind(owner);
+  }
+
+  /** Moves in the current fixed step and gives the result before the next script line. */
+  moveAndSlide(): boolean {
+    this.velocity = this.#motion.slide(this.velocity, this);
+    return this.#motion.collisionCount() > 0;
+  }
+
+  isOnFloor(): boolean {
+    return this.#motion.onFloor();
+  }
+
+  isOnWall(): boolean {
+    return this.#motion.onWall();
+  }
+
+  isOnCeiling(): boolean {
+    return this.#motion.onCeiling();
+  }
+
+  getFloorNormal(): Vector2 {
+    return this.#motion.floorNormal();
+  }
+
+  getWallNormal(): Vector2 {
+    return this.#motion.wallNormal();
+  }
+
+  getSlideCollisionCount(): number {
+    return this.#motion.collisionCount();
+  }
+
+  getSlideCollision(index: number): SlideCollision2D | null {
+    return this.#motion.collision(index);
+  }
 
   #floorMaxAngle = Math.PI / 4;
 
