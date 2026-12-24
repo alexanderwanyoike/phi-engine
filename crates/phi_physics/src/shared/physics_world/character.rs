@@ -122,12 +122,11 @@ impl PhysicsWorld {
         let mut floor_collider = None;
         let mut walls = Walls::default();
         let movement = controller.move_shape(
-            request.fixed_dt,
             &pipeline,
             shape.as_ref(),
             &pose,
             rapier_math::vector(request.velocity * request.fixed_dt),
-            carrier.map(|(_, motion)| motion),
+            carrier.is_some(),
             |collision| {
                 let handle = collision.handle;
                 let collision = slide_collision(&pipeline, handle, &collision.hit);
