@@ -3,7 +3,7 @@ use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_audio::WireAudio;
 use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D};
 use crate::wire_display::WireDisplay;
-use crate::wire_interpolated_pose::WireInterpolatedPose3D;
+use crate::wire_interpolated_pose::{WireInterpolatedPose2D, WireInterpolatedPose3D};
 use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::WireMarkerEvent;
 use crate::wire_particles::{WireParticles, WireParticlesUpdate};
@@ -113,6 +113,7 @@ pub struct StepPayload<'a> {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub marker_events: Vec<WireMarkerEvent<'a>>,
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
+    pub interpolated_poses_2d: Vec<WireInterpolatedPose2D>,
     pub rejected_spawns: &'a [i64],
     /// Entities removed without a script despawn since the last accepted step.
     /// This also includes spawns that Rust refused for a reason other than physics.

@@ -9,6 +9,8 @@ export interface WireInterpolatedPose<Numbers extends readonly number[]> {
   current_position: Numbers;
 }
 
+export type WireInterpolatedPose2D = WireInterpolatedPose<[number, number]>;
+
 export type WireInterpolatedPose3D = WireInterpolatedPose<[number, number, number]>;
 
 function interpolate(previous: number, current: number, fraction: number): number {

@@ -414,7 +414,9 @@ export class PhiRuntime {
     runtimeSaves.sync(payload.saves);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
-    this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
+    const { interpolation_enabled: interpolates } = payload;
+    this.output.interpolation2d.sync(payload.interpolated_poses_2d, interpolates);
+    this.output.interpolation3d.sync(payload.interpolated_poses, interpolates);
     this.world.collisionLayers = payload.collision_layers;
     this.syncRustIds(payload);
     for (const id of this.world.destroyedDuringPhase.keys()) {
@@ -538,7 +540,7 @@ export class PhiRuntime {
     // All local changes must reach Rust before tree and world position commands.
     this.output.pendingCommands.push(...this.world.pendingTreeCommands);
     for (const id of this.output.pendingInterpolationResets) {
-      if (this.output.interpolation.canInterpolate(this.sync.entities.get(id)))
+      if (this.output.canInterpolate(this.sync.entities.get(id)))
         this.output.pendingCommands.push({ op: 'reset_interpolation', id });
     }
     const impulses = this.output.pendingImpulses.filter(({ id }) => {

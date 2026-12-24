@@ -12,6 +12,7 @@ import { validateRayOptions } from './validateRayOptions';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import { RuntimeEntity } from './RuntimeEntity';
+import type { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
 import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
@@ -19,6 +20,7 @@ import { castShape, intersectRay, intersectShape } from './physicsQueries';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import { InterpolationHistory } from './InterpolationHistory';
+import { interpolationSpace2d } from './interpolationSpace2d';
 import { interpolationSpace3d } from './interpolationSpace3d';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
@@ -42,7 +44,9 @@ export class RuntimeOutput implements EngineOutputBus {
     | { op: 'apply_impulse_2d'; id: number; impulse: [number, number] }
   )[] = [];
 
-  readonly interpolation: InterpolationHistory<Vector3, [number, number, number]>;
+  readonly interpolation2d: InterpolationHistory<Vector2, [number, number]>;
+
+  readonly interpolation3d: InterpolationHistory<Vector3, [number, number, number]>;
 
   readonly pendingInterpolationResets = new Set<number>();
 
@@ -51,7 +55,8 @@ export class RuntimeOutput implements EngineOutputBus {
   inFixedUpdate = false;
 
   constructor(private readonly world: RuntimeWorld) {
-    this.interpolation = new InterpolationHistory(world, interpolationSpace3d);
+    this.interpolation2d = new InterpolationHistory(world, interpolationSpace2d);
+    this.interpolation3d = new InterpolationHistory(world, interpolationSpace3d);
   }
 
   private readonly resolveQueryEntity = (id: number): RuntimeEntity | undefined =>
@@ -261,12 +266,31 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'quit' });
   }
 
+  canInterpolate(entity: RuntimeEntity | undefined): boolean {
+    return (
+      this.interpolation2d.canInterpolate(entity) || this.interpolation3d.canInterpolate(entity)
+    );
+  }
+
+  interpolatedPosition2d(id: number): Vector2 | null {
+    return this.interpolation2d.shownPosition(id, runtimeTime.fixedFraction);
+  }
+
   interpolatedPosition(id: number): Vector3 | null {
-    return this.interpolation.shownPosition(id, runtimeTime.fixedFraction);
+    return this.interpolation3d.shownPosition(id, runtimeTime.fixedFraction);
+  }
+
+  resetPhysicsInterpolation2d(id: number): void {
+    if (!this.interpolation2d.reset(id)) {
+      throw new RangeError(
+        `Physics2D.resetPhysicsInterpolation needs a moving root 2D body, such as a dynamic crate. It got entity ${id}.`,
+      );
+    }
+    this.pendingInterpolationResets.add(id);
   }
 
   resetPhysicsInterpolation(id: number): void {
-    if (!this.interpolation.reset(id)) {
+    if (!this.interpolation3d.reset(id)) {
       throw new RangeError(
         `Physics.resetPhysicsInterpolation needs a moving root 3D body, such as a dynamic crate. It got entity ${id}.`,
       );

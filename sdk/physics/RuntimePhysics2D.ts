@@ -11,6 +11,14 @@ export class RuntimePhysics2D implements Physics2DService {
     this.bus = bus;
   }
 
+  interpolatedPosition(entity: Entity): Vector2 | null {
+    return this.bus?.interpolatedPosition2d(entity.id) ?? null;
+  }
+
+  resetPhysicsInterpolation(entity: Entity): void {
+    this.bus?.resetPhysicsInterpolation2d(entity.id);
+  }
+
   applyImpulse(entity: Entity, impulse: Vector2): void {
     const numbers: [number, number] = [impulse.x, impulse.y];
     checkImpulse('Physics2D', entity, numbers);

@@ -9,7 +9,7 @@ export const interpolationSpace3d: InterpolationSpace<Vector3, [number, number, 
     if (collider2d || (!entity.hasTransform3d && !collider3d)) return false;
     return (body !== null && body.kind !== 'static') || characterBody instanceof CharacterBody3D;
   },
-  hasPendingPosition: (sync, entity) => sync.hasPendingPosition(entity),
+  hasPendingPosition: (sync, entity) => sync.hasPendingPosition3d(entity),
   positionOf: (entity) => entity.transform3d.position,
   numbersOf: (position) => position.toArray(),
   makePosition: (axis) => new Vector3(axis(0), axis(1), axis(2)),

@@ -5,12 +5,15 @@ import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 /** This is the rule of `physics_dimension` in `phi_scene`, for an entity that has a body. */
-function bodyClassOf(entity: RuntimeEntity): typeof Body2D | typeof Body3D {
+export function isIn2dPhysics(entity: RuntimeEntity): boolean {
   const { hasTransform2d, hasTransform3d } = entity;
   const { collider2d, collider3d } = entity[engineData];
-  if (collider3d) return Body3D;
-  const isFlat = collider2d ? hasTransform2d || !hasTransform3d : hasTransform2d && !hasTransform3d;
-  return isFlat ? Body2D : Body3D;
+  if (collider3d) return false;
+  return collider2d ? hasTransform2d || !hasTransform3d : hasTransform2d && !hasTransform3d;
+}
+
+function bodyClassOf(entity: RuntimeEntity): typeof Body2D | typeof Body3D {
+  return isIn2dPhysics(entity) ? Body2D : Body3D;
 }
 
 /** Makes the body of an entity that has its transforms and its collider. */
