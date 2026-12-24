@@ -7,6 +7,9 @@ import {
   Physics2D,
 } from 'phi-engine/physics';
 import { Component, registerComponents } from 'phi-engine/scene';
+import { CharacterChecks2D } from './CharacterChecks2D';
+import { FloorAngleEdit } from './FloorAngleEdit';
+import { MotionModeSwitch } from './MotionModeSwitch';
 
 /** Writes two values to the position of a witness entity. */
 function report(component: Component, witness: string, x: number, y: number): void {
@@ -213,4 +216,7 @@ registerComponents({
   Walker,
   Rider,
   Lift,
+  MotionModeSwitch,
+  FloorAngleEdit,
+  CharacterChecks2D,
 });

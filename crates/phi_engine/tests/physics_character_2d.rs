@@ -5,6 +5,7 @@ use std::path::Path;
 
 use phi_core::{App, Name, Transform2D, Vec2};
 use phi_engine::LoadedProject;
+use phi_scene::{CharacterBody, MotionMode};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -211,4 +212,59 @@ fn a_character_on_a_moving_platform_moves_with_it_in_both_directions() {
         }
         assert!(path[119][1].x * speed > 3.5, "{:?}", path[119]);
     }
+}
+
+/// A scene of version 24 with one character on a floor.
+fn character_level(component: &str, character_body: Value) -> App {
+    app_from_scene(
+        &json!({"version": 24, "entities": [
+            block("Floor", [0.0, -0.5], [12.0, 0.5]),
+            {
+                "name": "Player",
+                "transform2d": transform([0.0, STANDING], [1.0, 1.0]),
+                "character_body": character_body,
+                "collider2d": {"shape": {"capsule": {"radius": 0.3, "height": 1.2}}},
+                "scripts": [{"component": component}]
+            }
+        ]})
+        .to_string(),
+    )
+}
+
+fn character_body(app: &App) -> CharacterBody {
+    let (id, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, n)| n.0 == "Player")
+        .unwrap();
+    *app.world.get_component::<CharacterBody>(id).unwrap()
+}
+
+#[test]
+fn a_script_changes_a_character_to_floating_and_back() {
+    let mut app = character_level("MotionModeSwitch", json!({}));
+    app.step_frames(2, DT);
+    assert_eq!(first_error(&app), None);
+    assert_eq!(character_body(&app).motion_mode, MotionMode::Floating);
+    app.step_frames(2, DT);
+    assert_eq!(first_error(&app), None);
+    assert_eq!(character_body(&app).motion_mode, MotionMode::Grounded);
+}
+
+#[test]
+fn a_script_that_changes_the_floor_angle_keeps_the_motion_mode() {
+    let mut app = character_level("FloorAngleEdit", json!({"motion_mode": "floating"}));
+    app.step_frames(2, DT);
+    assert_eq!(first_error(&app), None);
+    let character = character_body(&app);
+    assert_eq!(character.floor_max_angle, 0.5);
+    assert_eq!(character.motion_mode, MotionMode::Floating);
+}
+
+#[test]
+fn a_wrong_character_value_names_the_2d_class() {
+    let mut app = character_level("CharacterChecks2D", json!({}));
+    app.step_frames(1, DT);
+    assert_eq!(first_error(&app), None);
 }
