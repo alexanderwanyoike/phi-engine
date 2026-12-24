@@ -1,16 +1,100 @@
 //! A 3D character stands in a V of two steep surfaces, as in Godot. When one move touches two
 //! or more walls and no floor, the sum of the wall normals is a floor if it is in the floor angle.
 
+use std::f32::consts::PI;
+
 use phi_core::{Quat, Vec3, World};
 
 use super::character_scene::{
-    corner_of_two_walls, simulate, slope, Run, DIRECTIONS, EDGE, SLOPE_60, START, WALK_SPEED,
+    corner_of_two_walls, simulate, slope, spawn_box, Run, Step, DIRECTIONS, EDGE, SLOPE_60, START,
+    WALK_SPEED, WALL_HEIGHT,
 };
 
+const JUMP_SPEED: f32 = 6.0;
 const BOTTOM: f32 = EDGE + 1.0;
 
 fn turns() -> impl Iterator<Item = Quat> {
     DIRECTIONS.into_iter().map(Quat::from_rotation_y)
+}
+
+fn two_slopes(world: &mut World, turn: Quat) {
+    slope(world, turn, Vec3::new(BOTTOM, 0.0, 0.0), SLOPE_60);
+    let back = turn * Quat::from_rotation_y(PI);
+    slope(world, back, Vec3::new(-BOTTOM, 0.0, 0.0), SLOPE_60);
+}
+
+fn slope_and_wall(world: &mut World, turn: Quat) {
+    slope(world, turn, Vec3::new(BOTTOM, 0.0, 0.0), SLOPE_60);
+    let half_extents = Vec3::new(0.5, WALL_HEIGHT / 2.0, 4.0);
+    let center = Vec3::new(BOTTOM - half_extents.x, half_extents.y, 0.0);
+    spawn_box(world, turn, center, half_extents, 0.0);
+}
+
+fn settle(scene: impl FnOnce(&mut World), turn: Quat) -> Vec<Step> {
+    let run = Run {
+        start: Vec3::new(BOTTOM + 0.3, START.y + 2.0, 0.0),
+        steps: 120,
+        ..Run::default()
+    };
+    simulate(scene, turn, run).split_off(60)
+}
+
+fn assert_stands_still(steps: &[Step]) {
+    let rest = steps[0].position;
+    for step in steps {
+        assert!(
+            step.on_floor,
+            "the character has no floor at {}",
+            step.position
+        );
+        assert_eq!(
+            step.velocity.y, 0.0,
+            "the character moves at {}",
+            step.position
+        );
+        assert!(
+            step.position.abs_diff_eq(rest, 1.0e-5),
+            "the character moved from {rest} to {}",
+            step.position
+        );
+    }
+}
+
+fn jump_from(scene: impl FnOnce(&mut World), turn: Quat, rest: Vec3) -> f32 {
+    let run = Run {
+        start: rest,
+        jump: JUMP_SPEED,
+        steps: 30,
+        ..Run::default()
+    };
+    let top = simulate(scene, turn, run)
+        .iter()
+        .map(|step| step.position.y)
+        .fold(f32::MIN, f32::max);
+    top - rest.y
+}
+
+fn assert_stands_and_jumps(scene: impl Fn(&mut World, Quat)) {
+    for turn in turns() {
+        let steps = settle(|world| scene(world, turn), turn);
+        assert_stands_still(&steps);
+        let height = jump_from(|world| scene(world, turn), turn, steps[0].position);
+        assert!(
+            height > 1.0,
+            "the jump from {} goes up {height}",
+            steps[0].position
+        );
+    }
+}
+
+#[test]
+fn a_character_stands_in_a_v_of_two_steep_slopes_and_can_jump() {
+    assert_stands_and_jumps(two_slopes);
+}
+
+#[test]
+fn a_character_stands_in_a_v_of_a_steep_slope_and_a_wall_and_can_jump() {
+    assert_stands_and_jumps(slope_and_wall);
 }
 
 #[test]

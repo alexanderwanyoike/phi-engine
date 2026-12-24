@@ -41,6 +41,13 @@ impl Side {
         }
     }
 
+    pub(super) fn opposite(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+
     fn point(self, point: Vec2) -> Vec2 {
         Vec2::new(self.sign() * point.x, point.y)
     }
