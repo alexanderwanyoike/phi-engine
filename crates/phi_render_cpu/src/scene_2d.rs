@@ -43,7 +43,7 @@ impl View2d {
         Self {
             centre: Vec2::new(scene.width as f32, scene.height as f32) * 0.5,
             camera: camera.position,
-            units_per_pixel: 2.0 * camera.half_height.max(0.001) / scene.height as f32,
+            units_per_pixel: 2.0 * camera.drawn_half_height() / scene.height as f32,
         }
     }
 
