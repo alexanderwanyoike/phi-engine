@@ -15,6 +15,10 @@ impl LayerMask {
     pub const fn includes(self, layer_bit: u32) -> bool {
         self.0 & layer_bit != 0
     }
+
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
 }
 
 impl Default for LayerMask {
