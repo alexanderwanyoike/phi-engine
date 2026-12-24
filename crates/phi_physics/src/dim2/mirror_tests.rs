@@ -1,7 +1,9 @@
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
+
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{world_transform_2d, BodyKind, Collider2D, ColliderShape2D};
 
-use super::scene::{add_body, collider_of, spawn, weightless_world};
+use super::scene::{add_body, collider_of, edit, spawn, weightless_world};
 use crate::PhysicsWorld2D;
 
 const OFFSET: Vec2 = Vec2::new(1.0, 2.0);
@@ -86,5 +88,132 @@ fn an_offset_polygon_is_at_its_sprite_for_each_sign_of_its_scale() {
             let case = format!("{name} with {signs}");
             assert_collider_is_at_sprite(&physics, &world, entity, &case);
         }
+    }
+}
+
+/// The lengths are equal, so a turn below this parent gives no skew.
+fn mirrored(signs: Vec2) -> Transform2D {
+    Transform2D::from_xy(3.0, 4.0)
+        .with_rotation(FRAC_PI_6)
+        .with_scale(signs.x * 2.0, signs.y * 2.0)
+}
+
+fn turned() -> Transform2D {
+    Transform2D::from_xy(1.0, 2.0)
+        .with_rotation(FRAC_PI_6)
+        .with_scale(1.0, 2.0)
+}
+
+#[test]
+fn a_turned_child_below_a_mirrored_parent_is_at_its_sprite() {
+    for signs in SIGNS {
+        let mut world = weightless_world();
+        let parent = spawn(&mut world, mirrored(signs), None);
+        let child = spawn_triangle(&mut world, turned(), Some(parent));
+        let group = spawn(&mut world, mirrored(signs), Some(parent));
+        let grandchild = spawn_triangle(&mut world, turned(), Some(group));
+        let mut physics = PhysicsWorld2D::default();
+        physics.prepare_queries(&world);
+
+        for (name, entity) in [("child", child), ("grandchild", grandchild)] {
+            let case = format!("{name} below {signs}");
+            assert_collider_is_at_sprite(&physics, &world, entity, &case);
+        }
+    }
+}
+
+#[test]
+fn a_dynamic_child_below_a_mirrored_parent_stays_at_its_sprite() {
+    for signs in SIGNS {
+        for spin in [0.0, 3.0] {
+            let case = format!("below {signs} with the spin {spin}");
+            let mut world = weightless_world();
+            let parent = spawn(&mut world, mirrored(signs), None);
+            let child = spawn_triangle(&mut world, turned(), Some(parent));
+            add_body(&mut world, child, BodyKind::Dynamic);
+            let mut physics = PhysicsWorld2D::default();
+            physics.prepare_queries(&world);
+            let handle = physics.bodies[&child.index].handle;
+            physics.rapier.bodies[handle].set_angvel(spin, true);
+            let before = sprite_points(&world, child);
+
+            for _ in 0..30 {
+                physics.step(&mut world);
+            }
+
+            assert_collider_is_at_sprite(&physics, &world, child, &case);
+            let after = sprite_points(&world, child);
+            let moved = (0..3).any(|index| !after[index].abs_diff_eq(before[index], 1e-3));
+            assert_eq!(
+                moved,
+                spin != 0.0,
+                "{case}: the sprite moves only with a spin"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_turned_part_below_a_mirrored_body_is_at_its_sprite() {
+    for signs in SIGNS {
+        let mut world = weightless_world();
+        let body = spawn(&mut world, mirrored(signs), None);
+        let part = spawn_triangle(&mut world, turned(), Some(body));
+        let group = spawn(&mut world, mirrored(signs), Some(body));
+        let deep_part = spawn_triangle(&mut world, turned(), Some(group));
+        let child_body = spawn(&mut world, mirrored(signs), Some(body));
+        let child_part = spawn_triangle(&mut world, turned(), Some(child_body));
+        for body in [body, child_body] {
+            add_body(&mut world, body, BodyKind::Static);
+        }
+        let mut physics = PhysicsWorld2D::default();
+        physics.prepare_queries(&world);
+
+        for (name, entity) in [
+            ("part", part),
+            ("part of a group", deep_part),
+            ("part of a child body", child_part),
+        ] {
+            let case = format!("{name} below {signs}");
+            assert_collider_is_at_sprite(&physics, &world, entity, &case);
+        }
+    }
+}
+
+/// A turn of 90 degrees swaps the axes, so the unequal lengths of the parent give no skew.
+#[test]
+fn the_colliders_of_a_body_are_at_their_sprites_when_it_turns_below_unequal_lengths() {
+    for signs in SIGNS {
+        let mut world = weightless_world();
+        let stretched = Transform2D::default().with_scale(signs.x, signs.y * 3.0);
+        let parent = spawn(&mut world, stretched, None);
+        let quarter_turn = Transform2D::from_xy(1.0, 2.0).with_rotation(FRAC_PI_2);
+        let body = spawn_triangle(&mut world, quarter_turn, Some(parent));
+        add_body(&mut world, body, BodyKind::Static);
+        let part = spawn_triangle(&mut world, Transform2D::from_xy(1.0, 2.0), Some(body));
+        let mut physics = PhysicsWorld2D::default();
+        physics.prepare_queries(&world);
+
+        for entity in [body, part] {
+            assert_collider_is_at_sprite(&physics, &world, entity, &format!("below {signs}"));
+        }
+    }
+}
+
+/// Games turn a figure to its other side in this way.
+#[test]
+fn a_turned_part_follows_a_mirror_that_comes_and_goes() {
+    let mut world = weightless_world();
+    let body = spawn(&mut world, Transform2D::from_xy(3.0, 4.0), None);
+    add_body(&mut world, body, BodyKind::Kinematic);
+    let part = spawn_triangle(&mut world, turned(), Some(body));
+    let mut physics = PhysicsWorld2D::default();
+
+    for scale_x in [1.0, -1.0, 1.0, -1.0] {
+        edit(&mut world, body).scale.x = scale_x;
+        physics.step(&mut world);
+
+        assert_collider_is_at_sprite(&physics, &world, part, &format!("scale.x of {scale_x}"));
+        assert_eq!(physics.rapier.colliders.len(), 1);
     }
 }
