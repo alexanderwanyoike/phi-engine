@@ -1,10 +1,12 @@
 use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
+use phi_scene::LayerMask;
 
 use crate::frustum::Frustum;
 use crate::joint_buffer::JointBuffer;
 use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
 use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
+use crate::shadow_view::ShadowView;
 use crate::spot_shadow::{selected_spot_lights, SpotProjection, MAX_SPOT_SHADOWS};
 use crate::sun_projection::{cascade_depths, SunView, MAX_CASCADES};
 
@@ -91,7 +93,7 @@ pub(crate) struct ShadowPass {
     atlas: wgpu::TextureView,
     size: u32,
     slots: Vec<ShadowSlot>,
-    frusta: Vec<Frustum>,
+    views: Vec<ShadowView>,
 }
 
 impl ShadowPass {
@@ -163,7 +165,7 @@ impl ShadowPass {
             atlas,
             size,
             slots: Vec::with_capacity(MAX_SHADOW_SLOTS),
-            frusta: Vec::with_capacity(MAX_SHADOW_SLOTS),
+            views: Vec::with_capacity(MAX_SHADOW_SLOTS),
         }
     }
 
@@ -176,7 +178,7 @@ impl ShadowPass {
         aspect: f32,
     ) {
         self.slots.clear();
-        self.frusta.clear();
+        self.views.clear();
         let quality = match frame.graphics.shadow_quality {
             ShadowQuality::Off => 0,
             ShadowQuality::Low => 1,
@@ -219,7 +221,7 @@ impl ShadowPass {
                         far: depth.end,
                         padding: [0.0; 2],
                     };
-                    self.write_view(queue, slot, clip_from_world);
+                    self.write_view(queue, slot, clip_from_world, LayerMask::ALL);
                 }
                 uniform.cascade_count = self.slots.len() as u32;
             }
@@ -246,7 +248,8 @@ impl ShadowPass {
                     let slot = layout
                         .point_slot(index as u32, face as u32)
                         .expect("a point light has six atlas slots");
-                    point.faces[face] = self.write_local_map(queue, slot, projection);
+                    point.faces[face] =
+                        self.write_local_map(queue, slot, projection, LayerMask::ALL);
                 }
                 uniform.points[index] = point;
                 uniform.local_count[0] += 1;
@@ -267,7 +270,12 @@ impl ShadowPass {
                     depth_bias: light.shadow_depth_bias,
                     normal_bias: projection.normal_offset_per_unit,
                     padding: 0.0,
-                    map: self.write_local_map(queue, slot, projection.clip_from_world),
+                    map: self.write_local_map(
+                        queue,
+                        slot,
+                        projection.clip_from_world,
+                        LayerMask::ALL,
+                    ),
                 };
                 uniform.local_count[1] += 1;
             }
@@ -284,9 +292,10 @@ impl ShadowPass {
         queue: &wgpu::Queue,
         slot: ShadowSlot,
         projection: phi_core::Mat4,
+        casters: LayerMask,
     ) -> LocalMapUniform {
         let clip_from_world = projection.to_cols_array_2d();
-        self.write_view(queue, slot, clip_from_world);
+        self.write_view(queue, slot, clip_from_world, casters);
         LocalMapUniform {
             clip_from_world,
             atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
@@ -295,7 +304,13 @@ impl ShadowPass {
         }
     }
 
-    fn write_view(&mut self, queue: &wgpu::Queue, slot: ShadowSlot, view_proj: [[f32; 4]; 4]) {
+    fn write_view(
+        &mut self,
+        queue: &wgpu::Queue,
+        slot: ShadowSlot,
+        view_proj: [[f32; 4]; 4],
+        casters: LayerMask,
+    ) {
         let side = slot.side as f32;
         let uniform = ShadowViewUniform {
             view_proj,
@@ -307,8 +322,10 @@ impl ShadowPass {
             bytemuck::bytes_of(&uniform),
         );
         self.slots.push(slot);
-        self.frusta
-            .push(Frustum::new(phi_core::Mat4::from_cols_array_2d(&view_proj)));
+        self.views.push(ShadowView {
+            frustum: Frustum::new(phi_core::Mat4::from_cols_array_2d(&view_proj)),
+            casters,
+        });
     }
 
     pub(crate) fn begin<'a>(
@@ -334,8 +351,8 @@ impl ShadowPass {
         Some(pass)
     }
 
-    pub(crate) fn frusta(&self) -> &[Frustum] {
-        &self.frusta
+    pub(crate) fn views(&self) -> &[ShadowView] {
+        &self.views
     }
 
     pub(crate) fn slot_count(&self) -> usize {

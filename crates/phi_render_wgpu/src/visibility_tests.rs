@@ -32,7 +32,7 @@ pub(super) fn prepare(
     frame: &FrameDesc,
     store: &MeshStore,
     projection: CameraProjection,
-    shadow_views: &[crate::frustum::Frustum],
+    shadow_views: &[crate::shadow_view::ShadowView],
 ) -> MeshBatches {
     MeshBatches::prepare(
         frame,
@@ -70,15 +70,21 @@ fn a_mesh_behind_the_main_camera_still_draws_in_a_reverse_texture_view() {
 #[test]
 fn a_mesh_outside_the_camera_casts_only_in_a_shadow_view_that_contains_it() {
     use crate::frustum::Frustum;
+    use crate::shadow_view::ShadowView;
     let renderer = HeadlessRenderer::new_with_level(16, 16, Some(RenderLevel::Standard)).unwrap();
     let store = MeshStore::new(&renderer.device);
     let frame = scene();
     let camera = frame.camera_3d;
     let mut reverse = camera;
     reverse.target = Vec3::Z;
-    let facing = Frustum::new(reverse.view_projection(1.0));
-    let away = Frustum::new(camera.view_projection(1.0));
-    let with_shadows = |views: &[Frustum]| prepare(&frame, &store, camera.projection(1.0), views);
+    let view = |frustum| ShadowView {
+        frustum,
+        casters: phi_scene::LayerMask::ALL,
+    };
+    let facing = view(Frustum::new(reverse.view_projection(1.0)));
+    let away = view(Frustum::new(camera.view_projection(1.0)));
+    let with_shadows =
+        |views: &[ShadowView]| prepare(&frame, &store, camera.projection(1.0), views);
     let shadow_only = with_shadows(std::slice::from_ref(&facing));
     assert_eq!(shadow_only.ranges.len(), 1);
     assert!(!shadow_only.ranges[0].pass.visible);
