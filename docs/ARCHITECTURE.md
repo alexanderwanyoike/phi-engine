@@ -247,14 +247,15 @@ The project loader adds `Physics3DPlugin` and then `Physics2DPlugin` before the 
 The 2D physics is not complete:
 
 - Bodies fall, collide, rest and write their transforms, and sensors give their events.
-- A polygon collider does not exist yet. It gives one warning, and a new one only if its shape was correct in between. Its body stays, and with no other collider it has a mass of 1.
-- A negative 2D scale does not yet mirror the offset of a collider or the turn of the entities below it. A body that turns below a mirror gets a new collider in many steps and loses its contacts.
+- A negative 2D scale does not yet mirror the offset of a collider, the points of a polygon or the turn of the entities below it. A body that turns below a mirror gets a new collider in many steps and loses its contacts.
 - `Physics.applyImpulse()` and `Physics.resetPhysicsInterpolation()` refuse a 2D body.
 - `scene.update` does not reset the interpolation of a 2D body. So the picture goes from the old place to the new place during one step, and it stays at the old place while the game is paused.
 - The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
 - The debug view does not draw the 2D colliders.
 
-A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. The default rectangle has `half_extents` of `[1.0, 1.0]`, and the default radius of a circle is 1. A sprite with an image goes from -1 to 1 at a scale of 1. So the default rectangle covers it, and the default circle touches its edges. A sprite with a shape and no image draws smaller (see [RENDERING.md](RENDERING.md)).
+A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. A polygon multiplies each point by the scale. The order of its points can be with or against the clock. A point on a straight edge has no effect. The default rectangle has `half_extents` of `[1.0, 1.0]`, and the default radius of a circle is 1. A sprite with an image goes from -1 to 1 at a scale of 1. So the default rectangle covers it, and the default circle touches its edges. A sprite with a shape and no image draws smaller (see [RENDERING.md](RENDERING.md)).
+
+A polygon has no collider if its scale makes it as thin as a line, for example a scale of `[1, 0]`. It gives one warning, and a new one only after the collider was correct or absent in between. Its body stays, and with no other collider it has a mass of 1.
 
 A 2D body keeps the angle that the game gave until it turns, for example 3 pi / 2. After a turn, physics writes the angle from -pi to pi, so the number can change by a full turn in one step. A difference of up to 1e-4 radians counts as no turn. Most bodies that fall or that something hits do turn a little, so give `lock_rotation` to a body that must keep its angle.
 
