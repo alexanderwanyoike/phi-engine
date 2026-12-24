@@ -1,0 +1,222 @@
+{
+  "version": 7,
+  "camera2d": {
+    "position": [
+      7,
+      3
+    ],
+    "half_height": 8,
+    "clear_color": {
+      "r": 0.05,
+      "g": 0.06,
+      "b": 0.1,
+      "a": 1
+    }
+  },
+  "entities": [
+    {
+      "name": "Player",
+      "transform2d": {
+        "position": [
+          0,
+          3
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "character_body": {},
+      "collider2d": {
+        "shape": {
+          "capsule": {
+            "radius": 0.4,
+            "height": 1.8
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "PlatformPlayer",
+          "props": {}
+        },
+        {
+          "component": "PlayerReport",
+          "props": {}
+        },
+        {
+          "component": "TriggerLog",
+          "props": {
+            "witness": "PlayerEvents"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Floor",
+      "transform2d": {
+        "position": [
+          7,
+          -0.5
+        ],
+        "rotation": 0,
+        "scale": [
+          10,
+          0.5
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Platform",
+      "transform2d": {
+        "position": [
+          6,
+          1.25
+        ],
+        "rotation": 0,
+        "scale": [
+          2,
+          0.25
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Wall",
+      "transform2d": {
+        "position": [
+          14.5,
+          3
+        ],
+        "rotation": 0,
+        "scale": [
+          0.5,
+          3
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Coin",
+      "tag": "coin",
+      "transform2d": {
+        "position": [
+          10,
+          0.9
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "collider2d": {
+        "shape": {
+          "circle": {
+            "radius": 0.3
+          }
+        },
+        "sensor": true
+      }
+    },
+    {
+      "name": "Gem",
+      "tag": "gem",
+      "transform2d": {
+        "position": [
+          12,
+          0.9
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "collider2d": {
+        "shape": {
+          "circle": {
+            "radius": 0.3
+          }
+        },
+        "sensor": true
+      },
+      "scripts": [
+        {
+          "component": "TriggerLog",
+          "props": {
+            "witness": "GemEvents"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contacts",
+      "transform2d": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      }
+    },
+    {
+      "name": "PlayerEvents",
+      "transform2d": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      }
+    },
+    {
+      "name": "GemEvents",
+      "transform2d": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      }
+    },
+    {
+      "name": "Coins",
+      "transform2d": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      }
+    }
+  ]
+}
