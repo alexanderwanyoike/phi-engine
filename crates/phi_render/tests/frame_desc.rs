@@ -7,8 +7,8 @@ use phi_render::{
     Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
 };
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessSettings, Shape2D, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, LayerMask, Material3D, Mesh3D, MeshShape3D,
+    PointLight, PostProcessSettings, Shape2D, Sprite2D,
 };
 use phi_ui::{
     Element, ElementId, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiColor,
@@ -100,6 +100,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             shadows: sun.shadows,
             shadow_depth_bias: sun.shadow_depth_bias,
             shadow_normal_bias: sun.shadow_normal_bias,
+            shadow_caster_mask: LayerMask::ALL,
         }
     );
     assert_eq!(frame.post, post);
@@ -281,6 +282,7 @@ fn the_frame_has_the_point_lights_with_a_position() {
             shadows: false,
             shadow_depth_bias: 0.08,
             shadow_normal_bias: 0.6,
+            shadow_caster_mask: LayerMask::ALL,
         }]
     );
 }

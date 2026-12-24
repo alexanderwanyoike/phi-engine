@@ -261,7 +261,7 @@ impl Pass3D {
             MeshViewFilter {
                 bounds: &bounds,
                 mask: cam.layer_mask,
-                shadow_views: self.shadows.frusta(),
+                shadow_views: self.shadows.views(),
             },
             |_, _| true,
         );
