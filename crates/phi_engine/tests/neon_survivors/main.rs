@@ -10,7 +10,7 @@ mod vibration;
 #[path = "../support/visible_elements.rs"]
 mod visible_elements;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phi_core::{App, Name, Time};
 use phi_engine::asset::step_frames_after_held_loads;
@@ -20,10 +20,13 @@ use serde_json::json;
 
 const FRAME: f32 = 1.0 / 60.0;
 
+fn project_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/neon_survivors")
+}
+
 /// The game before its first frame.
 fn build() -> App {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/neon_survivors");
-    LoadedProject::load(dir)
+    LoadedProject::load(project_dir())
         .expect("the project loads")
         .build_app(true)
         .expect("the scene loads")
@@ -37,7 +40,10 @@ fn start() -> App {
 
 /// Starts the game and waits until its files are ready, so the game time runs.
 fn start_after_loads() -> App {
-    let mut app = start();
+    wait_for_loads(start())
+}
+
+fn wait_for_loads(mut app: App) -> App {
     // The player preloads an effect in its first frame, and the game time stands still until
     // the file is ready, so the second frame waits for it.
     step_frames_after_held_loads(&mut app, 2, FRAME).unwrap();
