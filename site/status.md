@@ -21,7 +21,7 @@ Phi is in early development. This page compares the planned engine with the curr
 | Particles        | Effect files for 2D and 3D, with bursts, flipbooks, streaks and ribbons. Scripts can start, stop and change an effect                                                                                                                      |
 | Physics          | 3D bodies, colliders, character bodies, ray casts, shape queries, triggers and collision layers                                                                                                                                            |
 | Scripts          | TypeScript components with start, fixed update, frame update, trigger and destroy hooks, entity trees and prefabs. Scripts reload on the desktop when you save                                                                             |
-| Input            | Named actions and axes for the keyboard, mouse and gamepad, and a cursor lock                                                                                                                                                              |
+| Input            | Named actions and axes for the keyboard, mouse and gamepad, a cursor lock, and gamepad vibration with a strength for the player                                                                                                            |
 | Sound            | WAV and Ogg Vorbis files, loops, audio buses, a volume for each sound and bus, a master volume, and fades                                                                                                                                  |
 | Game interface   | Text, buttons, toggles, sliders, choices, bars, images and icons, with rows, columns, layers and focus movement. Project fonts, text outlines and glow                                                                                     |
 | Player settings  | `Settings.save()` keeps the text size, the vibration strength, the volumes, the display and the graphics for the next start. `Settings.reset()` gives the values of the game again. Save files keep the progress of a game                 |
@@ -33,7 +33,7 @@ Phi is in early development. This page compares the planned engine with the curr
 ## Available, but not fully tested
 
 - We did not test Phi on Windows or macOS hardware. We plan to test it.
-- We did not test gamepad input with a gamepad.
+- We did not test gamepad input with a gamepad. CI tests gamepad vibration with simulated gamepads, and nobody felt a pulse on a real gamepad yet.
 - We listened to Lampwarden on a Linux desktop, and the sound worked. We did not listen to a game in a browser.
 
 ## Known limits
@@ -51,7 +51,6 @@ Phi is in early development. This page compares the planned engine with the curr
 
 ## Not built
 
-- Gamepad vibration
 - 2D physics
 - Ragdolls and cloth
 - Multiplayer. The network code exists, but a game project cannot use it yet
@@ -61,7 +60,7 @@ Phi is in early development. This page compares the planned engine with the curr
 
 We work on a stable engine first, and we correct bugs at the same time. The order is:
 
-1. Add gamepad vibration and 2D physics.
+1. Add 2D physics.
 2. Add ragdolls.
 3. Add cloth.
 

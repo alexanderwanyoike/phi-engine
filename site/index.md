@@ -110,6 +110,7 @@ You can read all the project files as text and compare their changes in Git. You
 - Particles, animation and 3D physics
 - Bloom, exposure and colour controls
 - Keyboard, mouse and gamepad controls
+- Gamepad vibration
 - Music and sounds with volume controls
 - Text, menus and a HUD
 - Settings and save files for the player
@@ -122,7 +123,6 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## What is not built yet
 
-- Gamepad vibration
 - 2D physics
 - Multiplayer
 - A visual editor
