@@ -25,13 +25,19 @@ use std::collections::{HashMap, HashSet};
 use phi_core::{Name, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
-use phi_scene::{descendants, Camera3D, NotShadowCaster};
+use phi_scene::{descendants, Camera3D, CharacterBody, NotShadowCaster};
 
 use game::{Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 use project::{project_dir, set_property};
 
-/// Physics keeps a character this far from a surface. This is the default of a character body.
-const SAFE_MARGIN: f32 = 0.01;
+/// Physics keeps the warden this far from a surface.
+fn safe_margin(game: &Game) -> f32 {
+    game.app
+        .world
+        .get_component::<CharacterBody>(game.entity("Warden"))
+        .unwrap()
+        .safe_margin
+}
 
 #[test]
 fn the_warden_walks_until_a_wall_stops_it() {
@@ -63,7 +69,7 @@ fn the_warden_walks_until_the_base_of_the_hearth_stops_it() {
     let gap = game.position("Warden").z - game.position("Hearth").z;
     // The base has a radius of 0.9 m, and the warden has a radius of 0.45 m.
     assert!(
-        (gap - 1.35 - SAFE_MARGIN).abs() < 0.005,
+        (gap - 1.35 - safe_margin(&game)).abs() < 0.005,
         "the warden stopped {gap} m from the hearth"
     );
 }
@@ -86,7 +92,7 @@ fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
     let gap = game.position("Warden").z - game.position("Lamp3").z;
     // The base has a radius of 0.4 m, and the warden has a radius of 0.45 m.
     assert!(
-        (gap - 0.85 - SAFE_MARGIN).abs() < 0.005,
+        (gap - 0.85 - safe_margin(&game)).abs() < 0.005,
         "the warden stopped {gap} m from the lamp"
     );
 }
