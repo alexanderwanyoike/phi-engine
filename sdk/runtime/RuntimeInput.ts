@@ -18,6 +18,7 @@ import type { Pulse } from '../input/Pulse';
 import { checkPulse } from './checkPulse';
 import type { VibrationStatus } from '../input/VibrationStatus';
 import type { VibrationWire } from './VibrationWire';
+import { START_VIBRATION } from './RuntimeSettings';
 
 /** Rust sends no record for a button that was never pressed, so it is up. */
 function facts(record: ButtonRecordWire | undefined, step: number): ButtonFacts {
@@ -49,7 +50,7 @@ export class RuntimeInput implements InputService {
 
   private bus: EngineOutputBus | null = null;
 
-  private vibrationWire: VibrationWire = { status: 'no-gamepad' };
+  private vibrationWire: VibrationWire = { status: 'no-gamepad', strength: START_VIBRATION };
 
   attach(bus: EngineOutputBus): void {
     this.bus = bus;

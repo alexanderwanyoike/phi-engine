@@ -73,6 +73,7 @@ export interface EngineOutputBus {
   setCursor(mode: CursorMode, freeInMenus: boolean): void;
   vibrate(pulse: VibrateWire): void;
   stopVibration(): void;
+  setVibration(strength: number): void;
   setTextScale(scale: number): void;
   saveSettings(): void;
   resetSettings(): void;

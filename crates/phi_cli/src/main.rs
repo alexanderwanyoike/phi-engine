@@ -98,7 +98,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]\n\
      \tsaves-list | saves-read <file> [--slot <slot>] | saves-delete <file> [--slot <slot>]\n\
      \tsaves-write <file> --version <n> --data '<json>' [--slot <slot>]\n\
-     \tsettings-state | settings-set --text-scale <1 to 2> | settings-save | settings-reset";
+     \tsettings-state | settings-set [--text-scale <1 to 2>] [--vibration <0 to 1>] | settings-save | settings-reset";
 
 const RUN_FLAGS: Flags = Flags {
     values: &[

@@ -1241,7 +1241,7 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 `settings.toml` keeps the choices of the player. The engine writes it, and a person can also change it:
 
 ```toml
-version = 2
+version = 3
 
 [display]
 vsync = true
@@ -1277,17 +1277,20 @@ volume = 1.0
 volume = 0.6
 muted = false
 
+[input]
+vibration = 0.6
+
 [ui]
 text_scale = 1.5
 ```
 
-- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `[audio]` has the master volume, and the volume and the mute of each bus of `[audio.buses]`. `text_scale` is the size of the interface text, from 1 to 2. `version`, `text_scale`, the master volume and `muted` are only for this file. An unknown name in any table of `phi.toml` stops the game.
+- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `[audio]` has the master volume, and the volume and the mute of each bus of `[audio.buses]`. `[input]` is not the input map of `phi.toml`. It has only `vibration`, the strength of all gamepad vibration, from 0 (off) to 1. With no value, it is 1. `text_scale` is the size of the interface text, from 1 to 2. `version`, `vibration`, `text_scale`, the master volume and `muted` are only for this file. An unknown name in any table of `phi.toml` stops the game.
 - **Order at start**: the values of `phi.toml`, then the settings file, then the options of the command line. All of them are in the world before the window opens and before the first step of a script.
 - **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost. If `settings.toml` is a link, the save replaces the link with a normal file.
 - **Values that can be absent**: `monitor`, `window_size` and `fullscreen_mode` are in the file only after the player selected them. Without them, the game uses the monitor that the system selects, the size of `[window]` in `phi.toml` and the current mode of the monitor.
 - **A bus that is not in `phi.toml`**: an update of the game can remove a bus. Phi logs this and does not use the saved volume of that bus, and the next save removes it from the file.
 - **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level. If the tool selects the level of `--render-level` again, a save does not write it.
-- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size`, `fullscreen_mode` and `[audio]`.
+- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size`, `fullscreen_mode` and `[audio]`. Version 3 added `[input]`. A file of version 2 loads with no change.
 
 A bad file does not stop the game:
 

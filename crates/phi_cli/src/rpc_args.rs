@@ -116,7 +116,7 @@ fn rpc_flags(cmd: &str) -> Flags {
             switches: &[],
         },
         "settings-set" => Flags {
-            values: &["--text-scale"],
+            values: &["--text-scale", "--vibration"],
             switches: &[],
         },
         _ => Flags::NONE,

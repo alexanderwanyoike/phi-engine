@@ -68,7 +68,7 @@ fn the_settings_tool_schemas_accept_only_the_documented_fields() {
     let tools = list["result"]["tools"].as_array().unwrap();
     for (tool, required, properties) in [
         ("settings_state", Value::Null, vec![]),
-        ("settings_set", json!(["text_scale"]), vec!["text_scale"]),
+        ("settings_set", Value::Null, vec!["text_scale", "vibration"]),
         ("settings_save", Value::Null, vec![]),
         ("settings_reset", Value::Null, vec![]),
     ] {
