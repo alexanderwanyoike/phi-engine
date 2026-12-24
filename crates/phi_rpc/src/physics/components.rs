@@ -25,7 +25,7 @@ struct ColliderArgs {
 
 pub(crate) fn set_body(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let BodyArgs { id, body } = arguments(SET_BODY, params)?;
-    let body = changed::<Body>(world, id, SET_BODY, body)?;
+    let body = changed::<Body>(world, id, SET_BODY, "body", body)?;
     apply(world, SceneCommand::SetBody { id, body })
 }
 
@@ -38,11 +38,11 @@ pub(crate) fn set_collider(world: &mut World, params: Value) -> Result<Value, Rp
     let command = match dimension {
         Dimension::Two => SceneCommand::SetCollider2D {
             id,
-            collider: changed::<Collider2D>(world, id, SET_COLLIDER, collider)?,
+            collider: changed::<Collider2D>(world, id, SET_COLLIDER, "collider", collider)?,
         },
         Dimension::Three => SceneCommand::SetCollider3D {
             id,
-            collider: changed::<Collider3D>(world, id, SET_COLLIDER, collider)?,
+            collider: changed::<Collider3D>(world, id, SET_COLLIDER, "collider", collider)?,
         },
     };
     apply(world, command)
@@ -54,10 +54,17 @@ fn changed<T: Clone + Default + Serialize + DeserializeOwned + 'static>(
     world: &World,
     id: u64,
     method: &'static str,
+    field: &str,
     changes: Value,
 ) -> Result<Option<T>, RpcErrorObject> {
-    let Value::Object(changes) = changes else {
-        return Ok(None);
+    let changes = match changes {
+        Value::Null => return Ok(None),
+        Value::Object(changes) => changes,
+        _ => {
+            return Err(RpcErrorObject::invalid_params(format!(
+                "{method}: {field} must be an object or null"
+            )))
+        }
     };
     let present = world.get_component::<T>(Entity::from_u64(id)).cloned();
     with_changes(method, &present.unwrap_or_default(), &changes).map(Some)
