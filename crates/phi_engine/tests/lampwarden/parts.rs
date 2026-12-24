@@ -113,24 +113,25 @@ fn the_parts_of_the_warden_stay_on_it_while_it_walks_turns_and_stands() {
 }
 
 #[test]
-fn the_parts_of_a_gloom_stay_on_it_in_each_frame() {
+fn the_parts_of_a_gloom_stay_on_it_in_each_frame_while_it_bobs_and_turns() {
     let mut game = Game::start();
     game.run(0.5);
     let glooms = gloom_names(&game);
     assert!(!glooms.is_empty(), "the night has no Glooms");
 
+    // The warden walks to the gate of Gloom3, so that Gloom3 sees it and turns to hunt it.
+    game.walk(-0.5, 0.8);
+    let mut largest_turn: f32 = 0.0;
     for frame in 0..60 {
         game.run(FRAME);
         for gloom in &glooms {
-            assert_parts_on(
-                &game,
-                gloom,
-                gloom,
-                &GLOOM_PARTS,
-                &format!("in frame {frame}"),
-            );
+            let when = format!("in frame {frame}");
+            assert_parts_on(&game, gloom, gloom, &GLOOM_PARTS, &when);
+            let (_, rotation, _) = drawn(&game, game.entity(gloom)).to_scale_rotation_translation();
+            largest_turn = largest_turn.max(rotation.w.abs().min(1.0).acos() * 2.0);
         }
     }
+    assert!(largest_turn > 0.5, "no Gloom turned: {largest_turn} rad");
 }
 
 #[test]
@@ -141,6 +142,7 @@ fn each_gloom_of_a_new_night_has_one_set_of_parts() {
     game.run(4.0);
     assert!(game.message().contains("went out"), "{}", game.message());
     let before = gloom_names(&game);
+    assert!(!before.is_empty(), "the lost night has no Glooms");
 
     game.start_again();
     game.run(0.5);
