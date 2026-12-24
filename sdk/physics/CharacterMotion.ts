@@ -5,12 +5,15 @@ import type { CharacterBodyOptions } from './CharacterBodyOptions';
 import { runtimeCharacters } from './RuntimeCharacters';
 
 /** The owner and the last move of a character. `CharacterBody2D` and `CharacterBody3D` share it. */
-export class CharacterMotion<Vector extends { clone(): Vector }> {
+export class CharacterMotion<
+  Vector extends { clone(): Vector },
+  Numbers extends readonly number[],
+> {
   #owner: Entity | null = null;
 
   #movement: CharacterMovement<Vector> | null = null;
 
-  constructor(private readonly space: CharacterSpace<Vector, readonly number[]>) {}
+  constructor(private readonly space: CharacterSpace<Vector, Numbers>) {}
 
   bind(owner: Entity): void {
     this.#owner = owner;
