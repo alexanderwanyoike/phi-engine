@@ -39,9 +39,7 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
                 "impulse": {
                     "type": "array",
                     "items": { "type": "number" },
-                    "minItems": 2,
-                    "maxItems": 3,
-                    "description": "The mass times the change of the velocity. 2 numbers for an entity in 2D physics and 3 numbers for one in 3D physics."
+                    "description": "The mass times the change of the velocity. Give 2 numbers for a 2D body and 3 numbers for a 3D body."
                 }
             }))
         }),
@@ -58,7 +56,7 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
             "inputSchema": schema(&[], json!({
                 "gravity": gravity(3, "The acceleration of the 3D bodies in world units per second squared, such as [0, -9.81, 0]."),
                 "gravity_2d": gravity(2, "The acceleration of the 2D bodies in world units per second squared, such as [0, -9.81]."),
-                "interpolation": { "type": "boolean", "description": "True draws a moving body between its last two steps." },
+                "interpolation": { "type": "boolean", "description": "True draws a moving body and an animated pose between their last two steps." },
                 "debug_view": { "type": "boolean", "description": "True draws the lines of the 2D and the 3D colliders. The next render.capture shows them." }
             }))
         }),
