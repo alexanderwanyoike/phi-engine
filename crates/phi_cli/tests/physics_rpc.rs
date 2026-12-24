@@ -4,6 +4,8 @@
 mod cases;
 #[path = "../../phi_rpc/tests/physics_tools/game.rs"]
 mod game;
+#[path = "../../phi_rpc/tests/physics_tools/project.rs"]
+mod project;
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
@@ -24,7 +26,7 @@ struct Game {
 impl Game {
     fn new(scene: &Value) -> Self {
         let mut app = game::game();
-        let mut rpc = RpcDispatcher::new(64, 64, game::project());
+        let mut rpc = RpcDispatcher::new(64, 64, project::folder());
         rpc.dispatch(&mut app, "scene.load", json!({ "path": scene }))
             .unwrap();
         let folder = std::env::temp_dir().join(format!(

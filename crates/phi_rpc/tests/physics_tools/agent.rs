@@ -4,7 +4,7 @@ use phi_core::App;
 use phi_rpc::{RpcDispatcher, RpcErrorObject};
 use serde_json::{json, Value};
 
-use crate::game;
+use crate::{game, project};
 
 pub struct Agent {
     pub app: App,
@@ -15,7 +15,7 @@ impl Agent {
     pub fn new(app: App) -> Self {
         Self {
             app,
-            rpc: RpcDispatcher::new(64, 64, game::project()),
+            rpc: RpcDispatcher::new(64, 64, project::folder()),
         }
     }
 

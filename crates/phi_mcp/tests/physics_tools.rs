@@ -4,6 +4,8 @@
 mod cases;
 #[path = "../../phi_rpc/tests/physics_tools/game.rs"]
 mod game;
+#[path = "../../phi_rpc/tests/physics_tools/project.rs"]
+mod project;
 
 use phi_core::App;
 use phi_mcp::McpServer;
@@ -19,7 +21,7 @@ impl Agent {
     fn new() -> Self {
         Self {
             app: game::game(),
-            mcp: McpServer::new(64, 64, game::project()),
+            mcp: McpServer::new(64, 64, project::folder()),
         }
     }
 

@@ -6,6 +6,8 @@ mod agent;
 mod cases;
 #[path = "physics_tools/game.rs"]
 mod game;
+#[path = "physics_tools/project.rs"]
+mod project;
 
 use agent::Agent;
 use phi_core::{App, PauseReason, Time};
