@@ -1,0 +1,108 @@
+//! The physics queries of one dimension.
+
+use phi_core::{Entity, Name, World};
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use super::dim::{PhysicsWorld, QueryOptions, RayHit, RayQuery, Vect, DIMENSION, NUMBERS};
+use crate::physics::query_args::{FilterArgs, RayCastArgs};
+use crate::physics::RAY_CAST;
+use crate::RpcErrorObject;
+
+#[derive(Serialize)]
+struct FoundEntity {
+    id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Hit {
+    #[serde(flatten)]
+    entity: FoundEntity,
+    point: Vect,
+    normal: Vect,
+    distance: f32,
+}
+
+impl FoundEntity {
+    fn new(world: &World, entity: Entity) -> Self {
+        Self {
+            id: entity.to_u64(),
+            name: world
+                .get_component::<Name>(entity)
+                .map(|name| name.0.clone()),
+        }
+    }
+}
+
+impl Hit {
+    fn new(world: &World, hit: RayHit) -> Self {
+        Self {
+            entity: FoundEntity::new(world, hit.entity),
+            point: hit.point,
+            normal: hit.normal,
+            distance: hit.distance,
+        }
+    }
+}
+
+pub(in crate::physics) fn ray_cast(
+    world: &mut World,
+    args: RayCastArgs,
+) -> Result<Value, RpcErrorObject> {
+    let query = ray_query(world, RAY_CAST, args)?;
+    let hit = with_physics(world, RAY_CAST, |physics| {
+        physics.intersect_ray(RAY_CAST, &query)
+    })?;
+    Ok(json!({ "hit": hit.map(|hit| Hit::new(world, hit)) }))
+}
+
+fn ray_query(
+    world: &World,
+    method: &'static str,
+    args: RayCastArgs,
+) -> Result<RayQuery, RpcErrorObject> {
+    Ok(RayQuery {
+        from: vector(method, "from", &args.from)?,
+        direction: vector(method, "direction", &args.direction)?,
+        max_distance: args.max_distance,
+        options: options(world, args.filter)?,
+    })
+}
+
+fn options(world: &World, filter: FilterArgs) -> Result<QueryOptions, RpcErrorObject> {
+    Ok(QueryOptions {
+        exclude: filter.excluded(world)?,
+        mask: filter.mask,
+        include_sensors: filter.include_sensors,
+    })
+}
+
+fn vector(method: &str, field: &str, numbers: &[f32]) -> Result<Vect, RpcErrorObject> {
+    let numbers = <[f32; NUMBERS]>::try_from(numbers).map_err(|_| {
+        RpcErrorObject::invalid_params(format!(
+            "{method} with dimension {DIMENSION} needs {field} with {NUMBERS} numbers. It got {}.",
+            numbers.len()
+        ))
+    })?;
+    Ok(Vect::from_array(numbers))
+}
+
+/// Runs `query` on the physics world after a sync with the scene, so that it sees each change of
+/// the tools. The sync runs no step.
+fn with_physics<T, E: std::fmt::Display>(
+    world: &mut World,
+    method: &str,
+    query: impl FnOnce(&mut PhysicsWorld) -> Result<T, E>,
+) -> Result<T, RpcErrorObject> {
+    let mut physics = world.remove_resource::<PhysicsWorld>().ok_or_else(|| {
+        RpcErrorObject::server_error(format!(
+            "{method} needs {DIMENSION} physics, but this game has none."
+        ))
+    })?;
+    physics.prepare_queries(world);
+    let answer = query(&mut physics);
+    world.insert_resource(physics);
+    answer.map_err(RpcErrorObject::invalid_params)
+}
