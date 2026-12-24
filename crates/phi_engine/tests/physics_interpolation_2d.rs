@@ -226,6 +226,13 @@ fn only_a_moving_root_2d_body_has_a_place_between_the_steps() {
 }
 
 #[test]
+fn a_reset_on_an_entity_that_leaves_at_the_end_of_the_phase_gives_no_error() {
+    let mut app = app(Some("ResetBeforeLateRemoval"), true);
+    app.tick(FIXED_DT);
+    assert_eq!(witness(&app).z, 1.0);
+}
+
+#[test]
 fn with_no_interpolation_a_script_reads_its_move_in_the_same_frame() {
     let mut app = app(Some("MoveInOneFrame"), false);
     set_kind(&mut app, BodyKind::Kinematic);
