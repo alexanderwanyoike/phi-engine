@@ -14,6 +14,11 @@ import { PULSES } from './pulses';
 
 const DASH_COOLDOWN = 1.1;
 
+/** The size of the sensor of a bolt, in world units. */
+const BOLT_RADIUS = 0.35;
+
+const BOLT_LENGTH = 0.44;
+
 export class PlayerController extends Component {
   public speed = 7.8;
 
@@ -187,9 +192,17 @@ export class PlayerController extends Component {
           x: this.transform2d.x + dir.x * 0.85,
           y: this.transform2d.y + dir.y * 0.85,
           rotation: this.transform2d.rotation,
-          scaleX: 0.44,
+          scaleX: BOLT_LENGTH,
           scaleY: 0.2,
           z: 0.7,
+        },
+        body: { kind: 'kinematic' },
+        collider2d: {
+          // The scale of the entity also scales the circle, by its larger side.
+          shape: { kind: 'circle', radius: BOLT_RADIUS / BOLT_LENGTH },
+          sensor: true,
+          layers: ['projectile'],
+          mask: ['enemy'],
         },
         sprite2d: { color: Color.NEON_GOLD, emissive: 4.5, shape: 'quad' },
         components: [

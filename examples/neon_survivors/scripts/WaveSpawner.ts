@@ -22,6 +22,7 @@ export class WaveSpawner extends Component {
   private spawnEnemy(angle: number, dist: number, kind: 'swarmer' | 'tank'): void {
     const isTank = kind === 'tank';
     const scale = isTank ? 0.92 : 0.58;
+    const radius = isTank ? 0.95 : 0.62;
     this.scene.spawn({
       name: isTank ? 'NeonTank' : 'NeonSwarmer',
       tag: 'enemy',
@@ -31,6 +32,14 @@ export class WaveSpawner extends Component {
         scaleX: scale,
         scaleY: scale,
         z: 0.2,
+      },
+      body: { kind: 'kinematic' },
+      collider2d: {
+        // The scale of the entity also scales the circle.
+        shape: { kind: 'circle', radius: radius / scale },
+        sensor: true,
+        layers: ['enemy'],
+        mask: ['player', 'projectile'],
       },
       sprite2d: {
         color: isTank ? Color.NEON_ORANGE : Color.NEON_MAGENTA,
@@ -44,7 +53,7 @@ export class WaveSpawner extends Component {
             kind,
             hp: isTank ? 3 : 1,
             speed: isTank ? 2.4 : 4.2 + this.rand() * 1.1,
-            radius: isTank ? 0.95 : 0.62,
+            radius,
             scoreValue: isTank ? 30 : 10,
           },
         },
