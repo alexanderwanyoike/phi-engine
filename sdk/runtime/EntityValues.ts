@@ -2,7 +2,8 @@ import type { EntityChange } from './EntityChange';
 import { TextureCamera2D } from '../render/TextureCamera2D';
 import type { TextureCamera3D } from '../render/TextureCamera3D';
 import { MeshSource } from './MeshSource';
-import type { Body } from '../physics/Body';
+import type { Body2D } from '../physics/Body2D';
+import type { Body3D } from '../physics/Body3D';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
@@ -289,7 +290,7 @@ export class EntityValues {
     this.read(s.shadowNormalBias);
   }
 
-  private readBody(body: Body | null): void {
+  private readBody(body: Body2D | Body3D | null): void {
     this.read(body !== null);
     if (!body) return;
     this.read(body.kind);

@@ -9,6 +9,7 @@ import type { DataKey } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Quaternion } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
+import { Body3D } from '../physics/Body3D';
 import { runtimePhysics } from '../physics/Physics';
 import {
   markEntityDestroyed,
@@ -147,10 +148,13 @@ export class PhiRuntime {
         entity.transform3d.y = y;
         entity.transform3d.z = z;
         entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
-        entity[engineData].body?.[physicsVelocity](
-          new Vector3(...pose.linear_velocity),
-          new Vector3(...pose.angular_velocity),
-        );
+        const { body } = entity[engineData];
+        if (body instanceof Body3D) {
+          body[physicsVelocity](
+            new Vector3(...pose.linear_velocity),
+            new Vector3(...pose.angular_velocity),
+          );
+        }
         this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
       }
     }
