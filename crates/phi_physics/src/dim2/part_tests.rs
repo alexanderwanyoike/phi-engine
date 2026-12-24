@@ -31,11 +31,14 @@ fn a_part_of_a_turned_body_below_a_mirror_is_at_its_place() {
     physics.prepare_queries(&world);
 
     let hits = physics
-        .intersect_shape(&ShapeOverlapQuery2D {
-            shape: ColliderShape2D::Circle { radius: 0.1 },
-            position: place,
-            options: QueryOptions2D::default(),
-        })
+        .intersect_shape(
+            "test",
+            &ShapeOverlapQuery2D {
+                shape: ColliderShape2D::Circle { radius: 0.1 },
+                position: place,
+                options: QueryOptions2D::default(),
+            },
+        )
         .unwrap();
     assert_eq!(hits, [part]);
 }

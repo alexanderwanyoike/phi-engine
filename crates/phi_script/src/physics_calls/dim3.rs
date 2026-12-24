@@ -14,6 +14,9 @@ mod dim {
     pub(super) type Rot = phi_core::Quat;
 
     pub(super) const DIMENSION: &str = "3D";
+    pub(super) const INTERSECT_RAY: &str = "Physics.intersectRay";
+    pub(super) const CAST_SHAPE: &str = "Physics.castShape";
+    pub(super) const INTERSECT_SHAPE: &str = "Physics.intersectShape";
     pub(super) const MOVE_AND_SLIDE: &str = "CharacterBody3D.moveAndSlide";
 }
 
