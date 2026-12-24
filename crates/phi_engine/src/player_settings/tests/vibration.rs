@@ -66,3 +66,21 @@ fn a_save_in_a_step_that_fails_writes_the_strength_of_the_step() {
     let text = settings_file(folder.path());
     assert!(text.contains("[input]\nvibration = 0.6\n"), "{text}");
 }
+
+#[test]
+fn a_reset_gives_the_full_strength_at_once_and_changes_no_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let player = "version = 3\n[input]\nvibration = 0.4\n";
+    write_settings_file(folder.path(), player);
+    let mut app = Game::new(folder.path())
+        .script("ResetVibration", &json!({}))
+        .start();
+    assert_eq!(strength(&app), 0.4);
+
+    app.tick(DT);
+    finish(&mut app);
+
+    assert_eq!(report(&app, "reset"), json!({ "before": 0.4, "after": 1 }));
+    assert_eq!(strength(&app), 1.0);
+    assert_eq!(settings_file(folder.path()), player);
+}

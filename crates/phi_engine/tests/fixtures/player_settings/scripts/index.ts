@@ -3,6 +3,7 @@ import { ReadTextScale } from './ReadTextScale';
 import { ReadVibration } from './ReadVibration';
 import { ReadVolumes } from './ReadVolumes';
 import { ResetSettings } from './ResetSettings';
+import { ResetVibration } from './ResetVibration';
 import { SaveBetweenSteps } from './SaveBetweenSteps';
 import { SaveInFailedStep } from './SaveInFailedStep';
 import { SaveTextScale } from './SaveTextScale';
@@ -15,6 +16,7 @@ registerComponents({
   ReadVibration,
   ReadVolumes,
   ResetSettings,
+  ResetVibration,
   SaveBetweenSteps,
   SaveInFailedStep,
   SaveTextScale,
