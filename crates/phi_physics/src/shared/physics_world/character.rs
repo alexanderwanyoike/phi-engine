@@ -98,17 +98,18 @@ impl PhysicsWorld {
             rapier_math::vector(request.velocity * request.fixed_dt),
             |collision| {
                 let normal = Vect::from_array(collision.hit.normal1.to_array());
-                let floor = normal.y >= floor_threshold;
-                if floor {
+                if normal.y >= floor_threshold {
                     output.floor_normal = Some(normal);
                     floor_contact = true;
+                    if !grounded_move {
+                        slide_velocity(&mut output.velocity, normal);
+                    }
                 } else if normal.y <= -floor_threshold {
                     output.on_ceiling = true;
+                    slide_velocity(&mut output.velocity, normal);
                 } else {
                     output.wall_normal = Some(normal);
-                }
-                if !(floor && grounded_move) {
-                    slide_velocity(&mut output.velocity, normal);
+                    slide_on_wall(&mut output.velocity, normal);
                 }
                 output.collisions.push(SlideCollision {
                     entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
@@ -153,6 +154,19 @@ fn slide_velocity(velocity: &mut Vect, normal: Vect) {
     let inward = velocity.dot(normal);
     if inward < 0.0 {
         *velocity -= inward * normal;
+    }
+}
+
+/// Like Godot's move_and_slide with floor_block_on_wall (MIT), a wall keeps the vertical velocity.
+/// A slide on the normal of a steep slope turns a walk into it into an upward velocity, and the
+/// next move then climbs the slope.
+fn slide_on_wall(velocity: &mut Vect, normal: Vect) {
+    if velocity.y > 0.0 {
+        let mut slid = *velocity;
+        slide_velocity(&mut slid, normal);
+        *velocity = slid.with_y(velocity.y);
+    } else {
+        slide_velocity(velocity, normal.with_y(0.0).normalize_or_zero());
     }
 }
 
