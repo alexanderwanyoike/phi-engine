@@ -7,6 +7,7 @@ import { playProject, withSilentAudio } from './steppedProject';
 const replays = [
   { folder: 'physics_parent_replay', title: 'a rotating parent gives the exact crate replay' },
   { folder: 'physics_compound_replay', title: 'a compound body gives the exact falling replay' },
+  { folder: 'physics_2d_replay', title: 'the 2D solver gives the exact replay' },
 ];
 
 for (const { folder, title } of replays) {
