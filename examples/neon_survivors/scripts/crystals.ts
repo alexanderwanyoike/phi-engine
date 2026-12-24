@@ -1,6 +1,6 @@
 import { Color } from 'phi-engine/math';
 import type { SceneAccessor } from 'phi-engine/scene';
-import { XpCrystal } from './XpCrystal';
+import { CRYSTAL_SPRITE, XpCrystal } from './XpCrystal';
 
 /**
  * Spawns a crystal of experience. `phase` moves its pulse, so near crystals do not pulse
@@ -16,8 +16,14 @@ export function spawnCrystal(
   scene.spawn({
     name: 'XpCrystal',
     tag: 'pickup',
-    transform2d: { x, y, scaleX: 0.34, scaleY: 0.34, z: 0.15 },
-    sprite2d: { color: Color.NEON_LIME, emissive, shape: 'diamond' },
+    transform2d: { x, y },
     components: [{ type: XpCrystal, props: { phase } }],
+    children: [
+      {
+        name: CRYSTAL_SPRITE,
+        transform2d: { scaleX: 0.34, scaleY: 0.34, z: 0.15 },
+        sprite2d: { color: Color.NEON_LIME, emissive, shape: 'diamond' },
+      },
+    ],
   });
 }

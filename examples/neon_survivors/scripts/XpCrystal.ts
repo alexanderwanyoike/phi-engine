@@ -4,6 +4,9 @@ import { Component } from 'phi-engine/scene';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { PlayerController } from './PlayerController';
 
+/** The child that shows the crystal. It pulses, so the body of the crystal keeps one size. */
+export const CRYSTAL_SPRITE = 'CrystalSprite';
+
 export class XpCrystal extends Component {
   public magnetRadius = 4.6;
 
@@ -33,8 +36,10 @@ export class XpCrystal extends Component {
   }
 
   override onUpdate(_dt: number): void {
+    const sprite = this.entity.findChild(CRYSTAL_SPRITE);
+    if (!sprite) return;
     const pulse = 0.31 + 0.07 * Math.sin(Time.elapsed * 6.0 + this.phase);
-    this.transform2d.setScale(pulse);
-    this.transform2d.rotation = Time.elapsed * 2.4 + this.phase;
+    sprite.transform2d.setScale(pulse);
+    sprite.transform2d.rotation = Time.elapsed * 2.4 + this.phase;
   }
 }
