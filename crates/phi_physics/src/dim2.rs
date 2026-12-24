@@ -29,13 +29,21 @@ mod absent_collider_tests;
 #[cfg(test)]
 mod angle_tests;
 #[cfg(test)]
+mod compound_tests;
+#[cfg(test)]
 mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod parent_tests;
+#[cfg(test)]
 mod part_tests;
 #[cfg(test)]
 mod polygon_tests;
+#[cfg(test)]
+mod scene;
+#[cfg(test)]
+mod turning_tests;
 #[cfg(test)]
 mod unit_square;
 #[cfg(test)]
