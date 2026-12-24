@@ -12,7 +12,8 @@ mod settings;
 
 use phi_core::World;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde::Serialize;
+use serde_json::{Map, Value};
 
 use crate::RpcErrorObject;
 pub(crate) use impulse::apply_impulse;
@@ -48,6 +49,19 @@ pub(crate) fn overlap(world: &mut World, params: Value) -> Result<Value, RpcErro
         Dimension::Two => dim2::overlap(world, args),
         Dimension::Three => dim3::overlap(world, args),
     }
+}
+
+/// `base` with the given fields. The result reads itself with the checks of its file form.
+fn with_changes<T: Serialize + DeserializeOwned>(
+    method: &'static str,
+    base: &T,
+    changes: &Map<String, Value>,
+) -> Result<T, RpcErrorObject> {
+    let mut fields = serde_json::to_value(base).map_err(RpcErrorObject::server_error)?;
+    for (field, value) in changes {
+        fields[field] = value.clone();
+    }
+    arguments(method, fields)
 }
 
 fn arguments<T: DeserializeOwned>(

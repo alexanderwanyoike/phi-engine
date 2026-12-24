@@ -4,7 +4,7 @@ use phi_core::World;
 use phi_physics::PhysicsSettings;
 use serde_json::Value;
 
-use super::{arguments, SETTINGS, SET_SETTINGS};
+use super::{with_changes, SETTINGS, SET_SETTINGS};
 use crate::RpcErrorObject;
 
 pub(crate) fn settings(world: &World) -> Result<Value, RpcErrorObject> {
@@ -12,7 +12,7 @@ pub(crate) fn settings(world: &World) -> Result<Value, RpcErrorObject> {
 }
 
 pub(crate) fn set_settings(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
-    let mut settings = answer(current(world, SET_SETTINGS)?)?;
+    let settings = current(world, SET_SETTINGS)?;
     let changes = params.as_object().filter(|changes| !changes.is_empty());
     let Some(changes) = changes else {
         return Err(RpcErrorObject::invalid_params(format!(
@@ -20,11 +20,7 @@ pub(crate) fn set_settings(world: &mut World, params: Value) -> Result<Value, Rp
              {{ \"debug_view\": true }}."
         )));
     };
-    for (field, value) in changes {
-        settings[field] = value.clone();
-    }
-    // The settings read themselves with the checks of phi.toml, before a value of the game changes.
-    let settings: PhysicsSettings = arguments(SET_SETTINGS, settings)?;
+    let settings = with_changes(SET_SETTINGS, settings, changes)?;
     let settings_answer = answer(&settings)?;
     world.insert_resource(settings);
     Ok(settings_answer)
