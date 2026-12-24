@@ -5,6 +5,7 @@ mod game;
 mod page;
 mod reset;
 mod script;
+mod vibration;
 mod volumes;
 
 use std::fs;
