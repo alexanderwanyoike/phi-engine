@@ -2896,6 +2896,7 @@ dependencies = [
  "phi_core",
  "phi_input",
  "phi_json",
+ "phi_physics",
  "phi_render",
  "phi_rpc",
  "phi_scene",
