@@ -479,7 +479,7 @@ The view shows the colliders of the 3D world and of the 2D world, with the same 
 - A 3D line uses the view projection of the main 3D camera.
 - A 2D line uses the main 2D camera, with `(p - position) / (half_height * aspect, half_height)`. The `z` of a 2D entity has no effect. `half_height` has the lower limit of the main 2D view, 0.5, as the sprite passes of all three levels have (`Camera2DDesc::drawn_half_height`).
 
-Full and Standard draw both kinds over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures. Basic draws the same clip-space lines on the output picture, after it scales up the scene and before the interface. Its tiny-skia strokes are one pixel wide with no anti-aliasing, as the line list of the GPU. Basic cuts each 3D line at the near and the far plane, as the GPU does, so a line that goes behind the camera keeps only its front part.
+Full and Standard draw both kinds over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures. Basic draws the same clip-space lines on the output picture, after it scales up the scene and before the interface. Its tiny-skia hairlines are one pixel wide with no anti-aliasing, as the line list of the GPU. Basic cuts each 3D line at the near and the far plane, as the GPU does, so a line that goes behind the camera keeps only its front part.
 
 The debug renderer uses Rapier's default collider style. It converts the [HSL colour](https://www.w3.org/TR/css-color-4/#hsl-to-rgb) to linear RGB for the frame.
 
