@@ -1,0 +1,40 @@
+//! A 2D character that starts in a collider comes out of it, also while it moves.
+
+use phi_core::{Vec2, World};
+
+use super::character_scene::{simulate, spawn_box, Run, Side};
+use super::wide_floor_tests::{reach, shapes};
+
+/// The contact query of parry gives a wrong depth for a rectangle that is much larger than the shape.
+#[test]
+fn a_character_with_no_velocity_stays_on_a_large_slope() {
+    let tilt = 10.0_f32.to_radians();
+    let normal = Vec2::from_angle(tilt).perp();
+    for shape in shapes() {
+        for half_size in [100.0, 200.0, 1000.0] {
+            for place in (0..100).map(|index| index as f32 * 0.61 - 30.0) {
+                let top = Vec2::Y * 40.0;
+                let along = Vec2::from_angle(tilt) * place;
+                let start = top + along + Vec2::Y * (reach(&shape, normal) + 0.01) / normal.y;
+                let slope = |world: &mut World| {
+                    let half_extents = Vec2::new(half_size, 0.5);
+                    let center = top - normal * half_extents.y;
+                    spawn_box(world, Side::Right, center, half_extents, tilt);
+                };
+                let run = Run {
+                    shape: shape.clone(),
+                    start,
+                    steps: 3,
+                    ..Run::default()
+                };
+                for step in simulate(slope, Side::Right, run) {
+                    assert!(
+                        step.position.abs_diff_eq(start, 0.002),
+                        "{shape:?} on a slope of half size {half_size} goes from {start} to {}",
+                        step.position
+                    );
+                }
+            }
+        }
+    }
+}

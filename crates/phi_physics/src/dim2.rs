@@ -49,6 +49,8 @@ mod margin_tests;
 #[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]
+mod overlap_tests;
+#[cfg(test)]
 mod parent_tests;
 #[cfg(test)]
 mod part_tests;
