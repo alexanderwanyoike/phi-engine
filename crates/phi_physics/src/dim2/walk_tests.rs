@@ -61,3 +61,19 @@ fn a_character_that_walks_moves_in_each_step() {
         }
     }
 }
+
+#[test]
+fn a_character_that_stands_on_a_slight_slope_does_not_slip() {
+    for side in SIDES {
+        for shape in shapes() {
+            for angle in [0.1_f32, 1.0] {
+                let trace = on_a_slope(side, shape.clone(), angle.to_radians(), 0.0);
+                let slip = trace[trace.len() - 1].position - trace[LANDING].position;
+                assert!(
+                    slip.length() < 0.005,
+                    "{shape:?} on {angle} degrees slips by {slip}"
+                );
+            }
+        }
+    }
+}
