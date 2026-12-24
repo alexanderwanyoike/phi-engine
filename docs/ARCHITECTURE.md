@@ -245,10 +245,7 @@ The files in `src/shared` have no dimension. They use the neutral names of a mod
 
 The project loader adds `Physics3DPlugin` and then `Physics2DPlugin` before the scripts on the desktop and in the browser. The two worlds do not see each other. The text below names the 3D types. Where it gives no rule for 2D, the 2D world does the same with the 2D types.
 
-The 2D physics is not complete:
-
-- Bodies fall, collide, rest and write their transforms, and sensors give their events.
-- The TypeScript SDK has no 2D `moveAndSlide()`.
+In 2D, bodies fall, collide, rest and write their transforms, sensors give their events, and scripts move characters with `CharacterBody2D.moveAndSlide()`. The scripts send the request of a 2D character move as `{ "2d": { "op": "move_and_slide", ... } }`, with a position of two numbers and a rotation of one angle in radians. `phi_script` reads it with the request types that it compiles for each dimension.
 
 A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. A polygon multiplies each point by the scale. The order of its points can be with or against the clock. A point on a straight edge has no effect. The default rectangle has `half_extents` of `[1.0, 1.0]`, and the default radius of a circle is 1. A sprite with an image goes from -1 to 1 at a scale of 1. So the default rectangle covers it, and the default circle touches its edges. A sprite with a shape and no image draws smaller (see [RENDERING.md](RENDERING.md)).
 

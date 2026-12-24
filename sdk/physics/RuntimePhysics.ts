@@ -1,8 +1,6 @@
 import type { ColliderShape3D } from './ColliderShape3D';
 import type { ShapeHit } from './ShapeHit';
-import type { CharacterBodyOptions } from './CharacterBodyOptions';
 import type { Vector3 } from '../math/Vector3';
-import type { CharacterMovement } from '../runtime/moveCharacter';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { Entity } from '../scene/Entity';
 import { Body2D } from './Body2D';
@@ -39,16 +37,6 @@ export class RuntimePhysics implements PhysicsService {
       throw wrongDimensionError('Physics', 'resetPhysicsInterpolation', entity);
     }
     this.bus?.resetPhysicsInterpolation(entity.id);
-  }
-
-  moveCharacter(
-    entity: Entity,
-    velocity: Vector3,
-    settings: Required<CharacterBodyOptions>,
-  ): CharacterMovement {
-    if (!this.bus)
-      throw new Error('CharacterBody3D.moveAndSlide needs an active physics script phase.');
-    return this.bus.moveCharacter(entity, velocity, settings);
   }
 
   castShape(

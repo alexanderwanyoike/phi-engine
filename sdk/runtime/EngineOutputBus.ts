@@ -21,6 +21,7 @@ import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { CharacterMovement } from './moveCharacter';
+import type { CharacterSpace } from './CharacterSpace';
 import type { PhysicsQueries } from './PhysicsQueries';
 
 export interface EngineOutputBus {
@@ -44,11 +45,12 @@ export interface EngineOutputBus {
   interpolatedPosition2d(id: number): Vector2 | null;
   resetPhysicsInterpolation(id: number): void;
   resetPhysicsInterpolation2d(id: number): void;
-  moveCharacter(
+  moveCharacter<Vector, Numbers extends readonly number[]>(
+    space: CharacterSpace<Vector, Numbers>,
     entity: Entity,
-    velocity: Vector3,
+    velocity: Vector,
     settings: Required<CharacterBodyOptions>,
-  ): CharacterMovement;
+  ): CharacterMovement<Vector>;
   applyImpulse(id: number, impulse: [number, number, number]): void;
   applyImpulse2d(id: number, impulse: [number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void;

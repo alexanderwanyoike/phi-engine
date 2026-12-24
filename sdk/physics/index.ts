@@ -23,6 +23,7 @@ export type { RayHit } from './RayHit';
 export type { RayHit2D } from './RayHit2D';
 export type { RayOptions } from './RayOptions';
 
+export type { SlideCollision2D } from './SlideCollision2D';
 export type { SlideCollision3D } from './SlideCollision3D';
 export type { ShapeHit } from './ShapeHit';
 export type { ShapeHit2D } from './ShapeHit2D';
