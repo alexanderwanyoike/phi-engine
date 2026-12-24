@@ -116,6 +116,21 @@ fn the_parts_of_the_warden_stay_on_it_while_it_walks_turns_and_stands() {
 }
 
 #[test]
+fn the_parts_of_a_gloom_stay_on_it_in_each_frame() {
+    let mut game = Game::start();
+    game.run(0.5);
+    let glooms = gloom_names(&game);
+    assert!(!glooms.is_empty(), "the night has no Glooms");
+
+    for frame in 0..60 {
+        game.run(FRAME);
+        for gloom in &glooms {
+            assert_parts_on(&game, gloom, &GLOOM_PARTS, &format!("in frame {frame}"));
+        }
+    }
+}
+
+#[test]
 fn each_gloom_of_a_new_night_has_one_set_of_parts() {
     let mut game = Game::start_with(|app| set_property(app, "Lantern", "oilPerSecond", 40.into()));
     // The hearth refills the lantern, so the warden walks away from it.
