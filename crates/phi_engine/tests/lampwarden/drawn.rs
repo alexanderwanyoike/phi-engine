@@ -1,9 +1,10 @@
 //! The drawn picture between two fixed steps, where physics shows a blend of the last two poses.
 
 use phi_core::Vec3;
+use phi_input::KeyCode;
 use phi_scene::Camera3D;
 
-use crate::game::{Game, FRAME};
+use crate::game::{Device, Game, FRAME};
 use crate::project::set_property;
 
 const TOLERANCE: f32 = 1e-4;
@@ -44,13 +45,27 @@ fn a_new_night_draws_the_warden_at_its_start_with_no_sweep() {
     game.run(4.0);
     assert!(game.message().contains("went out"), "{}", game.message());
 
-    game.start_again();
-    for frame in 0..5 {
-        let drawn = Vec3::from(game.drawn(game.entity("Warden")).translation);
-        assert!(
-            drawn.distance(start) < TOLERANCE,
-            "frame {frame} of the new night draws the warden at {drawn}, not at {start}"
-        );
+    // The test presses the button itself and checks each frame, because the night starts in
+    // one of the frames of the press.
+    game.walk(0.0, 0.0);
+    let again = game
+        .button("Play again")
+        .expect("the loss screen has Play again");
+    game.focus(again, Device::Keyboard);
+    let lost_at = game.position("Warden");
+    game.input().set_key(KeyCode::Enter, true);
+    let mut drawn = Vec3::ZERO;
+    for frame in 0..6 {
         game.run(FRAME);
+        game.input().set_key(KeyCode::Enter, false);
+        drawn = Vec3::from(game.drawn(game.entity("Warden")).translation);
+        assert!(
+            drawn.distance(lost_at) < TOLERANCE || drawn.distance(start) < TOLERANCE,
+            "frame {frame} draws the warden at {drawn}, between {lost_at} and its start {start}"
+        );
     }
+    assert!(
+        drawn.distance(start) < TOLERANCE,
+        "the new night draws the warden at {drawn}, not at {start}"
+    );
 }
