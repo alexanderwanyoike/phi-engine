@@ -10,3 +10,9 @@ export interface QuerySpace<Vector, Numbers extends readonly number[], Shape> {
   vectorOf(numbers: Numbers): Vector;
   writeShape(shape: Shape): object;
 }
+
+/** The vector parts of a wire dimension that the queries and the character moves share. */
+export type VectorSpace<Vector, Numbers extends readonly number[]> = Pick<
+  QuerySpace<Vector, Numbers, never>,
+  'dimension' | 'checkVector' | 'numbersOf' | 'vectorOf'
+>;

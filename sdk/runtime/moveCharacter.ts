@@ -1,65 +1,73 @@
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
-import { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
-import type { SlideCollision3D } from '../physics/SlideCollision3D';
-import { physicsVector3 } from '../physics/PhysicsValidation';
+import type { CharacterSpace } from './CharacterSpace';
 import { writeCharacter } from './PhysicsWire';
 import { callPhysics } from './callPhysics';
 
-export interface CharacterMovement {
-  position: Vector3;
-  velocity: Vector3;
-  floorNormal: Vector3 | null;
-  wallNormal: Vector3 | null;
+/** A surface that the character hit in its last move, in the vectors of its dimension. */
+export interface SlideHit<Vector> {
+  readonly entity: Entity;
+  readonly point: Vector;
+  readonly normal: Vector;
+}
+
+export interface CharacterMovement<Vector> {
+  position: Vector;
+  velocity: Vector;
+  floorNormal: Vector | null;
+  wallNormal: Vector | null;
   onCeiling: boolean;
-  collisions: SlideCollision3D[];
+  collisions: SlideHit<Vector>[];
 }
 
-interface WireCollision {
+interface WireCollision<Numbers> {
   entity: number;
-  point: [number, number, number];
-  normal: [number, number, number];
+  point: Numbers;
+  normal: Numbers;
 }
 
-interface WireMovement {
-  position: [number, number, number];
-  velocity: [number, number, number];
-  floor_normal: [number, number, number] | null;
-  wall_normal: [number, number, number] | null;
+interface WireMovement<Numbers> {
+  position: Numbers;
+  velocity: Numbers;
+  floor_normal: Numbers | null;
+  wall_normal: Numbers | null;
   on_ceiling: boolean;
-  collisions: WireCollision[];
+  collisions: WireCollision<Numbers>[];
 }
 
-export function moveCharacter(
+export function moveCharacter<Vector, Numbers extends readonly number[]>(
+  space: CharacterSpace<Vector, Numbers>,
   entity: Entity,
-  velocity: Vector3,
+  velocity: Vector,
   settings: Required<CharacterBodyOptions>,
   findEntity: (id: number) => Entity | undefined,
-): CharacterMovement {
-  const call = 'CharacterBody3D.moveAndSlide';
-  physicsVector3(entity.transform3d.position, `${call} position`, 'finite');
-  physicsVector3(velocity, `${call} velocity`, 'finite');
-  const output = callPhysics<WireMovement>(call, '3d', {
+): CharacterMovement<Vector> {
+  const { call } = space;
+  const { position } = space.transform(entity);
+  space.checkVector(position, `${call} position`);
+  space.checkVector(velocity, `${call} velocity`);
+  const output = callPhysics<WireMovement<Numbers>>(call, space.dimension, {
     op: 'move_and_slide',
     entity: entity.id,
-    position: entity.transform3d.position.toArray(),
-    rotation: entity.transform3d.rotation.toArray(),
-    velocity: velocity.toArray(),
+    position: space.numbersOf(position),
+    rotation: space.rotation(entity),
+    velocity: space.numbersOf(velocity),
     settings: writeCharacter(settings),
   });
+  const normal = (numbers: Numbers | null) => (numbers ? space.vectorOf(numbers) : null);
   return {
-    position: new Vector3(...output.position),
-    velocity: new Vector3(...output.velocity),
-    floorNormal: output.floor_normal ? new Vector3(...output.floor_normal) : null,
-    wallNormal: output.wall_normal ? new Vector3(...output.wall_normal) : null,
+    position: space.vectorOf(output.position),
+    velocity: space.vectorOf(output.velocity),
+    floorNormal: normal(output.floor_normal),
+    wallNormal: normal(output.wall_normal),
     onCeiling: output.on_ceiling,
     collisions: output.collisions.map((hit) => {
       const other = findEntity(hit.entity);
       if (!other) throw new Error(`${call} hit unknown script entity ${hit.entity}.`);
       return {
         entity: other,
-        point: new Vector3(...hit.point),
-        normal: new Vector3(...hit.normal),
+        point: space.vectorOf(hit.point),
+        normal: space.vectorOf(hit.normal),
       };
     }),
   };

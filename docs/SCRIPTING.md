@@ -1876,7 +1876,7 @@ The web loader fetches the project prefabs before startup. It supplies their tex
 
 ### The Same Game on Both Targets
 
-A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,693 values is equal on both targets. These rules keep the two targets equal:
+A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 135,260 values is equal on both targets. These rules keep the two targets equal:
 
 - **Strict mode.** All the scripts run in strict mode on both targets. The page runs the bundle as a classic `<script>`. A classic script is not strict without a `"use strict"` directive, so the bundle starts with one (the `--banner` option of `bun build`). The modules of the game are ES modules, which are strict, so the bundle keeps their mode. QuickJS also runs the bundle as strict code. A class body is always strict. In the browser, other code is strict only because of the directive. Thus a mistake that strict mode finds stops the game on both targets, also in a function outside a class. For example, a write to a frozen value throws a `TypeError`. A write to a variable that the scripts did not declare throws a `ReferenceError`.
 - **Fixed updates from the first update.** A replay gives the input of each fixed update (`ReplayInput::step_fixed`). It starts at the first update of the game. The frame time is different in each browser, so a replay never gives input for each frame.
@@ -1936,7 +1936,7 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 ### Physics Data
 
-Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. `Physics2D` also has the calls of [Ray Queries](#ray-queries), [Shape Queries](#shape-queries) and [Physics Interpolation](#physics-interpolation). `moveAndSlide()` works only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. `Physics2D` also has the calls of [Ray Queries](#ray-queries), [Shape Queries](#shape-queries) and [Physics Interpolation](#physics-interpolation).
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -1963,7 +1963,7 @@ Physics sends changed dynamic poses and velocities before each script phase, as 
 
 ### Character movement
 
-Use a 3D character body with a collider and no separate body. The safe margin must be positive. A corner can come nearer to the character than the safe margin, but it does not go into the character. Use boxes for large floors and walls, or rectangles in 2D. A character can go into a floor of another shape, such as a polygon, a cylinder, a capsule or a sphere, when that shape is very large. In the tests, this started at a half size of 100 units for a 2D polygon and at a radius of 100 units for a 3D cylinder. Divide such a floor into smaller shapes. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
+Use a character body with a collider and no separate body. An entity with a 2D collider has a `CharacterBody2D`, and an entity with a 3D collider has a `CharacterBody3D`. `get()` with the class of the other dimension gives `null`, as it does for `Body2D` and `Body3D`. The safe margin must be positive. A corner can come nearer to the character than the safe margin, but it does not go into the character. Use boxes for large floors and walls, or rectangles in 2D. A character can go into a floor of another shape, such as a polygon, a cylinder, a capsule or a sphere, when that shape is very large. In the tests, this started at a half size of 100 units for a 2D polygon and at a radius of 100 units for a 3D cylinder. Divide such a floor into smaller shapes. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
 
 ```typescript
 import { CharacterBody3D } from "phi-engine/physics";
@@ -1980,6 +1980,49 @@ export class Player extends Component {
 }
 ```
 
+`CharacterBody2D` has the same calls and rules. Its velocity, normals and hit points are `Vector2` values, and up is (0, 1). A platformer player has a capsule `collider2d`, the action `jump` and the axis `move_x`:
+
+```typescript
+import { Input, Press } from "phi-engine/input";
+import { Vector2 } from "phi-engine/math";
+import { CharacterBody2D, Physics2D } from "phi-engine/physics";
+import { Camera } from "phi-engine/render";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class PlatformPlayer extends Component {
+  public speed = 6;
+
+  public jumpSpeed = 9;
+
+  public gravity = 24;
+
+  public coins = 0;
+
+  override onFixedUpdate(dt: number): void {
+    const body = this.get(CharacterBody2D);
+    if (!body) return;
+
+    const jumps = body.isOnFloor() && Input.action("jump", Press.WasPressed);
+    const vertical = jumps ? this.jumpSpeed : body.velocity.y - this.gravity * dt;
+    body.velocity = new Vector2(Input.axis("move_x") * this.speed, vertical);
+    body.moveAndSlide();
+  }
+
+  override onTriggerEnter(other: Entity): void {
+    if (other.tag !== "coin") return;
+    this.coins += 1;
+    other.destroy();
+  }
+
+  override onUpdate(_dt: number): void {
+    const position = Physics2D.interpolatedPosition(this.entity) ?? this.transform2d.position;
+    Camera.set2D(position.x, position.y, { halfHeight: 8 });
+  }
+}
+```
+
+A character on a kinematic body, such as a moving platform, moves with it when its move touches the body, as Rapier does. A script that adds gravity in each step, as above, gives such a move. A character with no velocity does not move with the body. A 2D character can turn around with a negative x scale, as [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells for colliders.
+
 Set the limits on the character before a move. Distances use engine units.
 
 ```typescript
@@ -1995,7 +2038,7 @@ The call moves the current script position, including a teleport earlier in the 
 
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
 
-A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error.
+A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error, such as `CharacterBody2D.moveAndSlide works only in onFixedUpdate.` A call after `destroy()` gives `CharacterBody2D.moveAndSlide needs a live character.`, with the name of the class. The move of a failed script phase does not go into physics in that step. The scripts keep the new position and send it again with the next step, as for each other change (see [How Data Moves Between Rust and the Scripts](#how-data-moves-between-rust-and-the-scripts)).
 
 
 ### Trigger Events

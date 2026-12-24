@@ -76,6 +76,9 @@ test('the loader downloads the listed prefab before starting the game', async ({
     const list = (await response.json()) as {
       files: { path: string; size: number; kind?: string }[];
     };
+    // The page serves the Lampwarden build, so the list loses its scenes, prefabs and fonts. The
+    // loader then downloads only the files of the small project.
+    list.files = list.files.filter(({ kind }) => kind === undefined);
     list.files.push({
       path: 'game/scenes/prefabs.scn',
       size: Buffer.byteLength(scene),

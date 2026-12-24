@@ -1,128 +1,103 @@
 import { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import { bindCharacter } from '../runtime/internal';
-import type { CharacterMovement } from '../runtime/moveCharacter';
-import { runtimePhysics } from './Physics';
+import { characterSpace3d } from '../runtime/characterSpace3d';
+import { CharacterMotion } from './CharacterMotion';
 import type { SlideCollision3D } from './SlideCollision3D';
-import { characterBodyOptionFields, type CharacterBodyOptions } from './CharacterBodyOptions';
-import { characterFloorAngle, physicsNumber } from './PhysicsValidation';
-import { checkOptions } from '../runtime/checkOptions';
+import type { CharacterBodyOptions } from './CharacterBodyOptions';
+import { CharacterLimits } from './CharacterLimits';
 /** The movement and limits of a 3D character. */
 export class CharacterBody3D {
   declare private readonly engineDataBrand: void;
 
-  #owner: Entity | null = null;
+  readonly #motion = new CharacterMotion(characterSpace3d);
 
-  #movement: CharacterMovement | null = null;
+  readonly #limits: CharacterLimits;
 
   velocity = new Vector3();
 
   [bindCharacter](owner: Entity): void {
-    this.#owner = owner;
+    this.#motion.bind(owner);
   }
 
   /** Moves in the current fixed step and gives the result before the next script line. */
   moveAndSlide(): boolean {
-    if (!this.#owner?.isAlive) {
-      throw new Error('CharacterBody3D.moveAndSlide needs a live character.');
-    }
-    const movement = runtimePhysics.moveCharacter(this.#owner, this.velocity, this);
-    this.#owner.transform3d.position = movement.position;
-    this.velocity = movement.velocity;
-    this.#movement = movement;
-    return movement.collisions.length > 0;
+    this.velocity = this.#motion.slide(this.velocity, this);
+    return this.#motion.collisionCount() > 0;
   }
 
   isOnFloor(): boolean {
-    return this.#movement?.floorNormal != null;
+    return this.#motion.onFloor();
   }
 
   isOnWall(): boolean {
-    return this.#movement?.wallNormal != null;
+    return this.#motion.onWall();
   }
 
   isOnCeiling(): boolean {
-    return this.#movement?.onCeiling ?? false;
+    return this.#motion.onCeiling();
   }
 
   getFloorNormal(): Vector3 {
-    return this.#movement?.floorNormal?.clone() ?? new Vector3();
+    return this.#motion.floorNormal();
   }
 
   getWallNormal(): Vector3 {
-    return this.#movement?.wallNormal?.clone() ?? new Vector3();
+    return this.#motion.wallNormal();
   }
 
   getSlideCollisionCount(): number {
-    return this.#movement?.collisions.length ?? 0;
+    return this.#motion.collisionCount();
   }
 
   getSlideCollision(index: number): SlideCollision3D | null {
-    const hit = this.#movement?.collisions[index];
-    return hit
-      ? { entity: hit.entity, point: hit.point.clone(), normal: hit.normal.clone() }
-      : null;
+    return this.#motion.collision(index);
   }
 
-  #floorMaxAngle = Math.PI / 4;
-
   get floorMaxAngle(): number {
-    return this.#floorMaxAngle;
+    return this.#limits.floorMaxAngle;
   }
 
   set floorMaxAngle(value: number) {
-    this.#floorMaxAngle = characterFloorAngle(value, 'CharacterBody3D.floorMaxAngle');
+    this.#limits.floorMaxAngle = value;
   }
-
-  #floorSnapLength = 0.1;
 
   /** The maximum downward snap distance. Zero disables snap. */
   get floorSnapLength(): number {
-    return this.#floorSnapLength;
+    return this.#limits.floorSnapLength;
   }
 
   set floorSnapLength(value: number) {
-    this.#floorSnapLength = physicsNumber(value, 'CharacterBody3D.floorSnapLength');
+    this.#limits.floorSnapLength = value;
   }
 
-  #safeMargin = 0.01;
-
   get safeMargin(): number {
-    return this.#safeMargin;
+    return this.#limits.safeMargin;
   }
 
   set safeMargin(value: number) {
-    this.#safeMargin = physicsNumber(value, 'CharacterBody3D.safeMargin', 'positive');
+    this.#limits.safeMargin = value;
   }
-
-  #maxStepHeight = 0.3;
 
   /** The maximum automatic step height. Zero disables steps. */
   get maxStepHeight(): number {
-    return this.#maxStepHeight;
+    return this.#limits.maxStepHeight;
   }
 
   set maxStepHeight(value: number) {
-    this.#maxStepHeight = physicsNumber(value, 'CharacterBody3D.maxStepHeight');
+    this.#limits.maxStepHeight = value;
   }
-
-  #minStepWidth = 0.1;
 
   /** The free space necessary to step forward. */
   get minStepWidth(): number {
-    return this.#minStepWidth;
+    return this.#limits.minStepWidth;
   }
 
   set minStepWidth(value: number) {
-    this.#minStepWidth = physicsNumber(value, 'CharacterBody3D.minStepWidth');
+    this.#limits.minStepWidth = value;
   }
 
   constructor(init?: CharacterBodyOptions) {
-    checkOptions('CharacterBody3D', init, characterBodyOptionFields, '{ maxStepHeight: 0.3 }');
-    this.floorMaxAngle = init?.floorMaxAngle ?? this.#floorMaxAngle;
-    this.floorSnapLength = init?.floorSnapLength ?? this.#floorSnapLength;
-    this.safeMargin = init?.safeMargin ?? this.#safeMargin;
-    this.maxStepHeight = init?.maxStepHeight ?? this.#maxStepHeight;
-    this.minStepWidth = init?.minStepWidth ?? this.#minStepWidth;
+    this.#limits = new CharacterLimits('CharacterBody3D', init);
   }
 }

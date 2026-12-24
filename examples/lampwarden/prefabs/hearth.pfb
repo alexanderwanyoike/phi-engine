@@ -27,6 +27,12 @@
           },
           "visible": true
         },
+        "collider3d": {
+          "shape": {
+            "cylinder": { "radius": 0.5, "height": 1.0 }
+          },
+          "layers": ["obstacle"]
+        },
         "not_shadow_caster": true
       },
       {

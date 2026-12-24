@@ -31,6 +31,7 @@ import type { CursorMode } from '../input/CursorMode';
 import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import { runtimeTime } from './RuntimeTime';
 import { moveCharacter, type CharacterMovement } from './moveCharacter';
+import type { CharacterSpace } from './CharacterSpace';
 import type { OutCommand } from './StepInputWire';
 import type { RuntimeWorld } from './RuntimeWorld';
 import type { VibrateWire } from './VibrateWire';
@@ -64,15 +65,16 @@ export class RuntimeOutput implements EngineOutputBus {
     this.queries3d = new PhysicsQueries(world, querySpace3d);
   }
 
-  moveCharacter(
+  moveCharacter<Vector, Numbers extends readonly number[]>(
+    space: CharacterSpace<Vector, Numbers>,
     entity: Entity,
-    velocity: Vector3,
+    velocity: Vector,
     settings: Required<CharacterBodyOptions>,
-  ): CharacterMovement {
+  ): CharacterMovement<Vector> {
     if (!this.inFixedUpdate) {
-      throw new Error('CharacterBody3D.moveAndSlide works only in onFixedUpdate.');
+      throw new Error(`${space.call} works only in onFixedUpdate.`);
     }
-    return moveCharacter(entity, velocity, settings, (id) => this.world.findQueryEntity(id));
+    return moveCharacter(space, entity, velocity, settings, (id) => this.world.findQueryEntity(id));
   }
 
   playAnimation(args: PlayAnimationWire): void {

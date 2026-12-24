@@ -1,7 +1,7 @@
 import { Input, Press } from 'phi-engine/input';
-import { Euler, Vector2 } from 'phi-engine/math';
+import { Euler, Vector2, Vector3 } from 'phi-engine/math';
+import { CharacterBody3D, Physics } from 'phi-engine/physics';
 import { Component } from 'phi-engine/scene';
-import { Courtyard } from './Courtyard';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
@@ -18,9 +18,7 @@ export class Warden extends Component {
   /** How quickly the warden reaches a new speed. */
   public response = 12;
 
-  public radius = 0.45;
-
-  private courtyard!: Courtyard;
+  private body!: CharacterBody3D;
 
   private lantern!: Lantern;
 
@@ -31,7 +29,9 @@ export class Warden extends Component {
   private velocity = new Vector2();
 
   override onStart(): void {
-    this.courtyard = findComponent(this.scene, Courtyard);
+    const body = this.get(CharacterBody3D);
+    if (!body) throw new Error('The warden needs a character body');
+    this.body = body;
     this.lantern = findComponent(this.scene, Lantern);
     this.playState = findComponent(this.scene, PlayState);
     this.start = new Vector2(this.transform3d.x, this.transform3d.z);
@@ -41,6 +41,7 @@ export class Warden extends Component {
     this.transform3d.x = this.start.x;
     this.transform3d.z = this.start.y;
     this.velocity = new Vector2();
+    Physics.resetPhysicsInterpolation(this.entity);
   }
 
   /** Adds a sudden change in speed. */
@@ -62,13 +63,10 @@ export class Warden extends Component {
     const change = direction.scale(speed).sub(this.velocity);
     this.velocity = this.velocity.add(change.scale(1 - Math.exp(-this.response * dt)));
 
-    const { x, y } = this.courtyard.resolve(
-      this.transform3d.x + this.velocity.x * dt,
-      this.transform3d.z + this.velocity.y * dt,
-      this.radius,
-    );
-    this.transform3d.x = x;
-    this.transform3d.z = y;
+    this.body.velocity = new Vector3(this.velocity.x, 0, this.velocity.y);
+    this.body.moveAndSlide();
+    // A wall takes away the part of the velocity into it, so a push cannot hold the warden there.
+    this.velocity = new Vector2(this.body.velocity.x, this.body.velocity.z);
 
     if (isMoving) {
       this.transform3d.setEuler(new Euler(0, Math.atan2(direction.x, direction.y), 0));
