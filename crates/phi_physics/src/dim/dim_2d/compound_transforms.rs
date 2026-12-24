@@ -1,7 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{ancestors, GlobalTransform2D};
 
-use super::parent_space::{scale_signs, signed_scale};
+use super::parent_space::{mirrored_angle, scale_signs, signed_scale};
 
 /// The affine stretch of a body in the frame of its rotation, and the signs of its axes.
 #[derive(Clone, Copy)]
@@ -31,7 +31,7 @@ pub(crate) fn body_stretch(world: &World, body: Entity) -> BodyStretch {
         } else {
             let turn =
                 |angle| GlobalTransform2D::from(Transform2D::default().with_rotation(angle)).affine;
-            stretch.affine = turn(-local.rotation)
+            stretch.affine = turn(mirrored_angle(signs, -local.rotation))
                 * stretch.affine
                 * turn(local.rotation)
                 * scale_transform(local.scale).affine;
@@ -92,7 +92,7 @@ pub(crate) fn relative_transform(
     let mut rotation = 0.0;
     for local in path.into_iter().rev() {
         global.affine *= GlobalTransform2D::from(local).affine;
-        rotation += local.rotation;
+        rotation += mirrored_angle(signs, local.rotation);
         signs *= scale_signs(local.scale);
     }
     Transform2D {
