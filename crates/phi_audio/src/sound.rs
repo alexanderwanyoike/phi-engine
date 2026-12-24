@@ -1,4 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -6,7 +5,6 @@ use kira::sound::static_sound::StaticSoundData;
 use phi_asset::{AssetError, AssetKind, AssetLoader, DependencyBytes, LoadContext};
 
 use crate::decode;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::ogg_decoder::OggDecoder;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,10 +22,10 @@ pub struct Sound {
 
 #[derive(Debug)]
 pub(crate) enum SoundData {
-    /// The frames that the loader decodes: a WAV, and an Ogg in the browser.
+    /// The frames that the loader decodes: a WAV, and a short Ogg.
     Static(Box<StaticSoundData>),
-    /// An Ogg on the desktop. kira decodes the bytes on its own thread while the sound plays.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// A long Ogg, which decodes while it plays. On the desktop, kira decodes it on its own
+    /// thread. In the browser, the mixer decodes the next packet in its render call.
     Stream {
         bytes: Arc<[u8]>,
         frames: usize,
@@ -39,7 +37,6 @@ impl SoundData {
     fn seconds(&self) -> f64 {
         match self {
             Self::Static(data) => data.duration().as_secs_f64(),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Stream {
                 frames,
                 sample_rate,
@@ -101,18 +98,12 @@ impl AssetLoader for SoundLoader {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
-    decode::ogg(bytes).map(|data| SoundData::Static(Box::new(data)))
-}
-
-/// kira starts one decode thread for each streamed sound, and a stream is silent until that
-/// thread has frames. So only long files stream (music), and short effects (steps, shots) play
-/// from decoded frames, as in Godot and Unity.
-#[cfg(not(target_arch = "wasm32"))]
+/// Only long files stream (music), and short effects (steps, shots) play from decoded frames, as
+/// in Godot and Unity. On the desktop, kira starts one decode thread for each streamed sound, and
+/// a stream is silent until that thread has frames. In the browser, each play of a stream decodes
+/// again in the audio callback.
 const STREAM_SECONDS: f64 = 10.0;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
     let data = stream(Arc::from(bytes))?;
     if data.seconds() > STREAM_SECONDS {
@@ -123,7 +114,6 @@ fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
 }
 
 /// The header and the last page are read now, so a bad file is still a load error.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn stream(bytes: Arc<[u8]>) -> Result<SoundData, String> {
     let decoder = OggDecoder::new(Arc::clone(&bytes)).map_err(|cause| cause.to_string())?;
     Ok(SoundData::Stream {
@@ -153,9 +143,8 @@ mod tests {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    fn a_short_ogg_on_the_desktop_plays_from_its_decoded_frames() {
+    fn a_short_ogg_plays_from_its_decoded_frames() {
         let sound = load(
             "assets/sounds/tone.ogg",
             include_bytes!("../tests/fixtures/tone.ogg").to_vec(),
@@ -166,9 +155,8 @@ mod tests {
         assert_eq!(data.frames.len(), 1103);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    fn a_long_ogg_on_the_desktop_keeps_its_file_bytes_and_the_length_of_its_last_page() {
+    fn a_long_ogg_keeps_its_file_bytes_and_the_length_of_its_last_page() {
         let file = std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/web/fixtures/music/assets/sounds/cool-adventure.ogg"

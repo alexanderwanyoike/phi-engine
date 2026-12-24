@@ -5,12 +5,16 @@ use kira::sound::PlaybackState;
 use kira::{Decibels, Tween};
 
 use crate::ogg_decoder::OggStreamError;
+#[cfg(target_arch = "wasm32")]
+use crate::pulled_ogg::PulledOggHandle;
 
-/// The kira handle of a playing sound, static or streamed.
+/// The handle of a playing sound: kira static or streamed, or a pulled Ogg in the browser.
 pub(crate) enum SoundHandle {
     Static(StaticSoundHandle),
     #[cfg(not(target_arch = "wasm32"))]
     Stream(StreamingSoundHandle<OggStreamError>),
+    #[cfg(target_arch = "wasm32")]
+    Pulled(PulledOggHandle),
 }
 
 impl SoundHandle {
@@ -19,6 +23,8 @@ impl SoundHandle {
             Self::Static(handle) => handle.state(),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stream(handle) => handle.state(),
+            #[cfg(target_arch = "wasm32")]
+            Self::Pulled(handle) => handle.state(),
         }
     }
 
@@ -27,6 +33,8 @@ impl SoundHandle {
             Self::Static(handle) => handle.stop(tween),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stream(handle) => handle.stop(tween),
+            #[cfg(target_arch = "wasm32")]
+            Self::Pulled(handle) => handle.stop(tween),
         }
     }
 
@@ -35,6 +43,16 @@ impl SoundHandle {
             Self::Static(handle) => handle.set_volume(volume, tween),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stream(handle) => handle.set_volume(volume, tween),
+            #[cfg(target_arch = "wasm32")]
+            Self::Pulled(handle) => handle.set_volume(volume, tween),
+        }
+    }
+
+    #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+    pub(crate) fn pulled_frames(&self) -> Option<u64> {
+        match self {
+            Self::Pulled(handle) => Some(handle.frames()),
+            _ => None,
         }
     }
 
@@ -44,6 +62,8 @@ impl SoundHandle {
             Self::Static(_) => None,
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stream(handle) => handle.pop_error(),
+            #[cfg(target_arch = "wasm32")]
+            Self::Pulled(handle) => handle.pop_error(),
         }
     }
 }

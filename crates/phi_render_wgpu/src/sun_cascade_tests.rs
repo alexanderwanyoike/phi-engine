@@ -131,3 +131,48 @@ fn the_sun_cascades_share_one_scan_of_the_shadow_casters() {
     renderer.render_to_rgba8(&frame, None).unwrap();
     assert_eq!(CASTER_READS.get(), 2);
 }
+
+#[test]
+fn the_sun_depth_range_reads_the_casters_of_the_sun_mask_only() {
+    use crate::sun_projection::CASTER_READS;
+    use phi_core::{Transform3D, World};
+    use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
+    use phi_scene::{Material3D, Mesh3D, MeshShape3D, ViewLayerNames, ViewLayerSelection};
+    let mut world = World::new();
+    for _ in 0..3 {
+        let id = world.spawn();
+        world.insert_component(id, Transform3D::default());
+        world.insert_component(id, Mesh3D::new(MeshShape3D::Cube, Material3D::default()));
+    }
+    let mut frame = FrameDesc::extract(&world);
+    let names = ViewLayerNames::new(vec!["hidden".to_owned(), "shown".to_owned()]).unwrap();
+    frame.meshes[1].layer_bit = names.layer("hidden").unwrap().bit();
+    frame.meshes[2].layer_bit = names.layer("shown").unwrap().bit();
+    frame.sun.shadows = true;
+    frame.sun.shadow_caster_mask = names
+        .mask(&ViewLayerSelection::Names(vec![
+            "default".to_owned(),
+            "shown".to_owned(),
+        ]))
+        .unwrap();
+    frame.point_lights.push(phi_render::PointLightDesc {
+        position: phi_core::Vec3::new(0.0, 3.0, 0.0),
+        color: phi_core::Color::WHITE,
+        intensity: 10.0,
+        radius: 8.0,
+        shadows: true,
+        shadow_depth_bias: 0.08,
+        shadow_normal_bias: 0.6,
+        shadow_caster_mask: phi_scene::LayerMask::ALL,
+    });
+    frame.graphics.shadow_quality = ShadowQuality::High;
+    let mut renderer =
+        crate::HeadlessRenderer::new_with_level(32, 32, Some(RenderLevel::Standard)).unwrap();
+    CASTER_READS.set(0);
+    renderer.render_to_rgba8(&frame, None).unwrap();
+    assert_eq!(
+        CASTER_READS.get(),
+        2,
+        "the sun depth range read a mesh outside the sun mask"
+    );
+}

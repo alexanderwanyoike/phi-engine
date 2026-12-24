@@ -13,6 +13,7 @@ use crate::frustum::{Bounds, Frustum};
 use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::material_bindings::DrawMaterial;
 use crate::mesh_store::MeshStore;
+use crate::shadow_view::ShadowView;
 
 pub(crate) const MAX_INSTANCES_3D: usize = 4096;
 const _: () = assert!(MAX_MESH_LIGHTS == 16);
@@ -131,7 +132,7 @@ impl MeshInstance3D {
 
 pub(crate) struct MeshViewFilter<'a> {
     pub(crate) mask: LayerMask,
-    pub(crate) shadow_views: &'a [Frustum],
+    pub(crate) shadow_views: &'a [ShadowView],
     pub(crate) bounds: &'a [Option<Bounds>],
 }
 
@@ -177,7 +178,11 @@ impl MeshBatches {
             let mut slots = 0_u64;
             if casts {
                 for (slot, view) in filter.shadow_views.iter().enumerate() {
-                    if bounds.as_ref().is_none_or(|bounds| view.touches(bounds)) {
+                    if view.casters.includes(mesh.layer_bit)
+                        && bounds
+                            .as_ref()
+                            .is_none_or(|bounds| view.frustum.touches(bounds))
+                    {
                         slots |= 1 << slot;
                     }
                 }
