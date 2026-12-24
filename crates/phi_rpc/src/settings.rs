@@ -27,13 +27,13 @@ pub(crate) fn set(world: &mut World, params: Value) -> Result<Value, RpcErrorObj
         text_scale,
         vibration,
     } = serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
-    let actions = actions(world)?;
     if text_scale.is_none() && vibration.is_none() {
         return Err(RpcErrorObject::invalid_params(
             "settings.set (in MCP settings_set) needs text_scale or vibration, such as \
              { \"vibration\": 0.5 }",
         ));
     }
+    let actions = actions(world)?;
     // Both values are checked before a change, so that a wrong value changes nothing.
     let strength = vibration
         .map(VibrationStrength::new)
