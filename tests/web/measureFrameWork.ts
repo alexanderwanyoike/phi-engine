@@ -14,6 +14,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { serveFolder } from './serve.ts';
+import { hideRealGamepads } from './testGamepad.ts';
 
 /** The median, the 95th percentile and the slowest value, in milliseconds. */
 interface Spread {
@@ -168,6 +169,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await hideRealGamepads(page);
   await page.goto(`http://127.0.0.1:${port}/?play`);
   const canvas = page.locator('canvas');
   await canvas.waitFor({ state: 'visible' });

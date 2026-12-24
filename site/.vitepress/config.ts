@@ -16,6 +16,7 @@ const guideSidebar = [
   { text: 'Add music and sound effects', link: '/guide/audio' },
   { text: 'Save the progress of the player', link: '/guide/saves' },
   { text: 'Keep the settings of the player', link: '/guide/settings' },
+  { text: 'Make the gamepad vibrate', link: '/guide/vibration' },
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },
   { text: 'Add particle effects', link: '/guide/particles' },
   { text: 'Add skies and materials', link: '/guide/skies-and-materials' },

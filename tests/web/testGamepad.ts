@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 /** The parts of a standard `Gamepad` that the engine reads. */
 export interface TestGamepad {
@@ -75,3 +75,14 @@ export async function installTestGamepad(
 /** The calls on the fake actuators, in their order. */
 export const actuatorCalls = (page: Page): Promise<ActuatorCall[]> =>
   page.evaluate(() => (globalThis as unknown as { actuatorCalls: ActuatorCall[] }).actuatorCalls);
+
+/**
+ * Gives the pages an empty gamepad list, so that no pulse moves the motors of a real gamepad on
+ * the computer. The order of init scripts is not defined, so the list stays as it is when
+ * `installTestGamepad` gave the fake gamepads first.
+ */
+export async function hideRealGamepads(target: BrowserContext | Page): Promise<void> {
+  await target.addInitScript(() => {
+    if (!('testGamepads' in globalThis)) navigator.getGamepads = () => [];
+  });
+}
