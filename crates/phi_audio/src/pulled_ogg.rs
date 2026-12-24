@@ -155,9 +155,14 @@ mod tests {
 
     /// Plays the pulled Ogg and the static sound of the same frames on two managers, makes the
     /// same change to both after 300 frames, and compares the two mixes.
-    fn assert_same_mix_as_the_static_sound(volume: f32, looped: bool, change: Change) {
-        let (mut pulled_manager, mut pulled_track) = manager(TONE_RATE);
-        let (mut static_manager, mut static_track) = manager(TONE_RATE);
+    fn assert_same_mix_as_the_static_sound(
+        output_rate: u32,
+        volume: f32,
+        looped: bool,
+        change: Change,
+    ) {
+        let (mut pulled_manager, mut pulled_track) = manager(output_rate);
+        let (mut static_manager, mut static_track) = manager(output_rate);
         let mut pulled_handle = pulled_track.play(pulled(volume, looped)).unwrap();
         let mut static_handle = static_track.play(static_tone(volume, looped)).unwrap();
         let first = 300;
@@ -186,10 +191,13 @@ mod tests {
 
     #[test]
     fn the_pulled_ogg_mixes_as_the_static_sound_of_its_frames() {
-        assert_same_mix_as_the_static_sound(-6.0, false, Change::None);
-        assert_same_mix_as_the_static_sound(-6.0, true, Change::None);
-        assert_same_mix_as_the_static_sound(0.0, true, Change::Volume(-12.0));
-        assert_same_mix_as_the_static_sound(0.0, true, Change::Stop);
+        assert_same_mix_as_the_static_sound(TONE_RATE, -6.0, false, Change::None);
+        assert_same_mix_as_the_static_sound(TONE_RATE, -6.0, true, Change::None);
+        assert_same_mix_as_the_static_sound(TONE_RATE, 0.0, true, Change::Volume(-12.0));
+        assert_same_mix_as_the_static_sound(TONE_RATE, 0.0, true, Change::Stop);
+        // At a rate that is not a whole multiple of the file rate, the last file frame gives a
+        // tail of interpolated frames after it.
+        assert_same_mix_as_the_static_sound(48_000, 0.0, false, Change::None);
     }
 
     #[test]
