@@ -16,6 +16,7 @@ use super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDi
 use super::dim::rapier::pipeline::{QueryFilterFlags, QueryPipeline};
 use super::dim::rapier::utils;
 use super::dim::{angle_with_no_sign, horizontal_tangent_dir};
+use super::margin_cast::cast_with_margin;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 /// A length measure used for various options of a character controller.
@@ -248,7 +249,8 @@ impl KinematicCharacterController {
             is_moving = true;
 
             // 2. Cast towards the movement direction.
-            if let Some((handle, hit)) = queries.cast_shape(
+            if let Some((handle, hit)) = cast_with_margin(
+                queries,
                 &(Pose::from_translation(result.translation) * *character_pos),
                 translation_dir,
                 character_shape,
@@ -275,16 +277,20 @@ impl KinematicCharacterController {
 
                 let hit_info = self.compute_hit_info(hit);
 
-                // Try to go upstairs.
-                if !self.handle_stairs(
-                    *queries,
-                    character_shape,
-                    &(Pose::from_translation(result.translation) * *character_pos),
-                    handle,
-                    &hit_info,
-                    &mut translation_remaining,
-                    &mut result,
-                ) {
+                // Try to go upstairs. As in Jolt Physics (MIT), only a walk into the surface can be a
+                // step. Else the fall of a character that slides along a wall lifts it.
+                let [_, walk] = self.split_into_components(desired_translation);
+                if walk.dot(hit_info.toi.normal1) >= 0.0
+                    || !self.handle_stairs(
+                        *queries,
+                        character_shape,
+                        &(Pose::from_translation(result.translation) * *character_pos),
+                        handle,
+                        &hit_info,
+                        &mut translation_remaining,
+                        &mut result,
+                    )
+                {
                     // No stairs, try to move along slopes.
                     translation_remaining = self.handle_slopes(
                         &hit_info,
@@ -357,7 +363,8 @@ impl KinematicCharacterController {
             if result.translation.dot(self.up) <= 0.0 {
                 let snap_distance = snap_distance.get();
                 let offset = self.offset.get();
-                if let Some((hit_handle, hit)) = queries.cast_shape(
+                if let Some((hit_handle, hit)) = cast_with_margin(
+                    queries,
                     character_pos,
                     -self.up,
                     character_shape,
@@ -565,7 +572,9 @@ impl KinematicCharacterController {
 
     fn compute_hit_info(&self, toi: ShapeCastHit) -> HitInfo {
         let angle_with_floor = angle_with_no_sign(self.up, toi.normal1);
-        let is_ceiling = self.up.dot(toi.normal1) < 0.0;
+        // A float error can turn the normal of a wall down, so a ceiling needs the same angle from
+        // straight down as in `move_and_slide`.
+        let is_ceiling = angle_with_no_sign(-self.up, toi.normal1) <= self.max_slope_climb_angle;
         let is_wall = angle_with_floor >= self.max_slope_climb_angle && !is_ceiling;
         let is_nonslip_slope = angle_with_floor <= self.min_slope_slide_angle;
 
@@ -662,37 +671,37 @@ impl KinematicCharacterController {
             return false;
         };
 
-        if queries
-            .cast_shape(
-                character_pos,
-                self.up,
-                character_shape,
-                ShapeCastOptions {
-                    target_distance: offset,
-                    stop_at_penetration: false,
-                    max_time_of_impact: max_height,
-                    compute_impact_geometry_on_penetration: true,
-                },
-            )
-            .is_some()
+        if cast_with_margin(
+            &queries,
+            character_pos,
+            self.up,
+            character_shape,
+            ShapeCastOptions {
+                target_distance: offset,
+                stop_at_penetration: false,
+                max_time_of_impact: max_height,
+                compute_impact_geometry_on_penetration: true,
+            },
+        )
+        .is_some()
         {
             // We can’t go up.
             return false;
         }
 
-        if queries
-            .cast_shape(
-                &shifted_character_pos,
-                horizontal_dir,
-                character_shape,
-                ShapeCastOptions {
-                    target_distance: offset,
-                    stop_at_penetration: false,
-                    max_time_of_impact: min_width,
-                    compute_impact_geometry_on_penetration: true,
-                },
-            )
-            .is_some()
+        if cast_with_margin(
+            &queries,
+            &shifted_character_pos,
+            horizontal_dir,
+            character_shape,
+            ShapeCastOptions {
+                target_distance: offset,
+                stop_at_penetration: false,
+                max_time_of_impact: min_width,
+                compute_impact_geometry_on_penetration: true,
+            },
+        )
+        .is_some()
         {
             // We don’t have enough room on the stair to stay on it.
             return false;
@@ -700,7 +709,8 @@ impl KinematicCharacterController {
 
         // Check that we are not getting into a ramp that is too steep
         // after stepping.
-        if let Some((_, hit)) = queries.cast_shape(
+        if let Some((_, hit)) = cast_with_margin(
+            &queries,
             &Pose::from_parts(
                 shifted_character_pos.translation + horizontal_dir * min_width,
                 shifted_character_pos.rotation,
@@ -730,23 +740,23 @@ impl KinematicCharacterController {
 
         // We can step, we need to find the actual step height.
         let step_height = max_height
-            - queries
-                .cast_shape(
-                    &Pose::from_parts(
-                        shifted_character_pos.translation + horizontal_dir * min_width,
-                        shifted_character_pos.rotation,
-                    ),
-                    -self.up,
-                    character_shape,
-                    ShapeCastOptions {
-                        target_distance: offset,
-                        stop_at_penetration: false,
-                        max_time_of_impact: max_height,
-                        compute_impact_geometry_on_penetration: true,
-                    },
-                )
-                .map(|hit| hit.1.time_of_impact)
-                .unwrap_or(max_height);
+            - cast_with_margin(
+                &queries,
+                &Pose::from_parts(
+                    shifted_character_pos.translation + horizontal_dir * min_width,
+                    shifted_character_pos.rotation,
+                ),
+                -self.up,
+                character_shape,
+                ShapeCastOptions {
+                    target_distance: offset,
+                    stop_at_penetration: false,
+                    max_time_of_impact: max_height,
+                    compute_impact_geometry_on_penetration: true,
+                },
+            )
+            .map(|hit| hit.1.time_of_impact)
+            .unwrap_or(max_height);
 
         // Remove the step height from the vertical part of the self.
         let step = self.up * step_height;

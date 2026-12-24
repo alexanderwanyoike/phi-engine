@@ -7,8 +7,8 @@ use phi_core::{Vec2, World};
 
 use super::character_scene::{
     assert_at_the_foot, assert_mirror, high_steps, last_position, mirrored, simulate, slope,
-    slope_height, step, until_the_floor, Run, Side, Step, CHARACTER_HALF_EXTENTS, EDGE, SLOPE_30,
-    SLOPE_60, START, WALK_SPEED,
+    slope_height, spawn_box, step, until_the_floor, Run, Side, Step, CHARACTER_HALF_EXTENTS, EDGE,
+    SIDES, SLOPE_30, SLOPE_60, START, WALK_SPEED,
 };
 
 fn walk_onto_a_step(side: Side, height: f32) -> Vec2 {
@@ -84,6 +84,42 @@ fn a_character_takes_a_step_of_0_2_to_the_right() {
 fn a_character_takes_a_step_of_0_2_to_the_left() {
     let (left, _) = mirrored(|side| walk_onto_a_step(side, 0.2));
     assert_on_top_of_the_step(left, 0.2);
+}
+
+/// The corner of the step touches the flat side of the character. A float error can turn the
+/// normal of this contact down, and only some of the starts give such an error.
+#[test]
+fn a_character_takes_a_turned_step_from_each_start() {
+    let angle = 10.0_f32.to_radians();
+    let half_extents = Vec2::new(2.0, 1.0);
+    let corner = Vec2::from_angle(angle).rotate(Vec2::new(-half_extents.x, half_extents.y));
+    for side in SIDES {
+        for start in 0..40 {
+            let back = start as f32 * 0.00125;
+            let run = Run {
+                start: START - Vec2::X * back,
+                walk: WALK_SPEED,
+                ..Run::default()
+            };
+            let end = last_position(
+                |world| {
+                    spawn_box(
+                        world,
+                        side,
+                        Vec2::new(EDGE, 0.2) - corner,
+                        half_extents,
+                        angle,
+                    )
+                },
+                side,
+                run,
+            );
+            assert!(
+                end.x.abs() > EDGE + 1.0,
+                "the character that starts {back} back did not pass the edge: {end}"
+            );
+        }
+    }
 }
 
 #[test]

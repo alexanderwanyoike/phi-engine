@@ -123,6 +123,29 @@ fn a_character_stands_in_a_v_of_a_steep_slope_and_a_wall_and_can_jump() {
     assert_stands_and_jumps(slope_and_wall);
 }
 
+/// A step up needs a walk into the step. The character that falls has no walk.
+#[test]
+fn a_character_that_falls_into_a_v_never_goes_up() {
+    for side in SIDES {
+        for start in 0..12 {
+            let run = Run {
+                start: START_ABOVE + Vec2::X * start as f32 * 0.003,
+                steps: 120,
+                ..Run::default()
+            };
+            let steps = simulate(|world| slope_and_wall(world, side), side, run);
+            for pair in steps.windows(2) {
+                let up = pair[1].position.y - pair[0].position.y;
+                assert!(
+                    up < 0.02,
+                    "the character goes up by {up} at {}",
+                    pair[0].position
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn a_character_that_slides_on_a_steep_slope_has_no_floor_before_its_foot() {
     for side in SIDES {

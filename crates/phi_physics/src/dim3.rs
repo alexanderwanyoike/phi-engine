@@ -16,6 +16,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_3d.rs"]
 mod dim;
+#[path = "shared/margin_cast.rs"]
+mod margin_cast;
 #[path = "shared/physics_plugin.rs"]
 mod physics_plugin;
 #[path = "shared/physics_world.rs"]
@@ -44,6 +46,10 @@ mod gravity_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod margin_cast_tests;
+#[cfg(test)]
+mod margin_tests;
+#[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]
 mod parent_tests;
@@ -61,6 +67,8 @@ mod valley_tests;
 mod walk_tests;
 #[cfg(test)]
 mod wall_tests;
+#[cfg(test)]
+mod wide_floor_tests;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};
 pub use physics_plugin::PhysicsPlugin;
