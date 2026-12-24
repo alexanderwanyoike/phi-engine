@@ -21,3 +21,9 @@ pub(crate) fn shape(shape: &ColliderShape3D, scale: Vec3) -> Option<SharedShape>
         }
     })
 }
+
+/// True if a collider that was made at the first scale also has the correct shape at the second
+/// scale. It has no tolerance, because that would change the recorded 3D games.
+pub(crate) fn same_shape(_shape: &ColliderShape3D, made: Vec3, now: Vec3) -> bool {
+    made == now
+}

@@ -35,11 +35,15 @@ mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod mirror_tests;
+#[cfg(test)]
 mod parent_tests;
 #[cfg(test)]
 mod part_tests;
 #[cfg(test)]
 mod polygon_tests;
+#[cfg(test)]
+mod same_shape_tests;
 #[cfg(test)]
 mod scene;
 #[cfg(test)]

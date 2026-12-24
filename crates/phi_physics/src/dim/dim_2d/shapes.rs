@@ -6,23 +6,37 @@ use super::rapier_math::vector;
 
 /// `None` for a polygon that the scale leaves no area, or so little that it is a line.
 pub(crate) fn shape(shape: &ColliderShape2D, scale: Vec2) -> Option<SharedShape> {
-    let size = scale.abs();
+    let size = scaled_size(shape, scale);
+    match shape {
+        ColliderShape2D::Rectangle { .. } => Some(SharedShape::cuboid(size.x, size.y)),
+        ColliderShape2D::Circle { .. } => Some(SharedShape::ball(size.x)),
+        ColliderShape2D::Capsule { .. } => Some(SharedShape::capsule_y(size.y - size.x, size.x)),
+        ColliderShape2D::Polygon { points } => {
+            polygon(points.iter().map(|&point| point * size).collect())
+        }
+    }
+}
+
+/// True if a collider that was made at the first scale also has the correct shape at the second
+/// scale. The tolerance is for the rounding errors of a scale that comes from a matrix.
+pub(crate) fn same_shape(shape: &ColliderShape2D, made: Vec2, now: Vec2) -> bool {
+    const TOLERANCE: f32 = 1e-5;
+    let (made, now) = (scaled_size(shape, made), scaled_size(shape, now));
+    (made - now).abs().cmple(made.abs() * TOLERANCE).all()
+}
+
+/// Half of the width and of the height. For a polygon it is the scale of its points, because only
+/// a polygon can need a new shape after a mirror.
+fn scaled_size(shape: &ColliderShape2D, scale: Vec2) -> Vec2 {
+    let lengths = scale.abs();
     match *shape {
-        ColliderShape2D::Rectangle { half_extents } => {
-            let half = half_extents * size;
-            Some(SharedShape::cuboid(half.x, half.y))
-        }
-        ColliderShape2D::Circle { radius } => Some(SharedShape::ball(radius * size.max_element())),
+        ColliderShape2D::Rectangle { half_extents } => half_extents * lengths,
+        ColliderShape2D::Circle { radius } => Vec2::splat(radius * lengths.max_element()),
         ColliderShape2D::Capsule { radius, height } => {
-            let radius = radius * size.x;
-            Some(SharedShape::capsule_y(
-                (height * size.y * 0.5 - radius).max(0.0),
-                radius,
-            ))
+            let radius = radius * lengths.x;
+            Vec2::new(radius, (height * lengths.y * 0.5).max(radius))
         }
-        ColliderShape2D::Polygon { ref points } => {
-            polygon(points.iter().map(|&point| point * scale).collect())
-        }
+        ColliderShape2D::Polygon { .. } => scale,
     }
 }
 
