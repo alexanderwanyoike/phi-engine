@@ -3,6 +3,7 @@
 use phi_core::{Entity, World};
 use phi_scene::SceneError;
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::RpcErrorObject;
 
@@ -23,6 +24,14 @@ pub(super) struct RayCastArgs {
     pub(super) max_distance: f32,
     #[serde(flatten)]
     pub(super) filter: FilterArgs,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ShapeCastArgs {
+    /// Each dimension has its own shapes.
+    pub(super) shape: Value,
+    #[serde(flatten)]
+    pub(super) ray: RayCastArgs,
 }
 
 #[derive(Deserialize)]

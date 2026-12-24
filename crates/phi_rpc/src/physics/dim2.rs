@@ -3,8 +3,9 @@
 mod dim {
     pub(super) use phi_physics::{
         PhysicsWorld2D as PhysicsWorld, QueryOptions2D as QueryOptions, RayHit2D as RayHit,
-        RayQuery2D as RayQuery,
+        RayQuery2D as RayQuery, ShapeCastQuery2D as ShapeCastQuery,
     };
+    pub(super) use phi_scene::ColliderShape2D as ColliderShape;
 
     pub(super) type Vect = phi_core::Vec2;
 
@@ -16,4 +17,4 @@ mod dim {
 #[path = "queries.rs"]
 mod queries;
 
-pub(super) use queries::ray_cast;
+pub(super) use queries::{ray_cast, shape_cast};

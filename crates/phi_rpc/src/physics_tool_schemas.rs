@@ -6,12 +6,22 @@ const SYNC: &str =
     "The query sees the scene as it is now, also in a paused game, and runs no physics step.";
 
 pub(crate) fn physics_tool_definitions() -> Vec<Value> {
-    vec![json!({
-        "name": "physics_ray_cast",
-        "rpcMethod": "physics.ray_cast",
-        "description": format!("Ask what a ray hits in the 2D or the 3D physics world. {HIT} {SYNC}"),
-        "inputSchema": schema(&["dimension", "from", "direction", "max_distance"], ray())
-    })]
+    let mut shape_cast = ray();
+    shape_cast["shape"] = shape();
+    vec![
+        json!({
+            "name": "physics_ray_cast",
+            "rpcMethod": "physics.ray_cast",
+            "description": format!("Ask what a ray hits in the 2D or the 3D physics world. {HIT} {SYNC}"),
+            "inputSchema": schema(&["dimension", "from", "direction", "max_distance"], ray())
+        }),
+        json!({
+            "name": "physics_shape_cast",
+            "rpcMethod": "physics.shape_cast",
+            "description": format!("Move a shape along a line and ask what it hits first in the 2D or the 3D physics world. {HIT} {SYNC}"),
+            "inputSchema": schema(&["dimension", "shape", "from", "direction", "max_distance"], shape_cast)
+        }),
+    ]
 }
 
 fn schema(required: &[&str], properties: Value) -> Value {
@@ -48,6 +58,13 @@ fn filter() -> Value {
             "description": "The ids of entities that the query must not hit."
         },
         "include_sensors": { "type": "boolean", "description": "True also hits sensors. The default is false." }
+    })
+}
+
+fn shape() -> Value {
+    json!({
+        "type": "object",
+        "description": "The shape in the form of a collider in a scene file. 2d has rectangle, circle, capsule and polygon, such as {\"circle\": {\"radius\": 0.5}}. 3d has box, sphere, capsule and cylinder, such as {\"sphere\": {\"radius\": 0.5}}."
     })
 }
 

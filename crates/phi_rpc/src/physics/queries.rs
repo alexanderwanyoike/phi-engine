@@ -4,9 +4,12 @@ use phi_core::{Entity, Name, World};
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use super::dim::{PhysicsWorld, QueryOptions, RayHit, RayQuery, Vect, DIMENSION, NUMBERS};
-use crate::physics::query_args::{FilterArgs, RayCastArgs};
-use crate::physics::RAY_CAST;
+use super::dim::{
+    ColliderShape, PhysicsWorld, QueryOptions, RayHit, RayQuery, ShapeCastQuery, Vect, DIMENSION,
+    NUMBERS,
+};
+use crate::physics::query_args::{FilterArgs, RayCastArgs, ShapeCastArgs};
+use crate::physics::{RAY_CAST, SHAPE_CAST};
 use crate::RpcErrorObject;
 
 #[derive(Serialize)]
@@ -55,7 +58,25 @@ pub(in crate::physics) fn ray_cast(
     let hit = with_physics(world, RAY_CAST, |physics| {
         physics.intersect_ray(RAY_CAST, &query)
     })?;
-    Ok(json!({ "hit": hit.map(|hit| Hit::new(world, hit)) }))
+    Ok(hit_answer(world, hit))
+}
+
+pub(in crate::physics) fn shape_cast(
+    world: &mut World,
+    args: ShapeCastArgs,
+) -> Result<Value, RpcErrorObject> {
+    let query = ShapeCastQuery {
+        shape: shape(SHAPE_CAST, args.shape)?,
+        ray: ray_query(world, SHAPE_CAST, args.ray)?,
+    };
+    let hit = with_physics(world, SHAPE_CAST, |physics| {
+        physics.cast_shape(SHAPE_CAST, &query)
+    })?;
+    Ok(hit_answer(world, hit))
+}
+
+fn hit_answer(world: &World, hit: Option<RayHit>) -> Value {
+    json!({ "hit": hit.map(|hit| Hit::new(world, hit)) })
 }
 
 fn ray_query(
@@ -76,6 +97,14 @@ fn options(world: &World, filter: FilterArgs) -> Result<QueryOptions, RpcErrorOb
         exclude: filter.excluded(world)?,
         mask: filter.mask,
         include_sensors: filter.include_sensors,
+    })
+}
+
+fn shape(method: &str, shape: Value) -> Result<ColliderShape, RpcErrorObject> {
+    serde_json::from_value(shape).map_err(|error| {
+        RpcErrorObject::invalid_params(format!(
+            "{method} with dimension {DIMENSION} got a wrong shape: {error}"
+        ))
     })
 }
 
