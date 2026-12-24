@@ -1,21 +1,27 @@
-use crate::active_pad::ActivePad;
+#[cfg(target_arch = "wasm32")]
+use crate::browser_motors::BrowserMotors;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::desktop_motors::DesktopMotors;
 use crate::gamepad_devices::GamepadDevices;
 use crate::gilrs_devices::GilrsDevices;
 use crate::motor_command::MotorCommand;
 use crate::pad_event::PadEvent;
 use crate::state::InputState;
 use crate::vibration::Vibration;
-use crate::vibration_status::VibrationStatus;
+#[cfg(target_arch = "wasm32")]
+use crate::web_pads::WebPads;
+
+#[cfg(not(target_arch = "wasm32"))]
+type Motors = DesktopMotors;
+/// gilrs has no vibration on a page, so the Gamepad API of the page plays the commands.
+#[cfg(target_arch = "wasm32")]
+type Motors = BrowserMotors<WebPads>;
 
 /// The resource that reads the gamepads of the computer in each frame. An app without it reads
 /// no gamepad, so a test can give the gamepad state itself.
 pub struct GamepadBackend {
     devices: Option<Box<dyn GamepadDevices>>,
-    active: ActivePad,
-    /// The pad of the last mix. A mix stays on it until the mix ends.
-    mix_pad: Option<usize>,
-    /// The pad of the mix disconnected since the last sync.
-    mix_pad_lost: bool,
+    motors: Motors,
 }
 
 impl GamepadBackend {
@@ -23,7 +29,7 @@ impl GamepadBackend {
         Self::of(GilrsDevices::new().map(|devices| Box::new(devices) as Box<dyn GamepadDevices>))
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn with_devices(devices: impl GamepadDevices + 'static) -> Self {
         Self::of(Some(Box::new(devices)))
     }
@@ -31,72 +37,46 @@ impl GamepadBackend {
     fn of(devices: Option<Box<dyn GamepadDevices>>) -> Self {
         Self {
             devices,
-            active: ActivePad::default(),
-            mix_pad: None,
-            mix_pad_lost: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            motors: DesktopMotors::default(),
+            #[cfg(target_arch = "wasm32")]
+            motors: BrowserMotors::new(WebPads),
         }
     }
 
     /// The gamepad that the player used last.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn active_pad(&self) -> Option<usize> {
-        self.active.active()
+        self.motors.active_pad()
     }
 
     /// Plays a command of `Vibration` on the gamepads.
     pub fn apply(&mut self, command: MotorCommand) {
-        let Some(devices) = self.devices.as_mut() else {
-            return;
-        };
-        match command {
-            MotorCommand::Start { levels, seconds } => {
-                let Some(pad) = self.active.active() else {
-                    return;
-                };
-                if self.mix_pad.is_some_and(|mix_pad| mix_pad != pad) {
-                    devices.stop();
-                }
-                self.mix_pad = Some(pad);
-                devices.play(pad, levels, seconds);
-            }
-            MotorCommand::Change { levels, seconds } => {
-                if let Some(pad) = self.mix_pad {
-                    devices.play(pad, levels, seconds);
-                }
-            }
-            MotorCommand::Stop => {
-                if self.mix_pad.take().is_some() {
-                    devices.stop();
-                }
-            }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(devices) = self.devices.as_deref_mut() {
+            self.motors.apply(command, devices);
         }
+        #[cfg(target_arch = "wasm32")]
+        self.motors.apply(command);
     }
 
-    /// True while the backend keeps the effect of a mix, also after the mix ended at its time.
-    /// gilrs can still play that effect until a `Stop` drops it.
+    /// True while the motors keep a mix, also after the mix ended at its time, so that the exit
+    /// stops it.
     pub fn holds_mix(&self) -> bool {
-        self.mix_pad.is_some()
+        self.motors.holds_mix()
     }
 
     /// Gives the status of the active pad and a lost pad of the mix to a window host.
     pub(crate) fn sync_vibration(&mut self, vibration: &mut Vibration) {
-        if std::mem::take(&mut self.mix_pad_lost) {
+        if self.motors.take_lost() {
             vibration.pad_lost();
         }
         if vibration.uses_window_host() {
-            vibration.set_pad(self.status());
-        }
-    }
-
-    fn status(&self) -> VibrationStatus {
-        // gilrs has no force feedback on macOS.
-        if cfg!(target_os = "macos") {
-            return VibrationStatus::Unsupported;
-        }
-        match (self.devices.as_ref(), self.active.active()) {
-            (Some(devices), Some(pad)) if devices.has_motors(pad) => VibrationStatus::Ready,
-            (Some(_), Some(_)) => VibrationStatus::NoMotors,
-            _ => VibrationStatus::NoGamepad,
+            #[cfg(not(target_arch = "wasm32"))]
+            let status = self.motors.status(self.devices.as_deref());
+            #[cfg(target_arch = "wasm32")]
+            let status = self.motors.status();
+            vibration.set_pad(status);
         }
     }
 
@@ -111,14 +91,8 @@ impl GamepadBackend {
                 let (buttons, axes) = devices.state();
                 input.set_waiting_gamepad_state(buttons, axes);
             }
-            self.active.event(event);
-            if let PadEvent::Disconnected(pad) = event {
-                if self.mix_pad == Some(pad) {
-                    self.mix_pad = None;
-                    self.mix_pad_lost = true;
-                    devices.stop();
-                }
-            }
+            #[cfg(not(target_arch = "wasm32"))]
+            self.motors.event(event, devices.as_mut());
         }
 
         let (buttons, axes) = devices.state();
@@ -126,7 +100,8 @@ impl GamepadBackend {
     }
 }
 
-#[cfg(test)]
+// The tests check the desktop motors. The page motors have their own tests.
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
