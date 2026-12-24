@@ -37,13 +37,17 @@ export function rejectWrongDimension(entity: Entity): CharacterBody2D | null {
   return entity.get(CharacterBody3D);
 }
 
-export function readVelocities(
-  body2d: Body2D,
-  body3d: Body3D,
-): [Vector2, number, Vector3, Vector3] {
+export function readVelocities2d(body: Body2D): [Vector2, number] {
+  return [body.linearVelocity, body.angularVelocity];
+}
+
+export function readVelocities3d(body: Body3D): [Vector3, Vector3] {
+  return [body.linearVelocity, body.angularVelocity];
+}
+
+export function rejectWrongVelocity(body: Body3D): Vector2 {
   // @ts-expect-error A 3D velocity is not a 2D velocity.
-  const wrong: Vector2 = body3d.linearVelocity;
-  return [wrong, body2d.angularVelocity, body3d.linearVelocity, body3d.angularVelocity];
+  return body.linearVelocity;
 }
 
 export const crate: EntityBlueprint = {
