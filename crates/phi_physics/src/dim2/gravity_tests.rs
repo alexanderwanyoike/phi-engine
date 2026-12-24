@@ -76,3 +76,15 @@ fn a_crate_that_sleeps_follows_a_new_gravity() {
     let height = height(&world, body);
     assert!(height > floor + 0.5, "the crate is at {height}");
 }
+
+#[test]
+fn a_crate_sleeps_on_with_the_same_gravity() {
+    let (mut world, mut physics, body) = sleeping_crate();
+    set_gravity(&mut world, DOWN);
+    // The gravity of the other dimension belongs to the other physics world.
+    world.resource_or_default::<PhysicsSettings>().gravity = phi_core::Vec3::Y;
+    for _ in 0..30 {
+        physics.step(&mut world);
+        assert!(physics.body(body).unwrap().is_sleeping());
+    }
+}
