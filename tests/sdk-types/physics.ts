@@ -7,6 +7,7 @@ import {
   Collider2D,
   Collider3D,
   Physics,
+  Physics2D,
 } from 'phi-engine/physics';
 import type { Entity, EntityBlueprint } from 'phi-engine/scene';
 
@@ -48,6 +49,12 @@ export function readVelocities3d(body: Body3D): [Vector3, Vector3] {
 export function rejectWrongVelocity(body: Body3D): Vector2 {
   // @ts-expect-error A 3D velocity is not a 2D velocity.
   return body.linearVelocity;
+}
+
+export function pushWithWrongVector(entity: Entity): void {
+  Physics2D.applyImpulse(entity, new Vector2(1, 0));
+  // @ts-expect-error A 2D impulse needs a Vector2.
+  Physics2D.applyImpulse(entity, new Vector3(1, 0, 0));
 }
 
 export const crate: EntityBlueprint = {

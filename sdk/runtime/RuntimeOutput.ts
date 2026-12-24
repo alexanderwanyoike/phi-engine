@@ -37,11 +37,10 @@ import type { VibrateWire } from './VibrateWire';
 export class RuntimeOutput implements EngineOutputBus {
   pendingCommands: OutCommand[] = [];
 
-  pendingImpulses: {
-    op: 'apply_impulse';
-    id: number;
-    impulse: [number, number, number];
-  }[] = [];
+  pendingImpulses: (
+    | { op: 'apply_impulse'; id: number; impulse: [number, number, number] }
+    | { op: 'apply_impulse_2d'; id: number; impulse: [number, number] }
+  )[] = [];
 
   readonly interpolation = new InterpolationHistory();
 
@@ -301,6 +300,10 @@ export class RuntimeOutput implements EngineOutputBus {
       );
     }
     this.pendingImpulses.push({ op: 'apply_impulse', id, impulse });
+  }
+
+  applyImpulse2d(id: number, impulse: [number, number]): void {
+    this.pendingImpulses.push({ op: 'apply_impulse_2d', id, impulse });
   }
 
   changeScene(path: string): void {

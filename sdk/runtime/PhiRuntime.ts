@@ -13,6 +13,7 @@ import { Vector3 } from '../math/Vector3';
 import { Body2D } from '../physics/Body2D';
 import { Body3D } from '../physics/Body3D';
 import { runtimePhysics } from '../physics/Physics';
+import { runtimePhysics2d } from '../physics/Physics2D';
 import {
   markEntityDestroyed,
   engineData,
@@ -107,6 +108,7 @@ export class PhiRuntime {
 
   constructor() {
     runtimePhysics.attach(this.output);
+    runtimePhysics2d.attach(this.output);
     runtimeAudio.attach(this.output);
     assetBridge.attach(this.output);
     runtimeCamera.attach(this.output);
@@ -541,7 +543,8 @@ export class PhiRuntime {
     }
     const impulses = this.output.pendingImpulses.filter(({ id }) => {
       const entity = this.sync.entities.get(id);
-      return entity?.isAlive && entity[engineData].body?.kind === 'dynamic';
+      if (!entity || this.world.isLeaving(entity)) return false;
+      return entity[engineData].body?.kind === 'dynamic';
     });
     this.output.pendingCommands.push(...impulses, ...interfaceBridge.flush());
     return commandText(this.output.pendingCommands);
