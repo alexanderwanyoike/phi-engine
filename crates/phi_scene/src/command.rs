@@ -565,7 +565,9 @@ pub fn apply_scene_command(
                     .into());
                 }
             }
+            let mut pose_changed_2d = false;
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
+                let old = *tr;
                 if let Some(x) = args.x {
                     tr.position.x = x;
                 }
@@ -584,8 +586,12 @@ pub fn apply_scene_command(
                 if let Some(sy) = args.scale_y {
                     tr.scale.y = sy;
                 }
+                pose_changed_2d = old.position != tr.position || old.rotation != tr.rotation;
             }
-            let mut pose_changed = false;
+            if pose_changed_2d {
+                crate::physics::reset_interpolation_2d(world, entity);
+            }
+            let mut pose_changed_3d = false;
             if let Some(tr3) = world.get_component_mut::<Transform3D>(entity) {
                 let old = *tr3;
                 if let Some(x) = args.x {
@@ -600,9 +606,9 @@ pub fn apply_scene_command(
                 if let Some(rotation) = rotation3d {
                     tr3.rotation = rotation;
                 }
-                pose_changed = old.position != tr3.position || old.rotation != tr3.rotation;
+                pose_changed_3d = old.position != tr3.position || old.rotation != tr3.rotation;
             }
-            if pose_changed {
+            if pose_changed_3d {
                 crate::physics::reset_interpolation_3d(world, entity);
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
