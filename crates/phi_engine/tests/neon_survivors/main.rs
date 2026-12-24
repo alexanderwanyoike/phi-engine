@@ -6,6 +6,7 @@ mod menu;
 mod saves;
 #[path = "../support/styled_text.rs"]
 mod styled_text;
+mod vibration;
 #[path = "../support/visible_elements.rs"]
 mod visible_elements;
 
