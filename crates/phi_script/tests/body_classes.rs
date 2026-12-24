@@ -146,6 +146,20 @@ fn a_held_body_of_the_old_class_keeps_its_last_values_as_a_removed_body_does() {
 }
 
 #[test]
+fn a_held_body_of_the_old_class_ignores_a_change_that_comes_with_the_new_dimension() {
+    let (mut app, reporter) = start("HeldBody");
+    let subject = add_subject(&mut app);
+    app.world.insert_component(subject, Collider3D::default());
+    assert_eq!(report(&mut app, reporter), Vec2::new(0.0, -1.0));
+
+    app.world.remove_component::<Collider3D>(subject);
+    app.world.insert_component(subject, Collider2D::default());
+    let body = app.world.get_component_mut::<Body>(subject).unwrap();
+    body.linear_damping = 0.5;
+    assert_eq!(report(&mut app, reporter), Vec2::new(0.0, 0.5));
+}
+
+#[test]
 fn the_old_name_of_the_3d_body_still_works() {
     let (mut app, reporter) = start("OldBodyName");
     assert_eq!(report(&mut app, reporter).x, 1.0);
