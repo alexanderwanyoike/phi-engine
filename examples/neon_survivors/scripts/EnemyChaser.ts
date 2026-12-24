@@ -21,6 +21,8 @@ export class EnemyChaser extends Hittable {
   private hitFlash = 0;
 
   public override takeDamage(amount: number): void {
+    // Two bolts can enter in one step, before the destroy of the first kill ends.
+    if (this.hp <= 0) return;
     this.hp -= amount;
     this.hitFlash = 0.1;
     if (this.hp <= 0) {
