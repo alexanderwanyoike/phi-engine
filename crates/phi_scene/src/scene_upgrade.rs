@@ -187,15 +187,25 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
             "{path}.animator: animator needs {file} version {ANIMATOR_SCENE_VERSION}"
         ));
     }
-    let motion_mode = node
-        .get("character_body")
-        .and_then(|character| character.get("motion_mode"));
-    if version < u64::from(MOTION_MODE_SCENE_VERSION)
-        && motion_mode.is_some_and(|value| !value.is_null())
-    {
-        return Err(format!(
-            "{path}.character_body.motion_mode: motion_mode needs {file} version {MOTION_MODE_SCENE_VERSION}"
-        ));
+    if version < u64::from(MOTION_MODE_SCENE_VERSION) {
+        // A prefab instance can set the field in the props of its root.
+        for (field, character) in [
+            ("character_body", node.get("character_body")),
+            (
+                "props.CharacterBody",
+                node.get("props")
+                    .and_then(|props| props.get("CharacterBody")),
+            ),
+        ] {
+            if character
+                .and_then(|character| character.get("motion_mode"))
+                .is_some_and(|value| !value.is_null())
+            {
+                return Err(format!(
+                    "{path}.{field}.motion_mode: motion_mode needs {file} version {MOTION_MODE_SCENE_VERSION}"
+                ));
+            }
+        }
     }
     for light in ["point_light", "spot_light"] {
         if let Some(value) = node.get(light) {

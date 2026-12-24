@@ -2042,7 +2042,7 @@ The call moves the current script position, including a teleport earlier in the 
 
 A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error, such as `CharacterBody2D.moveAndSlide works only in onFixedUpdate.` A call after `destroy()` gives `CharacterBody2D.moveAndSlide needs a live character.`, with the name of the class. The move of a failed script phase does not go into physics in that step. The scripts keep the new position and send it again with the next step, as for each other change (see [How Data Moves Between Rust and the Scripts](#how-data-moves-between-rust-and-the-scripts)).
 
-A top-down or flying character has no floor. Set `motionMode = 'floating'` on it, or `"motion_mode": "floating"` in the scene file. The default is `'grounded'`. A floating character follows `_move_and_slide_floating` of Godot. Each surface that it hits is a wall, and the call does not change its `velocity`. A hit less than 15 degrees from straight on stops the move.
+A top-down or flying character has no floor. Set `motionMode = 'floating'` on it, or `"motion_mode": "floating"` in the scene file. The default is `'grounded'`. A floating character follows `_move_and_slide_floating` of Godot. Each surface that it hits is a wall, and the call does not change its `velocity`. A hit less than 15 degrees plus 0.01 rad from straight on stops the move.
 
 | Rule | `'grounded'` | `'floating'` |
 | --- | --- | --- |

@@ -32,7 +32,7 @@ struct Floating {
 }
 
 impl Floating {
-    fn in_the_box() -> Self {
+    fn in_the_box(start: Vec3) -> Self {
         let shape = ColliderShape3D::Box {
             half_extents: CHARACTER_HALF_EXTENTS,
         };
@@ -42,7 +42,7 @@ impl Floating {
         Self {
             physics,
             character,
-            position: START,
+            position: start,
         }
     }
 
@@ -88,7 +88,7 @@ impl Floating {
 #[test]
 fn a_floating_character_slides_along_the_four_walls_of_a_box() {
     let speed = Vec3::new(3.0, 0.0, 1.5).length();
-    let mut character = Floating::in_the_box();
+    let mut character = Floating::in_the_box(START);
     for (velocity, wall, corner) in [
         (
             Vec3::new(3.0, 0.0, 1.5),
@@ -135,5 +135,17 @@ fn a_floating_character_slides_along_the_four_walls_of_a_box() {
             "the slide along {wall} ends at {}, not at {corner}",
             character.position
         );
+    }
+}
+
+/// A move straight into a wall that is shorter than the margin is taken back, as in Godot.
+#[test]
+fn a_floating_move_into_a_wall_that_is_shorter_than_the_margin_is_taken_back() {
+    let start = Vec3::new(AT_WALL - 0.002, START.y, 0.0);
+    let mut character = Floating::in_the_box(start);
+    for _ in 0..10 {
+        let hits = character.step(Vec3::new(0.3, 0.0, 0.0));
+        assert!(!hits.is_empty());
+        assert_eq!(character.position, start);
     }
 }
