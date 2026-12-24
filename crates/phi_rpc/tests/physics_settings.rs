@@ -96,6 +96,23 @@ fn a_new_gravity_changes_the_fall_in_its_own_dimension() {
 }
 
 #[test]
+fn a_new_gravity_moves_a_crate_that_sleeps() {
+    for (dimension, up) in [
+        ("2d", json!({ "gravity_2d": [0.0, 5.0] })),
+        ("3d", json!({ "gravity": [0.0, 5.0, 0.0] })),
+    ] {
+        let mut agent = agent_with_crates(dimension);
+        let entity = crate_1(&mut agent);
+        agent.app.step_frames(600, 1.0 / 60.0);
+        let rest = simulated_height(&agent, dimension, entity);
+        agent.call("physics.set_settings", up);
+        agent.app.step_frames(60, 1.0 / 60.0);
+        let height = simulated_height(&agent, dimension, entity);
+        assert!(height > rest + 1.0, "{dimension}: {rest} to {height}");
+    }
+}
+
+#[test]
 fn a_wrong_value_changes_nothing() {
     let mut agent = agent_with_crates("3d");
     let before = agent.call("physics.settings", json!({}));
