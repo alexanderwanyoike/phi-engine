@@ -151,11 +151,13 @@ impl SharedData {
         ]
     }
 
+    /// The scripts apply the keys in this order. A collider can change the class of the body and of
+    /// the character body, so the colliders come first.
     fn physics_changes(&self, copy: &Self) -> [(bool, WireDataKey); 4] {
         [
-            (self.body != copy.body, WireDataKey::Body),
             (self.collider2d != copy.collider2d, WireDataKey::Collider2d),
             (self.collider3d != copy.collider3d, WireDataKey::Collider3d),
+            (self.body != copy.body, WireDataKey::Body),
             (
                 self.character_body != copy.character_body,
                 WireDataKey::CharacterBody,
