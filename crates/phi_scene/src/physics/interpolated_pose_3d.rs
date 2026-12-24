@@ -59,7 +59,7 @@ fn blend(previous: f32, current: f32, fraction: f32) -> f32 {
     }
 }
 
-pub(crate) fn reset_interpolation(world: &mut World, entity: Entity) -> bool {
+pub(crate) fn reset_interpolation_3d(world: &mut World, entity: Entity) -> bool {
     if !has_interpolated_body_3d(world, entity) {
         return false;
     }

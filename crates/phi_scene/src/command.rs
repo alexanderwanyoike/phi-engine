@@ -11,12 +11,12 @@ use crate::components::{
 };
 use crate::{
     animation_command, animation_layer_command, collider_command, components_command, despawn_tree,
-    particles_command, set_parent, set_world_position_2d, set_world_position_3d,
+    particles_command, physics_dimension, set_parent, set_world_position_2d, set_world_position_3d,
     spot_light_command, AnimationError, AnimatorState, BurstParticlesArgs, Collider2D, Collider3D,
-    Environment, EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsFields, PlayAnimationArgs,
-    ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
-    SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
-    Tonemap, WorldPosition,
+    Environment, EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields,
+    PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs,
+    SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
+    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -377,8 +377,12 @@ pub enum SceneError {
     ImpulseBody(u64),
     #[error("entity {0} needs a dynamic 2D body to receive an impulse")]
     ImpulseBody2D(u64),
-    #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]
+    #[error("entity {0} needs a moving root body to reset physics interpolation")]
     InterpolationBody(u64),
+    #[error("entity {0} needs a moving root 2D body to reset physics interpolation")]
+    InterpolationBody2D(u64),
+    #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]
+    InterpolationBody3D(u64),
     #[error("entity {id} cannot receive an impulse under singular parent {parent}")]
     ImpulseParent { id: u64, parent: u64 },
     #[error("entity {0} needs a finite impulse")]
@@ -599,7 +603,7 @@ pub fn apply_scene_command(
                 pose_changed = old.position != tr3.position || old.rotation != tr3.rotation;
             }
             if pose_changed {
-                crate::physics::reset_interpolation(world, entity);
+                crate::physics::reset_interpolation_3d(world, entity);
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
                 if let Some(c) = args.color {
@@ -648,8 +652,14 @@ pub fn apply_scene_command(
             if !world.is_alive(entity) {
                 return Err(SceneError::EntityNotFound(id));
             }
-            if !crate::physics::reset_interpolation(world, entity) {
-                return Err(SceneError::InterpolationBody(id));
+            let is_reset = crate::physics::reset_interpolation_2d(world, entity)
+                || crate::physics::reset_interpolation_3d(world, entity);
+            if !is_reset {
+                return Err(match physics_dimension(world, entity) {
+                    Some(PhysicsDimension::Two) => SceneError::InterpolationBody2D(id),
+                    Some(PhysicsDimension::Three) => SceneError::InterpolationBody3D(id),
+                    None => SceneError::InterpolationBody(id),
+                });
             }
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
