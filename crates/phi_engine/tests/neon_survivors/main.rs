@@ -1,5 +1,6 @@
 //! Plays Neon Survivors without a window.
 
+mod arena;
 mod audio;
 mod hits;
 mod menu;
