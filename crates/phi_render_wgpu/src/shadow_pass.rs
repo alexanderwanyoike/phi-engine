@@ -221,7 +221,7 @@ impl ShadowPass {
                         far: depth.end,
                         padding: [0.0; 2],
                     };
-                    self.write_view(queue, slot, clip_from_world, LayerMask::ALL);
+                    self.write_view(queue, slot, clip_from_world, frame.sun.shadow_caster_mask);
                 }
                 uniform.cascade_count = self.slots.len() as u32;
             }
@@ -249,7 +249,7 @@ impl ShadowPass {
                         .point_slot(index as u32, face as u32)
                         .expect("a point light has six atlas slots");
                     point.faces[face] =
-                        self.write_local_map(queue, slot, projection, LayerMask::ALL);
+                        self.write_local_map(queue, slot, projection, light.shadow_caster_mask);
                 }
                 uniform.points[index] = point;
                 uniform.local_count[0] += 1;
@@ -274,7 +274,7 @@ impl ShadowPass {
                         queue,
                         slot,
                         projection.clip_from_world,
-                        LayerMask::ALL,
+                        light.shadow_caster_mask,
                     ),
                 };
                 uniform.local_count[1] += 1;
