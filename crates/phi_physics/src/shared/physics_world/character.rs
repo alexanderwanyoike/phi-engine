@@ -229,8 +229,10 @@ fn find_floor_contact(
                 .filter(|distance| *distance <= prediction)
                 .min_by(f32::total_cmp);
             if normal.y < floor_threshold {
-                if let Some(distance) = distance.filter(|_| normal.y > -floor_threshold) {
-                    walls.add(normal, distance);
+                if let Some(distance) = distance {
+                    if normal.y > -floor_threshold {
+                        walls.add(normal, distance);
+                    }
                 }
                 continue;
             }
