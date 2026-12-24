@@ -49,19 +49,23 @@ pub(super) struct Ride {
 impl Ride {
     /// A platform of 8 units with its center at the origin.
     pub(super) fn new() -> Self {
+        let mut ride = Self::with_no_platform();
+        ride.platform = ride.platform_at(Vect::ZERO);
+        ride
+    }
+
+    pub(super) fn with_no_platform() -> Self {
         let mut world = World::new();
         world.insert_resource(PhysicsSettings {
             gravity: Default::default(),
             gravity_2d: Default::default(),
             ..Default::default()
         });
-        let mut ride = Self {
+        Self {
             world,
             physics: PhysicsWorld::default(),
             platform: Entity::from_u64(0),
-        };
-        ride.platform = ride.platform_at(Vect::ZERO);
-        ride
+        }
     }
 
     pub(super) fn platform_at(&mut self, position: Vect) -> Entity {

@@ -78,6 +78,9 @@ mod platform_leave_tests;
 #[path = "shared/platform_scene.rs"]
 mod platform_scene;
 #[cfg(test)]
+#[path = "shared/platform_tree_tests.rs"]
+mod platform_tree_tests;
+#[cfg(test)]
 mod push_path_tests;
 #[cfg(test)]
 mod query_tests;
