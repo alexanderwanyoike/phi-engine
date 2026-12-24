@@ -125,6 +125,9 @@ fn assert_the_distance_is_exact(longest: f32, tolerance: f32) {
             for shape in shapes() {
                 for down in [10.0_f32, 45.0, 90.0].map(f32::to_radians) {
                     for way in [0.002, 0.02, 0.2, 0.9].map(|part| part * longest) {
+                        if way * down.cos() > half_size * 0.8 {
+                            continue; // The way ends past the floor.
+                        }
                         for (place, side) in places().zip([1.0, -1.0].into_iter().cycle()) {
                             let from = scene.above(&shape, place, way * down.sin());
                             let direction = scene
@@ -154,6 +157,28 @@ fn a_cast_that_starts_in_a_large_rectangle_gives_the_distance_0_in_each_directio
 fn a_cast_gives_the_exact_distance_to_a_large_floor() {
     assert_the_distance_is_exact(0.5, 0.005);
     assert_the_distance_is_exact(5.0, 0.01);
+}
+
+#[test]
+fn a_long_cast_gives_the_exact_distance_to_a_large_floor() {
+    assert_the_distance_is_exact(50.0, 0.02);
+}
+
+/// A script can use a very large distance for a cast with no limit.
+#[test]
+fn a_cast_with_no_limit_gives_the_exact_distance() {
+    let mut scene = Scene::floor(200.0, 0.0);
+    for shape in shapes() {
+        for place in places() {
+            let from = scene.above(&shape, place, 8.0);
+            let hit = scene.cast(&shape, from, Vec2::NEG_Y, f32::MAX);
+            assert!(
+                hit.as_ref()
+                    .is_some_and(|hit| (hit.distance - 8.0).abs() < 0.01),
+                "{shape:?}: {hit:?}"
+            );
+        }
+    }
 }
 
 /// The top of the scene is the long side of a wall here.
