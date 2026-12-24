@@ -56,6 +56,7 @@ function serializeSpotLight(light: SpotLight) {
   };
 }
 
+// Rust leaves out `shadow_caster_layers` of a light when the light has all layers.
 export interface WireRenderData {
   texture_camera2d?: TextureCamera2DWire;
   texture_camera3d?: TextureCamera3DWire;
@@ -71,7 +72,6 @@ export interface WireRenderData {
     shadow_normal_bias: number;
     shadow_caster_layers?: ViewLayerSelection;
   };
-  // Rust leaves out the layers when they are all layers.
   spot_light?: Omit<ReturnType<typeof serializeSpotLight>, 'shadow_caster_layers'> & {
     shadow_caster_layers?: ViewLayerSelection;
   };
