@@ -54,6 +54,26 @@ fn a_2d_parallax_sky_moves_by_a_quarter_of_the_camera_move() {
 }
 
 #[test]
+fn the_main_2d_sky_has_the_smallest_half_height_of_the_sprites() {
+    let mut world = sky_world(MemoryReader::default(), PARALLAX_SKY, json!({}), json!({}));
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let mut draw = |half_height| {
+            world.insert_resource(Camera2D {
+                position: Vec2::new(1.0, 0.0),
+                half_height,
+                clear: CameraClear::Sky,
+                ..Default::default()
+            });
+            edge(&render(&mut renderer, &world))
+        };
+
+        // The sprites draw a half height of 0.1 as 0.5, so the sky edge must not move.
+        assert_eq!(draw(0.1), draw(0.5), "{level:?}");
+    }
+}
+
+#[test]
 fn a_2d_texture_view_that_clears_to_the_sky_shows_it_at_its_own_position() {
     let mut world = sky_world(MemoryReader::default(), PARALLAX_SKY, json!({}), json!({}));
     let textures =
