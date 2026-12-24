@@ -197,7 +197,11 @@ fn a_bus_volume_of_the_menu_stays_after_a_restart() {
     assert_near(bus(&next, "music"), 0.8, "music after a restart");
 }
 
-fn vibration(app: &mut App) -> &mut Vibration {
+fn vibration(app: &App) -> &Vibration {
+    app.world.get_resource::<Vibration>().unwrap()
+}
+
+fn vibration_mut(app: &mut App) -> &mut Vibration {
     app.world.get_resource_mut::<Vibration>().unwrap()
 }
 
@@ -219,8 +223,8 @@ fn the_vibration_slider_sets_the_strength_and_plays_one_short_pulse() {
 
     tap_key(&mut app, KeyCode::Left);
 
-    assert_near(vibration(&mut app).strength().get(), 0.9, "the strength");
-    let pulses: Vec<_> = vibration(&mut app)
+    assert_near(vibration(&app).strength().get(), 0.9, "the strength");
+    let pulses: Vec<_> = vibration(&app)
         .log()
         .iter()
         .map(|pulse| (pulse.low, pulse.high, pulse.seconds))
@@ -232,7 +236,7 @@ fn the_vibration_slider_sets_the_strength_and_plays_one_short_pulse() {
 fn a_drag_of_the_vibration_slider_leaves_one_live_pulse() {
     let mut app = start_after_loads();
     // A pad with no device: the test reads the levels, and no motor moves.
-    vibration(&mut app).set_pad(VibrationStatus::Ready);
+    vibration_mut(&mut app).set_pad(VibrationStatus::Ready);
     open_the_vibration_slider(&mut app);
 
     // Each step comes before the pulse of the step before it ends.
@@ -240,15 +244,15 @@ fn a_drag_of_the_vibration_slider_leaves_one_live_pulse() {
         tap_key(&mut app, KeyCode::Left);
     }
 
-    let motors = vibration(&mut app).motors();
+    let motors = vibration(&app).motors();
     assert_near(motors.low(), 0.6 * 0.5, "one pulse at the strength 0.5");
-    assert_eq!(vibration(&mut app).log().iter().count(), 5);
+    assert_eq!(vibration(&app).log().iter().count(), 5);
 }
 
 #[test]
 fn the_vibration_slider_shows_a_strength_that_a_tool_set_while_the_menu_was_closed() {
     let mut app = start_after_loads();
-    vibration(&mut app).set_strength(VibrationStrength::new(0.5).unwrap());
+    vibration_mut(&mut app).set_strength(VibrationStrength::new(0.5).unwrap());
     app.step_frames(1, FRAME);
 
     assert_eq!(
@@ -263,10 +267,6 @@ fn the_vibration_strength_of_the_menu_stays_after_a_restart() {
     let mut app = start_with_files_in(folder.path());
     open_the_vibration_slider(&mut app);
     tap_key(&mut app, KeyCode::Left);
-    let mut next = close_and_restart(app, folder.path());
-    assert_near(
-        vibration(&mut next).strength().get(),
-        0.9,
-        "after a restart",
-    );
+    let next = close_and_restart(app, folder.path());
+    assert_near(vibration(&next).strength().get(), 0.9, "after a restart");
 }
