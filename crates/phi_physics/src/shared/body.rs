@@ -77,7 +77,8 @@ pub(crate) struct PhysicsBody {
     character_target: Option<CharacterTarget>,
     /// The kinematic body below the character after its last move.
     carrier: Option<RigidBodyHandle>,
-    /// Rapier keeps the velocity of a kinematic body after an edit of its pose, until the next step.
+    /// Rapier keeps the velocity of a kinematic body after an edit of its pose, until the next
+    /// step.
     has_old_velocity: bool,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
