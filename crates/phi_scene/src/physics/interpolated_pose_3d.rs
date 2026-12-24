@@ -1,5 +1,6 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 
+use super::blend_axis::blend_axis;
 use super::interpolated_body::has_interpolated_body_3d;
 
 /// Marks an explicit teleport until physics consumes the new pose.
@@ -39,23 +40,15 @@ impl InterpolatedPose3D {
     pub fn transform(self, fraction: f32, scale: Vec3) -> Transform3D {
         Transform3D {
             position: Vec3::new(
-                blend(self.previous_position.x, self.current_position.x, fraction),
-                blend(self.previous_position.y, self.current_position.y, fraction),
-                blend(self.previous_position.z, self.current_position.z, fraction),
+                blend_axis(self.previous_position.x, self.current_position.x, fraction),
+                blend_axis(self.previous_position.y, self.current_position.y, fraction),
+                blend_axis(self.previous_position.z, self.current_position.z, fraction),
             ),
             rotation: self
                 .previous_rotation
                 .slerp(self.current_rotation, fraction),
             scale,
         }
-    }
-}
-
-fn blend(previous: f32, current: f32, fraction: f32) -> f32 {
-    if previous == current {
-        current
-    } else {
-        previous * (1.0 - fraction) + current * fraction
     }
 }
 
