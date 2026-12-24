@@ -186,7 +186,7 @@ fn a_floating_character_that_walks_straight_into_a_wall_stops_without_a_drift() 
 /// Godot stops a move that hits a wall less than 15 degrees plus 0.01 rad from straight on.
 #[test]
 fn a_floating_character_slides_only_at_more_than_the_limit_angle() {
-    for (degrees, slides) in [(14.0_f32, false), (17.0, true)] {
+    for (degrees, slides) in [(14.0_f32, false), (15.3, false), (15.8, true), (17.0, true)] {
         let start = Vec2::new(0.0, 1.0);
         let mut character = Floating::in_the_box(start);
         let velocity = Vec2::from_angle(degrees.to_radians()) * 3.0;
