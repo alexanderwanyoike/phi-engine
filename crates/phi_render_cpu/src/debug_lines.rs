@@ -1,5 +1,5 @@
 use phi_render::{debug_line_vertices, srgb_byte, FrameDesc};
-use tiny_skia::{Paint, PathBuilder, Pixmap, Stroke, Transform};
+use tiny_skia::{Color, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
 use crate::clip::clip_line;
 
@@ -27,11 +27,9 @@ pub(crate) fn draw(picture: &mut Pixmap, frame: &FrameDesc) {
             anti_alias: false,
             ..Paint::default()
         };
-        paint.set_color_rgba8(srgb_byte(r), srgb_byte(g), srgb_byte(b), unit_byte(a));
+        let mut color = Color::from_rgba8(srgb_byte(r), srgb_byte(g), srgb_byte(b), u8::MAX);
+        color.set_alpha(a);
+        paint.set_color(color);
         picture.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
     }
-}
-
-fn unit_byte(value: f32) -> u8 {
-    (value.clamp(0.0, 1.0) * 255.0).round() as u8
 }
