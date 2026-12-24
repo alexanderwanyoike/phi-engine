@@ -8,9 +8,10 @@ use phi_scene::{CharacterBody, Collider3D, ColliderShape3D};
 
 use crate::{CharacterMove3D, PhysicsSettings, PhysicsWorld3D};
 
-const FIXED_DT: f32 = 1.0 / 60.0;
+pub(super) const FIXED_DT: f32 = 1.0 / 60.0;
 const GRAVITY: f32 = 15.0;
 pub(super) const WALK_SPEED: f32 = 3.0;
+pub(super) const JUMP_SPEED: f32 = 6.0;
 pub(super) const CHARACTER_HALF_EXTENTS: Vec3 = Vec3::new(0.25, 0.5, 0.25);
 /// The character starts on the floor, with the default gap of 0.01 below it.
 pub(super) const START: Vec3 = Vec3::new(0.0, 0.51, 0.0);
@@ -228,6 +229,10 @@ pub(super) fn last_position(scene: impl FnOnce(&mut World), turn: Quat, run: Run
         .last()
         .expect("a run has steps")
         .position
+}
+
+pub(super) fn turns() -> impl Iterator<Item = Quat> {
+    DIRECTIONS.into_iter().map(Quat::from_rotation_y)
 }
 
 /// Runs a scene in each direction, checks that all results agree, and gives the result for +X.

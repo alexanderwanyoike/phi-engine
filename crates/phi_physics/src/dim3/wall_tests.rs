@@ -7,12 +7,10 @@ use phi_core::{Quat, Vec3, World};
 
 use super::character_scene::{
     assert_at_the_foot, corner_of_two_walls, in_each_direction, simulate, slope, slope_height,
-    step, turned_wall, Run, Step, CAPSULE, CHARACTER_HALF_EXTENTS, DIRECTIONS, EDGE, SLOPE_60,
-    START, WALK_SPEED, WALL_HEIGHT,
+    step, turned_wall, turns, Run, Step, CAPSULE, CHARACTER_HALF_EXTENTS, EDGE, FIXED_DT,
+    JUMP_SPEED, SLOPE_60, START, WALK_SPEED, WALL_HEIGHT,
 };
 
-const FIXED_DT: f32 = 1.0 / 60.0;
-const JUMP_SPEED: f32 = 6.0;
 /// A jump against a steep slope goes up to 13% higher than a free jump. The velocity keeps its
 /// vertical part, and Rapier moves the walk into the slope along the slope, so it goes up. Godot
 /// also slides the motion on the horizontal normal of the wall, and has no such gain.
@@ -20,10 +18,6 @@ const MAX_SLOPE_JUMP: f32 = 1.15;
 const NEAR_START: Vec3 = Vec3::new(0.6, 0.51, 0.0);
 const BOX_HEIGHT: f32 = 1.0;
 const CAPSULE_RADIUS: f32 = 0.25;
-
-fn turns() -> impl Iterator<Item = Quat> {
-    DIRECTIONS.into_iter().map(Quat::from_rotation_y)
-}
 
 fn last(trace: &[Step]) -> &Step {
     trace.last().expect("a run has steps")
@@ -158,14 +152,18 @@ fn a_character_that_walks_into_a_wall_at_45_degrees_slides_along_it() {
         let [.., before, end] = trace.as_slice() else {
             unreachable!()
         };
-        let speed = (end.position - before.position) / FIXED_DT;
-        speed.with_y(end.position.y)
+        assert!(
+            (end.position.y - START.y).abs() < 0.01,
+            "the character left the floor height: {}",
+            end.position
+        );
+        ((end.position - before.position) / FIXED_DT).with_y(0.0)
     });
     let along = WALK_SPEED * FRAC_PI_4.cos();
-    let expected = Vec3::new(along * FRAC_PI_4.cos(), START.y, along * FRAC_PI_4.sin());
+    let expected = Vec3::new(along * FRAC_PI_4.cos(), 0.0, along * FRAC_PI_4.sin());
     assert!(
         speeds.abs_diff_eq(expected, 0.05),
-        "speed {speeds}, expected {expected}"
+        "horizontal speed {speeds}, expected {expected}"
     );
 }
 

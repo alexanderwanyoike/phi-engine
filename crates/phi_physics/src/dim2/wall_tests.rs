@@ -5,10 +5,9 @@ use phi_core::{Vec2, World};
 
 use super::character_scene::{
     assert_at_the_foot, simulate, slope, slope_height, step, Run, Side, Step, CAPSULE,
-    CHARACTER_HALF_EXTENTS, EDGE, SIDES, SLOPE_60, START, WALK_SPEED, WALL_HEIGHT,
+    CHARACTER_HALF_EXTENTS, EDGE, JUMP_SPEED, SIDES, SLOPE_60, START, WALK_SPEED, WALL_HEIGHT,
 };
 
-const JUMP_SPEED: f32 = 6.0;
 /// A jump against a steep slope goes up to 13% higher than a free jump. The velocity keeps its
 /// vertical part, and Rapier moves the walk into the slope along the slope, so it goes up. Godot
 /// also slides the motion on the horizontal normal of the wall, and has no such gain.

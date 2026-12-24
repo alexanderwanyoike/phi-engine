@@ -6,18 +6,13 @@ use std::f32::consts::PI;
 use phi_core::{Quat, Vec3, World};
 
 use super::character_scene::{
-    corner_of_two_walls, simulate, slope, spawn_box, Run, Step, DIRECTIONS, EDGE, SLOPE_60, START,
-    WALK_SPEED, WALL_HEIGHT,
+    corner_of_two_walls, simulate, slope, spawn_box, turns, Run, Step, EDGE, JUMP_SPEED, SLOPE_60,
+    START, WALK_SPEED, WALL_HEIGHT,
 };
 
-const JUMP_SPEED: f32 = 6.0;
 const BOTTOM: f32 = EDGE + 1.0;
 /// The character falls into each V from here.
 const START_ABOVE: Vec3 = Vec3::new(BOTTOM + 0.3, START.y + 2.0, 0.0);
-
-fn turns() -> impl Iterator<Item = Quat> {
-    DIRECTIONS.into_iter().map(Quat::from_rotation_y)
-}
 
 fn two_slopes(world: &mut World, turn: Quat) {
     slope(world, turn, Vec3::new(BOTTOM, 0.0, 0.0), SLOPE_60);

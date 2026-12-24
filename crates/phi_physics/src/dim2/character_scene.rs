@@ -10,6 +10,7 @@ use crate::{CharacterMove2D, PhysicsWorld2D};
 const FIXED_DT: f32 = 1.0 / 60.0;
 const GRAVITY: f32 = 15.0;
 pub(super) const WALK_SPEED: f32 = 3.0;
+pub(super) const JUMP_SPEED: f32 = 6.0;
 pub(super) const CHARACTER_HALF_EXTENTS: Vec2 = Vec2::new(0.25, 0.5);
 /// The character starts on the floor, with the default gap of 0.01 below it.
 pub(super) const START: Vec2 = Vec2::new(0.0, 0.51);

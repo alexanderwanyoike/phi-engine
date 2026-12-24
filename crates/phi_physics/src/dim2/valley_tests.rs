@@ -4,10 +4,10 @@
 use phi_core::{Vec2, World};
 
 use super::character_scene::{
-    simulate, slope, spawn_box, Run, Side, Step, EDGE, SIDES, SLOPE_60, START, WALL_HEIGHT,
+    simulate, slope, spawn_box, Run, Side, Step, EDGE, JUMP_SPEED, SIDES, SLOPE_60, START,
+    WALL_HEIGHT,
 };
 
-const JUMP_SPEED: f32 = 6.0;
 /// The bottom of each V, at 1 unit from the edge.
 const BOTTOM: f32 = EDGE + 1.0;
 /// The character falls into each V from here.
