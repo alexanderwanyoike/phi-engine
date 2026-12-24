@@ -1,13 +1,15 @@
-import { Vector3 } from '../math/Vector3';
-import { CharacterBody3D } from '../physics/CharacterBody3D';
-import { engineData } from './internal';
+import type { InterpolationSpace } from './InterpolationSpace';
 import type { RuntimeEntity } from './RuntimeEntity';
+import type { RuntimeWorld } from './RuntimeWorld';
+import { spawnIds } from './StepInputWire';
 
-export interface WireInterpolatedPose3D {
+export interface WireInterpolatedPose<Numbers extends readonly number[]> {
   id: number;
-  previous_position: [number, number, number];
-  current_position: [number, number, number];
+  previous_position: Numbers;
+  current_position: Numbers;
 }
+
+export type WireInterpolatedPose3D = WireInterpolatedPose<[number, number, number]>;
 
 function interpolate(previous: number, current: number, fraction: number): number {
   const a = Math.fround(previous);
@@ -18,52 +20,57 @@ function interpolate(previous: number, current: number, fraction: number): numbe
   return Math.fround(Math.fround(a * remainder) + Math.fround(b * step));
 }
 
-export class InterpolationHistory {
-  private readonly poses = new Map<number, WireInterpolatedPose3D>();
+/** The last two fixed positions of each moving root body of one dimension. */
+export class InterpolationHistory<Position, Numbers extends readonly number[]> {
+  private readonly poses = new Map<number, WireInterpolatedPose<Numbers>>();
 
-  private active = true;
+  private enabled = true;
 
-  get enabled(): boolean {
-    return this.active;
-  }
+  constructor(
+    private readonly world: RuntimeWorld,
+    private readonly space: InterpolationSpace<Position, Numbers>,
+  ) {}
 
-  sync(poses: readonly WireInterpolatedPose3D[], enabled: boolean): void {
-    this.active = enabled;
+  sync(poses: readonly WireInterpolatedPose<Numbers>[], enabled: boolean): void {
+    this.enabled = enabled;
     this.poses.clear();
     for (const pose of poses) this.poses.set(pose.id, pose);
   }
 
-  canInterpolate(
-    entity: RuntimeEntity | undefined,
-    isPendingSpawn: (id: number) => boolean,
-  ): entity is RuntimeEntity {
-    if (
-      !entity?.isAlive ||
-      entity.parent !== null ||
-      entity[engineData].collider2d ||
-      (!entity.hasTransform3d && !entity[engineData].collider3d)
-    )
+  canInterpolate(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
+    if (!entity?.isAlive || entity.parent !== null || !this.space.hasMovingBody(entity)) {
       return false;
-    const { body, characterBody } = entity[engineData];
-    const moving =
-      (body !== null && body.kind !== 'static') || characterBody instanceof CharacterBody3D;
-    return moving && (this.poses.has(entity.id) || isPendingSpawn(entity.id));
+    }
+    return (
+      this.poses.has(entity.id) ||
+      this.world.pendingSpawns.some((command) => spawnIds(command).includes(entity.id))
+    );
   }
 
-  reset(id: number, position: Vector3): void {
-    const value = position.toArray();
-    this.poses.set(id, { id, previous_position: value, current_position: value });
+  /** The position that the renderer shows at the fraction, or null. */
+  shownPosition(id: number, fraction: number): Position | null {
+    const entity = this.world.sync.entities.get(id);
+    if (!this.canInterpolate(entity)) return null;
+    // A failed step can leave a move in the queue after its comparison snapshot changed.
+    if (!this.enabled && this.space.hasPendingPosition(this.world.sync, entity)) {
+      return this.space.positionOf(entity);
+    }
+    return this.blend(id, this.enabled ? fraction : 1) ?? this.space.positionOf(entity);
   }
 
-  position(id: number, fraction: number): Vector3 | null {
+  /** Sets both poses to the current position. Gives false for an entity without these poses. */
+  reset(id: number): boolean {
+    const entity = this.world.sync.entities.get(id);
+    if (!this.canInterpolate(entity)) return false;
+    const numbers = this.space.numbersOf(this.space.positionOf(entity));
+    this.poses.set(id, { id, previous_position: numbers, current_position: numbers });
+    return true;
+  }
+
+  private blend(id: number, fraction: number): Position | null {
     const pose = this.poses.get(id);
     if (!pose) return null;
-    const prev = pose.previous_position;
-    const current = pose.current_position;
-    return new Vector3(
-      interpolate(prev[0], current[0], fraction),
-      interpolate(prev[1], current[1], fraction),
-      interpolate(prev[2], current[2], fraction),
-    );
+    const { previous_position: previous, current_position: current } = pose;
+    return this.space.makePosition((axis) => interpolate(previous[axis], current[axis], fraction));
   }
 }

@@ -538,7 +538,7 @@ export class PhiRuntime {
     // All local changes must reach Rust before tree and world position commands.
     this.output.pendingCommands.push(...this.world.pendingTreeCommands);
     for (const id of this.output.pendingInterpolationResets) {
-      if (this.output.canInterpolate(this.sync.entities.get(id)))
+      if (this.output.interpolation.canInterpolate(this.sync.entities.get(id)))
         this.output.pendingCommands.push({ op: 'reset_interpolation', id });
     }
     const impulses = this.output.pendingImpulses.filter(({ id }) => {
