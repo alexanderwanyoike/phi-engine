@@ -21,6 +21,9 @@ const BOLT_RADIUS = 0.35;
 
 const BOLT_LENGTH = 0.44;
 
+/** The player turns to the nearest enemy nearer than this. */
+const TARGET_RANGE = 15.0;
+
 export class PlayerController extends Component {
   public speed = 7.8;
 
@@ -171,7 +174,12 @@ export class PlayerController extends Component {
   private turn(move: Vector2): void {
     this.nearestDistance = 9999;
     this.nearestTarget = null;
-    for (const enemy of this.scene.findByTag('enemy')) {
+    const range = { kind: 'circle', radius: TARGET_RANGE } as const;
+    const enemies = Physics2D.intersectShape(range, this.transform2d.position, {
+      mask: ['enemy'],
+      includeSensors: true,
+    });
+    for (const enemy of enemies) {
       const d = this.transform2d.position.distanceTo(enemy.transform2d.position);
       if (d < this.nearestDistance) {
         this.nearestDistance = d;
@@ -179,7 +187,7 @@ export class PlayerController extends Component {
       }
     }
 
-    if (this.nearestTarget && this.nearestDistance < 15.0) {
+    if (this.nearestTarget && this.nearestDistance < TARGET_RANGE) {
       this.transform2d.rotation = this.nearestTarget.sub(this.transform2d.position).angle();
     } else if (move.lengthSquared() > 0.04) {
       this.transform2d.rotation = move.angle();
