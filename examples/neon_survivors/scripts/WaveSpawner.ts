@@ -53,7 +53,6 @@ export class WaveSpawner extends Component {
             kind,
             hp: isTank ? 3 : 1,
             speed: isTank ? 2.4 : 4.2 + this.rand() * 1.1,
-            radius,
             scoreValue: isTank ? 30 : 10,
           },
         },

@@ -1,5 +1,6 @@
 import { Audio } from 'phi-engine/audio';
 import { Color } from 'phi-engine/math';
+import type { Entity } from 'phi-engine/scene';
 import { Sprite2D } from 'phi-engine/scene';
 import { spawnCrystal } from './crystals';
 import { EFFECT_SOUNDS } from './effectSounds';
@@ -14,11 +15,12 @@ export class EnemyChaser extends Hittable {
 
   public speed = 4.2;
 
-  public radius = 0.62;
-
   public scoreValue = 10;
 
   private hitFlash = 0;
+
+  /** The enter and the exit of the player set it. While it is set, each step gives damage. */
+  private touchingPlayer = false;
 
   public override takeDamage(amount: number): void {
     // Two bolts can enter in one step, before the destroy of the first kill ends.
@@ -45,9 +47,17 @@ export class EnemyChaser extends Hittable {
     const dist = Math.hypot(dx, dy) || 1;
     this.transform2d.translate((dx / dist) * this.speed * dt, (dy / dist) * this.speed * dt);
 
-    if (dist < this.radius + 0.65) {
+    if (this.touchingPlayer) {
       playerEntity.getComponent(PlayerController)?.applyDamage(1);
     }
+  }
+
+  override onTriggerEnter(other: Entity): void {
+    if (other.tag === 'player') this.touchingPlayer = true;
+  }
+
+  override onTriggerExit(other: Entity): void {
+    if (other.tag === 'player') this.touchingPlayer = false;
   }
 
   override onUpdate(dt: number): void {
