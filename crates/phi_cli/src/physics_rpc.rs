@@ -1,15 +1,50 @@
 use serde_json::{json, Value};
 
 use crate::flags::{Word, Words};
-use crate::rpc_params::{comma_names, entity_id, finite_number, set_once};
+use crate::rpc_params::{comma_names, entity_id, finite_number, on_off, set_once};
 use crate::rpc_request_error::RpcRequestError;
 
-/// The commands of the physics queries. The game checks the count of the numbers in a vector and
-/// the shape, because the rules depend on the dimension.
+/// The physics commands. The game checks the count of the numbers in a vector and the shape,
+/// because the rules depend on the dimension.
 pub(crate) fn request(
     command: &str,
     args: &[Word],
 ) -> Result<(&'static str, Value), RpcRequestError> {
+    Ok(match (command, args) {
+        ("apply-impulse", [Word::Value(id), Word::Flag("--impulse"), options @ ..]) => {
+            ("physics.apply_impulse", impulse(id, options)?)
+        }
+        ("physics", []) => ("physics.settings", json!({})),
+        ("set-physics", [_, ..]) => ("physics.set_settings", settings(args)?),
+        _ => return query(command, args),
+    })
+}
+
+fn impulse(id: &str, options: &[Word]) -> Result<Value, RpcRequestError> {
+    let [Word::Value(impulse) | Word::Attached(impulse)] = options else {
+        return Err(RpcRequestError::InvalidArguments);
+    };
+    Ok(json!({ "id": entity_id(id)?, "impulse": numbers(impulse, finite_number)? }))
+}
+
+fn settings(args: &[Word]) -> Result<Value, RpcRequestError> {
+    let mut params = json!({});
+    let mut options = Words::new(args);
+    while let Some(option) = options.next() {
+        let value = options.value().ok_or(RpcRequestError::InvalidArguments)?;
+        let (field, value) = match option {
+            Word::Flag("--gravity") => ("gravity", numbers(value, finite_number)?),
+            Word::Flag("--gravity-2d") => ("gravity_2d", numbers(value, finite_number)?),
+            Word::Flag("--interpolation") => ("interpolation", json!(on_off(value)?)),
+            Word::Flag("--debug-view") => ("debug_view", json!(on_off(value)?)),
+            _ => return Err(RpcRequestError::InvalidArguments),
+        };
+        set_once(&mut params, field, value)?;
+    }
+    Ok(params)
+}
+
+fn query(command: &str, args: &[Word]) -> Result<(&'static str, Value), RpcRequestError> {
     let (method, required): (_, &[&str]) = match command {
         "ray-cast" => ("physics.ray_cast", &["from", "direction", "max_distance"]),
         "shape-cast" => (

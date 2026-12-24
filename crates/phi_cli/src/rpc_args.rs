@@ -116,6 +116,19 @@ fn rpc_flags(cmd: &str) -> Flags {
             values: &["--shape", "--position", "--mask", "--exclude"],
             switches: &["--include-sensors"],
         },
+        "apply-impulse" => Flags {
+            values: &["--impulse"],
+            switches: &[],
+        },
+        "set-physics" => Flags {
+            values: &[
+                "--gravity",
+                "--gravity-2d",
+                "--interpolation",
+                "--debug-view",
+            ],
+            switches: &[],
+        },
         "audio-play" => Flags {
             values: &["--bus", "--volume", "--fade-in"],
             switches: &["--loop"],
@@ -259,6 +272,9 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "ray-cast",
     "shape-cast",
     "overlap",
+    "apply-impulse",
+    "physics",
+    "set-physics",
     "audio-state",
     "audio-play",
     "audio-stop",
@@ -292,7 +308,9 @@ pub(crate) fn rpc_command(
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
-        "ray-cast" | "shape-cast" | "overlap" => physics_rpc::request(command, args),
+        "ray-cast" | "shape-cast" | "overlap" | "apply-impulse" | "physics" | "set-physics" => {
+            physics_rpc::request(command, args)
+        }
         "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
         | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
         "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
