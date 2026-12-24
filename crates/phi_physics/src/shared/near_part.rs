@@ -1,4 +1,4 @@
-//! Shape casts that use only a part of a large box.
+//! Shape casts and overlaps that use only a part of a large box.
 
 use super::dim::rapier::geometry::{ColliderHandle, Cuboid, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
