@@ -11,7 +11,7 @@ use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
 use crate::{
-    cpu_images::CpuImages, hdr_image::HdrImage, particles, post_process, scene_2d,
+    cpu_images::CpuImages, debug_lines, hdr_image::HdrImage, particles, post_process, scene_2d,
     scene_3d::Scene3d, ui_pass, CpuRenderError,
 };
 
@@ -122,6 +122,7 @@ impl CpuRenderer {
             scale,
             None,
         );
+        debug_lines::draw(&mut self.picture, frame);
         let drawn = ui_pass::draw(
             &mut self.picture,
             &frame.ui,

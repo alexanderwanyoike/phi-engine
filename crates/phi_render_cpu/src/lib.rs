@@ -6,6 +6,7 @@ mod canvas;
 mod clip;
 mod cpu_images;
 mod cpu_renderer;
+mod debug_lines;
 mod error;
 mod hdr_image;
 mod image_sprite;
