@@ -159,6 +159,12 @@ impl Ride {
         self.end_step();
     }
 
+    pub(super) fn steps(&mut self, rider: &mut Rider, count: usize, speed: Vect) {
+        for _ in 0..count {
+            self.step(rider, speed);
+        }
+    }
+
     /// The center of the character, from the center of the top of the platform. The height is the
     /// gap below the character.
     pub(super) fn place(&mut self, rider: &Rider) -> Vect {
@@ -166,4 +172,11 @@ impl Ride {
         let platform = self.transform(self.platform).position;
         character - platform - Vect::Y * 2.0 * HALF_HEIGHT
     }
+}
+
+pub(super) fn assert_near(value: Vect, expected: Vect, case: &str) {
+    assert!(
+        value.abs_diff_eq(expected, 0.001),
+        "{case} gives {value} and not {expected}"
+    );
 }
