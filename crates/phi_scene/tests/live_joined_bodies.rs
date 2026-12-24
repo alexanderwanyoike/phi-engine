@@ -2,7 +2,8 @@
 
 use phi_core::{Entity, Name, Transform2D, Transform3D, World};
 use phi_scene::{
-    apply_scene_command, set_parent, Body, Collider2D, KeepTransform, SceneCommand, SceneError,
+    apply_scene_command, set_parent, Body, BodyKind, Collider2D, InterpolatedPose2D, KeepTransform,
+    SceneCommand, SceneError,
 };
 
 fn child(world: &mut World, name: &str, parent: Entity) -> Entity {
@@ -105,4 +106,31 @@ fn a_component_that_is_not_there_can_go_away_above_an_old_mix() {
     world.insert_component(flag, Collider2D::default());
 
     set_collider(&mut world, cart, None).unwrap();
+}
+
+#[test]
+fn a_cart_that_becomes_a_3d_body_loses_its_2d_pose_and_cannot_take_a_2d_collider_below_it() {
+    let mut world = World::new();
+    let cart = cart(&mut world);
+    world.insert_component(
+        cart,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
+    world.insert_component(cart, Collider2D::default());
+    let pose = InterpolatedPose2D::new(Transform2D::default());
+    world.insert_component(cart, pose);
+    let flag = child(&mut world, "Flag", cart);
+    add_collider(&mut world, flag).unwrap();
+
+    // Without its 2D collider, a body with both transforms is a 3D body.
+    let error = set_collider(&mut world, cart, None).unwrap_err();
+    assert_eq!(error.to_string(), refusal(flag, cart));
+    assert!(world.get_component::<InterpolatedPose2D>(cart).is_some());
+
+    set_collider(&mut world, flag, None).unwrap();
+    set_collider(&mut world, cart, None).unwrap();
+    assert!(world.get_component::<InterpolatedPose2D>(cart).is_none());
 }
