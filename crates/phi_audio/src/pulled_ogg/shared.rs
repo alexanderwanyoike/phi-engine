@@ -1,4 +1,6 @@
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+#[cfg(any(test, feature = "test_hooks"))]
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Mutex;
 
 use kira::sound::PlaybackState;
@@ -14,6 +16,7 @@ const STOPPED: u8 = 2;
 pub(super) struct Shared {
     state: AtomicU8,
     /// The file frames that the sound passed, over all passes of a loop.
+    #[cfg(any(test, feature = "test_hooks"))]
     frames: AtomicU64,
     /// The decode error that stopped the sound. It is rare, so a lock is good enough.
     error: Mutex<Option<OggStreamError>>,
@@ -42,7 +45,9 @@ impl Shared {
         self.frames.load(Ordering::SeqCst)
     }
 
+    /// Counts only in the tests and in the test-hooks build.
     pub(super) fn add_frame(&self) {
+        #[cfg(any(test, feature = "test_hooks"))]
         self.frames.fetch_add(1, Ordering::SeqCst);
     }
 
