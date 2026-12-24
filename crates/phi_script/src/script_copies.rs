@@ -268,6 +268,7 @@ impl ScriptCopies {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wire_body_pose::WireBodyPose2D;
     use phi_core::Vec2;
 
     fn world_with_entity() -> (World, Entity, EntityHashMap<i64>, HashMap<i64, Entity>) {
@@ -371,5 +372,34 @@ mod tests {
             .updates(&world, &js_to_world, &poses)
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn a_2d_body_pose_is_not_a_change() {
+        let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
+        let mut copies = ScriptCopies::default();
+        copies.refresh(&world, &world_to_js);
+        let transform = world.get_component_mut::<Transform2D>(entity).unwrap();
+        transform.position = Vec2::new(1.0, 2.0);
+        transform.rotation = 0.5;
+        let poses = WireBodyPoses {
+            two: vec![WireBodyPose2D {
+                id: 1,
+                position: [1.0, 2.0],
+                rotation: 0.5,
+                linear_velocity: [0.0; 2],
+                angular_velocity: 0.0,
+            }],
+            ..WireBodyPoses::default()
+        };
+        assert!(copies
+            .updates(&world, &js_to_world, &poses)
+            .unwrap()
+            .is_empty());
+
+        let transform = world.get_component_mut::<Transform2D>(entity).unwrap();
+        transform.scale.x = 3.0;
+        let updates = copies.updates(&world, &js_to_world, &poses).unwrap();
+        assert_eq!(updates[0].changed, [WireDataKey::Transform2d]);
     }
 }
