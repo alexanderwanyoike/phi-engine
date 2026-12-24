@@ -56,8 +56,9 @@ const startMusic = async (page: Page) => {
         await game.stepFixed({});
         steps.push(performance.now() - start);
       };
-      // The file arrives between two steps, and the step after it decodes the file. The wait for
-      // an animation frame lets the browser deliver the file, as the frame loop of a game does.
+      // The file arrives between two steps, and the step after it reads the headers and plays the
+      // file. The wait for an animation frame lets the browser deliver the file, as the frame loop
+      // of a game does.
       const stepUntilPlayed = async (): Promise<void> => {
         if (steps.length >= mostSteps || (await game.state()).audio.last_sound === path) return;
         await new Promise(requestAnimationFrame);
