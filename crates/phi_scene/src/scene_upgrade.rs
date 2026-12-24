@@ -207,9 +207,21 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
             }
         }
     }
-    for light in ["point_light", "spot_light"] {
-        if let Some(value) = node.get(light) {
-            check_shadow_caster_layers(value, &format!("{path}.{light}"), file, version)?;
+    let props = node.get("props");
+    for (field, light) in [
+        ("point_light", node.get("point_light")),
+        ("spot_light", node.get("spot_light")),
+        (
+            "props.PointLight",
+            props.and_then(|props| props.get("PointLight")),
+        ),
+        (
+            "props.SpotLight",
+            props.and_then(|props| props.get("SpotLight")),
+        ),
+    ] {
+        if let Some(light) = light {
+            check_shadow_caster_layers(light, &format!("{path}.{field}"), file, version)?;
         }
     }
     Ok(())
