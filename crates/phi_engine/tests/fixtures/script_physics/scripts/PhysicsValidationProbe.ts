@@ -33,7 +33,7 @@ export class PhysicsValidationProbe extends Component {
       rejects(() => this.scene.spawn({ name: "Invalid", transform3d: {}, body: { kind: "dynamic", linearDamping: -1 } }), "Body3D.linearDamping", "-1"),
       rejects(() => this.scene.spawn({ collider2d: {}, collider3d: {} }), "collider2d", "collider3d"),
       rejects(() => new Collider3D({ offset: new Vector3(Infinity, 0, 0) }), "Collider3D.offset.x", "Infinity"),
-      rejects(() => Physics.applyImpulse(twoD, new Vector3(1, 0, 0)), "Physics.applyImpulse", "no 3D"),
+      rejects(() => Physics.applyImpulse(twoD, new Vector3(1, 0, 0)), "Physics.applyImpulse", "live 3D entity"),
     ];
     const witness = this.scene.findByName("Witness");
     if (witness) {

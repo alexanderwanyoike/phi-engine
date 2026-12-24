@@ -1,7 +1,7 @@
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
 import type { Body2D } from '../physics/Body2D';
-import { Body3D } from '../physics/Body3D';
+import type { Body3D } from '../physics/Body3D';
 import { bodyOptionFields, type BodyKind } from '../physics/BodyOptions';
 import { CharacterBody2D } from '../physics/CharacterBody2D';
 import { CharacterBody3D } from '../physics/CharacterBody3D';
@@ -19,6 +19,7 @@ import {
   type CharacterBodyOptions,
 } from '../physics/CharacterBodyOptions';
 import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
+import { makeBody, matchBodyClass } from './bodyClass';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { WireDataKey } from './WireEntityUpdate';
 import { validateColliderLayers } from './validateCollisionLayers';
@@ -150,8 +151,8 @@ function makeCharacter3D(entity: RuntimeEntity, options: CharacterBodyOptions): 
   return body;
 }
 
-function bodyFromWire(b: WireBody): Body3D {
-  return new Body3D({
+function bodyFromWire(entity: RuntimeEntity, b: WireBody): Body2D | Body3D {
+  return makeBody(entity, {
     kind: b.kind,
     linearDamping: b.linear_damping,
     angularDamping: b.angular_damping,
@@ -195,9 +196,9 @@ function characterFromWire(
 
 export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData): void {
   const data = entity[engineData];
-  if (wire.body) data.body = bodyFromWire(wire.body);
   if (wire.collider2d) data.collider2d = collider2dFromWire(wire.collider2d);
   if (wire.collider3d) data.collider3d = collider3dFromWire(wire.collider3d);
+  if (wire.body) data.body = bodyFromWire(entity, wire.body);
   if (wire.character_body) data.characterBody = characterFromWire(entity, wire.character_body);
 }
 
@@ -213,7 +214,7 @@ function copyOptions<T extends object>(fields: readonly (keyof T)[]) {
 const physicsParts: Partial<Record<WireDataKey, WirePart<WirePhysicsData>>> = {
   body: (entity, wire) => {
     const data = entity[engineData];
-    const next = wire.body ? bodyFromWire(wire.body) : null;
+    const next = wire.body ? bodyFromWire(entity, wire.body) : null;
     data.body = keepHeldObject(data.body, next, copyOptions<Body2D | Body3D>(bodyOptionFields));
   },
   collider2d: (entity, wire) => {
@@ -258,7 +259,7 @@ function characterClassDiffersFromCollider(entity: RuntimeEntity): boolean {
 
 /**
  * Gives the entity the physics values of the keys from Rust, as `applyWireParts` says. A new
- * collider dimension also gives a new character body class.
+ * dimension also gives a new body class or character body class.
  */
 export function applyPhysicsChanges(
   entity: RuntimeEntity,
@@ -267,6 +268,7 @@ export function applyPhysicsChanges(
   refused: string[],
 ): WireDataKey[] {
   const applied = applyWireParts(entity, wire, keys, physicsParts, refused);
+  matchBodyClass(entity);
   if (
     !keys.includes('character_body') &&
     wire.character_body !== undefined &&
@@ -291,9 +293,9 @@ export function spawnPhysicsData(
         `It got body ${Boolean(blueprint.body)}, collider2d ${Boolean(blueprint.collider2d)}, collider3d ${Boolean(blueprint.collider3d)}.`,
     );
   }
-  if (blueprint.body !== undefined) data.body = new Body3D(blueprint.body);
   if (blueprint.collider2d !== undefined) data.collider2d = new Collider2D(blueprint.collider2d);
   if (blueprint.collider3d !== undefined) data.collider3d = new Collider3D(blueprint.collider3d);
+  if (blueprint.body !== undefined) data.body = makeBody(entity, blueprint.body);
   if (blueprint.characterBody !== undefined) {
     data.characterBody = data.collider2d
       ? new CharacterBody2D(blueprint.characterBody)
