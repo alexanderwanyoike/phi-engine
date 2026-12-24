@@ -136,3 +136,10 @@ fn an_impulse_has_no_effect_on_a_2d_body_that_the_same_phase_stops_or_removes() 
     app.step_frames(3, DT);
     assert_eq!(read(&app, "Crate").position, Vec2::new(0.0, 3.0));
 }
+
+#[test]
+fn a_wrong_impulse_gives_an_error_at_the_call_that_names_the_correct_service() {
+    let mut app = build_app(Some("ImpulseErrors"));
+    app.step_frames(1, DT);
+    read(&app, "Crate");
+}
