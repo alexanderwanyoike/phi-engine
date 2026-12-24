@@ -63,7 +63,6 @@ impl PulledOggSound {
         }))
     }
 
-    /// Moves the window one file frame on.
     fn advance(&mut self) {
         self.window.rotate_left(1);
         match self.pull() {

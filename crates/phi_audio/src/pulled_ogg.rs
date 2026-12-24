@@ -105,7 +105,7 @@ mod tests {
         PulledOggData::new(Arc::from(TONE), Decibels(volume), looped)
     }
 
-    /// The same frames as a kira static sound, which is how the browser played a long Ogg before.
+    /// The same frames as a kira static sound, the reference for the mix of a pulled Ogg.
     fn static_tone(volume: f32, looped: bool) -> StaticSoundData {
         let data = StaticSoundData {
             sample_rate: TONE_RATE,
