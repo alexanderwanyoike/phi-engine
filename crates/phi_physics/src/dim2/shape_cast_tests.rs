@@ -203,3 +203,28 @@ fn a_cast_past_the_edge_of_a_large_rectangle_hits_nothing() {
         }
     }
 }
+
+/// The nearest real side of the rectangle is its top.
+#[test]
+fn a_cast_that_starts_deep_in_a_large_rectangle_gives_the_normal_of_a_real_side() {
+    for (half_size, shape) in [50.0, 200.0]
+        .into_iter()
+        .flat_map(|size| shapes().map(|shape| (size, shape)))
+    {
+        let mut scene = Scene::new(Vec2::splat(half_size), 0.0);
+        for depth in [1.5, 3.0, 20.0] {
+            for place in places() {
+                let from = scene.above(&shape, place, -depth);
+                for direction in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+                    let hit = scene.cast(&shape, from, direction, 0.1);
+                    assert!(
+                        hit.as_ref().is_some_and(
+                            |hit| hit.distance == 0.0 && hit.normal.abs_diff_eq(Vec2::Y, 0.01)
+                        ),
+                        "{shape:?} at a depth of {depth} along {direction}: {hit:?}"
+                    );
+                }
+            }
+        }
+    }
+}

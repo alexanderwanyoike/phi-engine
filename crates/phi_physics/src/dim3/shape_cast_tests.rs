@@ -217,3 +217,28 @@ fn a_cast_past_the_edge_of_a_large_box_hits_nothing() {
         }
     }
 }
+
+/// The nearest real face of the box is its top.
+#[test]
+fn a_cast_that_starts_deep_in_a_large_box_gives_the_normal_of_a_real_face() {
+    for (half_size, shape) in [50.0, 200.0]
+        .into_iter()
+        .flat_map(|size| shapes().map(|shape| (size, shape)))
+    {
+        let mut scene = Scene::new(Vec3::splat(half_size), Quat::IDENTITY);
+        for depth in [1.5, 3.0, 20.0] {
+            for place in places() {
+                let from = scene.above(&shape, place, -depth);
+                for direction in along().chain([Vec3::Y, Vec3::NEG_Y]) {
+                    let hit = scene.cast(&shape, from, direction, 0.1);
+                    assert!(
+                        hit.as_ref().is_some_and(
+                            |hit| hit.distance == 0.0 && hit.normal.abs_diff_eq(Vec3::Y, 0.01)
+                        ),
+                        "{shape:?} at a depth of {depth} along {direction}: {hit:?}"
+                    );
+                }
+            }
+        }
+    }
+}
