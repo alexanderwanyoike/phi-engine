@@ -348,7 +348,7 @@ These are the input schemas:
 ```
 
 - `body` has `kind` (`static`, `kinematic` or `dynamic`), `linear_damping`, `angular_damping`, `gravity_scale`, `ccd` and `lock_rotation`.
-- `character_body` has `floor_max_angle` (in radians), `floor_snap_length`, `safe_margin`, `max_step_height` and `min_step_width`.
+- `character_body` has `motion_mode`, `floor_max_angle` (in radians), `floor_snap_length`, `safe_margin`, `max_step_height` and `min_step_width`. `motion_mode` is `"grounded"` (the default) or `"floating"`. A floating character does not use `floor_max_angle`, `floor_snap_length`, `max_step_height` and `min_step_width`, and these fields keep their values. A wrong `motion_mode` gives an error that names the two modes.
 - `collider` has `shape`, `offset`, `sensor`, `friction`, `restitution`, `density`, `layers`, `mask` and `contact_events`.
 - A field that the call does not give keeps its value. In a new component, it gets the default of a scene file. A new `shape` replaces the old one. `"mask": null` makes the collider hit all layers.
 - `null` for a component that the entity does not have also gives `updated`.
