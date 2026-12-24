@@ -1,7 +1,6 @@
 //! Tests the vibration methods of the RPC. The apps have no gamepad and no motor device.
 
 use std::path::Path;
-
 use std::time::Duration;
 
 use phi_core::App;
@@ -96,14 +95,28 @@ fn a_wrong_pulse_gives_the_rule_of_the_script_and_plays_nothing() {
             json!({ "strength": 1.5, "seconds": 0.2 }),
             "/strength must be between 0.0 and 1.0",
         ),
-        (json!({ "low": -0.1, "high": 0.5, "seconds": 0.2 }), "/low"),
+        (
+            json!({ "low": -0.1, "high": 0.5, "seconds": 0.2 }),
+            "/low must be between 0.0 and 1.0",
+        ),
         (json!({ "strength": 0.5, "seconds": 0 }), "/seconds"),
         (json!({ "strength": 0.5, "seconds": 6 }), "/seconds"),
         (
             json!({ "strength": 0.5, "seconds": 1e-50 }),
             "a pulse must have more than 0",
         ),
-        (json!({ "strength": 0.5 }), "seconds"),
+        (
+            json!({ "strength": 0.5 }),
+            "\"seconds\" is a required property",
+        ),
+        (
+            json!({ "strength": null, "seconds": 0.2 }),
+            "/strength: null",
+        ),
+        (
+            json!({ "strength": 2, "low": 0.5, "seconds": 0.2 }),
+            "/strength must be between",
+        ),
         (
             json!({ "strength": 0.5, "seconds": 0.2, "loop": true }),
             "loop",
