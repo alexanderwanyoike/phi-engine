@@ -95,3 +95,27 @@ fn a_script_reads_the_velocities_of_a_2d_body() {
     }
     assert!(turned, "the contact must turn the crate");
 }
+
+#[test]
+fn a_script_change_to_a_sprite_does_not_move_its_2d_body() {
+    let mut scripted = build_app(Some("PoseReporter"));
+    let mut control = build_app(None);
+    for step in 0..120 {
+        scripted.step_frames(1, DT);
+        control.step_frames(1, DT);
+        let body = read(&scripted, "Crate");
+        assert_eq!(
+            body.position,
+            read(&control, "Crate").position,
+            "step {step}"
+        );
+        assert_eq!(
+            body.rotation,
+            read(&control, "Crate").rotation,
+            "step {step}"
+        );
+        let report = read(&scripted, "Report");
+        assert_eq!(report.position, body.position, "step {step}");
+        assert_eq!(report.rotation, body.rotation, "step {step}");
+    }
+}
