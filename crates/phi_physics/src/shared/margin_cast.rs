@@ -12,7 +12,7 @@ use super::dim::rapier::parry::query::{
     DefaultQueryDispatcher, QueryDispatcher, ShapeCastStatus, Unsupported,
 };
 use super::dim::rapier::pipeline::QueryPipeline;
-use super::near_part::NearPartDispatcher;
+use super::near_part::{NearPartDispatcher, Way};
 
 /// Two shapes that are nearer than this touch.
 const TOUCH_DISTANCE: Real = 0.001;
@@ -48,6 +48,7 @@ pub(super) fn cast_with_margin(
 /// `max_time` is the end of the move. The time limit of the options is after it.
 pub(super) fn margin_dispatcher(max_time: Real) -> impl QueryDispatcher {
     NearPartDispatcher {
+        way: Way::Full,
         cast_pair: move |pos12: &Pose,
                          vel12: Vector,
                          g1: &dyn Shape,

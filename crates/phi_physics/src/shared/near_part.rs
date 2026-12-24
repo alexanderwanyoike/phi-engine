@@ -20,6 +20,7 @@ pub(super) fn cast_shape(
     options: ShapeCastOptions,
 ) -> Option<(ColliderHandle, ShapeCastHit)> {
     let dispatcher = NearPartDispatcher {
+        way: Way::ToBox,
         cast_pair: |pos12: &Pose,
                     vel12: Vector,
                     g1: &dyn Shape,
@@ -35,9 +36,19 @@ pub(super) fn cast_shape(
     .cast_shape(pose, direction, shape, options)
 }
 
+/// The way of the move that makes the near part of a box.
+#[derive(Clone, Copy)]
+pub(super) enum Way {
+    /// A margin can move a contact after the end of the way back into the move.
+    Full,
+    /// Only the way on which the shape can touch the box, for a cast with no margin.
+    ToBox,
+}
+
 /// Casts each pair of shapes with `cast_pair`. Of a box, `cast_pair` gets only the part near the
 /// move.
 pub(super) struct NearPartDispatcher<F> {
+    pub(super) way: Way,
     pub(super) cast_pair: F,
 }
 
@@ -64,14 +75,27 @@ where
         let Some(cuboid) = g1.as_cuboid() else {
             return (self.cast_pair)(pos12, vel12, g1, g2, options);
         };
-        let Some((part, center)) = near_part(cuboid, pos12, vel12, g2, options.max_time_of_impact)
-        else {
+        let max_time = options.max_time_of_impact;
+        let way = match self.way {
+            Way::Full => Some((0.0, max_time)),
+            Way::ToBox => way_to_box(cuboid, pos12, vel12, g2, max_time),
+        };
+        let Some((start, end)) = way else {
             return Ok(None);
         };
-        let mut from_part = *pos12;
-        from_part.translation -= center;
-        let hit = (self.cast_pair)(&from_part, vel12, &part, g2, options)?;
+        let mut from = *pos12;
+        from.translation += vel12 * start;
+        let Some((part, center)) = near_part(cuboid, &from, vel12, g2, end - start) else {
+            return Ok(None);
+        };
+        from.translation -= center;
+        let near = ShapeCastOptions {
+            max_time_of_impact: max_time - start,
+            ..options
+        };
+        let hit = (self.cast_pair)(&from, vel12, &part, g2, near)?;
         Ok(hit.map(|hit| ShapeCastHit {
+            time_of_impact: start + hit.time_of_impact,
             witness1: hit.witness1 + center,
             ..hit
         }))
@@ -135,6 +159,37 @@ where
             stop_at_penetration,
         )
     }
+}
+
+/// The start and the end of the way on which the bounds of `g2` touch `cuboid`. A shorter way gives
+/// a smaller part, and a time with a smaller float error.
+///
+/// The way is longer by the size of `g2` on each end, for the float error.
+fn way_to_box(
+    cuboid: &Cuboid,
+    pos12: &Pose,
+    vel12: Vector,
+    g2: &dyn Shape,
+    max_time: Real,
+) -> Option<(Real, Real)> {
+    let bounds = g2.compute_aabb(pos12);
+    let size = bounds.extents().max_element();
+    let reach = (cuboid.half_extents + bounds.half_extents()).to_array();
+    let center = bounds.center().to_array();
+    let (mut start, mut end) = (0.0, max_time);
+    for ((center, speed), reach) in center.into_iter().zip(vel12.to_array()).zip(reach) {
+        if speed == 0.0 {
+            if center.abs() > reach + size {
+                return None;
+            }
+            continue;
+        }
+        let first = (-reach.copysign(speed) - center) / speed;
+        let last = (reach.copysign(speed) - center) / speed;
+        start = Real::max(start, first - size);
+        end = Real::min(end, last + size);
+    }
+    (start <= end).then_some((start, end))
 }
 
 /// The part of `cuboid` that `g2` can reach, and the center of this part. The precision of parry
