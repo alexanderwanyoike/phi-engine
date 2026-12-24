@@ -27,3 +27,6 @@ fn number(text: &str) -> Result<f64, RpcRequestError> {
         .filter(|number: &f64| number.is_finite())
         .ok_or(RpcRequestError::InvalidArguments)
 }
+
+#[cfg(test)]
+mod tests;
