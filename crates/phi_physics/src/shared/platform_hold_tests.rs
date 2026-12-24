@@ -64,6 +64,28 @@ fn a_platform_that_ends_gives_no_velocity() {
     }
 }
 
+/// An `onUpdate` hook, a tool or the editor can change the platform between two fixed steps.
+#[test]
+fn a_platform_that_an_edit_puts_at_another_place_gives_no_velocity() {
+    for shape in shapes() {
+        for jump in [0.0, JUMP] {
+            let mut ride = Ride::new();
+            let mut rider = ride.rider(&shape, Gravity::Never, 0.0);
+            ride.steps(&mut rider, 30, Vect::X * SPEED);
+            let platform = ride.platform;
+            ride.transform(platform).position.y -= 5.0;
+            ride.physics.prepare_queries(&ride.world);
+            let start = ride.transform(rider.entity).position;
+            rider.velocity = Vect::Y * jump;
+            ride.move_rider(&mut rider);
+            let case = format!("{shape:?} on a platform that an edit moved");
+            assert_near(rider.velocity, Vect::Y * jump, &case);
+            let moved = rider.movement.position - start;
+            assert_near(moved, Vect::Y * jump * FIXED_DT, &case);
+        }
+    }
+}
+
 #[test]
 fn a_character_that_the_script_puts_at_another_place_leaves_its_platform() {
     for shape in shapes() {
