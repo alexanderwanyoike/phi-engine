@@ -44,6 +44,8 @@ mod parent_tests;
 #[cfg(test)]
 mod query_tests;
 #[cfg(test)]
+mod step_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod turning_tests;

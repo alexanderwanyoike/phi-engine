@@ -47,6 +47,8 @@ mod same_shape_tests;
 #[cfg(test)]
 mod scene;
 #[cfg(test)]
+mod step_tests;
+#[cfg(test)]
 mod turning_tests;
 #[cfg(test)]
 mod unit_square;
