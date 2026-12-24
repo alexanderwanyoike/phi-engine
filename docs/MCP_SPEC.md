@@ -303,7 +303,7 @@ An agent can give an entity a body and a collider while the game runs. The game 
 
 `scene_list_entities` shows the result, and `scene_export_json` writes it.
 
-`physics_set_character_body` does the same for a character body, such as `{"id":12,"character_body":{"max_step_height":0.5}}`. Physics does not move a character body. In 3D, `moveAndSlide()` of a script uses these fields. In 2D, there is no `moveAndSlide()` yet, so they have no effect. To change a dynamic body to a character body, remove the body first:
+`physics_set_character_body` does the same for a character body, such as `{"id":12,"character_body":{"max_step_height":0.5}}`. Physics does not move a character body. `moveAndSlide()` of a script uses these fields in 2D and 3D. To change a dynamic body to a character body, remove the body first:
 
 1. Call `physics_set_body` with `{"id":12,"body":null}`.
 2. Call `physics_set_character_body` with `{"id":12,"character_body":{}}`.
