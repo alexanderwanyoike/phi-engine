@@ -296,7 +296,7 @@ fn moving_block(name: &str, position: [f32; 2], half_extents: [f32; 2], speed: f
 fn a_floating_character_does_not_move_with_a_platform_below_it() {
     let start = Vec2::new(0.0, STANDING);
     let scene = json!({"version": 24, "entities": [
-        moving_block("Lift", [0.0, -0.25], [2.0, 0.25], 2.0),
+        moving_block("Lift", [0.0, -0.25], [3.0, 0.25], 2.0),
         floater(start.to_array(), 1.0)
     ]});
     for (step, positions) in path(scene, 60, &["Player", "Lift"]).iter().enumerate() {
