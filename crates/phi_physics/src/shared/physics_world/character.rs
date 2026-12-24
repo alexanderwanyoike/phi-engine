@@ -140,6 +140,9 @@ impl PhysicsWorld {
                 floor_threshold,
             )? {
                 output.floor_normal = Some(floor.normal);
+                if floor.from_walls {
+                    output.wall_normal = None;
+                }
                 // Ground prediction can precede actual contact. Only a contact removes velocity.
                 if floor.distance <= contact_distance {
                     floor_contact = true;
@@ -182,6 +185,7 @@ fn slide_on_wall(velocity: &mut Vect, normal: Vect) {
 struct FloorContact {
     normal: Vect,
     distance: f32,
+    from_walls: bool,
 }
 
 fn find_floor_contact(
@@ -239,7 +243,11 @@ fn find_floor_contact(
                             && (normal.y > best.normal.y
                                 || (normal.y == best.normal.y && distance < best.distance)))
                 }) {
-                    floor = Some(FloorContact { normal, distance });
+                    floor = Some(FloorContact {
+                        normal,
+                        distance,
+                        from_walls: false,
+                    });
                 }
             }
         }
@@ -269,6 +277,7 @@ impl Walls {
         (self.count >= 2 && normal.y >= floor_threshold).then_some(FloorContact {
             normal,
             distance: self.distance,
+            from_walls: true,
         })
     }
 }
