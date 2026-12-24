@@ -4,13 +4,12 @@ use std::fs;
 use std::path::Path;
 
 use phi_core::App;
-use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::storage::{Storage, StorageTarget};
 use phi_script::ScriptRuntime;
 use serde_json::{json, Value};
 
 use crate::styled_text::styled_text;
-use crate::{build, frames, set_player, Player, FRAME, ONE_HIT, STRONG};
+use crate::{build, frames, set_player, wait_for_loads, Player, FRAME, ONE_HIT, STRONG};
 
 const SAVE: &str = "saves/score/main.json";
 
@@ -22,9 +21,7 @@ fn start_in(folder: &Path, player: Player) -> App {
     app.insert_resource(Storage::open(target, "Neon Survivors"));
     set_player(&mut app, player);
     app.startup();
-    // The game time stands still until the effect that the player preloads is ready.
-    step_frames_after_held_loads(&mut app, 2, FRAME).unwrap();
-    app
+    wait_for_loads(app)
 }
 
 /// The number after `label` in the HUD.

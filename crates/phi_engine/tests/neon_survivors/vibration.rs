@@ -3,12 +3,13 @@
 use std::collections::HashSet;
 
 use phi_core::{App, Color, Entity, Name, Stage, Time, Transform2D, World};
-use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::scene::Particles;
 use phi_input::{InputState, LoggedPulse, Vibration};
 use phi_script::ScriptRuntime;
 
-use crate::{build, frames, run_for, set_player, start_after_loads, FRAME, ONE_HIT};
+use crate::{
+    build, frames, run_for, set_player, start_after_loads, wait_for_loads, FRAME, ONE_HIT,
+};
 
 /// The time of immunity after an accepted hit.
 const IMMUNITY: f32 = 1.0;
@@ -172,7 +173,7 @@ fn the_hit_that_empties_the_shield_gives_a_stronger_pulse() {
     let mut app = build();
     set_player(&mut app, ONE_HIT);
     app.startup();
-    step_frames_after_held_loads(&mut app, 2, FRAME).unwrap();
+    let mut app = wait_for_loads(app);
 
     play_until_the_first_hit(&mut app);
 
