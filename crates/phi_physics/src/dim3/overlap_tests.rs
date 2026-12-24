@@ -1,12 +1,87 @@
 //! A 3D character that starts in a collider comes out of it, also while it moves.
 
+use std::f32::consts::PI;
+
 use phi_core::{Quat, Vec3, World};
 
-use super::character_scene::{simulate, spawn_box, Run, START};
+use super::character_scene::{simulate, spawn_box, Run, EDGE, START, WALK_SPEED, WALL_HEIGHT};
 use super::wide_floor_tests::{reach, shapes};
 
 /// Half the height of each character shape.
 const HALF_HEIGHT: f32 = 0.5;
+/// The margin is 0.01.
+const NEARLY_THE_MARGIN: f32 = 0.0095;
+
+#[test]
+fn a_character_that_moves_comes_out_of_a_floor_in_one_move() {
+    for shape in shapes() {
+        for depth in [0.04, 0.2] {
+            for walk in [0.0, WALK_SPEED] {
+                let run = Run {
+                    shape: shape.clone(),
+                    start: START.with_y(HALF_HEIGHT - depth),
+                    walk,
+                    gravity_on_floor: true,
+                    steps: 1,
+                    ..Run::default()
+                };
+                let trace = simulate(|_| {}, Quat::IDENTITY, run);
+                let gap = trace[0].position.y - HALF_HEIGHT;
+                assert!(
+                    gap > NEARLY_THE_MARGIN,
+                    "{shape:?} at a depth of {depth} and a walk of {walk} has a gap of {gap}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_character_that_walks_into_a_wall_comes_out_of_it_in_one_move() {
+    for shape in shapes() {
+        for depth in [0.04, 0.2] {
+            let touch = EDGE - reach(&shape, Vec3::X);
+            let run = Run {
+                shape: shape.clone(),
+                start: START.with_x(touch + depth),
+                walk: WALK_SPEED,
+                gravity_on_floor: true,
+                steps: 1,
+                ..Run::default()
+            };
+            let wall = |world: &mut World| {
+                let center = Vec3::new(EDGE + 1.0, WALL_HEIGHT / 2.0, 0.0);
+                let half_extents = Vec3::new(1.0, WALL_HEIGHT / 2.0, 4.0);
+                spawn_box(world, Quat::IDENTITY, center, half_extents, 0.0);
+            };
+            let gap = touch - simulate(wall, Quat::IDENTITY, run)[0].position.x;
+            assert!(
+                gap > NEARLY_THE_MARGIN,
+                "{shape:?} at a depth of {depth} has a gap of {gap}"
+            );
+        }
+    }
+}
+
+#[test]
+fn one_move_pushes_a_character_out_by_at_most_a_quarter_of_its_height() {
+    for shape in shapes() {
+        let run = Run {
+            shape: shape.clone(),
+            start: START.with_y(HALF_HEIGHT - 0.4),
+            gravity_on_floor: true,
+            steps: 2,
+            ..Run::default()
+        };
+        let trace = simulate(|_| {}, Quat::IDENTITY, run);
+        let height = trace[0].position.y;
+        assert!(
+            (height - 0.35).abs() < 0.001,
+            "{shape:?} comes to {height} in the first move"
+        );
+        assert!(trace[1].position.y - HALF_HEIGHT > NEARLY_THE_MARGIN);
+    }
+}
 
 #[test]
 fn a_push_out_of_a_floor_never_goes_into_a_thin_ceiling() {
@@ -71,5 +146,34 @@ fn a_character_with_no_velocity_stays_on_a_large_slope() {
                 }
             }
         }
+    }
+}
+
+/// Two walls that meet in a corner push the character to two sides.
+#[test]
+fn a_character_comes_out_of_two_walls() {
+    for shape in shapes() {
+        let depth = 0.04;
+        let touch = EDGE - reach(&shape, Vec3::X);
+        let run = Run {
+            shape: shape.clone(),
+            start: Vec3::new(touch + depth, START.y, touch + depth),
+            walk: WALK_SPEED,
+            gravity_on_floor: true,
+            steps: 2,
+            ..Run::default()
+        };
+        let walls = |world: &mut World| {
+            let half_extents = Vec3::new(1.0, WALL_HEIGHT / 2.0, 4.0);
+            let center = Vec3::new(EDGE + 1.0, WALL_HEIGHT / 2.0, 0.0);
+            for turn in [0.0, -PI / 2.0].map(Quat::from_rotation_y) {
+                spawn_box(world, turn, center, half_extents, 0.0);
+            }
+        };
+        let position = simulate(walls, Quat::IDENTITY, run)[1].position;
+        assert!(
+            touch - position.x.max(position.z) > NEARLY_THE_MARGIN,
+            "{shape:?} comes to {position}"
+        );
     }
 }
