@@ -222,5 +222,40 @@
     "params": {"dimension": "3d", "shape": {"sphere": {"radius": 0.75}}, "position": [2.5, 0.0, 0.0], "exclude": [4294967296], "include_sensors": true},
     "cli": ["overlap", "3d", "--shape", "{\"sphere\":{\"radius\":0.75}}", "--position", "2.5,0,0", "--exclude", "4294967296", "--include-sensors"],
     "answer": {"entities": [{"id": 4294967297, "name": "Zone"}]}
+  },
+  {
+    "scene": "falling-2d.scn",
+    "method": "physics.apply_impulse",
+    "params": {"id": 4294967297, "impulse": [0.0, 5.0]},
+    "cli": ["apply-impulse", "4294967297", "--impulse", "0,5"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-3d.scn",
+    "method": "physics.apply_impulse",
+    "params": {"id": 4294967297, "impulse": [-1.5, 5.0, 0.0]},
+    "cli": ["apply-impulse", "4294967297", "--impulse", "-1.5,5,0"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "scene-2d.scn",
+    "method": "physics.settings",
+    "params": {},
+    "cli": ["physics"],
+    "answer": {"gravity": [0.0, -9.81, 0.0], "gravity_2d": [0.0, -9.81], "debug_view": false, "layers": ["default", "walls"], "interpolation": true}
+  },
+  {
+    "scene": "scene-2d.scn",
+    "method": "physics.set_settings",
+    "params": {"debug_view": true, "gravity_2d": [0.0, -20.0]},
+    "cli": ["set-physics", "--debug-view", "on", "--gravity-2d", "0,-20"],
+    "answer": {"gravity": [0.0, -9.81, 0.0], "gravity_2d": [0.0, -20.0], "debug_view": true, "layers": ["default", "walls"], "interpolation": true}
+  },
+  {
+    "scene": "scene-2d.scn",
+    "method": "physics.set_settings",
+    "params": {"gravity": [0.0, 5.0, 0.0], "interpolation": false},
+    "cli": ["set-physics", "--gravity=0,5,0", "--interpolation", "off"],
+    "answer": {"gravity": [0.0, 5.0, 0.0], "gravity_2d": [0.0, -9.81], "debug_view": false, "layers": ["default", "walls"], "interpolation": false}
   }
 ]

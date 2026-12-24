@@ -97,3 +97,30 @@ fn the_physics_schemas_accept_only_the_documented_fields() {
         assert_eq!(properties, expected, "{name}");
     }
 }
+
+#[test]
+fn the_impulse_and_settings_schemas_accept_only_the_documented_fields() {
+    let list = Agent::new().send("tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().unwrap();
+    for (name, required, expected) in [
+        (
+            "physics_apply_impulse",
+            json!(["id", "impulse"]),
+            vec!["id", "impulse"],
+        ),
+        ("physics_settings", json!([]), vec![]),
+        (
+            "physics_set_settings",
+            json!([]),
+            vec!["debug_view", "gravity", "gravity_2d", "interpolation"],
+        ),
+    ] {
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        let schema = &tool["inputSchema"];
+        assert_eq!(schema["required"], required, "{name}");
+        assert_eq!(schema["additionalProperties"], false, "{name}");
+        let mut properties: Vec<_> = schema["properties"].as_object().unwrap().keys().collect();
+        properties.sort_unstable();
+        assert_eq!(properties, expected, "{name}");
+    }
+}
