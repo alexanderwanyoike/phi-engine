@@ -1,5 +1,6 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 
+use super::blend_axis::blend_axis;
 use super::interpolated_body::has_interpolated_body_2d;
 
 /// Marks an explicit teleport until physics consumes the new pose.
@@ -45,11 +46,10 @@ impl InterpolatedPose2D {
             self.previous_rotation + Vec2::from_angle(delta).to_angle() * fraction
         };
         Transform2D {
-            position: if self.previous_position == self.current_position {
-                self.current_position
-            } else {
-                self.previous_position.lerp(self.current_position, fraction)
-            },
+            position: Vec2::new(
+                blend_axis(self.previous_position.x, self.current_position.x, fraction),
+                blend_axis(self.previous_position.y, self.current_position.y, fraction),
+            ),
             rotation,
             ..local
         }
