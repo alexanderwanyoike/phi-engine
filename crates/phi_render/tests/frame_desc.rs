@@ -39,6 +39,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         shadows: true,
         shadow_depth_bias: 0.1,
         shadow_normal_bias: 2.0,
+        shadow_caster_layers: phi_scene::LayerMask::ALL,
     };
     let environment = Environment {
         sky_zenith: Color::rgb(0.0, 0.1, 0.4),
@@ -357,6 +358,7 @@ fn a_spot_cone_points_along_the_rotated_local_negative_z_axis() {
             shadows: false,
             shadow_depth_bias: 0.02,
             shadow_normal_bias: 1.8,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     let frame = FrameDesc::extract(&world);
@@ -413,6 +415,7 @@ fn the_frame_draws_children_at_their_world_transforms() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
@@ -472,6 +475,7 @@ fn a_spot_light_keeps_its_beam_when_its_own_scale_changes() {
                 inner_angle: 0.25,
                 outer_angle: 0.5,
                 shadows: false,
+                shadow_caster_layers: phi_scene::LayerMask::ALL,
             },
         );
         set_parent(&mut world, spot, parent, KeepTransform::Local).unwrap();

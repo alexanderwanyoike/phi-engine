@@ -1,6 +1,7 @@
 use phi_core::{Color, Quat, Transform3D, Vec3, World};
 use phi_scene::{
-    apply_scene_command, SceneCommand, SetSpotLightArgs, SpawnSpotLightArgs, SpotLight,
+    apply_scene_command, SceneCommand, SetSpotLightArgs, SpawnSpotLightArgs, SpotLightFile,
+    ViewLayerSelection,
 };
 use serde_json::json;
 
@@ -54,7 +55,7 @@ fn an_entity_update_accepts_a_finite_quaternion_and_keeps_the_scalar_yaw() {
 #[test]
 fn spot_light_commands_refuse_nonfinite_angles_before_mutating_the_world() {
     let mut world = World::new();
-    let light = SpotLight {
+    let light = SpotLightFile {
         shadow_depth_bias: 0.02,
         shadow_normal_bias: 1.8,
         color: Color::WHITE,
@@ -63,13 +64,14 @@ fn spot_light_commands_refuse_nonfinite_angles_before_mutating_the_world() {
         inner_angle: 0.25,
         outer_angle: 0.5,
         shadows: false,
+        shadow_caster_layers: ViewLayerSelection::All,
     };
     let spawn = SceneCommand::SpawnSpotLight(SpawnSpotLightArgs {
         name: None,
         tag: None,
         position: [0.0; 3],
         rotation: [0.0, f32::NAN, 0.0],
-        light,
+        light: light.clone(),
     });
     assert!(apply_scene_command(&mut world, spawn).is_err());
     assert!(world.entities().is_empty());

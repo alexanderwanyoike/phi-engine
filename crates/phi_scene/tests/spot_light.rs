@@ -90,7 +90,10 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
         spawned[0]
     );
     let light = world.get_component::<SpotLight>(spawned[1]).unwrap();
-    assert_eq!(serde_json::to_value(light).unwrap(), spot);
+    let file = light
+        .to_file(&phi_scene::ViewLayerNames::default())
+        .unwrap();
+    assert_eq!(serde_json::to_value(file).unwrap(), spot);
 
     let exported = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
     assert_eq!(exported["version"], phi_scene::SCENE_VERSION);

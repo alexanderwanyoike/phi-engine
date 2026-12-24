@@ -9,7 +9,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::components::{Camera2DFile, Camera3DFile, DirectionalLight, PostProcessSettings};
+use crate::components::{Camera2DFile, Camera3DFile, DirectionalLightFile, PostProcessSettings};
 use phi_json::error_at;
 
 use crate::marker_check::check_animator;
@@ -79,7 +79,7 @@ pub struct SceneDocument {
     #[serde(default)]
     pub camera3d: Camera3DFile,
     #[serde(default)]
-    pub directional_light: DirectionalLight,
+    pub directional_light: DirectionalLightFile,
     #[serde(skip_deserializing)]
     pub environment: EnvironmentFile,
     #[serde(default)]
@@ -200,6 +200,9 @@ impl SceneDocument {
         layers
             .mask(&self.camera3d.layers)
             .map_err(|source| source.at("camera3d.layers".to_owned()))?;
+        layers
+            .mask(&self.directional_light.shadow_caster_layers)
+            .map_err(|source| source.at("directional_light.shadow_caster_layers".to_owned()))?;
         crate::scene_nodes::visit_scene_nodes(&self.entities, "entities", |node, path| {
             crate::view_layer::validate_node(node, path, layers)
         })
@@ -419,6 +422,10 @@ fn load_prepared_scene(
         .camera3d
         .resolve(names)
         .expect("the prepared 3D camera layers are valid");
+    let sun = doc
+        .directional_light
+        .resolve(names)
+        .expect("the prepared sun shadow caster layers are valid");
     for root in roots(world) {
         despawn_tree(world, root);
     }
@@ -436,7 +443,7 @@ fn load_prepared_scene(
     world.remove_resource::<crate::MarkerEvents>();
     world.insert_resource(camera2d);
     world.insert_resource(camera3d);
-    world.insert_resource(doc.directional_light);
+    world.insert_resource(sun);
     world.insert_resource(doc.environment.lighting);
     world.insert_resource(doc.post_process);
 

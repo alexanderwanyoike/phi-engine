@@ -175,9 +175,9 @@ pub use command::{
     SceneError, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
 };
 pub use components::{
-    Camera2D, Camera2DFile, Camera3D, Camera3DFile, DirectionalLight, Material3D, Mesh3D,
-    MeshShape3D, PointLight, PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D,
-    Sprite2D,
+    Camera2D, Camera2DFile, Camera3D, Camera3DFile, DirectionalLight, DirectionalLightData,
+    DirectionalLightFile, Material3D, Mesh3D, MeshShape3D, PointLight, PointLightData,
+    PointLightFile, PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
 pub use cube_map::CubeMap;
 pub use cube_map_loader::CubeMapLoader;
@@ -322,7 +322,7 @@ pub use world_transform::{
 
 pub use components_command::{ComponentFile, SetComponentsArgs};
 pub use mesh_command::MeshLinks;
-pub use spot_light::SpotLight;
+pub use spot_light::{SpotLight, SpotLightFile};
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
 pub use sprite::{ImageFilter, ImageRegion, Sprite, SpriteFile};
 pub use sprite_asset_error::SpriteAssetError;

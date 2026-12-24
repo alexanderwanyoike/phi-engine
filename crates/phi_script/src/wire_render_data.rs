@@ -1,7 +1,7 @@
 use phi_core::{Color, Entity, Transform2D, Vec2, World};
 use phi_scene::{
-    ComponentFile, EntityNode, Mesh3D, PointLight, SceneError, SpotLight, Sprite2D,
-    SpriteAssetError,
+    view_layer_names, ComponentFile, EntityNode, Mesh3D, PointLight, PointLightFile, SceneError,
+    SpotLight, Sprite2D, SpriteAssetError, ViewLayerSelection,
 };
 use serde::{Deserialize, Serialize};
 
@@ -19,12 +19,14 @@ pub struct WirePointLight {
     pub shadows: bool,
     pub shadow_depth_bias: f32,
     pub shadow_normal_bias: f32,
+    #[serde(default, skip_serializing_if = "ViewLayerSelection::is_all")]
+    pub shadow_caster_layers: ViewLayerSelection,
 }
 
-pub type WireSpotLight = SpotLight<[f32; 4]>;
+pub type WireSpotLight = SpotLight<[f32; 4], ViewLayerSelection>;
 
-impl From<&PointLight> for WirePointLight {
-    fn from(light: &PointLight) -> Self {
+impl From<PointLightFile> for WirePointLight {
+    fn from(light: PointLightFile) -> Self {
         Self {
             color: light.color.to_array(),
             intensity: light.intensity,
@@ -32,6 +34,7 @@ impl From<&PointLight> for WirePointLight {
             shadows: light.shadows,
             shadow_depth_bias: light.shadow_depth_bias,
             shadow_normal_bias: light.shadow_normal_bias,
+            shadow_caster_layers: light.shadow_caster_layers,
         }
     }
 }
@@ -64,10 +67,14 @@ impl WireRenderData {
                 .transpose()?,
             point_light: world
                 .get_component::<PointLight>(entity)
+                .map(|light| light.to_file(view_layer_names(world)))
+                .transpose()?
                 .map(WirePointLight::from),
             spot_light: world
                 .get_component::<SpotLight>(entity)
-                .map(|light| light.normalized().map_color(|color| color.to_array())),
+                .map(|light| light.normalized().to_file(view_layer_names(world)))
+                .transpose()?
+                .map(|light| light.map_color(|color| color.to_array())),
         })
     }
 
@@ -76,10 +83,10 @@ impl WireRenderData {
             views: WireViewData::from_file(entity),
             sprite2d: entity.sprite2d.clone().map(WireSprite2D::from_file),
             mesh3d: entity.mesh3d.as_ref().map(WireMesh3D::from_file),
-            point_light: entity.point_light.as_ref().map(Into::into),
+            point_light: entity.point_light.clone().map(Into::into),
             spot_light: entity
                 .spot_light
-                .as_ref()
+                .clone()
                 .map(|light| light.normalized().map_color(|color| color.to_array())),
         }
     }
@@ -111,13 +118,14 @@ impl WireRenderData {
             components.push(ComponentFile::Mesh3D(Box::new(mesh.into_links()?)));
         }
         if let Some(p) = self.point_light {
-            components.push(ComponentFile::PointLight(PointLight {
+            components.push(ComponentFile::PointLight(PointLightFile {
                 color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
                 intensity: p.intensity,
                 radius: p.radius,
                 shadows: p.shadows,
                 shadow_depth_bias: p.shadow_depth_bias,
                 shadow_normal_bias: p.shadow_normal_bias,
+                shadow_caster_layers: p.shadow_caster_layers,
             }));
         }
         if let Some(light) = self.spot_light {
