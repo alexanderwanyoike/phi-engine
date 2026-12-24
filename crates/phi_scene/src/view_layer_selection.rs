@@ -35,6 +35,12 @@ pub enum ViewLayerSelection {
     Names(Vec<String>),
 }
 
+impl ViewLayerSelection {
+    pub fn is_all(&self) -> bool {
+        *self == Self::All
+    }
+}
+
 impl Serialize for ViewLayerSelection {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
@@ -56,7 +62,7 @@ impl<'de> Deserialize<'de> for ViewLayerSelection {
             Input::Name(name) if name == "all" => Ok(Self::All),
             Input::Names(names) => Ok(Self::Names(names)),
             Input::Name(_) => Err(D::Error::custom(
-                "camera layers must be \"all\" or a list of view layer names",
+                "layers must be \"all\" or a list of view layer names",
             )),
         }
     }

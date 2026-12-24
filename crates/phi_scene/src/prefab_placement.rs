@@ -116,12 +116,15 @@ impl PreparedPrefab {
         &self,
         layers: &crate::ViewLayerNames,
     ) -> Result<(), PrefabPlacementError> {
-        self.prefab
-            .validate_view_layers(layers)
-            .map_err(|source| PrefabPlacementError::ViewLayer {
-                path: self.path.as_str().to_owned(),
-                source,
-            })
+        let at = |source| PrefabPlacementError::ViewLayer {
+            path: self.path.as_str().to_owned(),
+            source,
+        };
+        self.prefab.validate_view_layers(layers).map_err(at)?;
+        if let Some(root) = &self.root {
+            crate::view_layer::validate_entity(root, "root", layers).map_err(at)?;
+        }
+        Ok(())
     }
 
     /// Checks the prefab as this placement gives it, below the 3D body `above` of the scene.

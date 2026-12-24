@@ -431,6 +431,10 @@ mod tests {
                     "number"
                 );
             }
+            let layers =
+                &tool["inputSchema"]["properties"]["light"]["properties"]["shadow_caster_layers"];
+            assert_eq!(layers["oneOf"][0]["const"], "all");
+            assert_eq!(layers["oneOf"][1]["items"]["type"], "string");
         }
     }
 

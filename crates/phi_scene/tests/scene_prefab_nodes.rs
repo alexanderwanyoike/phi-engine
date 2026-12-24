@@ -229,13 +229,13 @@ fn spawning_a_prefab_under_a_removed_parent_gives_the_hierarchy_error() {
 #[test]
 fn a_prefab_placement_sets_the_given_engine_component_properties() {
     use phi_core::{Color, World};
-    use phi_scene::{load_scene_into_world, PointLight, Sprite2D, SpriteFile};
+    use phi_scene::{load_scene_into_world, PointLight, PointLightFile, Sprite2D, SpriteFile};
 
     let mut world = World::new();
     world.insert_resource(prefab_library(json!({
         "version": 4,
         "root": {
-            "point_light": PointLight::new(Color::WHITE, 2.0, 8.0),
+            "point_light": PointLightFile::new(Color::WHITE, 2.0, 8.0),
             "sprite2d": SpriteFile::default()
         }
     })));
@@ -268,13 +268,13 @@ fn a_prefab_placement_sets_the_given_engine_component_properties() {
 #[test]
 fn an_invalid_engine_component_property_keeps_the_current_scene() {
     use phi_core::{Color, World};
-    use phi_scene::{load_scene_into_world, PointLight};
+    use phi_scene::{load_scene_into_world, PointLightFile};
 
     let mut world = World::new();
     let old = world.spawn();
     world.insert_resource(prefab_library(json!({
         "version": 4,
-        "root": { "point_light": PointLight::new(Color::WHITE, 2.0, 8.0) }
+        "root": { "point_light": PointLightFile::new(Color::WHITE, 2.0, 8.0) }
     })));
     for (field, props) in [
         ("radius", json!({ "radius": "far" })),
