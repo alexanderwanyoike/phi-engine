@@ -17,14 +17,6 @@ const WALK_SPEED: f32 = 3.0;
 const CHARACTER_HALF_EXTENTS: Vec2 = Vec2::new(0.25, 0.5);
 /// The character starts on the floor, with the default gap of 0.01 below it.
 const START: Vec2 = Vec2::new(0.0, 0.51);
-/// A character that can take steps up to 0.5.
-const HIGH_STEPS: CharacterBody = CharacterBody {
-    max_step_height: 0.5,
-    floor_max_angle: std::f32::consts::FRAC_PI_4,
-    floor_snap_length: 0.1,
-    safe_margin: 0.01,
-    min_step_width: 0.1,
-};
 /// The near edge of each step and slope.
 const EDGE: f32 = 1.0;
 const SLOPE_30: f32 = std::f32::consts::FRAC_PI_6;
@@ -101,6 +93,14 @@ fn slope(world: &mut World, side: Side, start: Vec2, angle: f32) {
 /// The height of the surface of a slope from the edge, at `x`.
 fn slope_height(x: f32, angle: f32) -> f32 {
     (x - EDGE) * angle.tan()
+}
+
+/// A character that can take steps up to 0.5.
+fn high_steps() -> CharacterBody {
+    CharacterBody {
+        max_step_height: 0.5,
+        ..CharacterBody::default()
+    }
 }
 
 fn character_world(scene: impl FnOnce(&mut World)) -> (World, Entity) {
@@ -220,7 +220,7 @@ fn walk_onto_a_step_with_a_steep_ramp(side: Side) -> Vec2 {
         step(world, side, 0.2);
         slope(world, side, Vec2::new(EDGE, 0.2), SLOPE_60);
     };
-    simulate_with(HIGH_STEPS, scene, side, START, WALK_SPEED, 90)
+    simulate_with(high_steps(), scene, side, START, WALK_SPEED, 90)
 }
 
 fn assert_at_the_foot(position: Vec2) {
