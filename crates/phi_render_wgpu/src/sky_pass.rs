@@ -110,7 +110,7 @@ impl SkyPass {
     ) {
         let view = SkyView::view(&frame.camera_3d, aspect, frame);
         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
-        let view_2d = SkyView::view_2d(&frame.camera_2d, aspect, frame);
+        let view_2d = SkyView::view_2d(&frame.camera_2d.drawn(), aspect, frame);
         queue.write_buffer(&self.view_2d, 0, bytemuck::bytes_of(&view_2d));
         self.game.prepare(device, queue, frame, textures);
     }

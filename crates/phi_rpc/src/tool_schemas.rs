@@ -6,6 +6,7 @@ use crate::display_tool_schemas::display_tool_definitions;
 use crate::particle_tool_schemas::particle_tool_definitions;
 use crate::save_tool_schemas::save_tool_definitions;
 use crate::settings_tool_schemas::settings_tool_definitions;
+use crate::vibration_tool_schemas::vibration_tool_definitions;
 
 pub(crate) fn raw_tool_definitions() -> Value {
     let mut tools = json!([
@@ -370,6 +371,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
             .chain(audio_tool_definitions())
             .chain(save_tool_definitions())
             .chain(settings_tool_definitions())
+            .chain(vibration_tool_definitions())
             .chain(display_tool_definitions()),
     );
     tools

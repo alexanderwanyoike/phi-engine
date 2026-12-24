@@ -40,6 +40,9 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `settings_set` | Sets the text scale or the vibration strength of the player, or both (RPC method `settings.set`). Give `text_scale`, from 1 to 2, `vibration`, from 0 (off) to 1, or both. A call with neither gives `-32602`, such as `settings.set (in MCP settings_set) needs text_scale or vibration, such as { "vibration": 0.5 }`. The scripts and the picture get the values in the next step of the game, and a new strength changes the pulses that play now. A value out of range changes nothing, also when the other value is correct, and gives `-32602`, such as `invalid settings.set params: /text_scale must be between 1.0 and 2.0.` It changes no file, so call `settings_save` to keep the values. `render_set_display`, `render_set_graphics`, `render_level`, `audio_set_volume` and `audio_set_bus` change the other settings. Gives the fields of `settings_state`. CLI: `phi rpc settings-set [--text-scale <n>] [--vibration <n>]`. |
 | `settings_save` | Saves all settings of the player (RPC method `settings.save`), as `Settings.save()` of a script does. Takes no parameters. The next start of the game uses them. A save that the store refuses gives `-32000` with the reason. Gives the fields of `settings_state`. With a file, `save_state` is first `saving`. Call `settings_state` until it is `saved`, or `failed` with the reason. The answer of `settings_save` can also have `failed`. See [Test the settings of the player](#test-the-settings-of-the-player). CLI: `phi rpc settings-save`. |
 | `settings_reset` | Gives each setting the value that the game has with no saved settings (RPC method `settings.reset`), as `Settings.reset()` of a script does. Takes no parameters. It changes no file. A change of the window mode, the window size or the monitor waits for a confirm. The answer then also has `display`, with `change`, `seconds_left`, `next` and `current`, as in [Change the display](#change-the-display). Until the confirm, `settings` has the old window values. To keep all values, call `render_confirm_display` first and then `settings_save`. With no change that waits, call only `settings_save`. Gives the fields of `settings_state`. CLI: `phi rpc settings-reset`. |
+| `input_vibration` | Reads the gamepad vibration (RPC method `input.vibration`, `phi_input::Vibration`). Takes no parameters. Gives `status`, `motors` and `pulses`. `status` is `ready`, `off`, `no-gamepad`, `no-motors` or `unsupported`, as `Input.vibration` of a script gives it. `motors` has the levels `low` and `high` now, after the strength of the player. `pulses` has the last 256 pulses, oldest first. Each pulse has `step` (the fixed step of the call), `low`, `high` and `seconds` before the strength of the player, and `status` at the call. An app with no input plugin gives `-32000`. CLI: `phi rpc vibration`. |
+| `input_vibrate` | Plays a pulse on the active gamepad (RPC method `input.vibrate`), as `Input.vibrate()` of a script does. Give `seconds`, more than 0 and at most 5, and `strength`, or `low` and `high`, each from 0 to 1. A wrong value plays nothing and gives `-32602`. A value out of range gives the field and the limits, such as `invalid input.vibrate params: /strength must be between 0.0 and 1.0.` A strength with a level, or one level alone, gives the rule of the script error, such as `input.vibrate (in MCP input_vibrate) needs one strength or a low and a high level, not both, such as { "strength": 0.5, "seconds": 0.2 } or { "low": 0.8, "high": 0.2, "seconds": 0.2 }`. An app with no input plugin gives `-32000`. The pulse goes into the log, but the motors move only while the game window has the focus. Gives the fields of `input_vibration`. CLI: `phi rpc vibrate --strength <n> --seconds <s>`, or `--low <n> --high <n>` in place of `--strength`. |
+| `input_stop_vibration` | Stops all pulses on the gamepad (RPC method `input.stop_vibration`), as `Input.stopVibration()` of a script does. Takes no parameters. An app with no input plugin gives `-32000`. Gives the fields of `input_vibration`. CLI: `phi rpc stop-vibration`. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
 | `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). |
@@ -216,6 +219,29 @@ phi rpc audio-state
 `audio-play` also takes `--fade-in <s>`. `phi rpc audio-bus music --mute` or `--unmute` changes the mute, and `--seconds <s>` fades the volume, so it needs `--volume`. `phi rpc audio-sound-volume <id> <v> [--seconds <s>]` sets the volume of a sound, `phi rpc audio-volume <v>` sets the master volume, `phi rpc audio-stop <id> [--fade <s>]` stops a sound and `phi rpc audio-stop-bus <name> [--fade <s>]` stops the sounds of a bus.
 
 A bus that `phi.toml` does not name gives `-32602` with the buses of `phi.toml` and the nearest name, such as `phi.toml has no audio bus musik. It has effects, music. Did you mean music? Phi reads phi.toml at start, so restart the game after you add a bus.` A volume or a time below 0 gives `-32602`, such as `volume needs a finite value of 0 or more, such as 0.8. It got -1.` A stop or a volume change of a sound that ended gives `-32000` with `no sound with ID 42 plays. audio.state (in MCP audio_state) lists the sounds.`
+
+## Check the vibration
+
+An agent can play pulses and read the log with no gamepad, for example to check one pulse for each hit and none on a dodge. The vibration tools call the same functions as the scripts, so they get the same checks.
+
+1. Call `input_vibrate` with `{"strength":0.35,"seconds":0.1}`.
+2. Call `input_vibration`. `pulses` has the pulse, with the `step` of the call and the `status` at the call. With no gamepad, the status is `no-gamepad` and `motors` stays at 0.
+3. Play the game, and read `pulses` again. A pulse of a script goes into the same log, so the agent can count the pulses of each hit.
+
+The levels have the rounding of an `f32` value, as the other numbers of the tools.
+
+A pulse of a tool moves the real motors only while the game window has the focus. A person who types the CLI command in a terminal gives the focus to the terminal. The log then has the pulse, and `motors` stays at 0. To feel a pulse, play it from a script or a menu of the game.
+
+From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+
+```sh
+phi rpc vibrate --strength 0.35 --seconds 0.1
+phi rpc vibrate --low 0.8 --high 0.2 --seconds 0.2
+phi rpc vibration
+phi rpc stop-vibration
+```
+
+The CLI checks the pulse with the rules of the game before it connects, so a wrong pulse gives no call.
 
 ## Test a save
 

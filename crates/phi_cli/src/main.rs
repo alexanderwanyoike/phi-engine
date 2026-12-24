@@ -27,6 +27,7 @@ mod settings_rpc;
 mod templates;
 mod types_args;
 mod unknown_command;
+mod vibration_rpc;
 mod web_build;
 
 use std::path::{Path, PathBuf};
@@ -98,7 +99,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]\n\
      \tsaves-list | saves-read <file> [--slot <slot>] | saves-delete <file> [--slot <slot>]\n\
      \tsaves-write <file> --version <n> --data '<json>' [--slot <slot>]\n\
-     \tsettings-state | settings-set [--text-scale <1 to 2>] [--vibration <0 to 1>] | settings-save | settings-reset";
+     \tsettings-state | settings-set [--text-scale <1 to 2>] [--vibration <0 to 1>] | settings-save | settings-reset\n\
+     \tvibration | vibrate (--strength <0 to 1> | --low <0 to 1> --high <0 to 1>) --seconds <s> | stop-vibration";
 
 const RUN_FLAGS: Flags = Flags {
     values: &[

@@ -43,6 +43,10 @@ mod token;
 mod tool_registry;
 mod tool_schemas;
 mod ui;
+mod vibrate_params;
+mod vibration;
+mod vibration_answer;
+mod vibration_tool_schemas;
 
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
@@ -54,6 +58,7 @@ pub use server::RpcTcpServer;
 pub use session::RpcSession;
 pub use token::RpcToken;
 pub use tool_registry::{map_tool_to_rpc_method, tool_definitions, validate_rpc_params};
+pub use vibrate_params::VibrateParams;
 
 #[cfg(test)]
 mod tests {

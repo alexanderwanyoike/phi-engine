@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use crate::vibration_error::VibrationError;
 
 /// The levels of the two motors of a gamepad, each from 0 to 1. `low` is the large motor and
@@ -13,10 +15,11 @@ impl MotorLevels {
         low: 0.0,
         high: 0.0,
     };
+    pub const RANGE: RangeInclusive<f32> = 0.0..=1.0;
 
     pub fn new(low: f32, high: f32) -> Result<Self, VibrationError> {
         for level in [low, high] {
-            if !(0.0..=1.0).contains(&level) {
+            if !Self::RANGE.contains(&level) {
                 return Err(VibrationError::Level(level));
             }
         }
