@@ -2,13 +2,15 @@
 
 use super::dim::rapier::geometry::{ColliderHandle, Cuboid, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
-use super::dim::rapier::parry::bounding_volume::BoundingVolume;
+use super::dim::rapier::parry::bounding_volume::{Aabb, BoundingVolume};
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
 use super::dim::rapier::parry::query::{
     ClosestPoints, Contact, DefaultQueryDispatcher, NonlinearRigidMotion, QueryDispatcher,
     ShapeDistance, ShapeIntersection, Unsupported,
 };
 use super::dim::rapier::pipeline::QueryPipeline;
+
+const BOUNDS_TOLERANCE: Real = 0.001;
 
 /// The shape cast of parry, with the near part of each box. It is precise also if a box is much
 /// larger than the shape.
@@ -164,7 +166,9 @@ where
 /// The start and the end of the way on which the bounds of `g2` touch `cuboid`. A shorter way gives
 /// a smaller part, and a time with a smaller float error.
 ///
-/// The way is longer by the size of `g2` on each end, for the float error.
+/// The way is longer by the size of `g2` on each end. The bounds touch the box also at the distance
+/// `BOUNDS_TOLERANCE`, because a small error of the distance is a long time in a move that is nearly
+/// parallel to a side.
 fn way_to_box(
     cuboid: &Cuboid,
     pos12: &Pose,
@@ -174,21 +178,12 @@ fn way_to_box(
 ) -> Option<(Real, Real)> {
     let bounds = g2.compute_aabb(pos12);
     let size = bounds.extents().max_element();
-    let reach = (cuboid.half_extents + bounds.half_extents()).to_array();
-    let center = bounds.center().to_array();
-    let (mut start, mut end) = (0.0, max_time);
-    for ((center, speed), reach) in center.into_iter().zip(vel12.to_array()).zip(reach) {
-        if speed == 0.0 {
-            if center.abs() > reach + size {
-                return None;
-            }
-            continue;
-        }
-        let first = (-reach.copysign(speed) - center) / speed;
-        let last = (reach.copysign(speed) - center) / speed;
-        start = Real::max(start, first - size);
-        end = Real::min(end, last + size);
-    }
+    let reach = cuboid.half_extents + bounds.half_extents();
+    let (first, last) = Aabb::from_half_extents(Vector::ZERO, reach)
+        .loosened(BOUNDS_TOLERANCE)
+        .clip_line_parameters(bounds.center(), vel12)?;
+    let start = (first - size).max(0.0);
+    let end = (last + size).min(max_time);
     (start <= end).then_some((start, end))
 }
 
