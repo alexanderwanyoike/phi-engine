@@ -43,6 +43,8 @@ mod part_tests;
 #[cfg(test)]
 mod polygon_tests;
 #[cfg(test)]
+mod same_shape_tests;
+#[cfg(test)]
 mod scene;
 #[cfg(test)]
 mod turning_tests;
