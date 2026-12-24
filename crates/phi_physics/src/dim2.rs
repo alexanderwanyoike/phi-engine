@@ -3,6 +3,8 @@
 // `dim3.rs` gives the reason for the explicit paths.
 #[path = "shared/body.rs"]
 mod body;
+#[path = "shared/character_controller.rs"]
+mod character_controller;
 #[path = "shared/character_move.rs"]
 mod character_move;
 #[path = "shared/collider.rs"]
@@ -13,6 +15,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_2d.rs"]
 mod dim;
+#[path = "shared/margin_cast.rs"]
+mod margin_cast;
 #[path = "shared/physics_plugin.rs"]
 mod physics_plugin;
 #[path = "shared/physics_world.rs"]
@@ -39,6 +43,8 @@ mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod margin_tests;
+#[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]
 mod parent_tests;
@@ -59,7 +65,11 @@ mod unit_square;
 #[cfg(test)]
 mod valley_tests;
 #[cfg(test)]
+mod walk_tests;
+#[cfg(test)]
 mod wall_tests;
+#[cfg(test)]
+mod wide_floor_tests;
 #[cfg(test)]
 mod world_tests;
 

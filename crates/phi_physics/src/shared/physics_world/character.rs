@@ -1,5 +1,8 @@
 use phi_core::Entity;
 
+use super::super::character_controller::{
+    CharacterAutostep, CharacterLength, KinematicCharacterController,
+};
 use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
@@ -8,10 +11,7 @@ use super::super::dim::rapier::math::Pose;
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use super::super::dim::{
-    is_valid_rotation, rapier_math, CharacterAutostep, CharacterController, CharacterLength,
-    Transform, Vect,
-};
+use super::super::dim::{is_valid_rotation, rapier_math, Transform, Vect};
 use super::PhysicsWorld;
 
 impl PhysicsWorld {
@@ -62,7 +62,7 @@ impl PhysicsWorld {
         // a flat floor. Either one leaves vertical velocity that turns off the ground snap and
         // prediction of the next move, or a horizontal drift after a landing on a slope.
         let grounded_move = request.velocity.y <= 0.0;
-        let controller = CharacterController {
+        let controller = KinematicCharacterController {
             offset: CharacterLength::Absolute(settings.safe_margin),
             max_slope_climb_angle: settings.floor_max_angle,
             min_slope_slide_angle: settings.floor_max_angle,

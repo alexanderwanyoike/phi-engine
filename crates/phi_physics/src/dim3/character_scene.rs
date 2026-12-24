@@ -9,7 +9,7 @@ use phi_scene::{CharacterBody, Collider3D, ColliderShape3D};
 use crate::{CharacterMove3D, PhysicsSettings, PhysicsWorld3D};
 
 pub(super) const FIXED_DT: f32 = 1.0 / 60.0;
-const GRAVITY: f32 = 15.0;
+pub(super) const GRAVITY: f32 = 15.0;
 pub(super) const WALK_SPEED: f32 = 3.0;
 pub(super) const JUMP_SPEED: f32 = 6.0;
 pub(super) const CHARACTER_HALF_EXTENTS: Vec3 = Vec3::new(0.25, 0.5, 0.25);
@@ -136,6 +136,9 @@ pub(super) struct Run {
     pub(super) walk: f32,
     /// The vertical speed at the start.
     pub(super) jump: f32,
+    /// A script can add gravity in each step, also on the floor.
+    pub(super) gravity_on_floor: bool,
+    pub(super) fixed_dt: f32,
     pub(super) steps: usize,
 }
 
@@ -149,6 +152,8 @@ impl Default for Run {
             start: START,
             walk: 0.0,
             jump: 0.0,
+            gravity_on_floor: false,
+            fixed_dt: FIXED_DT,
             steps: 90,
         }
     }
@@ -184,7 +189,7 @@ fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape3D) -> (W
 }
 
 /// Moves the character as a platformer does, and gives the state after each step. Gravity
-/// applies only when the last move had no floor.
+/// applies only when the last move had no floor, or in each step if the run says so.
 pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> Vec<Step> {
     let (world, character) = character_world(scene, run.shape);
     let mut physics = PhysicsWorld3D::default();
@@ -194,8 +199,8 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
     let mut on_floor = false;
     let mut trace = Vec::with_capacity(run.steps);
     for _ in 0..run.steps {
-        if !on_floor {
-            velocity.y -= GRAVITY * FIXED_DT;
+        if !on_floor || run.gravity_on_floor {
+            velocity.y -= GRAVITY * run.fixed_dt;
         }
         let horizontal = turn * Vec3::new(run.walk, 0.0, 0.0);
         velocity.x = horizontal.x;
@@ -207,7 +212,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), turn: Quat, run: Run) -> 
                 rotation: Quat::IDENTITY,
                 velocity,
                 settings: run.settings,
-                fixed_dt: FIXED_DT,
+                fixed_dt: run.fixed_dt,
             })
             .unwrap();
         position = movement.position;

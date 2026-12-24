@@ -1,20 +1,22 @@
-// This file is a copy of `src/control/character_controller.rs` of rapier2d 0.36.1
+// This file is a copy of `src/control/character_controller.rs` of rapier2d and rapier3d 0.36.1
 // (https://github.com/dimforge/rapier), by Sébastien Crozet <sebcrozet@dimforge.com> and the
-// other authors of Rapier. Rapier has the Apache-2.0 licence, and its full text is in
-// `LICENSE-APACHE` at the root of this repository.
+// other authors of Rapier. The two crates have the same file. Rapier has the Apache-2.0 licence,
+// and its full text is in `LICENSE-APACHE` at the root of this repository.
 //
 // Phi changed this file. ADR 0013 and THIRD_PARTY.md tell what changed and why. The functions
 // keep the order of the original, so that a comparison with a new Rapier release is simple.
 
-use rapier2d::control::{CharacterCollision, EffectiveCharacterMovement};
-use rapier2d::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
-use rapier2d::math::{Pose, Real, Vector};
-use rapier2d::na::Vector2;
-use rapier2d::parry::bounding_volume::BoundingVolume;
-use rapier2d::parry::query::details::ShapeCastOptions;
-use rapier2d::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
-use rapier2d::pipeline::{QueryFilterFlags, QueryPipeline};
-use rapier2d::utils;
+use super::dim::rapier::control::{CharacterCollision, EffectiveCharacterMovement};
+use super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
+use super::dim::rapier::math::{Pose, Real, Vector};
+use super::dim::rapier::na::Vector2;
+use super::dim::rapier::parry::bounding_volume::BoundingVolume;
+use super::dim::rapier::parry::query::details::ShapeCastOptions;
+use super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
+use super::dim::rapier::pipeline::{QueryFilterFlags, QueryPipeline};
+use super::dim::rapier::utils;
+use super::dim::{angle_with_no_sign, horizontal_tangent_dir};
+use super::margin_cast::cast_with_margin;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 /// A length measure used for various options of a character controller.
@@ -247,7 +249,8 @@ impl KinematicCharacterController {
             is_moving = true;
 
             // 2. Cast towards the movement direction.
-            if let Some((handle, hit)) = queries.cast_shape(
+            if let Some((handle, hit)) = cast_with_margin(
+                queries,
                 &(Pose::from_translation(result.translation) * *character_pos),
                 translation_dir,
                 character_shape,
@@ -274,16 +277,20 @@ impl KinematicCharacterController {
 
                 let hit_info = self.compute_hit_info(hit);
 
-                // Try to go upstairs.
-                if !self.handle_stairs(
-                    *queries,
-                    character_shape,
-                    &(Pose::from_translation(result.translation) * *character_pos),
-                    handle,
-                    &hit_info,
-                    &mut translation_remaining,
-                    &mut result,
-                ) {
+                // Try to go upstairs. As in Jolt Physics (MIT), only a walk into the surface can be a
+                // step. Else the fall of a character that slides along a wall lifts it.
+                let [_, walk] = self.split_into_components(desired_translation);
+                if walk.dot(hit_info.toi.normal1) >= 0.0
+                    || !self.handle_stairs(
+                        *queries,
+                        character_shape,
+                        &(Pose::from_translation(result.translation) * *character_pos),
+                        handle,
+                        &hit_info,
+                        &mut translation_remaining,
+                        &mut result,
+                    )
+                {
                     // No stairs, try to move along slopes.
                     translation_remaining = self.handle_slopes(
                         &hit_info,
@@ -356,7 +363,8 @@ impl KinematicCharacterController {
             if result.translation.dot(self.up) <= 0.0 {
                 let snap_distance = snap_distance.get();
                 let offset = self.offset.get();
-                if let Some((hit_handle, hit)) = queries.cast_shape(
+                if let Some((hit_handle, hit)) = cast_with_margin(
+                    queries,
                     character_pos,
                     -self.up,
                     character_shape,
@@ -420,7 +428,7 @@ impl KinematicCharacterController {
                 translation_remaining.as_deref_mut(),
             ) {
                 let init_kinematic_friction_translation = *kinematic_friction_translation;
-                // The field `parent` is private outside rapier2d, so the copy calls `parent()`.
+                // The field `parent` is private outside Rapier, so the copy calls `parent()`.
                 let kinematic_parent = collider
                     .parent()
                     .and_then(|handle| queries.bodies.get(handle))
@@ -457,14 +465,15 @@ impl KinematicCharacterController {
                             let tangent_platform_mvt =
                                 (target_vel - normal * target_vel.dot(normal)) * dt;
                             // Apply larger-absolute-value-wins component-wise
-                            if tangent_platform_mvt.x.abs() > kinematic_friction_translation.x.abs()
+                            let mut friction = kinematic_friction_translation.to_array();
+                            for (kept, new) in
+                                friction.iter_mut().zip(tangent_platform_mvt.to_array())
                             {
-                                kinematic_friction_translation.x = tangent_platform_mvt.x;
+                                if new.abs() > kept.abs() {
+                                    *kept = new;
+                                }
                             }
-                            if tangent_platform_mvt.y.abs() > kinematic_friction_translation.y.abs()
-                            {
-                                kinematic_friction_translation.y = tangent_platform_mvt.y;
-                            }
+                            *kinematic_friction_translation = Vector::from_array(friction);
                         }
                     }
                 }
@@ -512,19 +521,20 @@ impl KinematicCharacterController {
         result: &mut EffectiveCharacterMovement,
     ) -> Vector {
         let [_vertical_input, horizontal_input] = self.split_into_components(movement_input);
-        let horiz_input_decomp = self.decompose_hit(horizontal_input, &hit.toi);
         let decomp = self.decompose_hit(translation_remaining, &hit.toi);
+        let normal = hit.toi.normal1;
+        let remaining_climb = self.climb_along_surface(translation_remaining, normal);
 
         // An object is trying to slip if the tangential movement induced by its vertical movement
         // points downward.
-        let slipping_intent = self.up.dot(horiz_input_decomp.vertical_tangent) < 0.0;
+        let slipping_intent = self.climb_along_surface(horizontal_input, normal) < 0.0;
         // An object is slipping if its vertical movement points downward.
-        let slipping = self.up.dot(decomp.vertical_tangent) < 0.0;
+        let slipping = remaining_climb < 0.0;
 
         // An object is trying to climb if its vertical input motion points upward.
         let climbing_intent = self.up.dot(_vertical_input) > 0.0;
         // An object is climbing if the tangential movement induced by its vertical movement points upward.
-        let climbing = self.up.dot(decomp.vertical_tangent) > 0.0;
+        let climbing = remaining_climb > 0.0;
 
         let allowed_movement = if hit.is_wall && climbing && !climbing_intent {
             // Can’t climb the slope, remove the vertical tangent motion induced by the forward motion.
@@ -538,7 +548,20 @@ impl KinematicCharacterController {
             decomp.unconstrained_slide_part()
         };
 
-        allowed_movement + hit.toi.normal1 * normal_nudge_factor
+        allowed_movement + normal * normal_nudge_factor
+    }
+
+    /// The height that a slide of `translation` along the surface gives, negative for a slide down.
+    ///
+    /// Rapier takes this from `decompose_hit`, which subtracts the normal part. But the shape cast
+    /// can give a flat floor the normal (0, 0.99999994), and then a float error of about -1e-9
+    /// stays. The controller took it for a slip, and the whole step of a walk went away. The form
+    /// here is the same value for a unit normal, and it is exactly zero for a flat floor.
+    fn climb_along_surface(&self, translation: Vector, normal: Vector) -> Real {
+        let [vertical, horizontal] = self.split_into_components(translation);
+        let [vertical_normal, horizontal_normal] = self.split_into_components(normal);
+        self.up.dot(vertical) * horizontal_normal.length_squared()
+            - horizontal.dot(horizontal_normal) * self.up.dot(vertical_normal)
     }
 
     fn split_into_components(&self, translation: Vector) -> [Vector; 2] {
@@ -548,10 +571,10 @@ impl KinematicCharacterController {
     }
 
     fn compute_hit_info(&self, toi: ShapeCastHit) -> HitInfo {
-        // `angle_to` gives a sign, and a surface that faces to the right gives a negative angle.
-        // Rapier has `angle_to` here, so a wall to the left of the character was a floor.
-        let angle_with_floor = self.up.angle_to(toi.normal1).abs();
-        let is_ceiling = self.up.dot(toi.normal1) < 0.0;
+        let angle_with_floor = angle_with_no_sign(self.up, toi.normal1);
+        // A float error can turn the normal of a wall down, so a ceiling needs the same angle from
+        // straight down as in `move_and_slide`.
+        let is_ceiling = angle_with_no_sign(-self.up, toi.normal1) <= self.max_slope_climb_angle;
         let is_wall = angle_with_floor >= self.max_slope_climb_angle && !is_ceiling;
         let is_nonslip_slope = angle_with_floor <= self.min_slope_slide_angle;
 
@@ -576,7 +599,7 @@ impl KinematicCharacterController {
         }
 
         let tangent = translation - normal_part - penetration_part;
-        let horizontal_tangent_dir = Vector::ZERO;
+        let horizontal_tangent_dir = horizontal_tangent_dir(hit.normal1, self.up);
 
         let horizontal_tangent_dir = horizontal_tangent_dir.try_normalize().unwrap_or_default();
         let horizontal_tangent = tangent.dot(horizontal_tangent_dir) * horizontal_tangent_dir;
@@ -648,37 +671,37 @@ impl KinematicCharacterController {
             return false;
         };
 
-        if queries
-            .cast_shape(
-                character_pos,
-                self.up,
-                character_shape,
-                ShapeCastOptions {
-                    target_distance: offset,
-                    stop_at_penetration: false,
-                    max_time_of_impact: max_height,
-                    compute_impact_geometry_on_penetration: true,
-                },
-            )
-            .is_some()
+        if cast_with_margin(
+            &queries,
+            character_pos,
+            self.up,
+            character_shape,
+            ShapeCastOptions {
+                target_distance: offset,
+                stop_at_penetration: false,
+                max_time_of_impact: max_height,
+                compute_impact_geometry_on_penetration: true,
+            },
+        )
+        .is_some()
         {
             // We can’t go up.
             return false;
         }
 
-        if queries
-            .cast_shape(
-                &shifted_character_pos,
-                horizontal_dir,
-                character_shape,
-                ShapeCastOptions {
-                    target_distance: offset,
-                    stop_at_penetration: false,
-                    max_time_of_impact: min_width,
-                    compute_impact_geometry_on_penetration: true,
-                },
-            )
-            .is_some()
+        if cast_with_margin(
+            &queries,
+            &shifted_character_pos,
+            horizontal_dir,
+            character_shape,
+            ShapeCastOptions {
+                target_distance: offset,
+                stop_at_penetration: false,
+                max_time_of_impact: min_width,
+                compute_impact_geometry_on_penetration: true,
+            },
+        )
+        .is_some()
         {
             // We don’t have enough room on the stair to stay on it.
             return false;
@@ -686,7 +709,8 @@ impl KinematicCharacterController {
 
         // Check that we are not getting into a ramp that is too steep
         // after stepping.
-        if let Some((_, hit)) = queries.cast_shape(
+        if let Some((_, hit)) = cast_with_margin(
+            &queries,
             &Pose::from_parts(
                 shifted_character_pos.translation + horizontal_dir * min_width,
                 shifted_character_pos.rotation,
@@ -706,8 +730,7 @@ impl KinematicCharacterController {
 
             let slope_translation = horizontal_slope_translation + vertical_slope_translation;
 
-            // The angle has no sign, for the reason in `compute_hit_info`.
-            let angle_with_floor = self.up.angle_to(hit.normal1).abs();
+            let angle_with_floor = angle_with_no_sign(self.up, hit.normal1);
             let climbing = self.up.dot(slope_translation) >= 0.0;
 
             if climbing && angle_with_floor > self.max_slope_climb_angle {
@@ -717,23 +740,23 @@ impl KinematicCharacterController {
 
         // We can step, we need to find the actual step height.
         let step_height = max_height
-            - queries
-                .cast_shape(
-                    &Pose::from_parts(
-                        shifted_character_pos.translation + horizontal_dir * min_width,
-                        shifted_character_pos.rotation,
-                    ),
-                    -self.up,
-                    character_shape,
-                    ShapeCastOptions {
-                        target_distance: offset,
-                        stop_at_penetration: false,
-                        max_time_of_impact: max_height,
-                        compute_impact_geometry_on_penetration: true,
-                    },
-                )
-                .map(|hit| hit.1.time_of_impact)
-                .unwrap_or(max_height);
+            - cast_with_margin(
+                &queries,
+                &Pose::from_parts(
+                    shifted_character_pos.translation + horizontal_dir * min_width,
+                    shifted_character_pos.rotation,
+                ),
+                -self.up,
+                character_shape,
+                ShapeCastOptions {
+                    target_distance: offset,
+                    stop_at_penetration: false,
+                    max_time_of_impact: max_height,
+                    compute_impact_geometry_on_penetration: true,
+                },
+            )
+            .map(|hit| hit.1.time_of_impact)
+            .unwrap_or(max_height);
 
         // Remove the step height from the vertical part of the self.
         let step = self.up * step_height;

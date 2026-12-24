@@ -19,6 +19,7 @@ mod settings;
 #[path = "../support/mod.rs"]
 mod support;
 mod title;
+mod vibration;
 
 use std::collections::{HashMap, HashSet};
 

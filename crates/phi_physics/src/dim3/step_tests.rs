@@ -8,8 +8,8 @@ use phi_core::{Quat, Vec3, World};
 
 use super::character_scene::{
     assert_at_the_foot, assert_same_result, high_steps, in_each_direction, last_position, simulate,
-    slope, slope_height, step, until_the_floor, Run, Step, CHARACTER_HALF_EXTENTS, DIRECTIONS,
-    EDGE, SLOPE_30, SLOPE_60, START, WALK_SPEED,
+    slope, slope_height, spawn_box, step, turns, until_the_floor, Run, Step, CAPSULE,
+    CHARACTER_HALF_EXTENTS, DIRECTIONS, EDGE, SLOPE_30, SLOPE_60, START, WALK_SPEED,
 };
 
 fn walk_onto_a_step(turn: Quat, height: f32) -> Vec3 {
@@ -78,6 +78,42 @@ fn a_character_takes_a_step_of_0_2_in_each_direction() {
     );
 }
 
+/// The corner of the step touches the flat side of the character. A float error can turn the
+/// normal of this contact down, and only some of the starts give such an error.
+#[test]
+fn a_character_takes_a_turned_step_from_each_start() {
+    let angle = 10.0_f32.to_radians();
+    let half_extents = Vec3::new(2.0, 1.0, 4.0);
+    let corner = Quat::from_rotation_z(angle) * Vec3::new(-half_extents.x, half_extents.y, 0.0);
+    for turn in turns() {
+        for start in 0..40 {
+            let back = start as f32 * 0.00125;
+            let run = Run {
+                start: START - Vec3::X * back,
+                walk: WALK_SPEED,
+                ..Run::default()
+            };
+            let end = last_position(
+                |world| {
+                    spawn_box(
+                        world,
+                        turn,
+                        Vec3::new(EDGE, 0.2, 0.0) - corner,
+                        half_extents,
+                        angle,
+                    )
+                },
+                turn,
+                run,
+            );
+            assert!(
+                end.x > EDGE + 1.0,
+                "the character that starts {back} back did not pass the edge: {end}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_step_of_0_5_stops_a_character_in_each_direction() {
     assert_at_the_foot(in_each_direction(|turn| walk_onto_a_step(turn, 0.5)));
@@ -108,4 +144,74 @@ fn a_character_slides_down_a_slope_of_60_degrees_in_each_direction() {
 #[test]
 fn a_steep_ramp_on_a_low_step_stops_a_character_in_each_direction() {
     assert_at_the_foot(in_each_direction(walk_onto_a_step_with_a_steep_ramp));
+}
+
+const STAIR_HEIGHT: f32 = 0.2;
+const STAIR_DEPTH: f32 = 0.4;
+
+fn stairs(world: &mut World, turn: Quat) {
+    for index in 0..5 {
+        let half_extents = Vec3::new(2.0, STAIR_HEIGHT / 2.0, 4.0);
+        let front = EDGE + index as f32 * STAIR_DEPTH;
+        let center = Vec3::new(
+            front + half_extents.x,
+            (index as f32 + 0.5) * STAIR_HEIGHT,
+            0.0,
+        );
+        spawn_box(world, turn, center, half_extents, 0.0);
+    }
+}
+
+/// The height of the stair below the front of the character.
+fn stair_height(position: Vec3, half_width: f32) -> f32 {
+    let front = position.x + half_width - EDGE;
+    ((front / STAIR_DEPTH).floor() + 1.0).clamp(0.0, 5.0) * STAIR_HEIGHT
+}
+
+/// The first margin cast of Jolt Physics let a character jump on stairs at 300 steps for each
+/// second.
+#[test]
+fn a_character_never_jumps_on_stairs() {
+    for shape in [Run::default().shape, CAPSULE] {
+        for rate in [60.0, 300.0] {
+            for turn in turns() {
+                let run = Run {
+                    shape: shape.clone(),
+                    walk: WALK_SPEED,
+                    gravity_on_floor: true,
+                    fixed_dt: 1.0 / rate,
+                    steps: (1.2 * rate) as usize,
+                    ..Run::default()
+                };
+                for step in simulate(|world| stairs(world, turn), turn, run) {
+                    // The front of the character is over a stair when it is in the margin.
+                    let top = stair_height(step.position, CHARACTER_HALF_EXTENTS.x + 0.03);
+                    assert!(
+                        step.position.y < START.y + top + 0.01,
+                        "{shape:?} at {rate} steps for each second jumps to {}",
+                        step.position
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_character_walks_to_the_top_of_stairs() {
+    for shape in [Run::default().shape, CAPSULE] {
+        for turn in turns() {
+            let run = Run {
+                shape: shape.clone(),
+                walk: WALK_SPEED,
+                gravity_on_floor: true,
+                ..Run::default()
+            };
+            let end = last_position(|world| stairs(world, turn), turn, run);
+            assert!(
+                (end.y - START.y - 5.0 * STAIR_HEIGHT).abs() < 0.01,
+                "{shape:?} ends at {end}"
+            );
+        }
+    }
 }

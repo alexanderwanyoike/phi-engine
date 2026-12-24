@@ -27,9 +27,6 @@ pub(crate) use phi_scene::{
     PhysicsTeleport3D as PhysicsTeleport, SingularParentTransform3D as SingularParentTransform,
 };
 pub(crate) use rapier3d as rapier;
-pub(crate) use rapier3d::control::{
-    CharacterAutostep, CharacterLength, KinematicCharacterController as CharacterController,
-};
 pub(crate) use rapier3d::pipeline::PhysicsWorld as RapierWorld;
 pub(crate) use shapes::{same_shape, shape};
 
@@ -51,6 +48,14 @@ pub(crate) const VALID_ROTATION: &str = "a unit rotation, such as (0, 0, 0, 1)";
 /// also compiles there, but it multiplies the vector by the angle.
 pub(crate) fn rotate(rotation: Rot, vector: Vect) -> Vect {
     rotation * vector
+}
+
+pub(crate) fn angle_with_no_sign(up: Vector, normal: Vector) -> f32 {
+    up.angle_between(normal)
+}
+
+pub(crate) fn horizontal_tangent_dir(normal: Vector, up: Vector) -> Vector {
+    normal.cross(up)
 }
 
 pub(crate) fn is_valid_rotation(rotation: Rot) -> bool {
