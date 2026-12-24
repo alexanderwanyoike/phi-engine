@@ -2,6 +2,7 @@ import { Audio, type AudioBusName } from 'phi-engine/audio';
 import { Game } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
 import { Component } from 'phi-engine/scene';
+import { Settings } from 'phi-engine/settings';
 import { Button, Column, Layer, Slider, Text, Theme } from 'phi-engine/ui';
 import { Soundtrack } from './Soundtrack';
 
@@ -28,7 +29,10 @@ function busSlider(label: string, name: AudioBusName): Slider {
   );
 }
 
-/** The menu of a game that the player paused, with a slider for each bus. Escape resumes. */
+/**
+ * The menu of a game that the player paused, with a slider for each bus. Escape resumes, and a
+ * close saves the settings.
+ */
 export class PauseMenu extends Component {
   static override runsWhenPaused = true;
 
@@ -86,8 +90,10 @@ export class PauseMenu extends Component {
     this.soundtrack.fadeTo(PAUSED_MUSIC, MUSIC_FADE_SECONDS);
   }
 
+  /** One save writes all settings, so the sliders do not save each change. */
   private hide(): void {
     this.menu.visible = false;
     this.soundtrack.fadeTo(FULL_MUSIC, MUSIC_FADE_SECONDS);
+    Settings.save();
   }
 }
