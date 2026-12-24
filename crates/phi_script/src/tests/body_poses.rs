@@ -1,13 +1,13 @@
 use std::path::Path;
 
-use phi_scene::{Body, BodyKind, Collider3D};
+use phi_scene::{Body, BodyKind, Collider2D, Collider3D};
 use phi_ui::UiViewport;
 
 use crate::bridge::{RuntimeCommand, StepPayload, WireEntity};
 use crate::quickjs_host::QuickJsHost;
 use crate::script_phase::ScriptPhase;
 use crate::transpile::bundle_script;
-use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D, WireBodyPoses};
 use crate::wire_viewport::WireViewport;
 use crate::BundleStyle;
 
@@ -15,7 +15,7 @@ fn step<'a>(
     host: &QuickJsHost,
     frame: u64,
     new_entities: Vec<WireEntity<'a>>,
-    body_poses: Vec<WireBodyPose3D>,
+    poses: WireBodyPoses,
 ) -> Vec<RuntimeCommand> {
     host.step(&StepPayload {
         phase: ScriptPhase::Update,
@@ -53,8 +53,8 @@ fn step<'a>(
         animator_updates: Vec::new(),
         particles_updates: Vec::new(),
         new_entities,
-        body_poses,
-        body_poses_2d: Vec::new(),
+        body_poses: poses.three,
+        body_poses_2d: poses.two,
         physics_events: Vec::new(),
         marker_events: Vec::new(),
         interpolated_poses: Vec::new(),
@@ -91,7 +91,7 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
         },
         scripts: Vec::new(),
     };
-    assert!(step(&host, 1, vec![entity], Vec::new()).is_empty());
+    assert!(step(&host, 1, vec![entity], WireBodyPoses::default()).is_empty());
 
     let pose = WireBodyPose3D {
         id: 1,
@@ -100,7 +100,57 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
         linear_velocity: [0.0, -1.0, 0.0],
         angular_velocity: [0.0; 3],
     };
-    let commands = step(&host, 2, Vec::new(), vec![pose]);
+    let poses = WireBodyPoses {
+        three: vec![pose],
+        ..WireBodyPoses::default()
+    };
+    let commands = step(&host, 2, Vec::new(), poses);
+    assert!(
+        commands.is_empty(),
+        "the pose came from physics: {commands:?}"
+    );
+}
+
+#[test]
+fn a_2d_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/item_counter/index.ts");
+    let host = QuickJsHost::new(&bundle_script(&entry, BundleStyle::Readable).unwrap()).unwrap();
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    let collider = Collider2D::default();
+    let entity = WireEntity {
+        id: 1,
+        parent: None,
+        name: None,
+        tag: None,
+        animator: None,
+        particles: None,
+        transform2d: None,
+        transform3d: None,
+        render: Default::default(),
+        physics: crate::wire_physics_data::WirePhysicsData {
+            body: Some(&body),
+            collider2d: Some(&collider),
+            collider3d: None,
+            character_body: None,
+        },
+        scripts: Vec::new(),
+    };
+    assert!(step(&host, 1, vec![entity], WireBodyPoses::default()).is_empty());
+
+    let poses = WireBodyPoses {
+        two: vec![WireBodyPose2D {
+            id: 1,
+            position: [0.0, -0.1],
+            rotation: 0.5,
+            linear_velocity: [0.0, -1.0],
+            angular_velocity: 0.0,
+        }],
+        ..WireBodyPoses::default()
+    };
+    let commands = step(&host, 2, Vec::new(), poses);
     assert!(
         commands.is_empty(),
         "the pose came from physics: {commands:?}"
@@ -168,7 +218,7 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
             props: &props,
         }],
     };
-    let commands = step(&host, 1, vec![entity], Vec::new());
+    let commands = step(&host, 1, vec![entity], WireBodyPoses::default());
     let [RuntimeCommand::SyncEntity {
         transform3d: Some(transform),
         ..
