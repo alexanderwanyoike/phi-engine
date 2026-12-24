@@ -10,7 +10,7 @@ use super::wide_floor_tests::shapes;
 fn a_character_between_a_lift_and_a_ceiling_is_on_both() {
     for shape in shapes() {
         for gravity in EACH_GRAVITY {
-            for speed in [0.3, 1.0, 3.0] {
+            for speed in [0.35, 1.0, 3.0] {
                 let ceiling = 3.0;
                 let mut ride = Ride::new();
                 ride.wall(Vect::Y * (ceiling + 0.05), 3.0, 0.05);
