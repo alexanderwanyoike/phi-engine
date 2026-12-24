@@ -79,20 +79,20 @@ impl SpotLight {
         let selection = names.selection(self.shadow_caster_layers)?;
         Ok(self.map(|color| color, |_| selection))
     }
+
+    pub fn normalized_angles(inner: f32, outer: f32) -> (f32, f32) {
+        let outer = finite_angle(outer).clamp(0.0, std::f32::consts::FRAC_PI_2);
+        let inner = finite_angle(inner).clamp(0.0, outer);
+        (inner, outer)
+    }
 }
 
 impl<L> SpotLight<Color, L> {
     /// Keeps the half-angles in the range the light can draw.
     pub fn normalized(mut self) -> Self {
         (self.inner_angle, self.outer_angle) =
-            Self::normalized_angles(self.inner_angle, self.outer_angle);
+            SpotLight::normalized_angles(self.inner_angle, self.outer_angle);
         self
-    }
-
-    pub fn normalized_angles(inner: f32, outer: f32) -> (f32, f32) {
-        let outer = finite_angle(outer).clamp(0.0, std::f32::consts::FRAC_PI_2);
-        let inner = finite_angle(inner).clamp(0.0, outer);
-        (inner, outer)
     }
 }
 
