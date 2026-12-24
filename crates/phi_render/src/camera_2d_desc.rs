@@ -20,6 +20,14 @@ impl Camera2DDesc {
             .max(phi_scene::CAMERA_LIMITS.min_half_height)
     }
 
+    /// The camera that the main 2D view draws, with the drawn half height.
+    pub fn drawn(&self) -> Self {
+        Self {
+            half_height: self.drawn_half_height(),
+            ..*self
+        }
+    }
+
     /// Half the width and half the height of the visible world, for a target of `size` pixels.
     pub fn half_size(&self, size: (u32, u32)) -> Vec2 {
         let aspect = size.0 as f32 / size.1.max(1) as f32;
