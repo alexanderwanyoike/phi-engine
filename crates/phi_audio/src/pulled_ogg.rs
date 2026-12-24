@@ -227,6 +227,16 @@ mod tests {
     }
 
     #[test]
+    fn a_pulled_ogg_is_stopped_when_the_mixer_drops_it() {
+        let (mut manager, mut track) = manager(TONE_RATE);
+        let handle = track.play(pulled(0.0, true)).unwrap();
+        manager.backend_mut().frames(16);
+        drop(track);
+        drop(manager);
+        assert_eq!(handle.state(), PlaybackState::Stopped);
+    }
+
+    #[test]
     fn a_file_that_ends_before_its_last_page_stops_with_the_error() {
         let bytes = include_bytes!("../tests/fixtures/tone-ends-early.ogg");
         let (mut manager, mut track) = manager(TONE_RATE);
