@@ -35,6 +35,12 @@ pub enum ViewLayerSelection {
     Names(Vec<String>),
 }
 
+impl ViewLayerSelection {
+    pub fn is_all(&self) -> bool {
+        *self == Self::All
+    }
+}
+
 impl Serialize for ViewLayerSelection {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {

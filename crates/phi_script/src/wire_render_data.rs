@@ -19,18 +19,14 @@ pub struct WirePointLight {
     pub shadows: bool,
     pub shadow_depth_bias: f32,
     pub shadow_normal_bias: f32,
-    #[serde(default, skip_serializing_if = "is_all")]
+    #[serde(default, skip_serializing_if = "ViewLayerSelection::is_all")]
     pub shadow_caster_layers: ViewLayerSelection,
 }
 
 pub type WireSpotLight = SpotLight<[f32; 4], ViewLayerSelection>;
 
-fn is_all(layers: &ViewLayerSelection) -> bool {
-    *layers == ViewLayerSelection::All
-}
-
-impl From<&PointLightFile> for WirePointLight {
-    fn from(light: &PointLightFile) -> Self {
+impl From<PointLightFile> for WirePointLight {
+    fn from(light: PointLightFile) -> Self {
         Self {
             color: light.color.to_array(),
             intensity: light.intensity,
@@ -38,7 +34,7 @@ impl From<&PointLightFile> for WirePointLight {
             shadows: light.shadows,
             shadow_depth_bias: light.shadow_depth_bias,
             shadow_normal_bias: light.shadow_normal_bias,
-            shadow_caster_layers: light.shadow_caster_layers.clone(),
+            shadow_caster_layers: light.shadow_caster_layers,
         }
     }
 }
@@ -73,7 +69,6 @@ impl WireRenderData {
                 .get_component::<PointLight>(entity)
                 .map(|light| light.to_file(view_layer_names(world)))
                 .transpose()?
-                .as_ref()
                 .map(WirePointLight::from),
             spot_light: world
                 .get_component::<SpotLight>(entity)
@@ -88,7 +83,7 @@ impl WireRenderData {
             views: WireViewData::from_file(entity),
             sprite2d: entity.sprite2d.clone().map(WireSprite2D::from_file),
             mesh3d: entity.mesh3d.as_ref().map(WireMesh3D::from_file),
-            point_light: entity.point_light.as_ref().map(Into::into),
+            point_light: entity.point_light.clone().map(Into::into),
             spot_light: entity
                 .spot_light
                 .clone()
