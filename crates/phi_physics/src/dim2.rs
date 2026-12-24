@@ -31,6 +31,8 @@ mod angle_tests;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+mod gravity_tests;
+#[cfg(test)]
 mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
