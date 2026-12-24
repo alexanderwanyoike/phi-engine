@@ -29,6 +29,8 @@ mod absent_collider_tests;
 #[cfg(test)]
 mod angle_tests;
 #[cfg(test)]
+mod character_scene;
+#[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
 mod gravity_tests;
@@ -54,6 +56,10 @@ mod step_tests;
 mod turning_tests;
 #[cfg(test)]
 mod unit_square;
+#[cfg(test)]
+mod valley_tests;
+#[cfg(test)]
+mod wall_tests;
 #[cfg(test)]
 mod world_tests;
 
