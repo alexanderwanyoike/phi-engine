@@ -4,24 +4,16 @@
 use phi_core::{App, Entity, Name, Stage, Time, Transform2D, Vec2, World};
 use phi_engine::scene::{Camera2D, InterpolatedPose2D};
 use phi_input::InputState;
-use phi_script::ScriptRuntime;
 
-use crate::{build, set_player, wait_for_loads, FRAME, STRONG};
+use crate::{
+    assert_no_script_error, build, entity_named, set_player, wait_for_loads, FRAME, STRONG,
+};
 
 /// Two frames for each fixed step, as on a display at 120 Hz.
 const SHORT_FRAME: f32 = FRAME / 2.0;
 
 /// The frames of the check. The player moves right for this time, and does not get to the wall.
 const CHECKED_FRAMES: u32 = 90;
-
-fn entity_named(app: &App, wanted: &str) -> Entity {
-    let names = app.world.query::<Name>();
-    let (entity, _) = names
-        .into_iter()
-        .find(|(_, name)| name.0 == wanted)
-        .unwrap_or_else(|| panic!("no entity {wanted}"));
-    entity
-}
 
 /// The game with a player whose shield is never empty, who holds a move to the right, after
 /// its first fixed step.
@@ -35,11 +27,6 @@ fn start_moving_right() -> App {
     // The player starts to move in the first fixed step.
     app.step_frames(2, SHORT_FRAME);
     app
-}
-
-fn assert_no_script_error(app: &App) {
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert_eq!(runtime.first_error(), None);
 }
 
 /// The position of the player in the picture of this frame.

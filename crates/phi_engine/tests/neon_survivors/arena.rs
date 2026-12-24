@@ -3,12 +3,13 @@
 
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
-use phi_core::{App, Entity, Name, Transform2D, Vec2};
+use phi_core::{App, Transform2D, Vec2};
 use phi_engine::scene::{Children, Collider2D};
 use phi_input::InputState;
-use phi_script::ScriptRuntime;
 
-use crate::{build, frames, set_player, wait_for_loads, FRAME, STRONG};
+use crate::{
+    assert_no_script_error, build, entity_named, frames, set_player, wait_for_loads, FRAME, STRONG,
+};
 
 /// The distance from the center at which the player stops at a flat part of the wall.
 const STOP: f32 = 17.2;
@@ -19,20 +20,6 @@ const CORNER_STOP: f32 = 17.25;
 
 /// The time between two dashes. The dash of the game is ready again after 1.1 s.
 const DASH_EVERY: f32 = 1.2;
-
-fn entity_named(app: &App, wanted: &str) -> Entity {
-    let names = app.world.query::<Name>();
-    let (entity, _) = names
-        .into_iter()
-        .find(|(_, name)| name.0 == wanted)
-        .unwrap_or_else(|| panic!("no entity {wanted}"));
-    entity
-}
-
-fn assert_no_script_error(app: &App) {
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert_eq!(runtime.first_error(), None);
-}
 
 /// The game with a player whose shield is never empty, after the arena check.
 fn start_in_the_arena() -> App {
