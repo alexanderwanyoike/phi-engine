@@ -37,6 +37,8 @@ mod character_scene;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+mod floating_tests;
+#[cfg(test)]
 mod gravity_tests;
 #[cfg(test)]
 mod kinematic_tests;
