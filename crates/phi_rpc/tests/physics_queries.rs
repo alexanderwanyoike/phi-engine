@@ -3,7 +3,7 @@
 #[path = "physics_tools/game.rs"]
 mod game;
 
-use phi_core::App;
+use phi_core::{App, PauseReason, Time};
 use phi_rpc::{RpcDispatcher, RpcErrorObject, INVALID_PARAMS};
 use serde_json::{json, Value};
 
@@ -96,6 +96,49 @@ fn a_ray_sees_an_update_and_a_despawn_with_no_frame_between() {
         agent.call("scene.despawn", json!({ "id": wall }));
         let gone = agent.call("physics.ray_cast", new_ray);
         assert_eq!(gone, json!({ "hit": null }), "{dimension}");
+    }
+}
+
+#[test]
+fn a_ray_sees_an_update_while_the_game_is_paused() {
+    for dimension in ["2d", "3d"] {
+        let mut agent = Agent::new(dimension);
+        let wall = agent.call("physics.ray_cast", ray(dimension))["hit"]["id"].clone();
+        agent.app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
+
+        agent.call("scene.update", json!({ "id": wall, "x": 4.5 }));
+        let hit = agent.call("physics.ray_cast", ray(dimension));
+        assert_eq!(hit["hit"]["distance"], 4.0, "{dimension}: {hit}");
+    }
+}
+
+/// Steps the crates of the falling scene onto the floor and gives the scene after each step.
+fn falling_crates(dimension: &str, with_queries: bool) -> Vec<Value> {
+    let mut agent = Agent::new(dimension);
+    let path = format!("falling-{dimension}.scn");
+    agent.call("scene.load", json!({ "path": path }));
+    (0..180)
+        .map(|_| {
+            if with_queries {
+                let down = json!({
+                    "from": vector(dimension, 0.0, 8.0),
+                    "direction": vector(dimension, 0.0, -1.0)
+                });
+                let hit = agent.call("physics.ray_cast", with(ray(dimension), down));
+                assert!(hit["hit"].is_object(), "{dimension}: {hit}");
+            }
+            agent.call("playtest.step", json!({ "count": 1 }));
+            agent.call("scene.list", json!({}))
+        })
+        .collect()
+}
+
+#[test]
+fn a_query_between_two_steps_does_not_change_the_simulation() {
+    for dimension in ["2d", "3d"] {
+        let alone = falling_crates(dimension, false);
+        assert_ne!(alone[0], alone[60], "{dimension}: no crate falls");
+        assert!(alone == falling_crates(dimension, true), "{dimension}");
     }
 }
 
