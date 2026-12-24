@@ -1,4 +1,4 @@
-import { Vector2 } from 'phi-engine/math';
+import { Vector2, Vector3 } from 'phi-engine/math';
 import { Physics2D, type RayHit2D, type ShapeHit2D } from 'phi-engine/physics';
 import { Component, type Entity } from 'phi-engine/scene';
 
@@ -21,6 +21,6 @@ export class Queries2D extends Component {
     // @ts-expect-error A 2D hit has no z.
     this.log(String(ray?.point.z));
     // @ts-expect-error A 2D query needs a 2D position.
-    Physics2D.intersectShape(circle, 5);
+    Physics2D.intersectShape(circle, Vector3.Zero);
   }
 }
