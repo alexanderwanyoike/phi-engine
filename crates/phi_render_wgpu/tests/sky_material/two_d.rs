@@ -117,3 +117,16 @@ fn a_2d_texture_view_that_clears_to_the_sky_shows_it_at_its_own_position() {
         );
     }
 }
+
+#[test]
+fn a_2d_texture_view_keeps_a_half_height_below_the_limit_of_the_main_view() {
+    for level in LEVELS {
+        // The sky edge is 0.05 units left of the view centre. At 240 pixels a unit, that is 12
+        // pixels. With the limit of the main view, it would be 2.4 pixels.
+        assert_eq!(
+            texture_view_edge(level, 0.2, 0.1),
+            Some(WIDTH / 2 - 12),
+            "{level:?}"
+        );
+    }
+}
