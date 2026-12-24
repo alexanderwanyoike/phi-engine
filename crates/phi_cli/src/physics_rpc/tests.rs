@@ -1,0 +1,97 @@
+use serde_json::{json, Value};
+
+use crate::flags::{split_words, Word};
+use crate::rpc_args::{check_rpc_flags, rpc_command};
+
+/// The method and the parameters of a `phi rpc` command, with the flag check before it.
+fn request(words: &[&str]) -> Result<(&'static str, Value), String> {
+    let words = split_words(words);
+    check_rpc_flags(&words)?;
+    let (Word::Value(command), args) = words.split_first().unwrap() else {
+        panic!("the first word is the command");
+    };
+    rpc_command(command, args).map_err(|error| error.to_string())
+}
+
+#[test]
+fn the_commands_send_the_same_calls_as_the_rpc_cases() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../phi_rpc/tests/physics_tools/cases.json"
+    ))
+    .unwrap();
+    for case in cases {
+        let words: Vec<&str> = case["cli"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|word| word.as_str().unwrap())
+            .collect();
+        let (method, params) = request(&words).unwrap();
+        assert_eq!(method, case["method"], "{words:?}");
+        assert_eq!(params, case["params"], "{words:?}");
+    }
+}
+
+#[test]
+fn a_negative_number_and_a_value_after_an_equals_sign_are_vectors() {
+    let words = [
+        "overlap",
+        "3d",
+        "--shape={\"box\":{}}",
+        "--position",
+        "-1,-2.5,0",
+    ];
+    assert_eq!(
+        request(&words).unwrap(),
+        (
+            "physics.overlap",
+            json!({ "dimension": "3d", "shape": { "box": {} }, "position": [-1.0, -2.5, 0.0] })
+        )
+    );
+}
+
+#[test]
+fn a_wrong_count_of_numbers_goes_to_the_game_for_its_error() {
+    let words = [
+        "ray-cast",
+        "2d",
+        "--from",
+        "0,1,2",
+        "--direction",
+        "1,0",
+        "--max-distance",
+        "8",
+    ];
+    assert_eq!(request(&words).unwrap().1["from"], json!([0.0, 1.0, 2.0]));
+}
+
+#[test]
+fn a_wrong_physics_command_sends_no_call() {
+    let ray = ["--from", "0,1", "--direction", "1,0", "--max-distance", "8"];
+    let with_ray = |words: &[&'static str]| [words, &ray].concat();
+    for words in [
+        with_ray(&["ray-cast"]),
+        with_ray(&["ray-cast", "4d"]),
+        with_ray(&["ray-cast", "2d", "--from", "0,1"]),
+        with_ray(&["ray-cast", "2d", "--mask", "walls,"]),
+        with_ray(&["ray-cast", "2d", "--exclude", "Wall"]),
+        with_ray(&["ray-cast", "2d", "--shape", "{}"]),
+        with_ray(&["shape-cast", "2d"]),
+        with_ray(&["shape-cast", "2d", "--shape", "circle"]),
+        vec![
+            "ray-cast",
+            "2d",
+            "--from",
+            "0,one",
+            "--direction",
+            "1,0",
+            "--max-distance",
+            "8",
+        ],
+        vec!["ray-cast", "2d", "--from", "0,1", "--direction", "1,0"],
+        vec!["overlap", "2d", "--shape", "{\"circle\":{}}"],
+        vec!["overlap", "2d", "--position", "0,1"],
+    ] {
+        assert!(request(&words).is_err(), "{words:?}");
+    }
+}
