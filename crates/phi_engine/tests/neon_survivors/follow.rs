@@ -1,7 +1,7 @@
 //! The player, the shield and the camera move in each frame, also when a frame is shorter than
 //! a fixed step.
 
-use phi_core::{App, Entity, Name, Time, Transform2D, Vec2};
+use phi_core::{App, Entity, Name, Stage, Time, Transform2D, Vec2, World};
 use phi_engine::scene::{Camera2D, InterpolatedPose2D};
 use phi_input::InputState;
 use phi_script::ScriptRuntime;
@@ -74,6 +74,22 @@ fn camera(app: &App) -> Vec2 {
     app.world.get_resource::<Camera2D>().unwrap().position
 }
 
+/// Moves each enemy far from the player before the scripts run, so that no hit shakes the camera.
+fn keep_the_enemies_away(world: &mut World) {
+    let enemies: Vec<Entity> = world
+        .query::<Name>()
+        .into_iter()
+        .filter(|(_, name)| ["NeonSwarmer", "NeonTank"].contains(&name.0.as_str()))
+        .map(|(entity, _)| entity)
+        .collect();
+    for enemy in enemies {
+        world
+            .get_component_mut::<Transform2D>(enemy)
+            .unwrap()
+            .position = Vec2::splat(100.0);
+    }
+}
+
 #[test]
 fn the_shown_player_moves_in_each_frame_while_it_turns_to_a_target() {
     let mut app = start_moving_right();
@@ -117,6 +133,7 @@ fn the_shield_is_on_the_shown_player_in_each_frame() {
 #[test]
 fn the_camera_moves_by_almost_the_same_distance_in_each_frame() {
     let mut app = start_moving_right();
+    app.add_system(Stage::PreUpdate, keep_the_enemies_away);
     let mut moves = Vec::new();
     let mut last = camera(&app);
 
