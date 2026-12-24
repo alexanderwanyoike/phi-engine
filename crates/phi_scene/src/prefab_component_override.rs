@@ -47,12 +47,12 @@ impl PrefabComponentOverride {
             "PointLight" => root
                 .point_light
                 .clone()
-                .map(|base| with_properties(base, props, false, true).map(Self::PointLight))
+                .map(|base| with_properties(base, props, true, true).map(Self::PointLight))
                 .transpose(),
             "SpotLight" => root
                 .spot_light
                 .clone()
-                .map(|base| with_properties(base, props, false, true).map(Self::SpotLight))
+                .map(|base| with_properties(base, props, true, true).map(Self::SpotLight))
                 .transpose(),
             "Body" => root
                 .body
