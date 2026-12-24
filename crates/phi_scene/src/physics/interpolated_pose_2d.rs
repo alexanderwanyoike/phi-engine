@@ -68,3 +68,18 @@ pub(crate) fn reset_interpolation_2d(world: &mut World, entity: Entity) -> bool 
     world.insert_component(entity, PhysicsTeleport2D);
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::InterpolatedPose2D;
+    use phi_core::Transform2D;
+
+    #[test]
+    fn a_constant_axis_keeps_its_exact_bits_during_a_blend() {
+        let mut pose = InterpolatedPose2D::new(Transform2D::from_xy(0.01, 0.01));
+        let current = Transform2D::from_xy(0.01, 0.02);
+        pose.advance(current, true);
+        let shown = pose.transform(0.2, current).position;
+        assert_eq!(shown.x.to_bits(), 0.01_f32.to_bits());
+    }
+}
