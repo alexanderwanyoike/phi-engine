@@ -2317,6 +2317,19 @@ if (light) {
 
 The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.
 
+### Shadow caster layers of a light
+
+`shadowCasterLayers` on `PointLight` and `SpotLight` gives the view layers whose meshes cast a shadow from this light. It takes `'all'` (the default) or a list of view layer names from `[render] view_layers` in `phi.toml`. An empty list casts no shadow. The [Shadow caster layers](RENDERING.md#shadow-caster-layers) section of RENDERING.md tells how this works with `not_shadow_caster`.
+
+```ts
+const lamp = this.get(PointLight);
+if (lamp) {
+  lamp.shadowCasterLayers = ['default'];
+}
+```
+
+The field is also optional in the point light and spot light of a scene spawn. An unknown name throws an error. The error gives the known names, and the light does not change. A change to another field of the light keeps the layers.
+
 
 ### Sky and sky light
 

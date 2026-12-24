@@ -33,7 +33,9 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   transform3d?: Transform3DOptions;
   mesh3d?: Mesh3DOptions;
   pointLight?: Pick<PointLight, 'color' | 'intensity' | 'radius'> &
-    Partial<Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
+    Partial<
+      Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias' | 'shadowCasterLayers'>
+    >;
   spotLight?: SpotLightOptions;
   body?: BodyOptions;
   collider2d?: Collider2DOptions;

@@ -10,6 +10,10 @@ height = 720
 [ui]
 fonts = ["fonts/Exo2-Regular.ttf", "fonts/Exo2-Bold.ttf"]
 
+[physics]
+gravity_2d = [0.0, 0.0]
+layers = ["world", "player", "enemy", "projectile", "pickup"]
+
 [audio.buses]
 music = {}
 effects = {}

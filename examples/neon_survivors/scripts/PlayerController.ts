@@ -3,6 +3,7 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
+import { CharacterBody2D, Physics2D } from 'phi-engine/physics';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
 import { reportScore } from './bestScore';
@@ -10,8 +11,6 @@ import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
 import { PULSES } from './pulses';
-
-const ARENA_RADIUS = 17.2;
 
 const DASH_COOLDOWN = 1.1;
 
@@ -46,6 +45,12 @@ export class PlayerController extends Component {
 
   private shake = 0;
 
+  private body!: CharacterBody2D;
+
+  private nearestDistance = 9999;
+
+  private nearestTarget: Vector2 | null = null;
+
   /** The experience that the player needs for the next level. */
   get xpToNextLevel(): number {
     return this.level * 5;
@@ -58,6 +63,9 @@ export class PlayerController extends Component {
 
   override onStart(): void {
     Assets.preload([HIT_BURST, ...Object.values(EFFECT_SOUNDS)]);
+    const body = this.get(CharacterBody2D);
+    if (!body) throw new Error('The player needs a 2D character body');
+    this.body = body;
     this.hp = this.maxHp;
     this.log('Neon Survivors PlayerController initialized');
   }
@@ -108,6 +116,7 @@ export class PlayerController extends Component {
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
 
     const move = Input.vector('move_x', 'move_y');
+    this.turn(move);
     if (Input.action('dash', Press.WasPressed) && this.dashCooldown <= 0) {
       this.dashCooldown = DASH_COOLDOWN;
       this.dashTimer = 0.16;
@@ -122,41 +131,36 @@ export class PlayerController extends Component {
 
     if (this.dashTimer > 0) {
       this.dashTimer -= dt;
-      this.transform2d.translate(
-        this.dashDir.x * this.dashSpeed * dt,
-        this.dashDir.y * this.dashSpeed * dt,
-      );
+      this.body.velocity = this.dashDir.scale(this.dashSpeed);
     } else {
-      this.transform2d.translate(move.x * this.speed * dt, move.y * this.speed * dt);
+      this.body.velocity = move.scale(this.speed);
+    }
+    this.body.moveAndSlide();
+  }
+
+  /**
+   * Faces the nearest threat, or the move direction. It runs in the fixed step, because a turn
+   * between two fixed steps is a teleport for physics.
+   */
+  private turn(move: Vector2): void {
+    this.nearestDistance = 9999;
+    this.nearestTarget = null;
+    for (const enemy of this.scene.findByTag('enemy')) {
+      const d = this.transform2d.position.distanceTo(enemy.transform2d.position);
+      if (d < this.nearestDistance) {
+        this.nearestDistance = d;
+        this.nearestTarget = enemy.transform2d.position;
+      }
     }
 
-    // Clamp to glowing arena perimeter
-    const pos = this.transform2d.position;
-    if (pos.length() > ARENA_RADIUS) {
-      const clamped = pos.normalized().scale(ARENA_RADIUS);
-      this.transform2d.position = clamped;
+    if (this.nearestTarget && this.nearestDistance < 15.0) {
+      this.transform2d.rotation = this.nearestTarget.sub(this.transform2d.position).angle();
+    } else if (move.lengthSquared() > 0.04) {
+      this.transform2d.rotation = move.angle();
     }
   }
 
   override onUpdate(dt: number): void {
-    // Auto-target nearest threat or face movement direction
-    let nearestDist = 9999;
-    let nearestPos: Vector2 | null = null;
-    for (const enemy of this.scene.findByTag('enemy')) {
-      const d = this.transform2d.position.distanceTo(enemy.transform2d.position);
-      if (d < nearestDist) {
-        nearestDist = d;
-        nearestPos = enemy.transform2d.position;
-      }
-    }
-
-    const move = Input.vector('move_x', 'move_y');
-    if (nearestPos && nearestDist < 15.0) {
-      this.transform2d.rotation = nearestPos.sub(this.transform2d.position).angle();
-    } else if (move.lengthSquared() > 0.04) {
-      this.transform2d.rotation = move.angle();
-    }
-
     const sprite = this.get(Sprite2D);
     if (sprite) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 24) % 2 === 0) {
@@ -171,7 +175,8 @@ export class PlayerController extends Component {
     // Plasma blaster
     this.fireCooldown -= dt;
     const shouldFire =
-      Input.action('shoot', Press.IsDown) || (nearestPos !== null && nearestDist < 14.5);
+      Input.action('shoot', Press.IsDown) ||
+      (this.nearestTarget !== null && this.nearestDistance < 14.5);
     if (shouldFire && this.fireCooldown <= 0) {
       this.fireCooldown = Math.max(0.11, 0.24 - this.level * 0.015);
       const dir = Vector2.fromAngle(this.transform2d.rotation);
@@ -198,8 +203,9 @@ export class PlayerController extends Component {
     }
 
     // Smooth camera follow + shake
-    this.camX += (this.transform2d.x * 0.55 - this.camX) * Math.min(1, dt * 6.0);
-    this.camY += (this.transform2d.y * 0.55 - this.camY) * Math.min(1, dt * 6.0);
+    const shown = Physics2D.interpolatedPosition(this.entity) ?? this.transform2d.position;
+    this.camX += (shown.x * 0.55 - this.camX) * Math.min(1, dt * 6.0);
+    this.camY += (shown.y * 0.55 - this.camY) * Math.min(1, dt * 6.0);
     this.shake = Math.max(0, this.shake - dt * 1.4);
     const sx = Math.sin(Time.elapsed * 73.0) * this.shake * 0.4;
     const sy = Math.cos(Time.elapsed * 91.0) * this.shake * 0.4;
