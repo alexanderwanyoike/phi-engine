@@ -17,6 +17,14 @@ const WALK_SPEED: f32 = 3.0;
 const CHARACTER_HALF_EXTENTS: Vec3 = Vec3::new(0.25, 0.5, 0.25);
 /// The character starts on the floor, with the default gap of 0.01 below it.
 const START: Vec3 = Vec3::new(0.0, 0.51, 0.0);
+/// A character that can take steps up to 0.5.
+const HIGH_STEPS: CharacterBody = CharacterBody {
+    max_step_height: 0.5,
+    floor_max_angle: std::f32::consts::FRAC_PI_4,
+    floor_snap_length: 0.1,
+    safe_margin: 0.01,
+    min_step_width: 0.1,
+};
 /// The near edge of each step and slope.
 const EDGE: f32 = 1.0;
 const SLOPE_30: f32 = FRAC_PI_6;
@@ -109,6 +117,17 @@ fn simulate(
     walk: f32,
     steps: usize,
 ) -> Vec3 {
+    simulate_with(CharacterBody::default(), scene, turn, start, walk, steps)
+}
+
+fn simulate_with(
+    settings: CharacterBody,
+    scene: impl FnOnce(&mut World),
+    turn: Quat,
+    start: Vec3,
+    walk: f32,
+    steps: usize,
+) -> Vec3 {
     let (world, character) = character_world(scene);
     let mut physics = PhysicsWorld3D::default();
     physics.prepare_queries(&world);
@@ -128,7 +147,7 @@ fn simulate(
                 position,
                 rotation: Quat::IDENTITY,
                 velocity,
-                settings: CharacterBody::default(),
+                settings,
                 fixed_dt: FIXED_DT,
             })
             .unwrap();
@@ -170,13 +189,15 @@ fn fall_onto_a_slope(turn: Quat, angle: f32) -> Vec3 {
     simulate(scene, turn, Vec3::new(x, height, 0.0), 0.0, 120)
 }
 
-/// A low step with a steep ramp that starts at its top edge.
+/// A low step with a steep ramp that starts at its top edge. With the default step height, the
+/// ramp is in the way of the move forward above the step, so the controller does not look at the
+/// angle of the ramp. A higher step limit lets the controller find the ramp below it.
 fn walk_onto_a_step_with_a_steep_ramp(turn: Quat) -> Vec3 {
     let scene = |world: &mut World| {
         step(world, turn, 0.2);
         slope(world, turn, Vec3::new(EDGE, 0.2, 0.0), SLOPE_60);
     };
-    simulate(scene, turn, START, WALK_SPEED, 90)
+    simulate_with(HIGH_STEPS, scene, turn, START, WALK_SPEED, 90)
 }
 
 fn assert_at_the_foot(position: Vec3) {
