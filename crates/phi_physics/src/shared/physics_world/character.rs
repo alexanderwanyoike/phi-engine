@@ -7,7 +7,7 @@ use super::super::character_controller::{
 use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
-use super::super::dim::rapier::geometry::{ContactManifold, Shape};
+use super::super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
 use super::super::dim::rapier::math::{Pose, Vector};
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
@@ -114,13 +114,9 @@ impl PhysicsWorld {
                 rapier_math::vector(request.velocity * request.fixed_dt),
                 settings.safe_margin,
                 |handle, hit| {
-                    let normal = Vect::from_array(hit.normal1.to_array());
-                    output.wall_normal = Some(normal);
-                    output.collisions.push(SlideCollision {
-                        entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
-                        point: Vect::from_array(hit.witness1.to_array()),
-                        normal,
-                    });
+                    let collision = slide_collision(&pipeline, handle, hit);
+                    output.wall_normal = Some(collision.normal);
+                    output.collisions.push(collision);
                 },
             );
             output.position += Vect::from_array((push + slide).to_array());
@@ -136,7 +132,8 @@ impl PhysicsWorld {
             &pose,
             rapier_math::vector(request.velocity * request.fixed_dt),
             |collision| {
-                let normal = Vect::from_array(collision.hit.normal1.to_array());
+                let collision = slide_collision(&pipeline, collision.handle, &collision.hit);
+                let normal = collision.normal;
                 if normal.y >= floor_threshold {
                     output.floor_normal = Some(normal);
                     floor_contact = true;
@@ -151,11 +148,7 @@ impl PhysicsWorld {
                     walls.add(normal, 0.0);
                     slide_on_wall(&mut output.velocity, normal);
                 }
-                output.collisions.push(SlideCollision {
-                    entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
-                    point: Vect::from_array(collision.hit.witness1.to_array()),
-                    normal,
-                });
+                output.collisions.push(collision);
             },
         );
         output.position += Vect::from_array(movement.translation.to_array());
@@ -207,6 +200,18 @@ impl PhysicsWorld {
         output.position =
             character.remember_character_move(output.position, world_rotation, request.rotation);
         Ok(output)
+    }
+}
+
+fn slide_collision(
+    pipeline: &QueryPipeline<'_>,
+    handle: ColliderHandle,
+    hit: &ShapeCastHit,
+) -> SlideCollision {
+    SlideCollision {
+        entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
+        point: Vect::from_array(hit.witness1.to_array()),
+        normal: Vect::from_array(hit.normal1.to_array()),
     }
 }
 
