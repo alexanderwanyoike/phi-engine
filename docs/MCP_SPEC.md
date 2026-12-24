@@ -25,6 +25,9 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `particles_burst` | Spawns `count` particles of one emitter at the next step, also when the emitter does not emit (RPC method `particles.burst`, `SceneCommand::BurstParticles`). Give `id`, `emitter` and `count` (1 or more). |
 | `particles_get_state` | Reads the effect path and the state of the last step (RPC method `particles.state`). Give `id`. Gives `effect`, `playing`, `finished`, `emitters` (the `name`, `emitting` and live particle `count` of each) and `error`. The error is the load error of the effect file, with the file and the JSON path, or else of the first image of the effect, in path order, that did not load, or else the first emitter value that the effect could not take. After a failed reload the effect plays with the last good file, and the error stays until a save fixes the file. An effect that never loaded has no `emitters`, draws nothing and keeps its error. Before the first step, `emitters` is empty. |
 | `particles_list_effects` | Lists each effect file that the game loaded (RPC method `particles.effects`). Each item gives `path`, `state` (`loading`, `ready` or `failed`), its `emitters` names, the entity IDs in `users`, and the load `error`. The state and the error include the images of the effect, as `Assets.state` does for scripts. Takes no parameters. |
+| `physics_ray_cast` | Asks what a ray hits (RPC method `physics.ray_cast`, `phi_physics::RayQuery2D` or `RayQuery3D`). Give `dimension` (`2d` or `3d`), `from`, `direction` and `max_distance`. Optional: `mask`, `exclude` and `include_sensors`. Gives `hit`, or `null` with no hit. See [Ask the physics world](#ask-the-physics-world). |
+| `physics_shape_cast` | Asks what a moving shape hits first (RPC method `physics.shape_cast`, `ShapeCastQuery2D` or `ShapeCastQuery3D`). Takes the fields of `physics_ray_cast` and `shape`. Gives `hit`, or `null` with no hit. |
+| `physics_overlap` | Asks which entities a shape touches at a place (RPC method `physics.overlap`, `ShapeOverlapQuery2D` or `ShapeOverlapQuery3D`). Give `dimension`, `shape` and `position`. Optional: `mask`, `exclude` and `include_sensors`. Gives `entities`. |
 | `audio_state` | Reads the audio mix (RPC method `audio.state`). Takes no parameters. Gives `output` (`device`, `waiting_for_press` in a browser before the first press, or `none` with no device), `volume` (the master volume), `buses` and `sounds`. Each bus of `[audio.buses]` of `phi.toml` gives `name`, `volume`, `muted` and `fade` (`{ "to", "seconds_left" }`, or `null`). Each sound that waits, plays or stops with a fade gives `id`, `path`, `bus` (`null` for no bus), `volume`, `output_volume`, `state` (`waiting`, `playing` or `stopping`), `loop` and `seconds` of play on the frame clock. `output_volume` is the volume after the bus, the mute and the master volume, so a sound at 0.8 on a bus at 0.5 gives 0.4. |
 | `audio_play` | Plays a WAV or Ogg file of `assets/` (RPC method `audio.play`, `phi_audio::AudioCommand::Play`). Give `path`. Optional: `bus` (a bus of `phi.toml`), `volume` (1 if not given), `loop` and `fade_in_seconds`. A sound with no bus uses only its volume and the master volume. The call waits until the file loads, and a file that does not load gives its load error. Gives `{ "id": ... }`. |
 | `audio_stop` | Stops a sound (RPC method `audio.stop`, `AudioCommand::Stop`). Give `id`. Optional: `fade_seconds`. With a fade, a sound that plays is `stopping` until the fade ends. A sound that did not start yet (`waiting`) ends at once, also with a fade. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state. |
@@ -219,6 +222,69 @@ phi rpc audio-state
 `audio-play` also takes `--fade-in <s>`. `phi rpc audio-bus music --mute` or `--unmute` changes the mute, and `--seconds <s>` fades the volume, so it needs `--volume`. `phi rpc audio-sound-volume <id> <v> [--seconds <s>]` sets the volume of a sound, `phi rpc audio-volume <v>` sets the master volume, `phi rpc audio-stop <id> [--fade <s>]` stops a sound and `phi rpc audio-stop-bus <name> [--fade <s>]` stops the sounds of a bus.
 
 A bus that `phi.toml` does not name gives `-32602` with the buses of `phi.toml` and the nearest name, such as `phi.toml has no audio bus musik. It has effects, music. Did you mean music? Phi reads phi.toml at start, so restart the game after you add a bus.` A volume or a time below 0 gives `-32602`, such as `volume needs a finite value of 0 or more, such as 0.8. It got -1.` A stop or a volume change of a sound that ended gives `-32000` with `no sound with ID 42 plays. audio.state (in MCP audio_state) lists the sounds.`
+
+## Ask the physics world
+
+An agent that builds a level can ask what is at a place. The three query tools use the same Rust queries as `Physics` and `Physics2D` of the scripts. The game needs no scripts, and it can be paused.
+
+1. Call `physics_ray_cast` with `{"dimension":"2d","from":[0,1],"direction":[1,0],"max_distance":8}`. The answer is `{ "hit": { "id": 12, "name": "Wall", "point": [3, 1], "normal": [-1, 0], "distance": 3 } }`, or `{ "hit": null }`.
+2. Call `physics_shape_cast` with the same fields and `"shape":{"circle":{"radius":0.5}}`. `distance` is how far the shape moves before it touches the entity.
+3. Call `physics_overlap` with `{"dimension":"3d","shape":{"sphere":{"radius":2}},"position":[0,1,0]}`. The answer is `{ "entities": [{ "id": 12, "name": "Wall" }] }`.
+
+An entity with no name has no `name` field.
+
+Each query first syncs the physics world with the scene, so it finds a collider that `scene_load_file` or `scene_update_entity` put there a moment ago. It runs no physics step. If a tool adds or removes entities between two steps and a query runs between these calls, the bodies can get another order in the physics world, so the next steps can differ from a run without the query.
+
+This is the input schema of `physics_ray_cast`:
+
+```json
+{
+  "type": "object",
+  "required": ["dimension", "from", "direction", "max_distance"],
+  "properties": {
+    "dimension": { "type": "string", "enum": ["2d", "3d"] },
+    "from": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3 },
+    "direction": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3 },
+    "max_distance": { "type": "number", "minimum": 0 },
+    "mask": { "type": "array", "items": { "type": "string" } },
+    "exclude": { "type": "array", "items": { "type": "integer" } },
+    "include_sensors": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}
+```
+
+`physics_shape_cast` has the same schema, with `shape` as one more required field. `physics_overlap` has this schema:
+
+```json
+{
+  "type": "object",
+  "required": ["dimension", "shape", "position"],
+  "properties": {
+    "dimension": { "type": "string", "enum": ["2d", "3d"] },
+    "shape": { "type": "object" },
+    "position": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3 },
+    "mask": { "type": "array", "items": { "type": "string" } },
+    "exclude": { "type": "array", "items": { "type": "integer" } },
+    "include_sensors": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}
+```
+
+- `shape` has the form of a collider in a scene file. `2d` has `rectangle`, `circle`, `capsule` and `polygon`. `3d` has `box`, `sphere`, `capsule` and `cylinder`.
+- `mask` has names of `physics.layers` in `phi.toml`. With no `mask`, the query hits all layers. An empty `mask` hits none.
+- A query does not hit sensors, but for `include_sensors`.
+- An ID in `exclude` must be the ID of a live entity. If not, the tool gives `-32000` with `entity 40 does not exist or was despawned`.
+- A wrong vector, shape or layer gives `-32602` with the RPC method, such as `physics.ray_cast with dimension 2d needs from with 2 numbers. It got 3.`
+
+From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+
+```sh
+phi rpc ray-cast 2d --from 0,1 --direction 1,0 --max-distance 8
+phi rpc shape-cast 2d --shape '{"circle":{"radius":0.5}}' --from 0,1 --direction 1,0 --max-distance 8 --mask walls
+phi rpc overlap 3d --shape '{"sphere":{"radius":2}}' --position 0,1,0 --exclude 12,13 --include-sensors
+```
 
 ## Check the vibration
 

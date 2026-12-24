@@ -23,7 +23,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics`, `phi_render`, `phi_storage` |
-| `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_audio`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu`, `phi_storage` |
+| `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_audio`, `phi_input`, `phi_physics`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu`, `phi_storage` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
@@ -241,7 +241,7 @@ The loader checks each collider's layer list and mask against `CollisionLayerNam
 
 ## Fixed-Step Physics (`phi_physics`)
 
-The files in `src/shared` have no dimension. They use the neutral names of a module `dim`, for example `Vect` and `Collider`, and never name a Rapier crate or a type of one dimension. `src/dim/dim_2d.rs` and `src/dim/dim_3d.rs` are this module for each dimension. They have all that differs between 2D and 3D: the types, the Rapier crate (`rapier2d` or `rapier3d`), the shapes, the maths of the transform chain, and the call names in errors. `src/dim2.rs` and `src/dim3.rs` compile the shared files with their `dim` and have the unit tests of their dimension. The project settings are one file for the crate. `lib.rs` gives the public types the names of their dimension, for example `PhysicsWorld2D` and `PhysicsWorld3D`. The 3D errors `PhysicsQueryError` and `CharacterMoveError` have no dimension in their names. The 2D errors are `PhysicsQueryError2D` and `CharacterMoveError2D`.
+The files in `src/shared` have no dimension. They use the neutral names of a module `dim`, for example `Vect` and `Collider`, and never name a Rapier crate or a type of one dimension. `src/dim/dim_2d.rs` and `src/dim/dim_3d.rs` are this module for each dimension. They have all that differs between 2D and 3D: the types, the Rapier crate (`rapier2d` or `rapier3d`), the shapes, the maths of the transform chain, and the name of the character call in errors. `src/dim2.rs` and `src/dim3.rs` compile the shared files with their `dim` and have the unit tests of their dimension. The project settings are one file for the crate. `lib.rs` gives the public types the names of their dimension, for example `PhysicsWorld2D` and `PhysicsWorld3D`. The 3D errors `PhysicsQueryError` and `CharacterMoveError` have no dimension in their names. The 2D errors are `PhysicsQueryError2D` and `CharacterMoveError2D`.
 
 The project loader adds `Physics3DPlugin` and then `Physics2DPlugin` before the scripts on the desktop and in the browser. The two worlds do not see each other. The text below names the 3D types. Where it gives no rule for 2D, the 2D world does the same with the 2D types.
 
@@ -265,6 +265,8 @@ A 3D collider without a body joins the nearest ancestor 3D body in its 3D transf
 Before a script phase, the session syncs the two physics worlds with the scene. It takes both worlds and the entity ID maps into the call slot. The host installs `__phiPhysics(requestJson)` in QuickJS or in the page. A request has its dimension on the outside, for example `{"2d": {"op": "intersect_ray", ...}}`, and it goes to the world of this dimension. `physics_calls/dim2.rs` and `physics_calls/dim3.rs` compile one file with the request types, as `phi_physics` does. The session puts both worlds back after the phase, also if the script fails.
 
 The typed `PhysicsWorld3D::intersect_ray` method uses Rapier's query pipeline. The query BVH uses current collider bounds and does not change the simulation's collision pairs. The first query builds this BVH from the collider handles. Queries reuse it across phases and fixed steps. Adding or removing a body, changing its kind or pose, or editing a collider invalidates the tree. Damping and gravity changes alone keep it. A scene load discards the tree. Ray and shape queries share their layer and entity filter. Shape overlaps give unique entities in entity index order. The script bridge maps its entity IDs to world IDs and back.
+
+The caller of a query gives the name of its call. So an error names `Physics.intersectRay` for a script and `physics.ray_cast` for a tool. The query tools of `phi_rpc` sync the physics world with the scene before each query, and they run no step. They also work in a paused game and in a game with no scripts. `physics/dim2.rs` and `physics/dim3.rs` compile one file, as in `phi_script`.
 
 Each moving root 3D body has an `InterpolatedPose3D` component with its last two fixed poses, and each moving root 2D body has an `InterpolatedPose2D`. Physics records the initial pose before the first fixed move. It advances the pose history after each fixed step. It does not change the authoritative simulation pose for rendering.
 
