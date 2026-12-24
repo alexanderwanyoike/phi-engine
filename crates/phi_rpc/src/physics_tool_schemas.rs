@@ -70,7 +70,7 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
             "description": format!("Add, change or remove the character body of an entity. {COMPONENT} A character body needs a collider and cannot share an entity with a body. Physics does not move it. moveAndSlide() of a script uses these fields in 2D and 3D. Read the result with scene.list."),
             "inputSchema": schema(&["id", "character_body"], json!({
                 "id": entity(),
-                "character_body": component("The fields of character_body in a scene file: floor_max_angle (in radians), floor_snap_length, safe_margin, max_step_height and min_step_width. Such as {\"max_step_height\": 0.5}.")
+                "character_body": component("The fields of character_body in a scene file: motion_mode, floor_max_angle (in radians), floor_snap_length, safe_margin, max_step_height and min_step_width. Such as {\"max_step_height\": 0.5}. motion_mode is \"grounded\" (the default) or \"floating\". A floating character does not use floor_max_angle, floor_snap_length, max_step_height and min_step_width, and these fields keep their values.")
             }))
         }),
         json!({
