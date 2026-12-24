@@ -1,5 +1,4 @@
 import { registerComponents } from 'phi-engine/scene';
-import { AttachedPart } from './AttachedPart';
 import { ControlHelp } from './ControlHelp';
 import { Courtyard } from './Courtyard';
 import { FollowCamera } from './FollowCamera';
@@ -20,7 +19,6 @@ import { TitleMenu } from './TitleMenu';
 import { Warden } from './Warden';
 
 registerComponents({
-  AttachedPart,
   ControlHelp,
   Courtyard,
   FollowCamera,

@@ -2487,196 +2487,134 @@
           "component": "Warden",
           "props": {}
         }
-      ]
-    },
-    {
-      "name": "WardenShade",
-      "transform3d": {
-        "position": [0.0, 0.05499999999999994, 2.2],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [1.25, 0.02, 1.25]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.022, "g": 0.024, "b": 0.027, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "scripts": [
+      ],
+      "children": [
         {
-          "component": "AttachedPart",
-          "props": {
-            "ownerName": "Warden",
-            "offsetX": 0,
-            "offsetY": -0.645,
-            "offsetZ": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "WardenHead",
-      "transform3d": {
-        "position": [0.0, 1.3199999999999998, 2.2],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.46, 0.5, 0.46]
-      },
-      "mesh3d": {
-        "shape": "sphere",
-        "material": {
-          "albedo": { "r": 0.5, "g": 0.37, "b": 0.27, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "scripts": [
-        {
-          "component": "AttachedPart",
-          "props": {
-            "ownerName": "Warden",
-            "offsetX": 0,
-            "offsetY": 0.62,
-            "offsetZ": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "WardenBrim",
-      "transform3d": {
-        "position": [0.0, 1.5299999999999998, 2.2],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.98, 0.07, 0.98]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.1, "g": 0.075, "b": 0.05, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "scripts": [
-        {
-          "component": "AttachedPart",
-          "props": {
-            "ownerName": "Warden",
-            "offsetX": 0,
-            "offsetY": 0.83,
-            "offsetZ": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "WardenHat",
-      "transform3d": {
-        "position": [0.0, 1.78, 2.2],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.6, 0.5, 0.6]
-      },
-      "mesh3d": {
-        "shape": "pyramid",
-        "material": {
-          "albedo": { "r": 0.12, "g": 0.088, "b": 0.058, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "scripts": [
-        {
-          "component": "AttachedPart",
-          "props": {
-            "ownerName": "Warden",
-            "offsetX": 0,
-            "offsetY": 1.08,
-            "offsetZ": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "WardenStaff",
-      "transform3d": {
-        "position": [0.62, 0.7999999999999999, 2.3800000000000003],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.07, 1.7, 0.07]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.15, "g": 0.085, "b": 0.045, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "scripts": [
-        {
-          "component": "AttachedPart",
-          "props": {
-            "ownerName": "Warden",
-            "offsetX": 0.62,
-            "offsetY": 0.1,
-            "offsetZ": 0.18
-          }
-        }
-      ]
-    },
-    {
-      "name": "Lantern",
-      "transform3d": {
-        "position": [0.62, 1.62, 2.5],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.27, 0.34, 0.27]
-      },
-      "mesh3d": {
-        "shape": "sphere",
-        "material": {
-          "albedo": { "r": 0.45, "g": 0.36, "b": 0.24, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
-          "emissive_strength": 1.5
-        },
-        "visible": true
-      },
-      "not_shadow_caster": true,
-      "point_light": {
-        "color": { "r": 1.0, "g": 0.68, "b": 0.38, "a": 1.0 },
-        "intensity": 9.0,
-        "radius": 8.0,
-        "shadows": true
-      },
-      "scripts": [
-        {
-          "component": "AttachedPart",
-          "props": {
-            "ownerName": "Warden",
-            "offsetX": 0.62,
-            "offsetY": 0.92,
-            "offsetZ": 0.3
+          "name": "WardenShade",
+          "transform3d": {
+            "position": [0.0, -0.460714, 0.0],
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [1.086957, 0.014286, 1.086957]
+          },
+          "mesh3d": {
+            "shape": "cylinder",
+            "material": {
+              "albedo": { "r": 0.022, "g": 0.024, "b": 0.027, "a": 1.0 },
+              "metallic": 0.0,
+              "roughness": 0.9,
+              "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+              "emissive_strength": 0.0
+            },
+            "visible": true
           }
         },
         {
-          "component": "Lantern",
-          "props": {}
+          "name": "WardenHead",
+          "transform3d": {
+            "position": [0.0, 0.442857, 0.0],
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [0.4, 0.357143, 0.4]
+          },
+          "mesh3d": {
+            "shape": "sphere",
+            "material": {
+              "albedo": { "r": 0.5, "g": 0.37, "b": 0.27, "a": 1.0 },
+              "metallic": 0.0,
+              "roughness": 0.9,
+              "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+              "emissive_strength": 0.0
+            },
+            "visible": true
+          }
+        },
+        {
+          "name": "WardenBrim",
+          "transform3d": {
+            "position": [0.0, 0.592857, 0.0],
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [0.852174, 0.05, 0.852174]
+          },
+          "mesh3d": {
+            "shape": "cylinder",
+            "material": {
+              "albedo": { "r": 0.1, "g": 0.075, "b": 0.05, "a": 1.0 },
+              "metallic": 0.0,
+              "roughness": 0.9,
+              "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+              "emissive_strength": 0.0
+            },
+            "visible": true
+          }
+        },
+        {
+          "name": "WardenHat",
+          "transform3d": {
+            "position": [0.0, 0.771429, 0.0],
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [0.521739, 0.357143, 0.521739]
+          },
+          "mesh3d": {
+            "shape": "pyramid",
+            "material": {
+              "albedo": { "r": 0.12, "g": 0.088, "b": 0.058, "a": 1.0 },
+              "metallic": 0.0,
+              "roughness": 0.9,
+              "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+              "emissive_strength": 0.0
+            },
+            "visible": true
+          }
+        },
+        {
+          "name": "WardenStaff",
+          "transform3d": {
+            "position": [0.53913, 0.071429, 0.156522],
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [0.06087, 1.214286, 0.06087]
+          },
+          "mesh3d": {
+            "shape": "cylinder",
+            "material": {
+              "albedo": { "r": 0.15, "g": 0.085, "b": 0.045, "a": 1.0 },
+              "metallic": 0.0,
+              "roughness": 0.9,
+              "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+              "emissive_strength": 0.0
+            },
+            "visible": true
+          }
+        },
+        {
+          "name": "Lantern",
+          "transform3d": {
+            "position": [0.53913, 0.657143, 0.26087],
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [0.234783, 0.242857, 0.234783]
+          },
+          "mesh3d": {
+            "shape": "sphere",
+            "material": {
+              "albedo": { "r": 0.45, "g": 0.36, "b": 0.24, "a": 1.0 },
+              "metallic": 0.0,
+              "roughness": 0.9,
+              "emissive": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
+              "emissive_strength": 1.5
+            },
+            "visible": true
+          },
+          "not_shadow_caster": true,
+          "point_light": {
+            "color": { "r": 1.0, "g": 0.68, "b": 0.38, "a": 1.0 },
+            "intensity": 9.0,
+            "radius": 8.0,
+            "shadows": true
+          },
+          "scripts": [
+            {
+              "component": "Lantern",
+              "props": {}
+            }
+          ]
         }
       ]
     },
