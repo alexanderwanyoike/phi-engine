@@ -10,7 +10,7 @@ The code on this page is the code of the games in `examples/lampwarden` and `exa
 
 ## Add the sound files
 
-Put WAV and Ogg files in `assets/`. Use WAV for short effects, because Phi keeps them in memory and they start at once. Use Ogg for music. On the desktop, Phi streams an Ogg file that is longer than 10 seconds while it plays, and keeps a shorter Ogg file in memory, as it keeps a WAV file. In the browser, Phi decodes the full file when it loads, so a long track uses more memory there.
+Put WAV and Ogg files in `assets/`. Use WAV for short effects, because Phi keeps them in memory and they start at once. Use Ogg for music. Phi streams an Ogg file that is longer than 10 seconds while it plays, on the desktop and in the browser, and keeps a shorter Ogg file in memory, as it keeps a WAV file. So a long track uses little memory, and it starts at once. A damaged short Ogg file is a load error. A damaged long Ogg file stops at the damage while it plays, and Phi logs a warning.
 
 Lampwarden has its effects in `assets/sounds/` and its music in `assets/music/cool-adventure.ogg`. Run `phi types` after you add a file, so that TypeScript knows its path. A wrong path is then a TypeScript error.
 
