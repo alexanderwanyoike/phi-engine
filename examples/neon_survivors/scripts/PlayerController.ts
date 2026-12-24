@@ -5,12 +5,14 @@ import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { CharacterBody2D, Physics2D } from 'phi-engine/physics';
 import { Camera } from 'phi-engine/render';
+import type { Entity } from 'phi-engine/scene';
 import { Component, Sprite2D } from 'phi-engine/scene';
 import { reportScore } from './bestScore';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
 import { PULSES } from './pulses';
+import { CRYSTAL_RADIUS, MAGNET_RADIUS, XpCrystal } from './XpCrystal';
 
 const DASH_COOLDOWN = 1.1;
 
@@ -141,6 +143,25 @@ export class PlayerController extends Component {
       this.body.velocity = move.scale(this.speed);
     }
     this.body.moveAndSlide();
+    this.pullCrystals(dt);
+  }
+
+  override onTriggerEnter(other: Entity): void {
+    if (other.getComponent(XpCrystal)?.collect()) this.grantXp(1);
+  }
+
+  /** Each crystal in the magnet gets one pull in each step, from this one query. */
+  private pullCrystals(dt: number): void {
+    const { position } = this.transform2d;
+    // The query finds a sensor that touches the circle, so the circle leaves out its radius.
+    const magnet = { kind: 'circle', radius: MAGNET_RADIUS - CRYSTAL_RADIUS } as const;
+    const crystals = Physics2D.intersectShape(magnet, position, {
+      mask: ['pickup'],
+      includeSensors: true,
+    });
+    for (const crystal of crystals) {
+      crystal.getComponent(XpCrystal)?.pull(position, dt);
+    }
   }
 
   /**

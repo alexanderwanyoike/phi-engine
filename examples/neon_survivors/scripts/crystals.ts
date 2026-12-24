@@ -1,9 +1,6 @@
 import { Color } from 'phi-engine/math';
 import type { SceneAccessor } from 'phi-engine/scene';
-import { CRYSTAL_SPRITE, XpCrystal } from './XpCrystal';
-
-/** The size of the sensor of a crystal, in world units. */
-export const CRYSTAL_RADIUS = 0.25;
+import { CRYSTAL_RADIUS, CRYSTAL_SPRITE, XpCrystal } from './XpCrystal';
 
 /**
  * Spawns a crystal of experience. `phase` moves its pulse, so near crystals do not pulse
