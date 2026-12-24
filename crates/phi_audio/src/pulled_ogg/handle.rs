@@ -35,6 +35,7 @@ impl PulledOggHandle {
     }
 
     /// The file frames that the sound passed, over all passes of a loop.
+    #[cfg(test)]
     pub(crate) fn frames(&self) -> u64 {
         self.shared.frames()
     }

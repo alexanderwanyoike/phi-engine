@@ -23,7 +23,7 @@ mod ogg_length;
 mod output_system;
 mod playback_system;
 mod player;
-#[cfg(test)]
+#[cfg(any(test, target_arch = "wasm32"))]
 mod pulled_ogg;
 mod sound;
 mod sound_entry;

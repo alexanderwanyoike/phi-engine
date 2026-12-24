@@ -8,7 +8,6 @@ use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, PlaySou
 use phi_asset::{AssetServer, Handle};
 use thiserror::Error;
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::ogg_decoder::OggStreamError;
 use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_handle::SoundHandle;
@@ -91,7 +90,6 @@ pub(crate) enum PlaybackError {
     NoTrack,
     #[error(transparent)]
     Play(#[from] PlaySoundError<()>),
-    #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]
     Stream(#[from] PlaySoundError<OggStreamError>),
 }

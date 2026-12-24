@@ -37,6 +37,7 @@ impl Shared {
         self.state.store(value, Ordering::SeqCst);
     }
 
+    #[cfg(test)]
     pub(super) fn frames(&self) -> u64 {
         self.frames.load(Ordering::SeqCst)
     }
