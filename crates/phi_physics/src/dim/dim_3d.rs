@@ -38,10 +38,7 @@ pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Three;
 
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_3d";
 
-/// The names of the script calls, for the errors.
-pub(crate) const INTERSECT_RAY: &str = "Physics.intersectRay";
-pub(crate) const CAST_SHAPE: &str = "Physics.castShape";
-pub(crate) const INTERSECT_SHAPE: &str = "Physics.intersectShape";
+/// The name of the script call, for the errors.
 pub(crate) const MOVE_AND_SLIDE: &str = "CharacterBody3D.moveAndSlide";
 
 /// The examples of correct values, for the errors.

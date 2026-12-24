@@ -95,7 +95,7 @@ function readShape3D(shape: WireShape3D): ColliderShape3D {
   return { kind: 'cylinder', ...shape.cylinder };
 }
 
-function writeShape2D(shape: ColliderShape2D): WireShape2D {
+export function writeShape2D(shape: ColliderShape2D): WireShape2D {
   switch (shape.kind) {
     case 'rectangle':
       return { rectangle: { half_extents: [shape.halfExtents.x, shape.halfExtents.y] } };

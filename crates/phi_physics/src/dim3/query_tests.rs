@@ -20,7 +20,14 @@ fn a_world_without_project_settings_uses_default_layer_names() {
             ..Default::default()
         },
     };
-    assert_eq!(physics.intersect_ray(&query).unwrap().unwrap().entity, wall);
+    assert_eq!(
+        physics
+            .intersect_ray("test", &query)
+            .unwrap()
+            .unwrap()
+            .entity,
+        wall
+    );
 }
 
 fn ray_at_height(y: f32) -> RayQuery3D {
@@ -41,23 +48,32 @@ fn queries_reuse_the_tree_until_a_collider_moves_or_leaves() {
     let mut physics = PhysicsWorld3D::default();
     let mut ray = ray_at_height(0.0);
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, wall);
+    assert_eq!(
+        physics.intersect_ray("test", &ray).unwrap().unwrap().entity,
+        wall
+    );
     physics.prepare_step(&mut world);
     physics.step(&mut world);
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, wall);
+    assert_eq!(
+        physics.intersect_ray("test", &ray).unwrap().unwrap().entity,
+        wall
+    );
     assert_eq!(physics.query_builds, 1);
 
     world.insert_component(wall, Transform3D::from_xyz(2.0, 8.0, 0.0));
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap(), None);
+    assert_eq!(physics.intersect_ray("test", &ray).unwrap(), None);
     ray.from.y = 8.0;
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, wall);
+    assert_eq!(
+        physics.intersect_ray("test", &ray).unwrap().unwrap().entity,
+        wall
+    );
     assert_eq!(physics.query_builds, 2);
 
     world.remove_component::<Collider3D>(wall);
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap(), None);
+    assert_eq!(physics.intersect_ray("test", &ray).unwrap(), None);
     assert_eq!(physics.query_builds, 3);
 }
 
@@ -71,10 +87,13 @@ fn a_query_between_fixed_and_script_sync_cannot_cache_the_old_pose() {
     world.insert_component(wall, Transform3D::from_xyz(2.0, 8.0, 0.0));
     physics.prepare_step(&mut world);
     let ray = ray_at_height(8.0);
-    let _ = physics.intersect_ray(&ray).unwrap();
+    let _ = physics.intersect_ray("test", &ray).unwrap();
     physics.prepare_queries(&world);
     assert_eq!(
-        physics.intersect_ray(&ray).unwrap().map(|hit| hit.entity),
+        physics
+            .intersect_ray("test", &ray)
+            .unwrap()
+            .map(|hit| hit.entity),
         Some(wall)
     );
 }
@@ -99,17 +118,26 @@ fn the_cached_tree_follows_a_dynamic_body_and_its_child_collider() {
     let mut physics = PhysicsWorld3D::default();
     let mut ray = ray_at_height(0.0);
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+    assert_eq!(
+        physics.intersect_ray("test", &ray).unwrap().unwrap().entity,
+        child
+    );
     for _ in 0..60 {
         physics.step(&mut world);
     }
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap(), None);
+    assert_eq!(physics.intersect_ray("test", &ray).unwrap(), None);
     ray.from.y = physics.body(parent).unwrap().translation().y;
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+    assert_eq!(
+        physics.intersect_ray("test", &ray).unwrap().unwrap().entity,
+        child
+    );
     world.insert_component(child, Transform3D::from_xyz(0.0, 3.0, 0.0));
     physics.prepare_queries(&world);
     ray.from.y += 3.0;
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+    assert_eq!(
+        physics.intersect_ray("test", &ray).unwrap().unwrap().entity,
+        child
+    );
     assert_eq!(physics.query_builds, 3);
 }

@@ -65,7 +65,7 @@ fn a_static_or_bodyless_child_teleports_with_its_parent() {
         };
 
         physics.prepare_queries(&world);
-        let hit = physics.intersect_ray(&ray).unwrap().unwrap();
+        let hit = physics.intersect_ray("test", &ray).unwrap().unwrap();
         assert_eq!(hit.entity, child);
         assert_eq!(hit.point, Vec3::new(4.5, 0.0, 0.0));
         world
@@ -74,7 +74,7 @@ fn a_static_or_bodyless_child_teleports_with_its_parent() {
             .position
             .x = 5.0;
         physics.prepare_queries(&world);
-        let hit = physics.intersect_ray(&ray).unwrap().unwrap();
+        let hit = physics.intersect_ray("test", &ray).unwrap().unwrap();
         assert_eq!(hit.point, Vec3::new(6.5, 0.0, 0.0));
         let handle = physics.bodies[&child.index].handle;
         assert_eq!(physics.rapier.bodies[handle].linvel().length(), 0.0);
@@ -292,14 +292,30 @@ fn a_kinematic_child_at_phase_start_is_at_the_new_parent_pose_for_queries() {
     };
 
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().point.x, 4.5);
+    assert_eq!(
+        physics
+            .intersect_ray("test", &ray)
+            .unwrap()
+            .unwrap()
+            .point
+            .x,
+        4.5
+    );
     world
         .get_component_mut::<Transform3D>(parent)
         .unwrap()
         .position
         .x = 8.0;
     physics.prepare_queries(&world);
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().point.x, 9.5);
+    assert_eq!(
+        physics
+            .intersect_ray("test", &ray)
+            .unwrap()
+            .unwrap()
+            .point
+            .x,
+        9.5
+    );
     physics.step(&mut world);
     let handle = physics.bodies[&child.index].handle;
     assert_eq!(physics.rapier.bodies[handle].linvel().length(), 0.0);
@@ -355,7 +371,7 @@ fn a_query_finds_a_kinematic_child_after_its_moving_parent_stops() {
     physics.prepare_queries(&world);
     physics.step(&mut world);
     physics.prepare_queries(&world);
-    let _ = physics.intersect_ray(&ray).unwrap();
+    let _ = physics.intersect_ray("test", &ray).unwrap();
     physics.rapier.bodies[parent_handle].set_linvel(rapier_math::vector(Vec3::ZERO), true);
 
     physics.step(&mut world);
@@ -363,7 +379,10 @@ fn a_query_finds_a_kinematic_child_after_its_moving_parent_stops() {
 
     ray.from.y = physics.body(child).unwrap().translation().y;
     assert!(ray.from.y > 1.0);
-    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+    assert_eq!(
+        physics.intersect_ray("test", &ray).unwrap().unwrap().entity,
+        child
+    );
 }
 
 #[test]

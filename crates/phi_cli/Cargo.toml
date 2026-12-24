@@ -33,3 +33,6 @@ which.workspace = true
 glam.workspace = true
 image = { workspace = true, features = ["png"] }
 gltf-json = { version = "1.4.1", features = ["names"] }
+phi_core.workspace = true
+phi_physics.workspace = true
+phi_scene.workspace = true

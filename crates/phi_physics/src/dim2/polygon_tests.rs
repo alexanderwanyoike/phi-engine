@@ -19,11 +19,14 @@ fn has_collider(points: Vec<Vec2>, scale: Vec2) -> bool {
     );
     let mut physics = PhysicsWorld2D::default();
     physics.prepare_queries(&world);
-    let hits = physics.intersect_shape(&ShapeOverlapQuery2D {
-        shape: ColliderShape2D::Circle { radius: 0.1 },
-        position: Vec2::ZERO,
-        options: QueryOptions2D::default(),
-    });
+    let hits = physics.intersect_shape(
+        "test",
+        &ShapeOverlapQuery2D {
+            shape: ColliderShape2D::Circle { radius: 0.1 },
+            position: Vec2::ZERO,
+            options: QueryOptions2D::default(),
+        },
+    );
     hits.unwrap() == [entity]
 }
 

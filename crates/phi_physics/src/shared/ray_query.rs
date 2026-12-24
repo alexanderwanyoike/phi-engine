@@ -34,7 +34,7 @@ pub enum PhysicsQueryError {
         "{call} needs a finite nonzero direction, such as {DIRECTION_EXAMPLE}. It got {value:?}."
     )]
     Direction { call: &'static str, value: Vect },
-    #[error("{call} needs a finite nonnegative maxDistance, such as 10. It got {value}.")]
+    #[error("{call} needs a finite distance of 0 or more, such as 10. It got {value}.")]
     Distance { call: &'static str, value: f32 },
     #[error(
         "{call} mask has an unknown layer {name:?}. Use a name from physics.layers in phi.toml."

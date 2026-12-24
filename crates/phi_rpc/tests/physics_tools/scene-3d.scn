@@ -1,0 +1,9 @@
+{
+  "version": 7,
+  "entities": [
+    {"name": "Wall", "transform3d": {"position": [3.5, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 1.0, 1.0]}, "collider3d": {"shape": {"box": {"half_extents": [0.5, 2.0, 0.5]}}, "layers": ["walls"]}},
+    {"name": "Zone", "transform3d": {"position": [1.5, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 1.0, 1.0]}, "collider3d": {"shape": {"box": {"half_extents": [0.5, 2.0, 0.5]}}, "sensor": true}},
+    {"name": "Crate", "transform3d": {"position": [6.5, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 1.0, 1.0]}, "collider3d": {"shape": {"box": {"half_extents": [0.5, 2.0, 0.5]}}}},
+    {"transform3d": {"position": [-3.5, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 1.0, 1.0]}, "collider3d": {"shape": {"box": {"half_extents": [0.5, 2.0, 0.5]}}}}
+  ]
+}

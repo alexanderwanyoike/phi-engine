@@ -39,7 +39,7 @@ export function moveCharacter(
   const call = 'CharacterBody3D.moveAndSlide';
   physicsVector3(entity.transform3d.position, `${call} position`, 'finite');
   physicsVector3(velocity, `${call} velocity`, 'finite');
-  const output = callPhysics<WireMovement>(call, {
+  const output = callPhysics<WireMovement>(call, '3d', {
     op: 'move_and_slide',
     entity: entity.id,
     position: entity.transform3d.position.toArray(),
