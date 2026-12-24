@@ -2,9 +2,11 @@ import { characterBodyOptionFields, type CharacterBodyOptions } from './Characte
 import { characterFloorAngle, physicsNumber } from './PhysicsValidation';
 import { checkOptions } from '../runtime/checkOptions';
 
+type CharacterClass = 'CharacterBody2D' | 'CharacterBody3D';
+
 /** The checked movement limits of a 2D or 3D character. Errors name the character class. */
 export class CharacterLimits implements Required<CharacterBodyOptions> {
-  readonly #owner: string;
+  readonly #owner: CharacterClass;
 
   #floorMaxAngle = Math.PI / 4;
 
@@ -16,7 +18,7 @@ export class CharacterLimits implements Required<CharacterBodyOptions> {
 
   #minStepWidth = 0.1;
 
-  constructor(owner: 'CharacterBody2D' | 'CharacterBody3D', init?: CharacterBodyOptions) {
+  constructor(owner: CharacterClass, init?: CharacterBodyOptions) {
     this.#owner = owner;
     checkOptions(owner, init, characterBodyOptionFields, '{ maxStepHeight: 0.3 }');
     this.floorMaxAngle = init?.floorMaxAngle ?? this.#floorMaxAngle;
