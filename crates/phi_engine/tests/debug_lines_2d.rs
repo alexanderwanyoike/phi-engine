@@ -15,8 +15,8 @@ const HEIGHT: u32 = 144;
 const HALF_HEIGHT: f32 = 4.0;
 const PIXELS_PER_UNIT: f32 = HEIGHT as f32 / (2.0 * HALF_HEIGHT);
 
-/// A static 2D box from (0, 0) to (2, 2), with a sprite of the same size. The box is not at the
-/// centre of the view, so a mirrored line misses its edges.
+/// A static 2D box from (0, 0) to (2, 2), with a sprite on it. The box is not at the centre of
+/// the view, so a mirrored line misses its edges.
 fn box_2d() -> Value {
     json!({
         "name": "Box",
