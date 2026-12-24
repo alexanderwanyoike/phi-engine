@@ -12,11 +12,12 @@ use crate::components::{
 use crate::{
     animation_command, animation_layer_command, components_command, despawn_tree,
     particles_command, physics_command, physics_dimension, set_parent, set_world_position_2d,
-    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, BurstParticlesArgs,
-    Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform, MaterialPatch,
-    PhysicsDimension, PhysicsFields, PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs,
-    SetComponentsArgs, SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs,
-    ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
+    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body,
+    BurstParticlesArgs, Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform,
+    MaterialPatch, PhysicsDimension, PhysicsFields, PlayAnimationArgs, ScenePhysicsError,
+    SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs, SetParticlesArgs,
+    SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap,
+    WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -194,6 +195,11 @@ pub enum SceneCommand {
     /// Puts whole components on an entity. `UpdateEntity` changes some fields of components that
     /// the entity has.
     SetComponents(SetComponentsArgs),
+    /// Adds, changes or removes the body. `SetPhysics` can only add and change.
+    SetBody {
+        id: u64,
+        body: Option<Body>,
+    },
     #[serde(rename = "set_collider2d")]
     SetCollider2D {
         id: u64,
@@ -434,6 +440,9 @@ pub fn apply_scene_command(
         SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
         SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
         SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
+        SceneCommand::SetBody { id, body } => {
+            physics_command::set_component(world, id, body, |node, body| node.body = body)
+        }
         SceneCommand::SetCollider2D { id, collider } => {
             physics_command::set_component(world, id, collider, |node, collider| {
                 node.collider2d = collider

@@ -1,6 +1,8 @@
 use phi_core::{Entity, World};
 
-use crate::physics::{check_live_joined_bodies, validate_entity_layers, validate_physics_entity};
+use crate::physics::{
+    check_live_joined_bodies, remove_unused_poses, validate_entity_layers, validate_physics_entity,
+};
 use crate::{CollisionLayerNames, EntityNode, SceneCommandResult, SceneError};
 
 /// Adds, changes or removes one physics component, with the checks of the scene loader.
@@ -30,5 +32,6 @@ pub(crate) fn set_component<T: Clone + 'static>(
     } else {
         world.remove_component::<T>(entity);
     }
+    remove_unused_poses(world, entity);
     Ok(SceneCommandResult::Updated { id })
 }
