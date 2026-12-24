@@ -5,6 +5,8 @@ const HIT: &str =
 const SYNC: &str =
     "The query sees the scene as it is now, also in a paused game, and runs no physics step.";
 
+const COMPONENT: &str = "A field that you do not give keeps its value, or gets the default of a scene file in a new component. null removes the component. The checks are those of a scene file, and a refused change changes nothing.";
+
 pub(crate) fn physics_tool_definitions() -> Vec<Value> {
     let mut shape_cast = ray();
     shape_cast["shape"] = shape();
@@ -41,6 +43,25 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
                     "items": { "type": "number" },
                     "description": "The mass times the change of the velocity. Give 2 numbers for a 2D body and 3 numbers for a 3D body."
                 }
+            }))
+        }),
+        json!({
+            "name": "physics_set_body",
+            "rpcMethod": "physics.set_body",
+            "description": format!("Add, change or remove the body of an entity. {COMPONENT} An entity with a character body cannot have a body. Read the result with scene.list."),
+            "inputSchema": schema(&["id", "body"], json!({
+                "id": entity(),
+                "body": component("The fields of body in a scene file: kind (static, kinematic or dynamic), linear_damping, angular_damping, gravity_scale, ccd and lock_rotation. Such as {\"kind\": \"dynamic\"}.")
+            }))
+        }),
+        json!({
+            "name": "physics_set_collider",
+            "rpcMethod": "physics.set_collider",
+            "description": format!("Add, change or remove the 2D or the 3D collider of an entity. {COMPONENT} An entity cannot have both colliders. A physics query finds the new collider at once. Read the result with scene.list."),
+            "inputSchema": schema(&["id", "dimension", "collider"], json!({
+                "id": entity(),
+                "dimension": dimension(),
+                "collider": component("The fields of collider2d or collider3d in a scene file: shape, offset, sensor, friction, restitution, density, layers, mask and contact_events. A new shape replaces the old one. 2d has rectangle, circle, capsule and polygon, such as {\"shape\": {\"circle\": {\"radius\": 0.5}}}. 3d has box, sphere, capsule and cylinder, such as {\"shape\": {\"box\": {\"half_extents\": [1, 1, 1]}}}.")
             }))
         }),
         json!({
@@ -85,7 +106,7 @@ fn ray() -> Value {
 /// The arguments of each query.
 fn filter() -> Value {
     json!({
-        "dimension": { "type": "string", "enum": ["2d", "3d"] },
+        "dimension": dimension(),
         "mask": {
             "type": "array",
             "items": { "type": "string" },
@@ -98,6 +119,18 @@ fn filter() -> Value {
         },
         "include_sensors": { "type": "boolean", "description": "True also hits sensors. The default is false." }
     })
+}
+
+fn dimension() -> Value {
+    json!({ "type": "string", "enum": ["2d", "3d"] })
+}
+
+fn entity() -> Value {
+    json!({ "type": "integer", "description": "The ID of the entity." })
+}
+
+fn component(description: &str) -> Value {
+    json!({ "type": ["object", "null"], "description": description })
 }
 
 fn shape() -> Value {

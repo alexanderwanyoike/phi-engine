@@ -1,8 +1,9 @@
-//! The physics tools. They ask what is at a place, push a body and change the settings.
+//! The physics tools. They ask what is at a place, change and push a body and change the settings.
 
 // `dim2` and `dim3` load `queries.rs` on purpose, each with its own module `dim`.
 #![allow(clippy::duplicate_mod)]
 
+mod components;
 mod dim2;
 mod dim3;
 mod found_entity;
@@ -16,6 +17,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::RpcErrorObject;
+pub(crate) use components::{set_body, set_collider};
 pub(crate) use impulse::apply_impulse;
 use query_args::{Dimension, OverlapArgs, RayCastArgs, ShapeCastArgs};
 pub(crate) use settings::{set_settings, settings};
@@ -24,6 +26,8 @@ const RAY_CAST: &str = "physics.ray_cast";
 const SHAPE_CAST: &str = "physics.shape_cast";
 const OVERLAP: &str = "physics.overlap";
 const APPLY_IMPULSE: &str = "physics.apply_impulse";
+const SET_BODY: &str = "physics.set_body";
+const SET_COLLIDER: &str = "physics.set_collider";
 const SETTINGS: &str = "physics.settings";
 const SET_SETTINGS: &str = "physics.set_settings";
 
