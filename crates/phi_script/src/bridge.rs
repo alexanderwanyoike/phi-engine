@@ -9,7 +9,7 @@ use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
-use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec3, World};
+use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec2, Vec3, World};
 use phi_input::{
     stop_vibration, vibrate, Cursor, MotorLevels, Pulse, Vibration, VibrationStrength,
 };
@@ -218,20 +218,20 @@ pub fn apply_runtime_commands(
                 ),
                 None => errors.push(CommandError::UnknownInterpolationBody(id)),
             },
-            RuntimeCommand::ApplyImpulse { id, impulse } => match js_to_world.get(&id) {
-                Some(entity) => errors.extend(
-                    apply_scene_command(
-                        world,
-                        SceneCommand::ApplyImpulse {
-                            id: entity.to_u64(),
-                            impulse: Vec3::from_array(impulse),
-                        },
-                    )
-                    .err()
-                    .map(CommandError::from),
-                ),
-                None => errors.push(CommandError::UnknownImpulseBody(id)),
-            },
+            RuntimeCommand::ApplyImpulse { id, impulse } => errors.extend(
+                apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse {
+                    id,
+                    impulse: Vec3::from_array(impulse),
+                })
+                .err(),
+            ),
+            RuntimeCommand::ApplyImpulse2D { id, impulse } => errors.extend(
+                apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse2D {
+                    id,
+                    impulse: Vec2::from_array(impulse),
+                })
+                .err(),
+            ),
             RuntimeCommand::Despawn { id } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     for removed in descendants(world, entity).into_iter().rev().chain([entity]) {
@@ -534,6 +534,19 @@ pub fn apply_runtime_commands(
         }
     }
     errors
+}
+
+fn apply_impulse(
+    world: &mut World,
+    js_to_world: &HashMap<i64, Entity>,
+    id: i64,
+    command: impl FnOnce(u64) -> SceneCommand,
+) -> Result<(), CommandError> {
+    let entity = js_to_world
+        .get(&id)
+        .ok_or(CommandError::UnknownImpulseBody(id))?;
+    apply_scene_command(world, command(entity.to_u64()))?;
+    Ok(())
 }
 
 fn apply_physics_fields(
