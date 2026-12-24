@@ -116,36 +116,36 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 24 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 25 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 24, but this version of Phi reads scenes up to version 23"
+        "the scene has version 25, but this version of Phi reads scenes up to version 24"
     );
 }
 
 #[test]
-fn a_prefab_reads_up_to_version_23() {
+fn a_prefab_reads_up_to_version_24() {
     let prefab = |version: u32| {
         serde_json::from_value::<PrefabDocument>(serde_json::json!({
             "version": version,
             "root": { "name": "hero" }
         }))
     };
-    assert_eq!(prefab(22).unwrap().version, 22);
     assert_eq!(prefab(23).unwrap().version, 23);
+    assert_eq!(prefab(24).unwrap().version, 24);
     assert_eq!(
-        prefab(24).unwrap_err().to_string(),
-        "the prefab has version 24, but this version of Phi reads prefabs up to version 23"
+        prefab(25).unwrap_err().to_string(),
+        "the prefab has version 25, but this version of Phi reads prefabs up to version 24"
     );
 }
 
 #[test]
-fn a_scene_of_each_older_version_loads_as_version_23() {
+fn a_scene_of_each_older_version_loads_as_version_24() {
     for version in [
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
     ] {
         let entity = if version < 4 {
             serde_json::json!({ "id": 7, "name": "hero" })
