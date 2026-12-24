@@ -105,6 +105,7 @@ fn a_ray_sees_an_update_while_the_game_is_paused() {
         let mut agent = Agent::new(dimension);
         let wall = agent.call("physics.ray_cast", ray(dimension))["hit"]["id"].clone();
         agent.app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
+        agent.app.step_frames(5, 1.0 / 60.0);
 
         agent.call("scene.update", json!({ "id": wall, "x": 4.5 }));
         let hit = agent.call("physics.ray_cast", ray(dimension));
@@ -164,6 +165,11 @@ fn a_wrong_vector_of_a_ray_gives_an_error_that_names_the_method() {
             "3d",
             json!({ "direction": [1.0, 0.0] }),
             "physics.ray_cast with dimension 3d needs direction with 3 numbers. It got 2.",
+        ),
+        (
+            "2d",
+            json!({ "from": [0.0] }),
+            "invalid physics.ray_cast params: /from",
         ),
         (
             "2d",
