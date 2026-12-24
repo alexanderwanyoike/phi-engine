@@ -7,6 +7,7 @@ const HOOD = new Color(0.065, 0.085, 0.09);
 const EYE = new Color(0.66, 0.86, 0.78);
 const SHADE = new Color(0.022, 0.024, 0.027);
 const BODY_SCALE = new Vector3(0.95, 1.15, 0.95);
+const GLOOM_RADIUS = 0.45;
 
 /** A part of a Gloom. The offset turns with the Gloom. Offset and scale use world units. */
 interface Part {
@@ -74,6 +75,13 @@ export class GloomGates extends Component {
       name,
       tag: 'gloom',
       transform3d: { x, y: GLOOM_HEIGHT, z },
+      characterBody: { maxStepHeight: 0, floorSnapLength: 0 },
+      // The shape reaches the ground, so a Gloom cannot pass over the low base of a lamp.
+      collider3d: {
+        shape: { kind: 'cylinder', radius: GLOOM_RADIUS, height: 2 * GLOOM_HEIGHT },
+        layers: ['gloom'],
+        mask: ['obstacle'],
+      },
       children: [
         {
           name: `${name}Body`,
