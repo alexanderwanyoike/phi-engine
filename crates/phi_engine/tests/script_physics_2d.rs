@@ -143,3 +143,10 @@ fn a_wrong_impulse_gives_an_error_at_the_call_that_names_the_correct_service() {
     app.step_frames(1, DT);
     assert_eq!(read(&app, "Crate").z, 1.0, "the script made all its checks");
 }
+
+#[test]
+fn an_impulse_on_an_entity_that_leaves_at_the_end_of_the_phase_gives_no_error() {
+    let mut app = build_app(Some("ImpulseBeforeLateRemoval"));
+    app.step_frames(1, DT);
+    assert_eq!(read(&app, "Crate").z, 1.0);
+}
