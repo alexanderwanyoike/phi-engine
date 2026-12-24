@@ -6,6 +6,11 @@ use phi_render::{FrameDesc, RenderLevel, ShadowAtlasSize, ShadowQuality};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{load_scene_into_world, SceneDocument};
 
+#[path = "support/darkened_pixels.rs"]
+mod darkened_pixels;
+
+use darkened_pixels::darkened_pixels;
+
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 192;
 
@@ -15,15 +20,6 @@ fn frame() -> FrameDesc {
         .expect("load the sun shadow scene");
     load_scene_into_world(&mut world, &doc).unwrap();
     FrameDesc::extract(&world)
-}
-
-fn darkened_pixels(lit: &[u8], shadowed: &[u8]) -> usize {
-    lit.as_chunks::<4>()
-        .0
-        .iter()
-        .zip(shadowed.as_chunks::<4>().0)
-        .filter(|(a, b)| i16::from(a[0]) - i16::from(b[0]) > 20)
-        .count()
 }
 
 #[test]
