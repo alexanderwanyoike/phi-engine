@@ -1,6 +1,6 @@
 //! Shape casts that use only a part of a large box.
 
-use super::dim::rapier::geometry::{Cuboid, Shape, ShapeCastHit};
+use super::dim::rapier::geometry::{ColliderHandle, Cuboid, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
 use super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
@@ -8,6 +8,32 @@ use super::dim::rapier::parry::query::{
     ClosestPoints, Contact, DefaultQueryDispatcher, NonlinearRigidMotion, QueryDispatcher,
     ShapeDistance, ShapeIntersection, Unsupported,
 };
+use super::dim::rapier::pipeline::QueryPipeline;
+
+/// The shape cast of parry, with the near part of each box. It is precise also if a box is much
+/// larger than the shape.
+pub(super) fn cast_shape(
+    queries: &QueryPipeline,
+    pose: &Pose,
+    direction: Vector,
+    shape: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Option<(ColliderHandle, ShapeCastHit)> {
+    let dispatcher = NearPartDispatcher {
+        cast_pair: |pos12: &Pose,
+                    vel12: Vector,
+                    g1: &dyn Shape,
+                    g2: &dyn Shape,
+                    options: ShapeCastOptions| {
+            DefaultQueryDispatcher.cast_shapes(pos12, vel12, g1, g2, options)
+        },
+    };
+    QueryPipeline {
+        dispatcher: &dispatcher,
+        ..*queries
+    }
+    .cast_shape(pose, direction, shape, options)
+}
 
 /// Casts each pair of shapes with `cast_pair`. Of a box, `cast_pair` gets only the part near the
 /// move.
