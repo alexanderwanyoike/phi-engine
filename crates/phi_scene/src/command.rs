@@ -11,13 +11,12 @@ use crate::components::{
 };
 use crate::{
     animation_command, animation_layer_command, collider_command, components_command, despawn_tree,
-    invertible_parent_transform_3d, particles_command, physics_dimension, set_parent,
-    set_world_position_2d, set_world_position_3d, spot_light_command, AnimationError,
-    AnimatorState, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D,
-    Collider3D, Environment, EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsDimension,
-    PhysicsFields, PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs,
-    SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
-    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
+    particles_command, set_parent, set_world_position_2d, set_world_position_3d,
+    spot_light_command, AnimationError, AnimatorState, BurstParticlesArgs, Collider2D, Collider3D,
+    Environment, EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsFields, PlayAnimationArgs,
+    ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
+    SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
+    Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -649,30 +648,7 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::ApplyImpulse { id, impulse } => {
-            let entity = Entity::from_u64(id);
-            if !world.is_alive(entity) {
-                return Err(SceneError::EntityNotFound(id));
-            }
-            if !impulse.is_finite() {
-                return Err(SceneError::ImpulseValue(id));
-            }
-            if !world
-                .get_component::<Body>(entity)
-                .is_some_and(|body| body.kind == BodyKind::Dynamic)
-                || physics_dimension(world, entity) != Some(PhysicsDimension::Three)
-            {
-                return Err(SceneError::ImpulseBody(id));
-            }
-            invertible_parent_transform_3d(world, entity).map_err(|error| {
-                SceneError::ImpulseParent {
-                    id,
-                    parent: error.parent.to_u64(),
-                }
-            })?;
-            world
-                .resource_or_default::<BodyImpulses3D>()
-                .0
-                .push(BodyImpulse3D { entity, impulse });
+            crate::physics::apply_impulse_3d(world, id, impulse)?;
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::DespawnEntity { id } => {
