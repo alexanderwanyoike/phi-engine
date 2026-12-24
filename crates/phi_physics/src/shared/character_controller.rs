@@ -151,8 +151,9 @@ impl KinematicCharacterController {
         // 1. Depenetrate, also when there is a desired movement, as in Godot (MIT). The shape-casting
         //    loop below never runs without one, so obstacles pushed into the character would tunnel
         //    through it (#485). The loop does not move the character out of a collider.
-        result.translation = push_out(queries, character_shape, character_pos, self.offset.get());
+        let push = push_out(queries, character_shape, character_pos, self.offset.get());
 
+        result.translation = push;
         let mut translation_remaining = desired_translation;
 
         let grounded_at_starting_pos = self.detect_grounded_status_and_apply_friction(
@@ -275,6 +276,7 @@ impl KinematicCharacterController {
                 queries,
                 character_shape,
                 &(Pose::from_translation(result.translation) * *character_pos),
+                push,
                 &mut result,
             );
         }
@@ -288,10 +290,12 @@ impl KinematicCharacterController {
         queries: &QueryPipeline,
         character_shape: &dyn Shape,
         character_pos: &Pose,
+        push: Vector,
         result: &mut EffectiveCharacterMovement,
     ) -> Option<(ColliderHandle, ShapeCastHit)> {
         if let Some(snap_distance) = self.snap_to_ground {
-            if result.translation.dot(self.up) <= 0.0 {
+            // The push out of a floor is not a move up.
+            if (result.translation - push).dot(self.up) <= 0.0 {
                 let snap_distance = snap_distance.get();
                 let offset = self.offset.get();
                 if let Some((hit_handle, hit)) = cast_with_margin(
