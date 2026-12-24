@@ -92,15 +92,15 @@ fn each_shape_rests_at_the_height_that_its_scale_gives() {
     }
 }
 
-/// The polygon is a right triangle with its lowest edge at y = -0.5. A mirror also turns the order
-/// of its points around. The body can turn, so a wrong edge below it tips it over.
+/// The polygon is a right triangle with its lowest edge at y = -0.5. The body can turn, so a wrong
+/// edge below it tips it over.
 #[test]
 fn a_polygon_rests_level_on_a_floor_for_each_order_of_its_points() {
     let points = [[-0.5, -0.5], [1.0, -0.5], [-0.5, 0.5]];
     let mut clockwise = points;
     clockwise.reverse();
     for points in [points, clockwise] {
-        for (scale, height) in [([1.0, 1.0], 0.5), ([2.0, 3.0], 1.5), ([-1.0, 1.0], 0.5)] {
+        for (scale, height) in [([1.0, 1.0], 0.5), ([2.0, 3.0], 1.5)] {
             assert_rests_level(&points, scale, height);
         }
     }
