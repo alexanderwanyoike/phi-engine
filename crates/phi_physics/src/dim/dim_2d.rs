@@ -31,7 +31,7 @@ pub(crate) use rapier2d::control::{
     CharacterAutostep, CharacterLength, KinematicCharacterController as CharacterController,
 };
 pub(crate) use rapier2d::pipeline::PhysicsWorld as RapierWorld;
-pub(crate) use shapes::shape;
+pub(crate) use shapes::{same_shape, shape};
 
 /// A 2D rotation is an angle in radians.
 pub(crate) type Rot = f32;
