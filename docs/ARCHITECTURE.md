@@ -247,13 +247,14 @@ The project loader adds `Physics3DPlugin` and then `Physics2DPlugin` before the 
 The 2D physics is not complete:
 
 - Bodies fall, collide, rest and write their transforms, and sensors give their events.
-- A negative 2D scale does not yet mirror the offset of a collider, the points of a polygon or the turn of the entities below it. A body that turns below a mirror gets a new collider in many steps and loses its contacts.
 - `Physics.applyImpulse()` and `Physics.resetPhysicsInterpolation()` refuse a 2D body.
 - `scene.update` does not reset the interpolation of a 2D body. So the picture goes from the old place to the new place during one step, and it stays at the old place while the game is paused.
 - The TypeScript SDK has no 2D ray, shape query or `moveAndSlide()`, and a script gets no velocity of a 2D body.
 - The debug view does not draw the 2D colliders.
 
 A rectangle takes the scale of each axis. A circle takes the larger of the two. A capsule takes the x scale for its radius and the y scale for its height, and it is never shorter than two radii. A polygon multiplies each point by the scale. The order of its points can be with or against the clock. A point on a straight edge has no effect. The default rectangle has `half_extents` of `[1.0, 1.0]`, and the default radius of a circle is 1. A sprite with an image goes from -1 to 1 at a scale of 1. So the default rectangle covers it, and the default circle touches its edges. A sprite with a shape and no image draws smaller (see [RENDERING.md](RENDERING.md)).
+
+A game can turn a sprite around with a negative scale. A rectangle, a circle and a capsule then keep their collider, and only the offset goes to the other side. A polygon gets a new collider if its scale has another sign. In both cases, a sensor gives no event if the entity stays inside it.
 
 A polygon has no collider if its scale makes it as thin as a line, for example a scale of `[1, 0]`. It gives one warning, and a new one only after the collider was correct or absent in between. Its body stays, and with no other collider it has a mass of 1.
 
@@ -284,7 +285,7 @@ layers = ["world", "props"]
 ```
 
 `gravity` is for the 3D bodies and `gravity_2d` is for the 2D bodies. They default to the values above. A root with a 3D collider is fixed by default. With no transform, it starts at the origin.
-The entity scale changes the collision shape. A negative 3D scale is a mirror. It also mirrors the collider offset, and the position and the turn of each entity below it, so a 3D collider stays at the place of its mesh. A shape cannot have a shear, so with a shear the collider is only near its mesh. A 3D body that turns keeps its collider if each entity above it has the same scale on its three axes. Below a parent with different scales on its axes, a turn of the body, or of an entity between the body and that parent, changes the shape of the body. A turn of only that parent does not. Then the body gets a new collider in each step of the turn and loses its contacts, so it possibly does not come to rest. Give such a scale to the entity with the mesh and the collider, and not to a parent of a body that turns. A 3D dynamic body without a collider has unit mass.
+The entity scale changes the collision shape. A negative scale is a mirror. It also mirrors the collider offset, and the position and the turn of each entity below it, so a collider stays at the place of its mesh or its sprite. A shape cannot have a shear, so with a shear the collider is only near its mesh. A body that turns keeps its collider if each entity above it has the same scale on each axis. The signs can be different. Below a parent with different scales on its axes, a turn of the body, or of an entity between the body and that parent, changes the shape of the body. A turn of only that parent does not. Then the body gets a new collider in each step of the turn and loses its contacts, so it possibly does not come to rest. Give such a scale to the entity with the mesh and the collider, and not to a parent of a body that turns. A 3D dynamic body without a collider has unit mass.
 The names in `layers` select up to 32 bits in order. The default is `["default"]`.
 Rapier uses a symmetric collision rule. The mask of each collider must include a layer of the other collider.
 Sensors enable all active collision types and collision events. Rapier's `ChannelEventCollector` gives the events of each fixed step. Phi keeps old collider handles until Rapier gives the exit events, maps them to live entities, and sorts by kind and entity index. `PhysicsEvents` holds the resulting events. The physics plugin clears it in `FixedUpdate` and only adds events in its step, so an event that another system adds between the two stays for that step. The script plugin calls its physics phase in `FixedPostUpdate` only when that resource has events. It sends each event to the two entities. A scene load clears the event resource and the collector.
