@@ -8,6 +8,8 @@ import {
 } from 'phi-engine/physics';
 import { Component, registerComponents } from 'phi-engine/scene';
 import { CharacterChecks2D } from './CharacterChecks2D';
+import { FloatingFloorProbe } from './FloatingFloorProbe';
+import { Floater } from './Floater';
 import { FloorAngleEdit } from './FloorAngleEdit';
 import { MotionModeSwitch } from './MotionModeSwitch';
 
@@ -219,4 +221,6 @@ registerComponents({
   MotionModeSwitch,
   FloorAngleEdit,
   CharacterChecks2D,
+  FloatingFloorProbe,
+  Floater,
 });
