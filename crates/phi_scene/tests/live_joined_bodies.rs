@@ -23,11 +23,16 @@ fn cart(world: &mut World) -> Entity {
 }
 
 fn add_collider(world: &mut World, entity: Entity) -> Result<(), SceneError> {
-    let command = SceneCommand::SetCollider2D {
-        id: entity.to_u64(),
-        collider: Some(Collider2D::default()),
-    };
-    apply_scene_command(world, command).map(drop)
+    set_collider(world, entity, Some(Collider2D::default()))
+}
+
+fn set_collider(
+    world: &mut World,
+    entity: Entity,
+    collider: Option<Collider2D>,
+) -> Result<(), SceneError> {
+    let id = entity.to_u64();
+    apply_scene_command(world, SceneCommand::SetCollider2D { id, collider }).map(drop)
 }
 
 fn set_body(world: &mut World, entity: Entity, body: Option<Body>) -> Result<(), SceneError> {
@@ -89,4 +94,15 @@ fn a_body_change_is_refused_when_a_2d_collider_below_it_would_join_a_3d_body() {
     let error = set_body(&mut world, cart, Some(Body::default())).unwrap_err();
     assert_eq!(error.to_string(), refusal(flag, cart));
     assert!(world.get_component::<Body>(cart).is_none());
+}
+
+#[test]
+fn a_component_that_is_not_there_can_go_away_above_an_old_mix() {
+    let mut world = World::new();
+    let cart = cart(&mut world);
+    world.insert_component(cart, Body::default());
+    let flag = child(&mut world, "Flag", cart);
+    world.insert_component(flag, Collider2D::default());
+
+    set_collider(&mut world, cart, None).unwrap();
 }
