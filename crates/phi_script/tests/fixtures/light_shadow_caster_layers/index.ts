@@ -41,6 +41,17 @@ class Relayer extends Component {
     }
     if (!point) {
       light.shadowCasterLayers = [];
+      this.scene.spawn({
+        name: 'Spawned torch',
+        spotLight: {
+          color: Color.White,
+          intensity: 8,
+          range: 6,
+          innerAngle: 0.2,
+          outerAngle: 0.4,
+          shadowCasterLayers: ['lamp_fittings'],
+        },
+      });
       return;
     }
     point.shadowCasterLayers = ['default'];

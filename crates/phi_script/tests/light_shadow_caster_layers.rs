@@ -89,6 +89,18 @@ fn spot(app: &App, entity: Entity) -> &SpotLight {
     app.world.get_component::<SpotLight>(entity).unwrap()
 }
 
+fn named(app: &App, name: &str) -> Entity {
+    app.world
+        .entities()
+        .into_iter()
+        .find(|&entity| {
+            app.world
+                .get_component::<Name>(entity)
+                .is_some_and(|value| value.0 == name)
+        })
+        .unwrap()
+}
+
 #[test]
 fn a_script_that_changes_only_the_intensity_keeps_the_shadow_caster_layers() {
     let (mut app, lamp, torch) = start("Brighten");
@@ -112,13 +124,13 @@ fn a_script_that_changes_only_the_intensity_keeps_the_shadow_caster_layers() {
     app.world
         .get_component_mut::<SpotLight>(torch)
         .unwrap()
-        .shadow_caster_layers = mask(&[]);
+        .shadow_caster_layers = LayerMask::ALL;
     let (lamp_before, torch_before) = (point(&app, lamp).intensity, spot(&app, torch).intensity);
     run(&mut app);
     assert!(point(&app, lamp).intensity > lamp_before);
     assert!(spot(&app, torch).intensity > torch_before);
     assert_eq!(point(&app, lamp).shadow_caster_layers, mask(&["default"]));
-    assert_eq!(spot(&app, torch).shadow_caster_layers, mask(&[]));
+    assert_eq!(spot(&app, torch).shadow_caster_layers, LayerMask::ALL);
 }
 
 #[test]
@@ -127,18 +139,12 @@ fn a_script_reads_and_changes_the_shadow_caster_layers_and_spawns_a_light_with_t
     run(&mut app);
     assert_eq!(point(&app, lamp).shadow_caster_layers, mask(&["default"]));
     assert_eq!(spot(&app, torch).shadow_caster_layers, mask(&[]));
-    let spawned = app
-        .world
-        .entities()
-        .into_iter()
-        .find(|&entity| {
-            app.world
-                .get_component::<Name>(entity)
-                .is_some_and(|name| name.0 == "Spawned lamp")
-        })
-        .unwrap();
     assert_eq!(
-        point(&app, spawned).shadow_caster_layers,
+        point(&app, named(&app, "Spawned lamp")).shadow_caster_layers,
+        mask(&["lamp_fittings"])
+    );
+    assert_eq!(
+        spot(&app, named(&app, "Spawned torch")).shadow_caster_layers,
         mask(&["lamp_fittings"])
     );
 }
