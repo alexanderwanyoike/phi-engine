@@ -233,7 +233,7 @@ An agent that builds a level can ask what is at a place. The three query tools u
 
 An entity with no name has no `name` field.
 
-Each query first syncs the physics world with the scene, so it finds a collider that `scene_load_file` or `scene_update_entity` put there a moment ago. It runs no physics step. If a tool adds or removes entities between two steps and a query runs between these calls, the bodies can get another order in the physics world, so the next steps can differ from a run without the query.
+Each query first syncs the physics world with the scene, so it finds a collider that `scene_load_file` or `scene_update_entity` put there a moment ago. It runs no physics step. If a tool adds or removes entities between two steps and a query runs between these calls, the bodies can get another order in the physics world, so the next steps can differ from a run without the query. A query also applies each change of a body that came before it, as the next step would do. So a body that a tool moves away and back, with a query between the two moves, loses its velocity.
 
 This is the input schema of `physics_ray_cast`:
 
