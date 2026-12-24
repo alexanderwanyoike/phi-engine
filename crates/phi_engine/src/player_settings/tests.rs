@@ -151,6 +151,7 @@ fn a_file_that_the_game_cannot_use_changes_no_setting_and_the_first_save_keeps_i
     for (text, kept) in [
         ("[display\n", "settings.bad.toml"),
         ("[ui]\ntext_scale = 3\n", "settings.bad.toml"),
+        ("[input]\nvibration = 2\n", "settings.bad.toml"),
         ("[display]\nvsnyc = false\n", "settings.bad.toml"),
         ("version = 'one'\n", "settings.bad.toml"),
         ("version = 4\n[new]\nvalue = 1\n", "settings.newer.toml"),
@@ -240,6 +241,7 @@ fn a_text_that_the_game_cannot_use_gives_the_field_and_the_line() {
         ("[render]\nlevel = 'high'\n", "level", "line 2"),
         ("[graphics]\nmsaa = 3\n", "msaa", "line 2"),
         ("[audio]\nvolume = -1\n", "volume", "line 2"),
+        ("[input]\nvibration = 2\n", "vibration", "line 2"),
         ("[audio.buses]\n'1' = {}\n", "such as music", "line 2"),
         ("[audio.buses.music]\nlevel = 1\n", "level", "line 2"),
     ] {
