@@ -1,5 +1,6 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
+import { Input } from 'phi-engine/input';
 import { Euler, Vector2, Vector3 } from 'phi-engine/math';
 import { CharacterBody3D } from 'phi-engine/physics';
 import { Component, type Entity } from 'phi-engine/scene';
@@ -8,6 +9,7 @@ import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
+import { PULSES } from './pulses';
 import { SafeLights } from './SafeLights';
 import { Warden } from './Warden';
 
@@ -106,6 +108,9 @@ export class Gloom extends Component {
     this.warden.push(push.scale(this.knockback));
     this.lantern.use(this.oilTaken);
     this.restSeconds = this.secondsToRest;
+    // #region gloom-hit
     Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects' });
+    Input.vibrate(PULSES.gloomHit);
+    // #endregion gloom-hit
   }
 }
