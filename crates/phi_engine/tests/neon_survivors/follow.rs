@@ -165,11 +165,10 @@ fn a_new_bolt_starts_in_front_of_the_shown_player() {
                 .get_component::<Transform2D>(bolt)
                 .unwrap()
                 .position;
-            let player = shown_player(&app);
-            let gap = start.distance(player);
+            let expected = shown_player(&app) + Vec2::from_angle(player_rotation(&app)) * 0.85;
             assert!(
-                (gap - 0.85).abs() < 1e-3,
-                "a bolt starts {gap} from the shown player"
+                start.distance(expected) < 1e-3,
+                "a bolt starts at {start}, and not at {expected} in front of the shown player"
             );
             checked += 1;
         }
