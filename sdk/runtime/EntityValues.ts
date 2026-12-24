@@ -1,6 +1,7 @@
 import type { EntityChange } from './EntityChange';
 import { TextureCamera2D } from '../render/TextureCamera2D';
 import type { TextureCamera3D } from '../render/TextureCamera3D';
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import { MeshSource } from './MeshSource';
 import type { Body2D } from '../physics/Body2D';
 import type { Body3D } from '../physics/Body3D';
@@ -384,17 +385,21 @@ export class EntityValues {
     this.read(character.minStepWidth);
   }
 
+  private readLayerSelection(layers: ViewLayerSelection): void {
+    this.read(layers === 'all');
+    if (layers !== 'all') {
+      this.read(layers.length);
+      layers.forEach((name) => this.read(name));
+    }
+  }
+
   private readTextureCamera(camera: TextureCamera2D | TextureCamera3D | null): void {
     this.read(camera !== null);
     if (!camera) return;
     this.read(camera.target);
     this.read(camera.order);
     this.read(camera.active);
-    this.read(camera.layers === 'all');
-    if (camera.layers !== 'all') {
-      this.read(camera.layers.length);
-      camera.layers.forEach((name) => this.read(name));
-    }
+    this.readLayerSelection(camera.layers);
     const { clear } = camera;
     this.read(clear === 'sky');
     if (clear !== 'sky') this.readColor(clear);
