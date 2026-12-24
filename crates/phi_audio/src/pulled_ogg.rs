@@ -2,6 +2,7 @@
 //! thread for the decoder of a kira stream, and there the mixer runs on the main thread at the
 //! audio callbacks of the page. See ADR 0023.
 
+mod frames;
 mod handle;
 mod shared;
 mod sound;
@@ -13,6 +14,7 @@ use kira::sound::{Sound, SoundData};
 use kira::Decibels;
 
 use crate::ogg_decoder::{OggDecoder, OggStreamError};
+use frames::Frames;
 pub(crate) use handle::PulledOggHandle;
 use shared::Shared;
 use sound::PulledOggSound;
@@ -39,13 +41,17 @@ impl SoundData for PulledOggData {
     type Handle = PulledOggHandle;
 
     fn into_sound(self) -> Result<(Box<dyn Sound>, PulledOggHandle), OggStreamError> {
-        OggDecoder::new(self.bytes)?;
-        let (volume, _) = command_writer_and_reader();
-        let (stop, _) = command_writer_and_reader();
+        let frames = Frames::new(OggDecoder::new(self.bytes)?, self.looped);
+        let (volume, set_volume) = command_writer_and_reader();
+        let (stop, read_stop) = command_writer_and_reader();
         let shared = Arc::new(Shared::default());
-        let sound = PulledOggSound {
-            shared: Arc::clone(&shared),
-        };
+        let sound = PulledOggSound::new(
+            frames,
+            self.volume,
+            set_volume,
+            read_stop,
+            Arc::clone(&shared),
+        )?;
         let handle = PulledOggHandle {
             volume,
             stop,
