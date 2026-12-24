@@ -36,6 +36,8 @@ pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Three;
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_3d";
 
 /// The name of the script call, for the errors.
+/// The slides of one floating move, as in Godot.
+pub(crate) const FLOATING_SLIDES: usize = 6;
 pub(crate) const MOVE_AND_SLIDE: &str = "CharacterBody3D.moveAndSlide";
 
 /// The examples of correct values, for the errors.

@@ -16,6 +16,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_3d.rs"]
 mod dim;
+#[path = "shared/floating.rs"]
+mod floating;
 #[path = "shared/margin_cast.rs"]
 mod margin_cast;
 #[path = "shared/physics_plugin.rs"]
