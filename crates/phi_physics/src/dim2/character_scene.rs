@@ -8,7 +8,7 @@ use super::scene::weightless_world;
 use crate::{CharacterMove2D, PhysicsWorld2D};
 
 pub(super) const FIXED_DT: f32 = 1.0 / 60.0;
-const GRAVITY: f32 = 15.0;
+pub(super) const GRAVITY: f32 = 15.0;
 pub(super) const WALK_SPEED: f32 = 3.0;
 pub(super) const JUMP_SPEED: f32 = 6.0;
 pub(super) const CHARACTER_HALF_EXTENTS: Vec2 = Vec2::new(0.25, 0.5);
