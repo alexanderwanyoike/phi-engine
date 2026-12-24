@@ -48,3 +48,21 @@ fn a_file_of_version_2_with_no_input_table_gives_the_full_strength() {
     app.tick(DT);
     assert_eq!(report(&app, "text scale"), json!({ "settings": 1.5 }));
 }
+
+/// A page has no next step after a script error, so the choice of the player must not wait.
+#[test]
+fn a_save_in_a_step_that_fails_writes_the_strength_of_the_step() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = Game::new(folder.path())
+        .script("SaveVibration", &json!({ "strength": 0.6, "fails": true }))
+        .start();
+
+    app.tick(DT);
+    finish(&mut app);
+
+    let error = script_error(&app).expect("the first step fails");
+    assert!(error.contains("This step fails."), "{error}");
+    assert_eq!(strength(&app), 0.6);
+    let text = settings_file(folder.path());
+    assert!(text.contains("[input]\nvibration = 0.6\n"), "{text}");
+}
