@@ -4,7 +4,9 @@ use phi_asset::MemoryReader;
 use phi_core::{Transform2D, Vec2, World};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::{Camera2D, CameraClear, RenderTextureSize, RenderTextures, TextureCamera2D};
+use phi_scene::{
+    Camera2D, CameraClear, RenderTextureSize, RenderTextures, TextureCamera2D, CAMERA_LIMITS,
+};
 use serde_json::json;
 
 use super::sky_world::{render, sky_world};
@@ -68,8 +70,15 @@ fn the_main_2d_sky_has_the_smallest_half_height_of_the_sprites() {
             edge(&render(&mut renderer, &world))
         };
 
-        // The sprites draw a half height of 0.1 as 0.5, so the sky edge must not move.
-        assert_eq!(draw(0.1), draw(0.5), "{level:?}");
+        // The sprites draw a half height of 0.1 as the limit 0.5. At the limit, the sky edge is
+        // 0.25 units left of the view centre, at 48 pixels a unit, so 12 pixels.
+        let limit = CAMERA_LIMITS.min_half_height;
+        let edges = (draw(0.1), draw(limit));
+        assert_eq!(
+            edges,
+            (Some(WIDTH / 2 - 12), Some(WIDTH / 2 - 12)),
+            "{level:?}"
+        );
     }
 }
 
