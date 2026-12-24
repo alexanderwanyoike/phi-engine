@@ -28,9 +28,9 @@ fn scene(version: u32, layers: &Value) -> Value {
                               "intensity": 1.0, "shadows": true,
                               "shadow_caster_layers": layers},
         "entities": [
-            {"name": "Lamp", "transform3d": {"position": [0, 2, 0]},
+            {"name": "Lamp", "transform3d": {"position": [0, 2, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
              "point_light": point_light(layers.clone())},
-            {"name": "Torch", "transform3d": {"position": [1, 2, 0]},
+            {"name": "Torch", "transform3d": {"position": [1, 2, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
              "spot_light": spot_light(layers.clone())}
         ]
     })

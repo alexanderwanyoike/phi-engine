@@ -12,10 +12,10 @@ fn the_frame_gives_each_light_the_mask_of_its_shadow_caster_layers() {
         "directional_light": {"direction": [0.0, -1.0, 0.0], "color": colour,
                               "intensity": 1.0, "shadow_caster_layers": ["lamp_fittings"]},
         "entities": [
-            {"transform3d": {"position": [0, 2, 0]},
+            {"transform3d": {"position": [0, 2, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
              "point_light": {"color": colour, "intensity": 8.0, "radius": 6.0,
                              "shadow_caster_layers": ["default"]}},
-            {"transform3d": {"position": [1, 2, 0]},
+            {"transform3d": {"position": [1, 2, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
              "spot_light": {"color": colour, "intensity": 8.0, "range": 9.0,
                             "inner_angle": 0.3, "outer_angle": 0.6,
                             "shadow_caster_layers": []}}
