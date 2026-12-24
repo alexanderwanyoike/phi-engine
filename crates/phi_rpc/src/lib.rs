@@ -43,6 +43,9 @@ mod token;
 mod tool_registry;
 mod tool_schemas;
 mod ui;
+mod vibration;
+mod vibration_answer;
+mod vibration_tool_schemas;
 
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
