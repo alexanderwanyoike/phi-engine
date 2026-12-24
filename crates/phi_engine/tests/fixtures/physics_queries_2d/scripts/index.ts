@@ -1,5 +1,5 @@
 import { Vector2 } from 'phi-engine/math';
-import { Physics2D, type RayOptions } from 'phi-engine/physics';
+import { Physics2D, type ColliderShape2D, type RayOptions } from 'phi-engine/physics';
 import { Component, registerComponents, type Entity } from 'phi-engine/scene';
 
 function expectEqual(what: string, actual: unknown, expected: unknown): void {
@@ -80,4 +80,60 @@ class WrongRayProbe extends Probe {
   }
 }
 
-registerComponents({ RayProbe, WrongRayProbe });
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function rounded(vector?: Vector2): number[] {
+  return vector ? [round(vector.x), round(vector.y)] : [];
+}
+
+class CastProbe extends Probe {
+  override onFixedUpdate(): void {
+    const player = this.find('Player');
+    const right = new Vector2(2, 0);
+    const cast = (shape: ColliderShape2D, options?: RayOptions): unknown[] => {
+      const hit = Physics2D.castShape(shape, Vector2.Zero, right, 10, options);
+      return hit ? [hit.entity.name, round(hit.distance)] : [];
+    };
+    const circle = { kind: 'circle', radius: 0.2 } as const;
+    const hit = Physics2D.castShape(circle, Vector2.Zero, right, 10);
+    expectEqual('point', rounded(hit?.point), [1.5, 0]);
+    expectEqual('normal', rounded(hit?.normal), [-1, 0]);
+    expectEqual('circle', cast(circle), ['Player', 1.3]);
+    const halfExtents = new Vector2(0.25, 0.1);
+    expectEqual('rectangle', cast({ kind: 'rectangle', halfExtents }), ['Player', 1.25]);
+    expectEqual('capsule', cast({ kind: 'capsule', radius: 0.2, height: 1 }), ['Player', 1.3]);
+    const points = [new Vector2(-0.5, -0.5), new Vector2(0.5, 0), new Vector2(-0.5, 0.5)];
+    expectEqual('polygon', cast({ kind: 'polygon', points }), ['Player', 1]);
+    expectEqual('mask', cast(circle, { mask: ['world'] }), ['Wall', 3.3]);
+    expectEqual('exclude', cast(circle, { exclude: [player] }), ['Wall', 3.3]);
+    expectEqual('sensors', cast(circle, { includeSensors: true }), ['Sensor', 0.3]);
+    expectEqual('short cast', Physics2D.castShape(circle, Vector2.Zero, right, 1), null);
+    this.finish();
+  }
+}
+
+class WrongCastProbe extends Probe {
+  override onFixedUpdate(): void {
+    const [zero, right] = [Vector2.Zero, new Vector2(1, 0)];
+    const circle = { kind: 'circle', radius: 0.5 } as const;
+    expectErrors([
+      [
+        () => Physics2D.castShape({ kind: 'circle', radius: -1 }, zero, right, 1),
+        'Physics2D.castShape shape.circle.radius needs a finite positive number, such as 0.5. It got -1.',
+      ],
+      [
+        () => Physics2D.castShape(circle, zero, zero, 1),
+        'Physics2D.castShape needs a nonzero direction, such as (1, 0). It got (0, 0).',
+      ],
+      [
+        () => Physics2D.castShape(circle, zero, right, Infinity),
+        'Physics2D.castShape maxDistance needs a finite number of 0 or more, such as 0.5. It got Infinity.',
+      ],
+    ]);
+    this.finish();
+  }
+}
+
+registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe });

@@ -58,3 +58,13 @@ fn a_ray_gives_the_first_2d_collider_and_follows_its_options() {
 fn a_wrong_value_for_a_ray_gives_an_error_that_names_the_2d_service() {
     assert_probe_passes("WrongRayProbe");
 }
+
+#[test]
+fn a_shape_cast_stops_at_the_first_2d_collider_and_follows_its_options() {
+    assert_probe_passes("CastProbe");
+}
+
+#[test]
+fn a_wrong_value_for_a_shape_cast_gives_an_error_that_names_the_2d_service() {
+    assert_probe_passes("WrongCastProbe");
+}
