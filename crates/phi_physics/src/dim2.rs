@@ -61,6 +61,12 @@ mod parent_tests;
 #[cfg(test)]
 mod part_tests;
 #[cfg(test)]
+#[path = "shared/platform_carry_tests.rs"]
+mod platform_carry_tests;
+#[cfg(test)]
+#[path = "shared/platform_scene.rs"]
+mod platform_scene;
+#[cfg(test)]
 mod polygon_tests;
 #[cfg(test)]
 mod push_path_tests;
