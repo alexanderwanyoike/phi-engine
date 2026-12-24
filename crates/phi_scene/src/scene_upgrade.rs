@@ -6,6 +6,7 @@ use crate::Environment;
 
 pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
 pub(crate) const ANIMATOR_SCENE_VERSION: u32 = 23;
+const MOTION_MODE_SCENE_VERSION: u32 = 24;
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub const SCENE_VERSION: u32 = 24;
@@ -180,6 +181,16 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
     {
         return Err(format!(
             "{path}.animator: animator needs {file} version {ANIMATOR_SCENE_VERSION}"
+        ));
+    }
+    let motion_mode = node
+        .get("character_body")
+        .and_then(|character| character.get("motion_mode"));
+    if version < u64::from(MOTION_MODE_SCENE_VERSION)
+        && motion_mode.is_some_and(|value| !value.is_null())
+    {
+        return Err(format!(
+            "{path}.character_body.motion_mode: motion_mode needs {file} version {MOTION_MODE_SCENE_VERSION}"
         ));
     }
     Ok(())
