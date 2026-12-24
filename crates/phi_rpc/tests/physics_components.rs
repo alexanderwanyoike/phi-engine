@@ -313,3 +313,17 @@ fn a_crate_stays_where_it_is_when_its_body_goes_away() {
         }
     }
 }
+
+#[test]
+fn a_crate_that_sleeps_falls_when_the_collider_of_its_floor_goes_away() {
+    for dimension in ["2d", "3d"] {
+        let mut agent = agent_with_crates(dimension);
+        agent.app.step_frames(600, 1.0 / 60.0);
+        let rest = height(&mut agent, dimension, "Crate 1");
+        let floor = id(&mut agent, "Floor");
+        set_collider(&mut agent, floor, dimension, Value::Null);
+        agent.app.step_frames(60, 1.0 / 60.0);
+        let fallen = height(&mut agent, dimension, "Crate 1");
+        assert!(fallen < rest - 1.0, "{dimension}: {rest} to {fallen}");
+    }
+}
