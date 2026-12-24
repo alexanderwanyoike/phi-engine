@@ -5,7 +5,8 @@ use crate::flags::{Word, Words};
 use crate::rpc_params::set_once;
 use crate::rpc_request_error::RpcRequestError;
 
-/// The commands of the settings tools. The game checks the limits of the text scale.
+/// The commands of the settings tools. The command checks the vibration strength, and the game
+/// checks the limits of the text scale.
 pub(crate) fn request(
     command: &str,
     args: &[Word],
