@@ -49,7 +49,7 @@ export class RuntimeInput implements InputService {
 
   private bus: EngineOutputBus | null = null;
 
-  private vibrationWire: VibrationWire = { status: 'no-gamepad' };
+  private vibrationWire: VibrationWire = { status: 'no-gamepad', strength: 1 };
 
   attach(bus: EngineOutputBus): void {
     this.bus = bus;

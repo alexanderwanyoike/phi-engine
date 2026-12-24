@@ -68,6 +68,10 @@ impl Vibration {
         }
     }
 
+    pub fn strength(&self) -> VibrationStrength {
+        self.strength
+    }
+
     /// The status of the active gamepad and the strength. A closed gate does not show in it.
     pub fn status(&self) -> VibrationStatus {
         match self.pad {

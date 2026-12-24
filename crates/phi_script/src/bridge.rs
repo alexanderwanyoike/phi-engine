@@ -10,7 +10,9 @@ use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
 use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec3, World};
-use phi_input::{stop_vibration, vibrate, Cursor, MotorLevels, Pulse};
+use phi_input::{
+    stop_vibration, vibrate, Cursor, MotorLevels, Pulse, Vibration, VibrationStrength,
+};
 use phi_render::DisplayControl;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
@@ -459,6 +461,12 @@ pub fn apply_runtime_commands(
                 }
             }
             RuntimeCommand::StopVibration => stop_vibration(world),
+            RuntimeCommand::SetVibration { strength } => match VibrationStrength::new(strength) {
+                Ok(strength) => world
+                    .resource_or_default::<Vibration>()
+                    .set_strength(strength),
+                Err(error) => errors.push(error.into()),
+            },
             RuntimeCommand::SetTextScale { scale } => {
                 let viewport = world.resource_or_default::<UiViewport>();
                 let error = viewport.set_text_scale(scale).err();

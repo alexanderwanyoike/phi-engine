@@ -397,7 +397,11 @@ export class PhiRuntime {
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.vibration, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
-    runtimeSettings.sync(payload.viewport.text_scale, payload.settings_save);
+    runtimeSettings.sync(
+      payload.viewport.text_scale,
+      payload.vibration.strength,
+      payload.settings_save,
+    );
     runtimeDisplay.sync(payload.display);
     interfaceBridge.begin(payload.last_step_failed);
     this.sync.finishStep(payload.last_step_failed);
