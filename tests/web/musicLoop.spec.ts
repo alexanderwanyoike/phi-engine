@@ -16,7 +16,7 @@ const musicFrames = 4_779_871;
 
 test.use({ launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
 
-test('the browser starts a 108 s Ogg loop and gives its decode time and memory', async ({
+test('the browser starts a 108 s Ogg loop in less than 100 ms and with less than 10 MB of memory', async ({
   page,
 }) => {
   const files: GameFiles = {
@@ -80,15 +80,12 @@ test('the browser starts a 108 s Ogg loop and gives its decode time and memory',
 
   const sorted = [...run.steps].sort((a, b) => a - b);
   const typicalStep = sorted[Math.floor(sorted.length / 2)];
-  // The asset poll and the play of the decoded sound are in the same step.
-  const decodeMs = run.steps[run.played - 1] - typicalStep;
-  const minutes = musicFrames / 44_100 / 60;
+  // The asset poll and the first play of the sound are in the same step.
+  const firstPlayMs = run.steps[run.played - 1] - typicalStep;
   const megabytes = run.memoryGrowth / 2 ** 20;
   const report = [
-    `Browser Ogg decode of ${music} (${(minutes * 60).toFixed(1)} s): ${decodeMs.toFixed(0)} ms`,
-    `Decode time per minute of music: ${(decodeMs / minutes).toFixed(0)} ms`,
-    `Projected decode time for 3 minutes: ${((decodeMs / minutes) * 3).toFixed(0)} ms`,
-    `Engine memory growth during the load and the decode: ${megabytes.toFixed(1)} MB (${(megabytes / minutes).toFixed(1)} MB per minute of music)`,
+    `Browser Ogg load and first play of ${music} (${(musicFrames / 44_100).toFixed(1)} s): ${firstPlayMs.toFixed(0)} ms`,
+    `Engine memory growth during the load and the first play: ${megabytes.toFixed(1)} MB`,
   ];
   test.info().annotations.push(...report.map((description) => ({ type: 'ogg', description })));
   // The job log keeps the numbers, because only a signed-in user can read the step summary.
@@ -96,5 +93,8 @@ test('the browser starts a 108 s Ogg loop and gives its decode time and memory',
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, `${report.join('\n')}\n`);
   }
+  // The stream decodes while the music plays, so the load keeps only the file bytes.
+  expect(firstPlayMs).toBeLessThan(100);
+  expect(megabytes).toBeLessThan(10);
   await page.evaluate(() => window.musicGame.stop());
 });
