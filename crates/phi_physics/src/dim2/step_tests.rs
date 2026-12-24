@@ -27,6 +27,7 @@ const HIGH_STEPS: CharacterBody = CharacterBody {
 };
 /// The near edge of each step and slope.
 const EDGE: f32 = 1.0;
+const SLOPE_30: f32 = std::f32::consts::FRAC_PI_6;
 const SLOPE_60: f32 = FRAC_PI_3;
 /// The two results of a scene and its mirror differ by less than this. The shape cast of parry2d
 /// gives about 0.5 mm of difference at the first contact of a shape and of its mirror, and this
@@ -235,9 +236,52 @@ fn assert_at_the_foot(position: Vec2) {
 }
 
 #[test]
+fn a_character_takes_a_step_of_0_2_to_the_right() {
+    assert_on_top_of_the_step(walk_onto_a_step(Side::Right, 0.2), 0.2);
+}
+
+#[test]
 fn a_character_takes_a_step_of_0_2_to_the_left() {
     let (left, _) = mirrored(|side| walk_onto_a_step(side, 0.2));
     assert_on_top_of_the_step(left, 0.2);
+}
+
+#[test]
+fn a_step_of_0_5_stops_a_character_to_the_right() {
+    assert_at_the_foot(walk_onto_a_step(Side::Right, 0.5));
+}
+
+#[test]
+fn a_step_of_0_5_stops_a_character_to_the_left() {
+    let (left, _) = mirrored(|side| walk_onto_a_step(side, 0.5));
+    assert_at_the_foot(left);
+}
+
+#[test]
+fn a_character_stays_on_a_slope_of_30_degrees_to_the_right() {
+    let position = fall_onto_a_slope(Side::Right, SLOPE_30);
+    assert!(
+        (position.x - (EDGE + 1.0)).abs() < 0.02,
+        "the character slid: {position}"
+    );
+}
+
+#[test]
+fn a_character_stays_on_a_slope_of_30_degrees_to_the_left() {
+    let (left, _) = mirrored(|side| fall_onto_a_slope(side, SLOPE_30));
+    assert!(
+        (left.x + EDGE + 1.0).abs() < 0.02,
+        "the character slid: {left}"
+    );
+}
+
+#[test]
+fn a_character_slides_down_a_slope_of_60_degrees_to_the_right() {
+    let position = fall_onto_a_slope(Side::Right, SLOPE_60);
+    assert!(
+        position.x < EDGE + 0.5,
+        "the character did not slide: {position}"
+    );
 }
 
 #[test]
