@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use phi_core::{App, Name, Time};
 use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::scene::ScriptComponents;
-use phi_engine::LoadedProject;
+use phi_engine::{LoadedProject, RunOptions};
 use serde_json::json;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -41,6 +41,21 @@ fn start() -> App {
 /// Starts the game and waits until its files are ready, so the game time runs.
 fn start_after_loads() -> App {
     wait_for_loads(start())
+}
+
+/// Starts the game with the settings and the saves of this folder, as `phi run --saves` does,
+/// and waits until its files are ready.
+fn start_with_files_in(folder: &Path) -> App {
+    let options = RunOptions {
+        level: None,
+        saves: Some(folder.to_owned()),
+    };
+    let mut app = LoadedProject::load(project_dir())
+        .expect("the project loads")
+        .build_headless_app(&options)
+        .expect("the scene loads");
+    app.startup();
+    wait_for_loads(app)
 }
 
 fn wait_for_loads(mut app: App) -> App {

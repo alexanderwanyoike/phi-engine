@@ -4,10 +4,11 @@ use phi_audio::{
     apply_audio_command, AudioCommand, AudioMixer, BusName, FadeSeconds, SetBusArgs, Volume,
 };
 use phi_core::{App, PauseReason, Time};
+use phi_engine::storage::Storage;
 use phi_engine::ui::{ElementProps, UiFocus, UiTree};
 use phi_input::{InputState, KeyCode};
 
-use crate::{run_for, start_after_loads, FRAME};
+use crate::{run_for, start_after_loads, start_with_files_in, FRAME};
 
 /// The volume of the music track while the pause menu is open.
 const PAUSED_MUSIC: f32 = 0.3;
@@ -171,4 +172,21 @@ fn two_quick_opens_and_closes_of_the_pause_menu_end_the_track_at_1() {
     }
     run_for(&mut app, PAUSE_FADE);
     assert_near(track(&app), 1.0, "after the fades");
+}
+
+#[test]
+fn a_bus_volume_of_the_menu_stays_after_a_restart() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = start_with_files_in(folder.path());
+    tap_key(&mut app, KeyCode::Escape);
+    tap_key(&mut app, KeyCode::Left);
+    tap_key(&mut app, KeyCode::Left);
+    assert_near(bus(&app, "music"), 0.8, "music");
+
+    tap_key(&mut app, KeyCode::Escape);
+    app.world.get_resource_mut::<Storage>().unwrap().finish();
+    drop(app);
+
+    let next = start_with_files_in(folder.path());
+    assert_near(bus(&next, "music"), 0.8, "music after a restart");
 }
