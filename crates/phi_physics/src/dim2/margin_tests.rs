@@ -3,7 +3,7 @@
 use phi_core::Vec2;
 
 use super::character_scene::{
-    simulate, step, Run, CAPSULE, CHARACTER_HALF_EXTENTS, EDGE, SIDES, START, WALK_SPEED,
+    simulate, step, Run, Step, CAPSULE, CHARACTER_HALF_EXTENTS, EDGE, SIDES, START, WALK_SPEED,
     WALL_HEIGHT,
 };
 
@@ -21,13 +21,14 @@ fn a_move_ends_at_the_margin_of_a_wall() {
                     walk,
                     ..Run::default()
                 };
-                for step in simulate(|world| step(world, side, WALL_HEIGHT), side, run) {
-                    let gap = EDGE - CHARACTER_HALF_EXTENTS.x - step.position.x.abs();
-                    assert!(
-                        gap > MARGIN - 1.0e-4,
-                        "a walk of {walk} m/s ends {gap} from the wall"
-                    );
-                }
+                let trace = simulate(|world| step(world, side, WALL_HEIGHT), side, run);
+                let gap = |step: &Step| EDGE - CHARACTER_HALF_EXTENTS.x - step.position.x.abs();
+                let nearest = trace.iter().map(gap).fold(f32::MAX, f32::min);
+                let last = trace.last().map(gap).expect("a run has steps");
+                assert!(
+                    nearest > MARGIN - 1.0e-4 && last < MARGIN + 5.0e-4,
+                    "a walk of {walk} m/s comes to {nearest} and ends {last} from the wall"
+                );
             }
         }
     }
