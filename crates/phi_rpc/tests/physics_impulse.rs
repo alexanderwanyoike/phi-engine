@@ -89,24 +89,21 @@ fn an_impulse_in_a_paused_game_acts_one_time_after_the_pause() {
 }
 
 #[test]
-fn a_wrong_impulse_names_the_dimension_of_the_entity() {
-    for (dimension, impulse, text) in [
-        (
-            "2d",
-            json!([0.0, 1.0, 0.0]),
-            "physics.apply_impulse needs impulse with 2 numbers, because entity ID is in 2D physics. It got 3.",
-        ),
-        (
-            "3d",
-            json!([0.0, 1.0]),
-            "physics.apply_impulse needs impulse with 3 numbers, because entity ID is in 3D physics. It got 2.",
-        ),
-    ] {
+fn a_wrong_count_of_numbers_names_the_dimension_of_the_entity() {
+    for (dimension, numbers, wrong_counts) in [("2d", 2, [0, 1, 3, 4]), ("3d", 3, [0, 1, 2, 4])] {
         let mut agent = agent_with_crates(dimension);
         let id = id(&mut agent, "Crate 1");
-        let error = agent.error(METHOD, json!({ "id": id, "impulse": impulse }));
-        assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
-        assert_eq!(error.message, text.replace("ID", &id.to_string()));
+        for count in wrong_counts {
+            let error = agent.error(METHOD, json!({ "id": id, "impulse": vec![1.0; count] }));
+            assert_eq!(error.code, INVALID_PARAMS, "{}", error.message);
+            assert_eq!(
+                error.message,
+                format!(
+                    "physics.apply_impulse needs impulse with {numbers} numbers, because entity \
+                     {id} is in {numbers}D physics. It got {count}."
+                )
+            );
+        }
     }
 }
 
