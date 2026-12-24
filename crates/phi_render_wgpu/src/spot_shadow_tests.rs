@@ -126,3 +126,17 @@ fn an_invalid_near_light_cannot_use_a_valid_light_shadow_slot() {
     frame.spot_lights.push(light(Vec3::X * 2.0));
     assert_eq!(selected_spot_lights(&frame, RenderLevel::Standard), [1]);
 }
+
+#[test]
+fn a_spot_light_with_no_caster_layers_leaves_its_shadow_slot_to_a_farther_light() {
+    let mut frame = FrameDesc::extract(&World::new());
+    frame.camera_3d.position = Vec3::ZERO;
+    let mut near = light(Vec3::X);
+    near.shadow_caster_mask = phi_scene::ViewLayerNames::default()
+        .mask(&phi_scene::ViewLayerSelection::Names(Vec::new()))
+        .unwrap();
+    frame.spot_lights.push(near);
+    frame.spot_lights.push(light(Vec3::X * 2.0));
+    frame.graphics.max_shadowed_spot_lights = ShadowedLightLimit::try_from(1).unwrap();
+    assert_eq!(selected_spot_lights(&frame, RenderLevel::Standard), [1]);
+}
