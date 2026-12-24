@@ -87,7 +87,8 @@ Buses, volumes and fades are the same in 2D and 3D games. Neon Survivors in `exa
 <<< ../../examples/neon_survivors/scripts/PauseMenu.ts
 
 - `show()` reads the volume of each bus and the vibration strength each time that the menu opens, because a tool or a script can change them while the menu is closed.
-- The third slider sets `Settings.vibration`. `hide()` saves the settings one time when the menu closes, so the volumes and the strength stay after a restart.
+- The Vibration slider sets `Settings.vibration`. It shows only when `Input.vibration` is not `unsupported`.
+- `hide()` saves the settings one time when the menu closes, so the next start of the game uses the volumes and the strength. A browser has [its own rules](settings.md#know-the-rules-of-a-browser).
 - The music loop plays in `Soundtrack.ts`, on the same entity, and `fadeTo()` of that component fades the track.
 
 ## Mistakes that Phi refuses
