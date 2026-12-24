@@ -4,6 +4,7 @@ import { Input, Press } from 'phi-engine/input';
 import { Component } from 'phi-engine/scene';
 import { Settings } from 'phi-engine/settings';
 import { Button, Column, Layer, Slider, Text, Theme } from 'phi-engine/ui';
+import { PULSES } from './pulses';
 import { Soundtrack } from './Soundtrack';
 
 /** The volume of the music track while the menu is open. */
@@ -15,6 +16,11 @@ const MUSIC_FADE_SECONDS = 0.4;
 /** The volume of the bus on a slider from 0 to 100. */
 function sliderValue(name: AudioBusName): number {
   return Math.round(Math.min(Audio.bus(name).volume, 1) * 100);
+}
+
+/** The vibration strength on a slider from 0 to 100. */
+function vibrationValue(): number {
+  return Math.round(Settings.vibration * 100);
 }
 
 /** A slider from 0 to 100 for the volume of a bus. */
@@ -30,8 +36,8 @@ function busSlider(label: string, name: AudioBusName): Slider {
 }
 
 /**
- * The menu of a game that the player paused, with a slider for each bus. Escape resumes, and a
- * close saves the settings.
+ * The menu of a game that the player paused, with a slider for each bus and for the vibration.
+ * Escape resumes, and a close saves the settings.
  */
 export class PauseMenu extends Component {
   static override runsWhenPaused = true;
@@ -44,6 +50,8 @@ export class PauseMenu extends Component {
 
   private effects!: Slider;
 
+  private vibration!: Slider;
+
   override onStart(): void {
     const soundtrack = this.getComponent(Soundtrack);
     if (!soundtrack) {
@@ -52,12 +60,27 @@ export class PauseMenu extends Component {
     this.soundtrack = soundtrack;
     this.music = busSlider('Music', 'music');
     this.effects = busSlider('Effects', 'effects');
+    this.vibration = new Slider(
+      'Vibration',
+      (value) => {
+        Settings.vibration = value / 100;
+        // The commands keep their order, so the pulse has the new strength. A drag gives many
+        // steps, and the stop keeps only the last pulse.
+        Input.stopVibration();
+        Input.vibrate(PULSES.strengthCheck);
+      },
+      { min: 0, max: 100, step: 10, value: vibrationValue() },
+    );
+    // A player can connect a gamepad later, so only a system with no vibration hides the slider.
+    const sliders =
+      Input.vibration === 'unsupported'
+        ? [this.music, this.effects]
+        : [this.music, this.effects, this.vibration];
     this.menu = this.ui.add(
       new Layer({ anchor: 'center', modal: true, order: 1, visible: false }, [
         new Column({ padding: 32, gap: 16, align: 'stretch', background: Theme.panel }, [
           new Text('Paused', { size: 'title' }),
-          this.music,
-          this.effects,
+          ...sliders,
           new Button('Resume', () => Game.resume()),
         ]),
       ]),
@@ -82,10 +105,11 @@ export class PauseMenu extends Component {
     }
   }
 
-  /** A tool can change a bus while the menu is closed. */
+  /** A tool can change a bus or the vibration strength while the menu is closed. */
   private show(): void {
     this.music.value = sliderValue('music');
     this.effects.value = sliderValue('effects');
+    this.vibration.value = vibrationValue();
     this.menu.visible = true;
     this.soundtrack.fadeTo(PAUSED_MUSIC, MUSIC_FADE_SECONDS);
   }
