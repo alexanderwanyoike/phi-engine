@@ -260,3 +260,24 @@ fn a_single_layer_name_is_not_a_list_of_shadow_caster_layers() {
         "{error}"
     );
 }
+
+#[test]
+fn shadow_caster_layers_in_the_props_of_a_version_23_placement_is_a_version_error() {
+    for component in ["PointLight", "SpotLight"] {
+        let mut world = world();
+        world.insert_resource(lamp_prefab(json!("all")));
+        let error = load(
+            &mut world,
+            json!({"version": 23, "entities": [{"prefab": "prefabs/lamp.pfb", "props": {
+                component: {"shadow_caster_layers": ["default"]}
+            }}]}),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error,
+            format!(
+                "entities[0].props.{component}.shadow_caster_layers: shadow_caster_layers needs scene version 24"
+            )
+        );
+    }
+}
