@@ -122,11 +122,14 @@ fn a_polygon_that_turns_around_inside_a_sensor_gives_no_event_and_one_hit() {
         assert_eq!(step(&mut physics, &mut world), [], "{scale}");
         physics.prepare_queries(&world);
         // Only the long side of the triangle is at this place.
-        let hits = physics.intersect_shape(&ShapeOverlapQuery2D {
-            shape: ColliderShape2D::Circle { radius: 0.05 },
-            position: scale * (OFFSET + Vec2::new(0.8, -0.2)),
-            options: QueryOptions2D::default(),
-        });
+        let hits = physics.intersect_shape(
+            "test",
+            &ShapeOverlapQuery2D {
+                shape: ColliderShape2D::Circle { radius: 0.05 },
+                position: scale * (OFFSET + Vec2::new(0.8, -0.2)),
+                options: QueryOptions2D::default(),
+            },
+        );
         assert_eq!(hits.unwrap(), [player], "{scale}");
         assert_eq!(physics.rapier.colliders.len(), 2, "{scale}");
     }

@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::rpc_request_error::RpcRequestError;
 
@@ -12,6 +12,15 @@ pub(crate) fn finite_number(text: &str) -> Result<f64, RpcRequestError> {
         .ok()
         .filter(|number: &f64| number.is_finite())
         .ok_or(RpcRequestError::InvalidArguments)
+}
+
+/// `Spine01,Neck` gives two names. An empty name is a typing error.
+pub(crate) fn comma_names(text: &str) -> Result<Value, RpcRequestError> {
+    let names: Vec<&str> = text.split(',').collect();
+    if names.iter().any(|name| name.is_empty()) {
+        return Err(RpcRequestError::InvalidArguments);
+    }
+    Ok(json!(names))
 }
 
 /// Sets `field`, and refuses an option that the command gives twice.

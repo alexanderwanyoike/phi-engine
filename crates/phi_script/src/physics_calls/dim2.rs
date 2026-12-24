@@ -14,6 +14,9 @@ mod dim {
     pub(super) type Rot = f32;
 
     pub(super) const DIMENSION: &str = "2D";
+    pub(super) const INTERSECT_RAY: &str = "Physics2D.intersectRay";
+    pub(super) const CAST_SHAPE: &str = "Physics2D.castShape";
+    pub(super) const INTERSECT_SHAPE: &str = "Physics2D.intersectShape";
     pub(super) const MOVE_AND_SLIDE: &str = "CharacterBody2D.moveAndSlide";
 }
 

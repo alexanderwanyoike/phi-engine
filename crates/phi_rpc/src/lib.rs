@@ -24,6 +24,8 @@ mod line_writer;
 mod particle_effects;
 mod particle_tool_schemas;
 mod particles;
+mod physics;
+mod physics_tool_schemas;
 mod prefab_export;
 mod project_folder;
 mod protocol;

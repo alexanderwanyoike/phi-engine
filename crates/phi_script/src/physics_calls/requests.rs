@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::dim::{
     CharacterMove, CharacterMoveError, CharacterMovement, ColliderShape, PhysicsQueryError,
     PhysicsWorld, QueryOptions, RayHit, RayQuery, Rot, ShapeCastQuery, ShapeOverlapQuery, Vect,
-    DIMENSION, MOVE_AND_SLIDE,
+    CAST_SHAPE, DIMENSION, INTERSECT_RAY, INTERSECT_SHAPE, MOVE_AND_SLIDE,
 };
 use crate::physics_calls::CallScene;
 use crate::script_phase::ScriptPhase;
@@ -183,7 +183,10 @@ impl Request {
                     max_distance,
                     options: options.resolve(scene.js_to_world),
                 };
-                wire_hit(physics.intersect_ray(&query)?, scene.world_to_js)
+                wire_hit(
+                    physics.intersect_ray(INTERSECT_RAY, &query)?,
+                    scene.world_to_js,
+                )
             }
             Self::CastShape {
                 shape,
@@ -201,7 +204,7 @@ impl Request {
                         options: options.resolve(scene.js_to_world),
                     },
                 };
-                wire_hit(physics.cast_shape(&query)?, scene.world_to_js)
+                wire_hit(physics.cast_shape(CAST_SHAPE, &query)?, scene.world_to_js)
             }
             Self::IntersectShape {
                 shape,
@@ -213,7 +216,7 @@ impl Request {
                     position,
                     options: options.resolve(scene.js_to_world),
                 };
-                let entities = physics.intersect_shape(&query)?;
+                let entities = physics.intersect_shape(INTERSECT_SHAPE, &query)?;
                 entities
                     .into_iter()
                     .map(|entity| script_id(scene.world_to_js, entity))

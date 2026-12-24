@@ -66,7 +66,11 @@ fn a_ray_mask_ignores_a_closer_collider_on_another_layer() {
                 ..Default::default()
             },
         };
-        physics.intersect_ray(&query).unwrap().unwrap().entity
+        physics
+            .intersect_ray("test", &query)
+            .unwrap()
+            .unwrap()
+            .entity
     };
 
     assert_eq!(hit(None), prop);
