@@ -1,5 +1,5 @@
-import { Vector2 } from 'phi-engine/math';
-import { Physics2D, type ColliderShape2D, type RayOptions } from 'phi-engine/physics';
+import { Vector2, Vector3 } from 'phi-engine/math';
+import { Physics, Physics2D, type ColliderShape2D, type RayOptions } from 'phi-engine/physics';
 import { Component, registerComponents, type Entity } from 'phi-engine/scene';
 
 function expectEqual(what: string, actual: unknown, expected: unknown): void {
@@ -167,4 +167,37 @@ class WrongOverlapProbe extends Probe {
   }
 }
 
-registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe, OverlapProbe, WrongOverlapProbe });
+/** The names that a long ray and a wide shape find in each world. */
+function namesInBothWorlds(): unknown[] {
+  const square = { kind: 'rectangle', halfExtents: Vector2.One } as const;
+  const cube = { kind: 'box', halfExtents: Vector3.One } as const;
+  const names = (entities: Entity[]): string[] => entities.map((entity) => entity.name);
+  return [
+    Physics2D.intersectRay(Vector2.Zero, new Vector2(1, 0), 10)?.entity.name,
+    names(Physics2D.intersectShape(square, new Vector2(2, 0))),
+    Physics.intersectRay(Vector3.Zero, new Vector3(1, 0, 0), 10)?.entity.name,
+    names(Physics.intersectShape(cube, new Vector3(2, 0, 0))),
+  ];
+}
+
+const ONE_WORLD_EACH = ['Player', ['Player'], 'Solid', ['Solid']];
+
+class BothWorldsProbe extends Probe {
+  override onFixedUpdate(): void {
+    expectEqual('both worlds', namesInBothWorlds(), ONE_WORLD_EACH);
+    this.finish();
+  }
+}
+
+class FailedPhaseProbe extends Probe {
+  override onFixedUpdate(): void {
+    throw new Error('Expected failed phase.');
+  }
+
+  override onUpdate(): void {
+    expectEqual('after the error', namesInBothWorlds(), ONE_WORLD_EACH);
+    this.finish();
+  }
+}
+
+registerComponents({ RayProbe, WrongRayProbe, CastProbe, WrongCastProbe, OverlapProbe, WrongOverlapProbe, BothWorldsProbe, FailedPhaseProbe });
