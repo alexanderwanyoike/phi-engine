@@ -30,6 +30,11 @@ fn add_collider(world: &mut World, entity: Entity) -> Result<(), SceneError> {
     apply_scene_command(world, command).map(drop)
 }
 
+fn set_body(world: &mut World, entity: Entity, body: Option<Body>) -> Result<(), SceneError> {
+    let id = entity.to_u64();
+    apply_scene_command(world, SceneCommand::SetBody { id, body }).map(drop)
+}
+
 fn refusal(flag: Entity, cart: Entity) -> String {
     format!(
         "entity {}.collider2d: the 2D collider of \"Flag\" cannot join the 3D body \"Cart\" \
@@ -62,4 +67,26 @@ fn a_2d_collider_with_its_own_body_stays_below_a_3d_body() {
 
     add_collider(&mut world, flag).unwrap();
     assert!(world.get_component::<Collider2D>(flag).is_some());
+}
+
+#[test]
+fn a_body_change_is_refused_when_a_2d_collider_below_it_would_join_a_3d_body() {
+    let mut world = World::new();
+    let cart = cart(&mut world);
+    let group = child(&mut world, "Group", cart);
+    world.insert_component(group, Body::default());
+    let flag = child(&mut world, "Flag", group);
+    add_collider(&mut world, flag).unwrap();
+
+    // The collider joins the 2D body of the group, which is nearer than the body of the cart.
+    set_body(&mut world, cart, Some(Body::default())).unwrap();
+    let error = set_body(&mut world, group, None).unwrap_err().to_string();
+    assert_eq!(error, refusal(flag, cart));
+    assert!(world.get_component::<Body>(group).is_some());
+
+    set_body(&mut world, cart, None).unwrap();
+    set_body(&mut world, group, None).unwrap();
+    let error = set_body(&mut world, cart, Some(Body::default())).unwrap_err();
+    assert_eq!(error.to_string(), refusal(flag, cart));
+    assert!(world.get_component::<Body>(cart).is_none());
 }
