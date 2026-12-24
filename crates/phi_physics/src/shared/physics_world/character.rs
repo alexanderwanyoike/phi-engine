@@ -83,7 +83,10 @@ impl PhysicsWorld {
         let carrier = body.carrier_at(request.position).and_then(|handle| {
             let platform = self.rapier.bodies.get(handle)?;
             let motion = motion_at_point(platform, foot(shape.as_ref(), &pose), request.fixed_dt);
-            can_carry(platform, &self.rapier.colliders).then_some((handle, motion))
+            let entity = Entity::from_u64(platform.user_data as u64);
+            let has_old_velocity = self.bodies.get(&entity.index)?.has_old_velocity();
+            (!has_old_velocity && can_carry(platform, &self.rapier.colliders))
+                .then_some((handle, motion))
         });
         let is_first_move = !body.has_moved_in_step();
         let filter = QueryFilter::default()

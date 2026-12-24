@@ -77,6 +77,8 @@ pub(crate) struct PhysicsBody {
     character_target: Option<CharacterTarget>,
     /// The kinematic body below the character after its last move.
     carrier: Option<RigidBodyHandle>,
+    /// Rapier keeps the velocity of a kinematic body after an edit of its pose, until the next step.
+    has_old_velocity: bool,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
 }
@@ -99,6 +101,7 @@ impl PhysicsBody {
     ) -> Self {
         let mut rigid_body = RigidBodyBuilder::new(body_type(input.settings.kind))
             .pose(rapier_math::pose(input.world_pose))
+            .user_data(u128::from(entity.to_u64()))
             .build();
         configure_body(&mut rigid_body, input);
         // The first collider that exists takes this mass away.
@@ -115,6 +118,7 @@ impl PhysicsBody {
             parent: input.parent,
             character_target: None,
             carrier: None,
+            has_old_velocity: false,
             inherited_target: None,
             settings: input.settings,
             colliders,
@@ -183,6 +187,9 @@ impl PhysicsBody {
                     |goal| goal.world_rotation,
                 );
         }
+        if motion == KinematicSync::Move {
+            self.has_old_velocity = false;
+        }
         let pose_changed = changed_kind
             || self.world_pose.position != target.position
             || self.world_pose.rotation != target.rotation;
@@ -198,6 +205,7 @@ impl PhysicsBody {
                 rigid_body.set_position(pose, true);
                 rigid_body.set_linvel(Vector::ZERO, true);
                 rigid_body.set_angvel(dim::zero_angular_velocity(), true);
+                self.has_old_velocity = motion == KinematicSync::Teleport;
             }
         }
         self.world_pose = target;
@@ -287,6 +295,10 @@ impl PhysicsBody {
     pub fn carrier_at(&self, position: Vect) -> Option<RigidBodyHandle> {
         self.carrier
             .filter(|_| position == self.known_target().local_position)
+    }
+
+    pub fn has_old_velocity(&self) -> bool {
+        self.has_old_velocity
     }
 
     pub fn has_moved_in_step(&self) -> bool {
