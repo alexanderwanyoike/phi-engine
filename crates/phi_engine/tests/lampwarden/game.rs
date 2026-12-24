@@ -113,6 +113,14 @@ impl Game {
         }
     }
 
+    /// Moves the time by half a fixed step with no fixed update. Each later frame of `run` then
+    /// draws the game at a fixed fraction of 0.5, between two fixed steps.
+    pub fn draw_between_steps(&mut self) {
+        let half_step = self.app.world.resource_or_default::<Time>().fixed_dt * 0.5;
+        self.app.tick(half_step);
+        self.assert_no_script_error();
+    }
+
     pub fn assert_no_script_error(&self) {
         let runtime = self.app.world.get_resource::<ScriptRuntime>().unwrap();
         assert!(

@@ -1,5 +1,5 @@
 //! The parts of the warden and of the Glooms, such as a hat or an eye, stay at their places on
-//! their owner in each drawn frame.
+//! their owner in each drawn frame, also between two fixed steps.
 
 use glam::Affine3A;
 use phi_core::{Entity, Name, Vec3};
@@ -101,6 +101,7 @@ fn gloom_names(game: &Game) -> Vec<String> {
 fn the_parts_of_the_warden_stay_on_it_while_it_walks_turns_and_stands() {
     let mut game = Game::start_without_glooms();
     assert_parts_on(&game, "Warden", "", &WARDEN_PARTS, "at the start");
+    game.draw_between_steps();
 
     for (x, z) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.5), (0.0, -1.0), (0.0, 0.0)] {
         game.walk(x, z);
@@ -115,6 +116,7 @@ fn the_parts_of_the_warden_stay_on_it_while_it_walks_turns_and_stands() {
 #[test]
 fn the_parts_of_a_gloom_stay_on_it_in_each_frame_while_it_bobs_and_turns() {
     let mut game = Game::start();
+    game.draw_between_steps();
     game.run(0.5);
     let glooms = gloom_names(&game);
     assert!(!glooms.is_empty(), "the night has no Glooms");

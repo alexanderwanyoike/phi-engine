@@ -4,9 +4,11 @@
 mod agent;
 mod audio;
 mod display;
+mod drawn;
 mod game;
 mod hud;
 mod journey;
+mod obstacles;
 mod parts;
 mod pause;
 mod project;
