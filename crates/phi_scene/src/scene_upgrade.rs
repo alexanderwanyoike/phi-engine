@@ -7,6 +7,7 @@ use crate::Environment;
 pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
 pub(crate) const ANIMATOR_SCENE_VERSION: u32 = 23;
 const MOTION_MODE_SCENE_VERSION: u32 = 24;
+const SHADOW_CASTER_LAYERS_SCENE_VERSION: u32 = 24;
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub const SCENE_VERSION: u32 = 24;
@@ -42,6 +43,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < u64::from(PHYSICS_SCENE_VERSION) {
         check_legacy_physics(scene)?;
+    }
+    if let Some(sun) = scene.get("directional_light") {
+        check_shadow_caster_layers(sun, "directional_light", "scene", version)?;
     }
     let entities = scene.get("entities").and_then(Value::as_array);
     check_new_fields(
@@ -202,6 +206,41 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
                 ));
             }
         }
+    }
+    let props = node.get("props");
+    for (field, light) in [
+        ("point_light", node.get("point_light")),
+        ("spot_light", node.get("spot_light")),
+        (
+            "props.PointLight",
+            props.and_then(|props| props.get("PointLight")),
+        ),
+        (
+            "props.SpotLight",
+            props.and_then(|props| props.get("SpotLight")),
+        ),
+    ] {
+        if let Some(light) = light {
+            check_shadow_caster_layers(light, &format!("{path}.{field}"), file, version)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_shadow_caster_layers(
+    light: &Value,
+    path: &str,
+    file: &str,
+    version: u64,
+) -> Result<(), String> {
+    if version < u64::from(SHADOW_CASTER_LAYERS_SCENE_VERSION)
+        && light
+            .get("shadow_caster_layers")
+            .is_some_and(|value| !value.is_null())
+    {
+        return Err(format!(
+            "{path}.shadow_caster_layers: shadow_caster_layers needs {file} version {SHADOW_CASTER_LAYERS_SCENE_VERSION}"
+        ));
     }
     Ok(())
 }

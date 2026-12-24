@@ -255,6 +255,7 @@ fn light() -> PointLight {
         shadows: false,
         shadow_depth_bias: 0.0,
         shadow_normal_bias: 0.0,
+        shadow_caster_layers: phi_scene::LayerMask::ALL,
     }
 }
 
