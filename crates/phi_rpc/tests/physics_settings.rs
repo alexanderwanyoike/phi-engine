@@ -8,7 +8,7 @@ mod game;
 mod project;
 
 use agent::Agent;
-use phi_core::{App, Entity};
+use phi_core::{App, Entity, Transform2D, Transform3D};
 use phi_rpc::INVALID_PARAMS;
 use phi_scene::{render_world_transform_2d, render_world_transform_3d};
 use serde_json::{json, Value};
@@ -24,6 +24,18 @@ fn crate_1(agent: &mut Agent) -> Entity {
     let entities = scene["entities"].as_array().unwrap();
     let entity = entities.iter().find(|entity| entity["name"] == "Crate 1");
     Entity::from_u64(entity.unwrap()["id"].as_u64().unwrap())
+}
+
+/// The height of the crate after the last step.
+fn simulated_height(agent: &Agent, dimension: &str, entity: Entity) -> f32 {
+    let world = &agent.app.world;
+    if dimension == "2d" {
+        let transform = world.get_component::<Transform2D>(entity).unwrap();
+        transform.position.y
+    } else {
+        let transform = world.get_component::<Transform3D>(entity).unwrap();
+        transform.position.y
+    }
 }
 
 /// The height of the crate in the picture.
@@ -152,6 +164,13 @@ fn a_body_does_not_jump_when_the_interpolation_goes_off_and_on() {
                 height - next < 0.08,
                 "{dimension} jumps in frame {frame}: {height} to {next}"
             );
+            // The picture is behind the falling body after a step with the interpolation on.
+            let is_behind = next > simulated_height(&agent, dimension, entity);
+            match frame {
+                2..10 | 27.. => assert!(is_behind, "{dimension}: frame {frame} is not blended"),
+                10..25 => assert!(!is_behind, "{dimension}: frame {frame} is blended"),
+                _ => {}
+            }
             height = next;
         }
     }
