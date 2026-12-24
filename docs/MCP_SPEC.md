@@ -28,6 +28,9 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `physics_ray_cast` | Asks what a ray hits (RPC method `physics.ray_cast`, `phi_physics::RayQuery2D` or `RayQuery3D`). Give `dimension` (`2d` or `3d`), `from`, `direction` and `max_distance`. Optional: `mask`, `exclude` and `include_sensors`. Gives `hit`, or `null` with no hit. See [Ask the physics world](#ask-the-physics-world). |
 | `physics_shape_cast` | Asks what a moving shape hits first (RPC method `physics.shape_cast`, `ShapeCastQuery2D` or `ShapeCastQuery3D`). Takes the fields of `physics_ray_cast` and `shape`. Gives `hit`, or `null` with no hit. |
 | `physics_overlap` | Asks which entities a shape touches at a place (RPC method `physics.overlap`, `ShapeOverlapQuery2D` or `ShapeOverlapQuery3D`). Give `dimension`, `shape` and `position`. Optional: `mask`, `exclude` and `include_sensors`. Gives `entities`. |
+| `physics_apply_impulse` | Pushes a dynamic body with an impulse (RPC method `physics.apply_impulse`, `SceneCommand::ApplyImpulse2D` or `ApplyImpulse`). Give `id` and `impulse`, with 2 numbers for an entity in 2D physics and 3 numbers for one in 3D physics. The body moves at the next fixed step. |
+| `physics_settings` | Reads the physics settings of the running game (RPC method `physics.settings`, `phi_physics::PhysicsSettings`). Gives `gravity`, `gravity_2d`, `interpolation`, `debug_view` and `layers`. |
+| `physics_set_settings` | Changes the physics settings of the running game (RPC method `physics.set_settings`). Give one or more of `gravity`, `gravity_2d`, `interpolation` and `debug_view`. `phi.toml` does not change. Gives all fields of `physics_settings`. |
 | `audio_state` | Reads the audio mix (RPC method `audio.state`). Takes no parameters. Gives `output` (`device`, `waiting_for_press` in a browser before the first press, or `none` with no device), `volume` (the master volume), `buses` and `sounds`. Each bus of `[audio.buses]` of `phi.toml` gives `name`, `volume`, `muted` and `fade` (`{ "to", "seconds_left" }`, or `null`). Each sound that waits, plays or stops with a fade gives `id`, `path`, `bus` (`null` for no bus), `volume`, `output_volume`, `state` (`waiting`, `playing` or `stopping`), `loop` and `seconds` of play on the frame clock. `output_volume` is the volume after the bus, the mute and the master volume, so a sound at 0.8 on a bus at 0.5 gives 0.4. |
 | `audio_play` | Plays a WAV or Ogg file of `assets/` (RPC method `audio.play`, `phi_audio::AudioCommand::Play`). Give `path`. Optional: `bus` (a bus of `phi.toml`), `volume` (1 if not given), `loop` and `fade_in_seconds`. A sound with no bus uses only its volume and the master volume. The call waits until the file loads, and a file that does not load gives its load error. Gives `{ "id": ... }`. |
 | `audio_stop` | Stops a sound (RPC method `audio.stop`, `AudioCommand::Stop`). Give `id`. Optional: `fade_seconds`. With a fade, a sound that plays is `stopping` until the fade ends. A sound that did not start yet (`waiting`) ends at once, also with a fade. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state. |
@@ -284,6 +287,71 @@ From the CLI, start the game with `phi run <project> --rpc`. In another terminal
 phi rpc ray-cast 2d --from 0,1 --direction 1,0 --max-distance 8
 phi rpc shape-cast 2d --shape '{"circle":{"radius":0.5}}' --from 0,1 --direction 1,0 --max-distance 8 --mask walls
 phi rpc overlap 3d --shape '{"sphere":{"radius":2}}' --position 0,1,0 --exclude 12,13 --include-sensors
+```
+
+## Push a body and change the physics settings
+
+An agent can push a body and change the physics while the game runs, for example to look at the colliders. The game needs no scripts.
+
+1. Call `physics_set_settings` with `{"debug_view":true}`. Then `render_capture_viewport` shows the lines of the 2D and the 3D colliders.
+2. Call `physics_apply_impulse` with `{"id":12,"impulse":[0,5]}`. The answer is `{ "kind": "updated", "id": 12 }`. It tells that the game took the impulse. The body moves at the next fixed step.
+3. Call `physics_set_settings` with `{"gravity_2d":[0,-20]}`. The answer has all settings after the change:
+
+```json
+{
+  "gravity": [0, -9.81, 0],
+  "gravity_2d": [0, -20],
+  "debug_view": true,
+  "layers": ["default"],
+  "interpolation": true
+}
+```
+
+The numbers have the rounding of an `f32` value.
+
+These are the input schemas of `physics_apply_impulse` and `physics_set_settings`. `physics_settings` takes no arguments.
+
+```json
+{
+  "type": "object",
+  "required": ["id", "impulse"],
+  "properties": {
+    "id": { "type": "integer" },
+    "impulse": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3 }
+  },
+  "additionalProperties": false
+}
+```
+
+```json
+{
+  "type": "object",
+  "required": [],
+  "properties": {
+    "gravity": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "gravity_2d": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "interpolation": { "type": "boolean" },
+    "debug_view": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}
+```
+
+- In a paused game, an impulse waits. It acts one time, at the first fixed step after the pause.
+- The dimension comes from the physics components of the entity. A wrong count of numbers gives `-32602`, such as `physics.apply_impulse needs impulse with 2 numbers, because entity 12 is in 2D physics. It got 3.`
+- An entity that does not live or that has no dynamic body gives `-32000` with the ID.
+- `physics_set_settings` checks all values first, so a wrong value changes nothing. With no field, it gives `-32602` with the names of the four fields.
+- A new gravity applies from the next fixed step. `interpolation` and `debug_view` change no physics step.
+- The change ends with the game. To keep a value, write it in `[physics]` of `phi.toml`.
+- `layers` is only for reading, because the game makes its layers when it starts.
+
+From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+
+```sh
+phi rpc physics
+phi rpc set-physics --debug-view on --gravity-2d 0,-20
+phi rpc set-physics --gravity 0,-9.81,0 --interpolation off
+phi rpc apply-impulse 12 --impulse 0,5
 ```
 
 ## Check the vibration
