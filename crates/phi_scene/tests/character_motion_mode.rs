@@ -86,3 +86,31 @@ fn a_motion_mode_below_version_24_is_a_version_error() {
         "root.children[0].character_body.motion_mode: motion_mode needs prefab version 24"
     );
 }
+
+#[test]
+fn a_motion_mode_in_the_props_of_a_prefab_instance_below_version_24_is_a_version_error() {
+    let instance = json!({
+        "prefab": "prefabs/player.pfb",
+        "props": {"CharacterBody": {"motion_mode": "floating"}}
+    });
+    let error = serde_json::from_value::<SceneDocument>(json!({
+        "version": 23,
+        "entities": [instance.clone()]
+    }))
+    .unwrap_err()
+    .to_string();
+    assert_eq!(
+        error,
+        "entities[0].props.CharacterBody.motion_mode: motion_mode needs scene version 24"
+    );
+    let error = serde_json::from_value::<PrefabDocument>(json!({
+        "version": 23,
+        "root": {"name": "Squad", "children": [instance]}
+    }))
+    .unwrap_err()
+    .to_string();
+    assert_eq!(
+        error,
+        "root.children[0].props.CharacterBody.motion_mode: motion_mode needs prefab version 24"
+    );
+}
