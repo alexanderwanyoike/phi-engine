@@ -28,6 +28,8 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `physics_ray_cast` | Asks what a ray hits (RPC method `physics.ray_cast`, `phi_physics::RayQuery2D` or `RayQuery3D`). Give `dimension` (`2d` or `3d`), `from`, `direction` and `max_distance`. Optional: `mask`, `exclude` and `include_sensors`. Gives `hit`, or `null` with no hit. See [Ask the physics world](#ask-the-physics-world). |
 | `physics_shape_cast` | Asks what a moving shape hits first (RPC method `physics.shape_cast`, `ShapeCastQuery2D` or `ShapeCastQuery3D`). Takes the fields of `physics_ray_cast` and `shape`. Gives `hit`, or `null` with no hit. |
 | `physics_overlap` | Asks which entities a shape touches at a place (RPC method `physics.overlap`, `ShapeOverlapQuery2D` or `ShapeOverlapQuery3D`). Give `dimension`, `shape` and `position`. Optional: `mask`, `exclude` and `include_sensors`. Gives `entities`. |
+| `physics_set_body` | Adds, changes or removes the body of an entity (RPC method `physics.set_body`, `SceneCommand::SetBody`). Give `id` and `body`, with fields of `body` in a scene file. `null` removes the body. |
+| `physics_set_collider` | Adds, changes or removes the 2D or the 3D collider of an entity (RPC method `physics.set_collider`, `SceneCommand::SetCollider2D` or `SetCollider3D`). Give `id`, `dimension` (`2d` or `3d`) and `collider`, with fields of `collider2d` or `collider3d` in a scene file. `null` removes the collider. |
 | `physics_apply_impulse` | Pushes a dynamic body with an impulse (RPC method `physics.apply_impulse`, `SceneCommand::ApplyImpulse2D` or `ApplyImpulse`). Give `id` and `impulse`, with 2 numbers for a 2D body and 3 numbers for a 3D body. The body moves at the next fixed step. |
 | `physics_settings` | Reads the physics settings of the running game (RPC method `physics.settings`, `phi_physics::PhysicsSettings`). Gives `gravity`, `gravity_2d`, `interpolation`, `debug_view` and `layers`. |
 | `physics_set_settings` | Changes the physics settings of the running game (RPC method `physics.set_settings`). Give one or more of `gravity`, `gravity_2d`, `interpolation` and `debug_view`. `phi.toml` does not change. Gives all fields of `physics_settings`. |
@@ -287,6 +289,64 @@ From the CLI, start the game with `phi run <project> --rpc`. In another terminal
 phi rpc ray-cast 2d --from 0,1 --direction 1,0 --max-distance 8
 phi rpc shape-cast 2d --shape '{"circle":{"radius":0.5}}' --from 0,1 --direction 1,0 --max-distance 8 --mask walls
 phi rpc overlap 3d --shape '{"sphere":{"radius":2}}' --position 0,1,0 --exclude 12,13 --include-sensors
+```
+
+## Add and change bodies and colliders
+
+An agent can give an entity a body and a collider while the game runs. The game needs no scripts, and it can be paused.
+
+1. Call `physics_set_collider` with `{"id":12,"dimension":"2d","collider":{"shape":{"circle":{"radius":0.5}}}}`. The answer is `{ "kind": "updated", "id": 12 }`. A physics query finds the collider at once.
+2. Call `physics_set_body` with `{"id":12,"body":{"kind":"dynamic"}}`. The entity starts to fall at the next fixed step.
+3. Call `physics_set_body` with `{"id":12,"body":{"gravity_scale":0.5}}`. The body stays dynamic.
+4. Call `physics_set_body` with `{"id":12,"body":null}`. The body goes away, and the entity stays where it is.
+
+`scene_list_entities` shows the result, and `scene_export_json` writes it.
+
+These are the input schemas:
+
+```json
+{
+  "type": "object",
+  "required": ["id", "body"],
+  "properties": {
+    "id": { "type": "integer" },
+    "body": { "type": ["object", "null"] }
+  },
+  "additionalProperties": false
+}
+```
+
+```json
+{
+  "type": "object",
+  "required": ["id", "dimension", "collider"],
+  "properties": {
+    "id": { "type": "integer" },
+    "dimension": { "type": "string", "enum": ["2d", "3d"] },
+    "collider": { "type": ["object", "null"] }
+  },
+  "additionalProperties": false
+}
+```
+
+- `body` has `kind` (`static`, `kinematic` or `dynamic`), `linear_damping`, `angular_damping`, `gravity_scale`, `ccd` and `lock_rotation`.
+- `collider` has `shape`, `offset`, `sensor`, `friction`, `restitution`, `density`, `layers`, `mask` and `contact_events`.
+- A field that the call does not give keeps its value. In a new component, it gets the default of a scene file. A new `shape` replaces the old one. `"mask": null` makes the collider hit all layers.
+- `null` for a component that the entity does not have also gives `updated`.
+- Physics sees a change at the next fixed step or query. So a body that goes away and comes back before that, for example in a paused game, keeps its velocity and the impulses that wait.
+- The checks are those of the scene loader. A refused change gives `-32602` and changes nothing, such as `entity 12.collider2d.shape.circle.radius: the size must be positive and finite`. An unknown field gives an error with its name.
+- An entity cannot have both colliders. Remove the old one before you add a collider of the other dimension.
+- A 2D collider without its own body cannot join a 3D body above it. A change of a body also gives this error, for a collider below that body.
+- An entity with a character body cannot have a body, and it cannot lose its collider.
+- A scene file has no physics fields for a model. So an entity of a model file gives an error. Use an entity above the model, or an entity on one of its bones. An entity on a bone can have a collider and no body.
+- `scene_export_json` writes the entities of a prefab instance as entities of the scene, with the change. The prefab file does not change.
+
+From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+
+```sh
+phi rpc set-collider 12 2d '{"shape":{"circle":{"radius":0.5}}}'
+phi rpc set-body 12 '{"kind":"dynamic"}'
+phi rpc set-body 12 null
 ```
 
 ## Push a body and change the physics settings

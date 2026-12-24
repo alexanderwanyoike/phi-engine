@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 
 use super::dimension::{has_body, physics_dimension, PhysicsDimension};
-use crate::{Body, BodyKind, CharacterBody, ChildOf};
+use crate::{Body, BodyKind, CharacterBody, ChildOf, InterpolatedPose2D, InterpolatedPose3D};
 
 /// Root 2D physics bodies, including ones that scripts can change to a moving kind.
 pub fn has_root_body_2d(world: &World, entity: Entity) -> bool {
@@ -29,6 +29,16 @@ pub(crate) fn can_render_interpolated_body_3d(world: &World, entity: Entity) -> 
 
 pub(crate) fn can_render_interpolated_body_2d(world: &World, entity: Entity) -> bool {
     has_moving_body(world, entity, PhysicsDimension::Two)
+}
+
+/// Removes the pose history of a body that no longer moves, so that the picture shows its transform.
+pub(crate) fn remove_unused_poses(world: &mut World, entity: Entity) {
+    if !has_interpolated_body_2d(world, entity) {
+        world.remove_component::<InterpolatedPose2D>(entity);
+    }
+    if !has_interpolated_body_3d(world, entity) {
+        world.remove_component::<InterpolatedPose3D>(entity);
+    }
 }
 
 fn has_root_body(world: &World, entity: Entity, dimension: PhysicsDimension) -> bool {
