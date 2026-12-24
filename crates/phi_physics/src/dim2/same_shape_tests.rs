@@ -1,7 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{BodyKind, Collider2D, ColliderShape2D, PhysicsEventKind, PhysicsEvents};
 
-use super::scene::{add_body, edit, spawn, spawn_part, weightless_world};
+use super::scene::{add_body, collider_of, edit, spawn, spawn_part, weightless_world};
 use crate::{PhysicsWorld2D, QueryOptions2D, ShapeOverlapQuery2D};
 
 const OFFSET: Vec2 = Vec2::new(0.5, 0.25);
@@ -42,6 +42,64 @@ fn scales_of_a_player_that_turns_around() -> [Vec2; 4] {
         Vec2::new(1.0, -1.0),
         Vec2::new(-1.0, 1.0),
     ]
+}
+
+/// A new collider would lose its contacts. The offset still goes to the other side.
+#[test]
+fn a_player_that_turns_its_sprite_inside_a_sensor_keeps_its_collider() {
+    for shape in [
+        ColliderShape2D::Rectangle {
+            half_extents: Vec2::new(0.5, 0.25),
+        },
+        ColliderShape2D::Circle { radius: 0.5 },
+        ColliderShape2D::Capsule {
+            radius: 0.25,
+            height: 1.0,
+        },
+    ] {
+        let (mut world, player) = player_in_a_sensor(shape.clone());
+        let mut physics = PhysicsWorld2D::default();
+        let entered = step(&mut physics, &mut world);
+        assert_eq!(entered, [PhysicsEventKind::TriggerEnter]);
+        let first = collider_of(&physics, player);
+
+        for scale in scales_of_a_player_that_turns_around() {
+            edit(&mut world, player).scale = scale;
+            let events = step(&mut physics, &mut world);
+
+            assert_eq!(collider_of(&physics, player), first, "{shape:?}, {scale}");
+            assert_eq!(events, [], "{shape:?}, {scale}");
+            let place = physics.rapier.colliders[first].translation();
+            assert_eq!(place.to_array(), (OFFSET * scale).to_array(), "{shape:?}");
+        }
+    }
+}
+
+/// Each change is smaller than the tolerance. The collider keeps the size that made it, so all
+/// changes together must give a new collider.
+#[test]
+fn small_changes_of_the_scale_keep_the_collider_and_do_not_add_up() {
+    const TOLERANCE: f32 = 1e-5;
+    let mut world = weightless_world();
+    let entity = spawn_part(&mut world, Transform2D::default(), None);
+    let mut physics = PhysicsWorld2D::default();
+    physics.prepare_queries(&world);
+    let first = collider_of(&physics, entity);
+
+    for index in 1..=100 {
+        let scale = 1.0 + index as f32 * TOLERANCE * 0.3;
+        edit(&mut world, entity).scale = Vec2::splat(scale);
+        physics.prepare_queries(&world);
+
+        let handle = collider_of(&physics, entity);
+        assert_eq!(handle == first, index <= 3, "change {index}");
+        let size = physics.rapier.colliders[handle].shape().as_cuboid();
+        let width = size.unwrap().half_extents.x * 2.0;
+        assert!(
+            (width - scale).abs() <= TOLERANCE * 1.1,
+            "change {index}: {width} != {scale}"
+        );
+    }
 }
 
 /// A polygon that is not symmetric needs a new collider after a mirror. A script must not see it.
