@@ -3,7 +3,7 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
-import { CharacterBody2D } from 'phi-engine/physics';
+import { CharacterBody2D, Physics2D } from 'phi-engine/physics';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
 import { reportScore } from './bestScore';
@@ -202,8 +202,9 @@ export class PlayerController extends Component {
     }
 
     // Smooth camera follow + shake
-    this.camX += (this.transform2d.x * 0.55 - this.camX) * Math.min(1, dt * 6.0);
-    this.camY += (this.transform2d.y * 0.55 - this.camY) * Math.min(1, dt * 6.0);
+    const shown = Physics2D.interpolatedPosition(this.entity) ?? this.transform2d.position;
+    this.camX += (shown.x * 0.55 - this.camX) * Math.min(1, dt * 6.0);
+    this.camY += (shown.y * 0.55 - this.camY) * Math.min(1, dt * 6.0);
     this.shake = Math.max(0, this.shake - dt * 1.4);
     const sx = Math.sin(Time.elapsed * 73.0) * this.shake * 0.4;
     const sy = Math.cos(Time.elapsed * 91.0) * this.shake * 0.4;
