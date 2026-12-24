@@ -8,20 +8,17 @@ import type {
   SetParticlesWire,
 } from './ParticlesWire';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
-import { validateRayOptions } from './validateRayOptions';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import { RuntimeEntity } from './RuntimeEntity';
 import type { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import type { RayHit } from '../physics/RayHit';
-import type { RayOptions } from '../physics/RayOptions';
-import { castShape, intersectRay, intersectShape } from './physicsQueries';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
-import type { ShapeHit } from '../physics/ShapeHit';
 import { InterpolationHistory } from './InterpolationHistory';
 import { interpolationSpace2d } from './interpolationSpace2d';
 import { interpolationSpace3d } from './interpolationSpace3d';
+import { PhysicsQueries } from './PhysicsQueries';
+import { querySpace3d } from './querySpace3d';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { engineData } from './internal';
@@ -48,6 +45,8 @@ export class RuntimeOutput implements EngineOutputBus {
 
   readonly interpolation3d: InterpolationHistory<Vector3, [number, number, number]>;
 
+  readonly queries3d: PhysicsQueries<Vector3, [number, number, number], ColliderShape3D>;
+
   readonly pendingInterpolationResets = new Set<number>();
 
   private nextSoundId = 1;
@@ -57,35 +56,7 @@ export class RuntimeOutput implements EngineOutputBus {
   constructor(private readonly world: RuntimeWorld) {
     this.interpolation2d = new InterpolationHistory(world, interpolationSpace2d);
     this.interpolation3d = new InterpolationHistory(world, interpolationSpace3d);
-  }
-
-  private readonly resolveQueryEntity = (id: number): RuntimeEntity | undefined =>
-    this.world.sync.entities.get(id) ?? this.world.destroyedDuringPhase.get(id);
-
-  intersectRay(
-    from: Vector3,
-    direction: Vector3,
-    maxDistance: number,
-    options: RayOptions,
-  ): RayHit | null {
-    validateRayOptions(options, this.world.collisionLayers);
-    return intersectRay(from, direction, maxDistance, options, this.resolveQueryEntity);
-  }
-
-  castShape(
-    shape: ColliderShape3D,
-    from: Vector3,
-    direction: Vector3,
-    maxDistance: number,
-    options: RayOptions,
-  ): ShapeHit | null {
-    validateRayOptions(options, this.world.collisionLayers, 'Physics.castShape');
-    return castShape(shape, from, direction, maxDistance, options, this.resolveQueryEntity);
-  }
-
-  intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[] {
-    validateRayOptions(options, this.world.collisionLayers, 'Physics.intersectShape');
-    return intersectShape(shape, position, options, this.resolveQueryEntity);
+    this.queries3d = new PhysicsQueries(world, querySpace3d);
   }
 
   moveCharacter(
@@ -96,7 +67,7 @@ export class RuntimeOutput implements EngineOutputBus {
     if (!this.inFixedUpdate) {
       throw new Error('CharacterBody3D.moveAndSlide works only in onFixedUpdate.');
     }
-    return moveCharacter(entity, velocity, settings, this.resolveQueryEntity);
+    return moveCharacter(entity, velocity, settings, (id) => this.world.findQueryEntity(id));
   }
 
   playAnimation(args: PlayAnimationWire): void {

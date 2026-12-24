@@ -8,7 +8,6 @@ import type {
 } from './ParticlesWire';
 import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
-import type { ShapeHit } from '../physics/ShapeHit';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import type { PlaySoundWire, SetBusWire } from './AudioWire';
 import type { DisplayCommandWire } from './DisplayCommandWire';
@@ -21,8 +20,7 @@ import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { CharacterMovement } from './moveCharacter';
-import type { RayHit } from '../physics/RayHit';
-import type { RayOptions } from '../physics/RayOptions';
+import type { PhysicsQueries } from './PhysicsQueries';
 
 export interface EngineOutputBus {
   playAnimation(args: PlayAnimationWire): void;
@@ -39,12 +37,7 @@ export interface EngineOutputBus {
   setBus(change: SetBusWire): void;
   stopBus(bus: string, fadeSeconds: number): void;
   preloadAssets(paths: readonly string[]): void;
-  intersectRay(
-    from: Vector3,
-    direction: Vector3,
-    maxDistance: number,
-    options: RayOptions,
-  ): RayHit | null;
+  readonly queries3d: PhysicsQueries<Vector3, [number, number, number], ColliderShape3D>;
   interpolatedPosition(id: number): Vector3 | null;
   interpolatedPosition2d(id: number): Vector2 | null;
   resetPhysicsInterpolation(id: number): void;
@@ -54,14 +47,6 @@ export interface EngineOutputBus {
     velocity: Vector3,
     settings: Required<CharacterBodyOptions>,
   ): CharacterMovement;
-  castShape(
-    shape: ColliderShape3D,
-    from: Vector3,
-    direction: Vector3,
-    maxDistance: number,
-    options: RayOptions,
-  ): ShapeHit | null;
-  intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[];
   applyImpulse(id: number, impulse: [number, number, number]): void;
   applyImpulse2d(id: number, impulse: [number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void;
