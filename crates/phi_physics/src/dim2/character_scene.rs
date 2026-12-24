@@ -7,7 +7,7 @@ use phi_scene::{CharacterBody, Collider2D, ColliderShape2D};
 use super::scene::weightless_world;
 use crate::{CharacterMove2D, PhysicsWorld2D};
 
-const FIXED_DT: f32 = 1.0 / 60.0;
+pub(super) const FIXED_DT: f32 = 1.0 / 60.0;
 const GRAVITY: f32 = 15.0;
 pub(super) const WALK_SPEED: f32 = 3.0;
 pub(super) const JUMP_SPEED: f32 = 6.0;
@@ -133,6 +133,8 @@ pub(super) struct Run {
     pub(super) walk: f32,
     /// The vertical speed at the start.
     pub(super) jump: f32,
+    /// A script can add gravity in each step, also on the floor.
+    pub(super) gravity_on_floor: bool,
     pub(super) steps: usize,
 }
 
@@ -146,6 +148,7 @@ impl Default for Run {
             start: START,
             walk: 0.0,
             jump: 0.0,
+            gravity_on_floor: false,
             steps: 90,
         }
     }
@@ -177,7 +180,7 @@ fn character_world(scene: impl FnOnce(&mut World), shape: ColliderShape2D) -> (W
 }
 
 /// Moves the character as a platformer does, and gives the state after each step. Gravity
-/// applies only when the last move had no floor.
+/// applies only when the last move had no floor, or in each step if the run says so.
 pub(super) fn simulate(scene: impl FnOnce(&mut World), side: Side, run: Run) -> Vec<Step> {
     let (world, character) = character_world(scene, run.shape);
     let mut physics = PhysicsWorld2D::default();
@@ -187,7 +190,7 @@ pub(super) fn simulate(scene: impl FnOnce(&mut World), side: Side, run: Run) -> 
     let mut on_floor = false;
     let mut trace = Vec::with_capacity(run.steps);
     for _ in 0..run.steps {
-        if !on_floor {
+        if !on_floor || run.gravity_on_floor {
             velocity.y -= GRAVITY * FIXED_DT;
         }
         velocity.x = side.sign() * run.walk;

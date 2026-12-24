@@ -58,6 +58,8 @@ mod turning_tests;
 #[cfg(test)]
 mod valley_tests;
 #[cfg(test)]
+mod walk_tests;
+#[cfg(test)]
 mod wall_tests;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};

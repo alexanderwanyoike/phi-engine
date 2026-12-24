@@ -61,6 +61,8 @@ mod unit_square;
 #[cfg(test)]
 mod valley_tests;
 #[cfg(test)]
+mod walk_tests;
+#[cfg(test)]
 mod wall_tests;
 #[cfg(test)]
 mod world_tests;
