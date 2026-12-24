@@ -2,6 +2,7 @@
 
 mod arena;
 mod audio;
+mod follow;
 mod hits;
 mod menu;
 mod saves;

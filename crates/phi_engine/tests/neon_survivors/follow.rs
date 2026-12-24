@@ -1,0 +1,88 @@
+//! The player moves in each frame, also when a frame is shorter than
+//! a fixed step.
+
+use phi_core::{App, Entity, Name, Time, Transform2D, Vec2};
+use phi_engine::scene::InterpolatedPose2D;
+use phi_input::InputState;
+use phi_script::ScriptRuntime;
+
+use crate::{build, set_player, wait_for_loads, FRAME, STRONG};
+
+/// Two frames for each fixed step, as on a display at 120 Hz.
+const SHORT_FRAME: f32 = FRAME / 2.0;
+
+/// The frames of the check. The player moves right for this time, and does not get to the wall.
+const CHECKED_FRAMES: u32 = 90;
+
+fn entity_named(app: &App, wanted: &str) -> Entity {
+    let names = app.world.query::<Name>();
+    let (entity, _) = names
+        .into_iter()
+        .find(|(_, name)| name.0 == wanted)
+        .unwrap_or_else(|| panic!("no entity {wanted}"));
+    entity
+}
+
+/// The game with a player whose shield is never empty, who holds a move to the right, after
+/// its first fixed step.
+fn start_moving_right() -> App {
+    let mut app = build();
+    set_player(&mut app, STRONG);
+    app.startup();
+    let mut app = wait_for_loads(app);
+    let input = app.world.get_resource_mut::<InputState>().unwrap();
+    input.set_synthetic_axis("move_x", 1.0);
+    // The player starts to move in the first fixed step.
+    app.step_frames(2, SHORT_FRAME);
+    app
+}
+
+fn assert_no_script_error(app: &App) {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+}
+
+/// The position of the player in the picture of this frame.
+fn shown_player(app: &App) -> Vec2 {
+    let player = entity_named(app, "Player");
+    let local = *app.world.get_component::<Transform2D>(player).unwrap();
+    let pose = app
+        .world
+        .get_component::<InterpolatedPose2D>(player)
+        .expect("the player body has an interpolated pose");
+    let fraction = app.world.get_resource::<Time>().unwrap().fixed_fraction();
+    pose.transform(fraction, local).position
+}
+
+fn player_rotation(app: &App) -> f32 {
+    let player = entity_named(app, "Player");
+    app.world
+        .get_component::<Transform2D>(player)
+        .unwrap()
+        .rotation
+}
+
+#[test]
+fn the_shown_player_moves_in_each_frame_while_it_turns_to_a_target() {
+    let mut app = start_moving_right();
+    let mut last = shown_player(&app);
+    let mut turns = 0;
+    let mut last_rotation = player_rotation(&app);
+
+    for frame in 0..CHECKED_FRAMES {
+        app.step_frames(1, SHORT_FRAME);
+        let shown = shown_player(&app);
+        assert!(
+            shown.x - last.x > 0.02,
+            "in frame {frame}, the shown player moved from {last} to {shown}"
+        );
+        last = shown;
+        let rotation = player_rotation(&app);
+        if rotation != last_rotation {
+            turns += 1;
+        }
+        last_rotation = rotation;
+    }
+    assert_no_script_error(&app);
+    assert!(turns > 10, "the player turned in only {turns} frames");
+}
