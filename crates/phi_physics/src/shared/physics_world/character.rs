@@ -1,7 +1,7 @@
 use phi_core::Entity;
 use phi_scene::MotionMode;
 
-use super::super::carrier::{carry, motion_at_point};
+use super::super::carrier::{can_carry, carry, motion_at_point};
 use super::super::character_controller::{
     CharacterAutostep, CharacterLength, KinematicCharacterController,
 };
@@ -80,10 +80,10 @@ impl PhysicsWorld {
                 .then_some(CharacterLength::Absolute(settings.floor_snap_length)),
             ..Default::default()
         };
-        let carrier = body.carrier.and_then(|handle| {
+        let carrier = body.carrier_at(request.position).and_then(|handle| {
             let platform = self.rapier.bodies.get(handle)?;
             let motion = motion_at_point(platform, foot(shape.as_ref(), &pose), request.fixed_dt);
-            platform.is_kinematic().then_some((handle, motion))
+            can_carry(platform, &self.rapier.colliders).then_some((handle, motion))
         });
         let is_first_move = !body.has_moved_in_step();
         let filter = QueryFilter::default()
@@ -213,9 +213,12 @@ impl PhysicsWorld {
             .bodies
             .get_mut(&request.entity.index)
             .ok_or(CharacterMoveError::MissingCharacter(request.entity))?;
-        character.carrier = carrier;
-        output.position =
-            character.remember_character_move(output.position, world_rotation, request.rotation);
+        output.position = character.remember_character_move(
+            output.position,
+            world_rotation,
+            request.rotation,
+            carrier,
+        );
         Ok(output)
     }
 }

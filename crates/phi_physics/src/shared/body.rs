@@ -76,7 +76,7 @@ pub(crate) struct PhysicsBody {
     parent: Option<ParentSpace>,
     character_target: Option<CharacterTarget>,
     /// The kinematic body below the character after its last move.
-    pub carrier: Option<RigidBodyHandle>,
+    carrier: Option<RigidBodyHandle>,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
 }
@@ -152,6 +152,10 @@ impl PhysicsBody {
             self.inherited_target = None;
         }
         let mut target = input.world_pose;
+        if !same_role || !same_parent || input.local.position != self.known_target().local_position
+        {
+            self.carrier = None;
+        }
         let character_target = self.character_target.take();
         if same_role
             && same_parent
@@ -253,12 +257,7 @@ impl PhysicsBody {
     /// Converts the script's local pose with the current parent snapshot. A position that the
     /// script did not edit keeps the physics world position, including after a prior move.
     pub fn character_world_pose(&self, position: Vect, rotation: Rot) -> (Vect, Rot) {
-        let known = self.character_target.unwrap_or(CharacterTarget {
-            local_position: self.local.position,
-            local_rotation: self.local.rotation,
-            world_position: self.world_pose.position,
-            world_rotation: self.world_pose.rotation,
-        });
+        let known = self.known_target();
         let world_position = if position == known.local_position {
             known.world_position
         } else {
@@ -274,6 +273,22 @@ impl PhysicsBody {
         (world_position, world_rotation)
     }
 
+    fn known_target(&self) -> CharacterTarget {
+        self.character_target.unwrap_or(CharacterTarget {
+            local_position: self.local.position,
+            local_rotation: self.local.rotation,
+            world_position: self.world_pose.position,
+            world_rotation: self.world_pose.rotation,
+        })
+    }
+
+    /// The platform of a character at `position`. A script that puts the character at another
+    /// place takes it from its platform.
+    pub fn carrier_at(&self, position: Vect) -> Option<RigidBodyHandle> {
+        self.carrier
+            .filter(|_| position == self.known_target().local_position)
+    }
+
     pub fn has_moved_in_step(&self) -> bool {
         self.character_target.is_some()
     }
@@ -283,7 +298,9 @@ impl PhysicsBody {
         world_position: Vect,
         world_rotation: Rot,
         local_rotation: Rot,
+        carrier: Option<RigidBodyHandle>,
     ) -> Vect {
+        self.carrier = carrier;
         let local_position = self.parent.map_or(world_position, |parent| {
             parent.local_position(world_position)
         });

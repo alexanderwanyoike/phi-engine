@@ -3,7 +3,7 @@
 //! carries the character apart from the move of the script.
 
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyHandle};
-use super::dim::rapier::geometry::{Collider, ColliderHandle, Shape};
+use super::dim::rapier::geometry::{Collider, ColliderHandle, ColliderSet, Shape};
 use super::dim::rapier::math::{Pose, Real, Vector};
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
 use super::dim::rapier::pipeline::QueryPipeline;
@@ -13,6 +13,12 @@ use super::margin_cast::cast_with_margin;
 /// A wall and a floor at the same time need two slides.
 const SLIDES: usize = 3;
 const MIN_LENGTH: Real = 1.0e-5;
+
+/// A platform can change to another body kind or to a sensor while a character stands on it.
+pub(super) fn can_carry(platform: &RigidBody, colliders: &ColliderSet) -> bool {
+    let is_solid = |handle: &ColliderHandle| !colliders[*handle].is_sensor();
+    platform.is_kinematic() && platform.colliders().iter().any(is_solid)
+}
 
 /// The motion of `point` in one step, if the platform keeps its velocity. On a platform that
 /// turns it is a part of a circle, so the character does not go outward.
