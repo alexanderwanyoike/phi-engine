@@ -565,7 +565,9 @@ impl KinematicCharacterController {
 
     fn compute_hit_info(&self, toi: ShapeCastHit) -> HitInfo {
         let angle_with_floor = angle_with_no_sign(self.up, toi.normal1);
-        let is_ceiling = self.up.dot(toi.normal1) < 0.0;
+        // A float error can turn the normal of a wall down, so a ceiling needs the same angle from
+        // straight down as in `move_and_slide`.
+        let is_ceiling = angle_with_no_sign(-self.up, toi.normal1) <= self.max_slope_climb_angle;
         let is_wall = angle_with_floor >= self.max_slope_climb_angle && !is_ceiling;
         let is_nonslip_slope = angle_with_floor <= self.min_slope_slide_angle;
 
