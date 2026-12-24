@@ -1,0 +1,191 @@
+{
+  "version": 7,
+  "entities": [
+    {
+      "name": "Floor",
+      "transform2d": {
+        "position": [
+          0,
+          -0.5
+        ],
+        "rotation": 0,
+        "scale": [
+          12,
+          0.5
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Wall",
+      "transform2d": {
+        "position": [
+          3.5,
+          2
+        ],
+        "rotation": 0,
+        "scale": [
+          0.5,
+          2
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Ceiling",
+      "transform2d": {
+        "position": [
+          -2,
+          3.5
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          0.5
+        ],
+        "z": 0
+      },
+      "collider2d": {}
+    },
+    {
+      "name": "Player",
+      "transform2d": {
+        "position": [
+          0,
+          2
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "character_body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.5,
+              0.5
+            ]
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "CharacterProbe",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "Crate",
+      "transform2d": {
+        "position": [
+          -8,
+          2
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.5,
+              0.5
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Hero 3D",
+      "transform3d": {
+        "position": [
+          20,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "character_body": {},
+      "collider3d": {}
+    },
+    {
+      "name": "Crate 3D",
+      "transform3d": {
+        "position": [
+          24,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Landing",
+      "transform2d": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      }
+    },
+    {
+      "name": "Results",
+      "transform2d": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      }
+    }
+  ]
+}
