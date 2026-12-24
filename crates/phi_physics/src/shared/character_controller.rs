@@ -17,6 +17,7 @@ use super::dim::rapier::pipeline::{QueryFilterFlags, QueryPipeline};
 use super::dim::rapier::utils;
 use super::dim::{angle_with_no_sign, horizontal_tangent_dir};
 use super::margin_cast::cast_with_margin;
+use super::near_part::overlap;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 /// A length measure used for various options of a character controller.
@@ -163,26 +164,18 @@ impl KinematicCharacterController {
                 }
 
                 let character_pos = Pose::from_translation(result.translation) * *character_pos;
-                let pos12 = character_pos.inv_mul(collider.position());
+                let pos12 = collider.position().inv_mul(&character_pos);
 
-                if let Ok(Some(contact)) =
-                    queries
-                        .dispatcher
-                        .contact(&pos12, character_shape, collider.shape(), 0.0)
-                {
-                    if contact.dist < -1.0e-5 {
-                        // Push out until the usual `offset` gap is restored.
-                        let push = (offset - contact.dist).min(max_correction - applied);
-                        if push <= 0.0 {
-                            return; // The per-call correction budget is exhausted.
-                        }
-
-                        // `normal1` (expressed in the character’s local frame) points towards
-                        // the obstacle: move backwards along it to resolve the overlap.
-                        result.translation -= (character_pos.rotation * contact.normal1) * push;
-                        applied += push;
-                        corrected = true;
+                if let Some((normal, depth)) = overlap(&pos12, collider.shape(), character_shape) {
+                    // Push out until the usual `offset` gap is restored.
+                    let push = (offset + depth).min(max_correction - applied);
+                    if push <= 0.0 {
+                        return; // The per-call correction budget is exhausted.
                     }
+
+                    result.translation += (collider.position().rotation * normal) * push;
+                    applied += push;
+                    corrected = true;
                 }
             }
 

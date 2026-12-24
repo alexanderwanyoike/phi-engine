@@ -11,6 +11,8 @@ use super::dim::rapier::parry::query::{
 use super::dim::rapier::pipeline::QueryPipeline;
 
 const BOUNDS_TOLERANCE: Real = 0.001;
+/// The limit of Rapier for an overlap that its character controller corrects.
+const OVERLAP_TOLERANCE: Real = 1.0e-5;
 
 /// The shape cast of parry, with the near part of each box. It is precise also if a box is much
 /// larger than the shape.
@@ -36,6 +38,24 @@ pub(super) fn cast_shape(
         ..*queries
     }
     .cast_shape(pose, direction, shape, options)
+}
+
+/// The normal of `g1` and the depth of `g2` in `g1`, if they overlap. The contact query of parry has
+/// the same error with a large box as its cast, so a box gives only its part near `g2`.
+pub(super) fn overlap(pos12: &Pose, g1: &dyn Shape, g2: &dyn Shape) -> Option<(Vector, Real)> {
+    let contact = match g1.as_cuboid() {
+        Some(cuboid) => {
+            let (part, center) = near_part(cuboid, pos12, Vector::ZERO, g2, 0.0)?;
+            let mut from_part = *pos12;
+            from_part.translation -= center;
+            DefaultQueryDispatcher.contact(&from_part, &part, g2, 0.0)
+        }
+        None => DefaultQueryDispatcher.contact(pos12, g1, g2, 0.0),
+    };
+    contact
+        .ok()?
+        .filter(|contact| contact.dist < -OVERLAP_TOLERANCE)
+        .map(|contact| (contact.normal1, -contact.dist))
 }
 
 /// The way of the move that makes the near part of a box.
