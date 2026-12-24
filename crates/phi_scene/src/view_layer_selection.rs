@@ -56,7 +56,7 @@ impl<'de> Deserialize<'de> for ViewLayerSelection {
             Input::Name(name) if name == "all" => Ok(Self::All),
             Input::Names(names) => Ok(Self::Names(names)),
             Input::Name(_) => Err(D::Error::custom(
-                "camera layers must be \"all\" or a list of view layer names",
+                "layers must be \"all\" or a list of view layer names",
             )),
         }
     }
