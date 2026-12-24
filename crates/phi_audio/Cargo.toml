@@ -16,6 +16,10 @@ serde.workspace = true
 tracing.workspace = true
 thiserror.workspace = true
 
+[features]
+# The frame count of each pulled Ogg, for the browser tests.
+test_hooks = []
+
 [dev-dependencies]
 phi_test_log.workspace = true
 toml.workspace = true
