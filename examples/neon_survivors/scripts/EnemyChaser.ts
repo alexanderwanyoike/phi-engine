@@ -1,11 +1,11 @@
 import { Audio } from 'phi-engine/audio';
 import { Color } from 'phi-engine/math';
 import { Sprite2D } from 'phi-engine/scene';
+import { spawnCrystal } from './crystals';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { Hittable } from './Hittable';
 import { spawnHitBurst } from './hitBurst';
 import { PlayerController } from './PlayerController';
-import { XpCrystal } from './XpCrystal';
 
 export class EnemyChaser extends Hittable {
   public kind: 'swarmer' | 'tank' = 'swarmer';
@@ -75,18 +75,7 @@ export class EnemyChaser extends Hittable {
       burstColor,
       this.kind === 'tank' ? 8 : 5,
     );
-    this.scene.spawn({
-      name: 'XpCrystal',
-      tag: 'pickup',
-      transform2d: {
-        x: this.transform2d.x,
-        y: this.transform2d.y,
-        scaleX: 0.34,
-        scaleY: 0.34,
-        z: 0.15,
-      },
-      sprite2d: { color: Color.NEON_LIME, emissive: 3.5, shape: 'diamond' },
-      components: [{ type: XpCrystal, props: { phase: this.transform2d.x + this.transform2d.y } }],
-    });
+    const { x, y } = this.transform2d;
+    spawnCrystal(this.scene, x, y, x + y, 3.5);
   }
 }

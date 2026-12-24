@@ -1,8 +1,8 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
+import { spawnCrystal } from './crystals';
 import { EnemyChaser } from './EnemyChaser';
 import { PlayerController } from './PlayerController';
-import { XpCrystal } from './XpCrystal';
 
 export class WaveSpawner extends Component {
   public maxEnemies = 24;
@@ -60,19 +60,7 @@ export class WaveSpawner extends Component {
 
     for (let i = 0; i < 5; i += 1) {
       const a = (i / 5) * Math.PI * 2 + 0.9;
-      this.scene.spawn({
-        name: 'XpCrystal',
-        tag: 'pickup',
-        transform2d: {
-          x: Math.cos(a) * 4.8,
-          y: Math.sin(a) * 4.8,
-          scaleX: 0.34,
-          scaleY: 0.34,
-          z: 0.15,
-        },
-        sprite2d: { color: Color.NEON_LIME, emissive: 3.4, shape: 'diamond' },
-        components: [{ type: XpCrystal, props: { phase: i * 1.2 } }],
-      });
+      spawnCrystal(this.scene, Math.cos(a) * 4.8, Math.sin(a) * 4.8, i * 1.2, 3.4);
     }
   }
 
