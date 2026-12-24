@@ -120,12 +120,12 @@ fn changed(before: &[u8], after: &[u8]) -> usize {
 
 enum Renderer {
     Gpu(Box<HeadlessRenderer>),
-    Basic(CpuRenderer),
+    Basic(Box<CpuRenderer>),
 }
 
 fn renderer(level: RenderLevel) -> Renderer {
     if level == RenderLevel::Basic {
-        return Renderer::Basic(CpuRenderer::new(WIDTH, HEIGHT).unwrap());
+        return Renderer::Basic(Box::new(CpuRenderer::new(WIDTH, HEIGHT).unwrap()));
     }
     let renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
     assert_eq!(renderer.caps().level, level);
