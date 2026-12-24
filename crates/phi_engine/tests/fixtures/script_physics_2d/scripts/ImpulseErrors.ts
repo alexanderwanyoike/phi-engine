@@ -23,6 +23,11 @@ export class ImpulseErrors extends Component {
       `Physics.applyImpulse needs a 3D body. Entity ${flat.id} is a 2D entity. Use Physics2D.applyImpulse.`,
     );
     expectError(
+      // JavaScript accepts the vector of the other service.
+      () => Physics.applyImpulse(flat, new Vector2(1, 0) as never),
+      `Physics.applyImpulse needs a 3D body. Entity ${flat.id} is a 2D entity. Use Physics2D.applyImpulse.`,
+    );
+    expectError(
       () => Physics2D.applyImpulse(deep, new Vector2(1, 0)),
       `Physics2D.applyImpulse needs a 2D body. Entity ${deep.id} is a 3D entity. Use Physics.applyImpulse.`,
     );
@@ -35,5 +40,12 @@ export class ImpulseErrors extends Component {
       () => Physics2D.applyImpulse(flat, new Vector2(1, NaN)),
       'Physics2D.applyImpulse needs a finite Vector2, such as new Vector2(0, 1). It got (1, NaN).',
     );
+    flat.destroy();
+    expectError(
+      () => Physics2D.applyImpulse(flat, new Vector2(1, 0)),
+      "Physics2D.applyImpulse needs a live 2D entity, such as a crate with Body2D.kind = 'dynamic'. " +
+        `It got entity ${flat.id} (body dynamic, live false).`,
+    );
+    this.transform2d.z = 1;
   }
 }

@@ -141,5 +141,5 @@ fn an_impulse_has_no_effect_on_a_2d_body_that_the_same_phase_stops_or_removes() 
 fn a_wrong_impulse_gives_an_error_at_the_call_that_names_the_correct_service() {
     let mut app = build_app(Some("ImpulseErrors"));
     app.step_frames(1, DT);
-    read(&app, "Crate");
+    assert_eq!(read(&app, "Crate").z, 1.0, "the script made all its checks");
 }
