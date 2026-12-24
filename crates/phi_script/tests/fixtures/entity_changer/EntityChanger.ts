@@ -1,6 +1,6 @@
 import { Time } from "phi-engine/game";
 import { Quaternion, Vector2, Vector3 } from "phi-engine/math";
-import { Body, Collider2D, Collider3D, CharacterBody2D, CharacterBody3D } from "phi-engine/physics";
+import { Body3D, Collider2D, Collider3D, CharacterBody2D, CharacterBody3D } from "phi-engine/physics";
 import { Component, Mesh3D, PointLight, SpotLight, Sprite2D } from "phi-engine/scene";
 
 function fieldChanges(data: object, fields: string[]): Array<() => void> {
@@ -19,7 +19,7 @@ export class EntityChanger extends Component {
     const spotLight = this.get(SpotLight);
     if (!sprite2d || !mesh3d || !pointLight || !spotLight) throw new Error("The entity needs all its data");
 
-    const body = this.scene.findByName("Body")?.get(Body);
+    const body = this.scene.findByName("Body")?.get(Body3D);
     const collider3d = this.scene.findByName("Body")?.get(Collider3D);
     const collider2d = this.scene.findByName("Character2D")?.get(Collider2D);
     const character2d = this.scene.findByName("Character2D")?.get(CharacterBody2D);

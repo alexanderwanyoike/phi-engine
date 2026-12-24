@@ -1,7 +1,7 @@
 use crate::script_phase::ScriptPhase;
 use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_audio::WireAudio;
-use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D};
 use crate::wire_display::WireDisplay;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_main_views::WireMainViews;
@@ -107,6 +107,7 @@ pub struct StepPayload<'a> {
     pub(crate) removed_ids: &'a [i64],
     pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
     pub body_poses: Vec<WireBodyPose3D>,
+    pub body_poses_2d: Vec<WireBodyPose2D>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub physics_events: Vec<WirePhysicsEvent>,
     #[serde(skip_serializing_if = "Vec::is_empty")]

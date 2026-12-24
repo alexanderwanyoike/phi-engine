@@ -1,4 +1,4 @@
-use phi_render::{Camera2DDesc, FrameDesc, Msaa, RenderLevel, ViewCamera, BLOOM_FILTER_RADIUS};
+use phi_render::{FrameDesc, Msaa, RenderLevel, ViewCamera, BLOOM_FILTER_RADIUS};
 use phi_scene::CameraClear;
 use phi_ui::UiFonts;
 
@@ -88,10 +88,7 @@ impl HdrPipeline {
 
         self.camera_2d.write(
             queue,
-            &Camera2DDesc {
-                half_height: camera.drawn_half_height(),
-                ..*camera
-            },
+            &camera.drawn(),
             (self.targets.width, self.targets.height),
         );
 

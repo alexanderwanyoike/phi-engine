@@ -1,6 +1,6 @@
 use phi_core::{Color, Vec4};
 
-use crate::{Camera2DDesc, FrameDesc};
+use crate::FrameDesc;
 
 /// One end of a debug line in clip space, with the linear colour of its line.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -15,10 +15,7 @@ pub struct DebugLineVertex {
 pub fn debug_line_vertices(frame: &FrameDesc, size: (u32, u32)) -> Vec<DebugLineVertex> {
     let aspect = size.0 as f32 / size.1.max(1) as f32;
     let projection = frame.camera_3d.view_projection(aspect);
-    let camera = Camera2DDesc {
-        half_height: frame.camera_2d.drawn_half_height(),
-        ..frame.camera_2d
-    };
+    let camera = frame.camera_2d.drawn();
     let half_size = camera.half_size(size);
     let lines = &frame.debug_lines;
     let lines_3d = lines.lines_3d.iter().flat_map(|line| {

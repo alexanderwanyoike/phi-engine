@@ -766,7 +766,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
-| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
+| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
 | `phi-engine/settings` | `Settings`, `Display` and the types `SettingsSaveState`, `SettingsService`, `DisplayService`, `DisplayChange`, `DisplayMode`, `DisplayMonitor`, `DisplayPatch`, `DisplaySize`, `DisplayState`, `DisplaySupport` and `WindowMode` |
@@ -1936,16 +1936,16 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 ### Physics Data
 
-Import physics data classes from `phi-engine/physics`. Use `entity.get(Body)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The character class matches the dimension of its collider. The bodies of 2D entities also move and collide, but the calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. The bodies of 2D entities also move and collide, but the calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
-import { Body, Physics } from "phi-engine/physics";
+import { Body3D, Physics } from "phi-engine/physics";
 import { Component } from "phi-engine/scene";
 
 export class Crate extends Component {
   override onStart(): void {
-    if (this.get(Body)?.kind === "dynamic") {
+    if (this.get(Body3D)?.kind === "dynamic") {
       Physics.applyImpulse(this.entity, new Vector3(0, 2, 0));
     }
   }
@@ -1956,7 +1956,9 @@ Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprin
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. All its parts move with that body, but a ray gives the entity of the collider part that it hits. A character uses its own collider for `moveAndSlide()`. Other attached parts still take part in Rapier collisions.
 
-Physics sends changed dynamic 3D poses and velocities before each script phase, as well as the local poses of character bodies under parents. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
+`Body` is the old name of `Body3D`. The next minor release removes it, so use `Body3D` in new code.
+
+Physics sends changed dynamic poses and velocities before each script phase, as well as the local poses of character bodies under parents. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `linearVelocity` and `angularVelocity` of a body give the latest velocities. They are copies of two `Vector3` values on a `Body3D`. On a `Body2D`, they are a copy of a `Vector2` and a number in radians per second. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
 
 
 ### Character movement
@@ -2069,9 +2071,9 @@ Rust keeps a copy of the shared data that the scripts last had ([ADR 0018](adr/0
 - A tool change and a script change to two different components both stay.
 - If a script sets its old value again, the scripts send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, x is 0 in Rust.
 
-Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed`. A render part also gives all render data of the entity, and a physics part gives all physics data. A body pose is not a change, because the scripts get it in `body_poses`. A NaN value in a render or physics part is not equal to itself, so Rust sends that part again in each phase until the value changes.
+Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed`. A render part also gives all render data of the entity, and a physics part gives all physics data. A body pose is not a change, because the scripts get it in `body_poses` or `body_poses_2d`. A NaN value in a render or physics part is not equal to itself, so Rust sends that part again in each phase until the value changes.
 
-The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera, view layer, body, collider or character body, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values. When another tool changes the collider of a character from 2D to 3D, or from 3D to 2D, `get(Type)` gives a new character body of the other class.
+The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera, view layer, body, collider or character body, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values. When another tool changes the dimension of an entity, `get(Type)` gives a new body or character body of the other class. The kept object of the old class then keeps its old values, as after a removal.
 
 If the SDK refuses a render value of a new entity, that component is `null` in the scripts. The entity gets its other components, and Rust keeps the refused value. This is also true for the nodes of `spawnPrefab`. The phase reports a lifecycle error that names the entity and the component, and the other scripts continue. If the SDK refuses a value from another tool, for example a light bias that is not finite, that component keeps its script value. The other components of the update still change, and the phase reports a lifecycle error that names the entity and the component. Rust keeps the tool value and does not send it again until it changes. A NaN value is the exception, because Rust sends that part again in each phase, so the phase reports the error again each time. A later script change to that component sends the script value to Rust. A transform update replaces that transform and keeps edits to other components. A full update can replace all shared data of the entity. If Rust refuses an individual render command, a later move does not retry that render edit. Correct the rejected field and send the change again.
 
