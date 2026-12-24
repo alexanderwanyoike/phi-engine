@@ -59,3 +59,19 @@ fn basic_draws_only_the_part_of_a_3d_line_in_front_of_the_camera() {
         "the part behind the camera is drawn above the start"
     );
 }
+
+#[test]
+fn basic_draws_no_part_of_a_3d_line_past_the_far_plane() {
+    let mut frame = frame(4.0);
+    // The line starts 2 units in front of the camera and goes away from it, past the far plane
+    // at 4 units. The part past the far plane is nearer to the middle of the view.
+    frame.debug_lines.lines_3d.push(DebugLine3D {
+        start: Vec3::new(0.0, -1.0, 3.0),
+        end: Vec3::new(0.0, -1.0, -20.0),
+        color: Color::WHITE,
+    });
+    let lit = draw(&frame);
+
+    assert!(lit(SIZE - 20), "the part before the far plane is missing");
+    assert!(!lit(SIZE / 2 + 10), "the part past the far plane is drawn");
+}
