@@ -4,9 +4,11 @@ import type { Entity } from '../scene/Entity';
 import { Body3D } from './Body3D';
 import { CharacterBody3D } from './CharacterBody3D';
 import { checkImpulse } from './checkImpulse';
+import type { ColliderShape2D } from './ColliderShape2D';
 import type { Physics2DService } from './Physics2DService';
 import type { RayHit2D } from './RayHit2D';
 import type { RayOptions } from './RayOptions';
+import type { ShapeHit2D } from './ShapeHit2D';
 import { wrongDimensionError } from './wrongDimensionError';
 
 export class RuntimePhysics2D implements Physics2DService {
@@ -24,6 +26,17 @@ export class RuntimePhysics2D implements Physics2DService {
   ): RayHit2D | null {
     if (!this.bus) throw new Error('Physics2D.intersectRay needs an active physics script phase.');
     return this.bus.queries2d.intersectRay(from, direction, maxDistance, options);
+  }
+
+  castShape(
+    shape: ColliderShape2D,
+    from: Vector2,
+    direction: Vector2,
+    maxDistance: number,
+    options: RayOptions = {},
+  ): ShapeHit2D | null {
+    if (!this.bus) throw new Error('Physics2D.castShape needs an active physics script phase.');
+    return this.bus.queries2d.castShape(shape, from, direction, maxDistance, options);
   }
 
   interpolatedPosition(entity: Entity): Vector2 | null {

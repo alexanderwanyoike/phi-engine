@@ -1,7 +1,9 @@
 import type { Vector2 } from '../math/Vector2';
 import type { Entity } from '../scene/Entity';
+import type { ColliderShape2D } from './ColliderShape2D';
 import type { RayHit2D } from './RayHit2D';
 import type { RayOptions } from './RayOptions';
+import type { ShapeHit2D } from './ShapeHit2D';
 
 export interface Physics2DService {
   /** Gives the first 2D collider in the query direction, or null. */
@@ -11,6 +13,15 @@ export interface Physics2DService {
     maxDistance: number,
     options?: RayOptions,
   ): RayHit2D | null;
+
+  /** Gives the first 2D collider that the moving shape hits, or null. */
+  castShape(
+    shape: ColliderShape2D,
+    from: Vector2,
+    direction: Vector2,
+    maxDistance: number,
+    options?: RayOptions,
+  ): ShapeHit2D | null;
 
   /** Gives the render position of a moving root 2D body, or null. */
   interpolatedPosition(entity: Entity): Vector2 | null;
