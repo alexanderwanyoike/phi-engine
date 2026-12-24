@@ -158,20 +158,20 @@ fn check_2d_box(level: RenderLevel) {
 
 fn check_both_dimensions(level: RenderLevel) {
     let mut renderer = renderer(level);
-    let both = json!([box_2d(), cube_3d()]);
-    let (plain, _) = capture(&mut project(both.clone(), false), &mut renderer);
-    let (marked, colour) = capture(&mut project(both, true), &mut renderer);
-    let (only_3d, _) = capture(&mut project(json!([cube_3d()]), true), &mut renderer);
+    let (only_2d, _) = capture(&mut project(json!([box_2d()]), true), &mut renderer);
+    let (both, colour) = capture(
+        &mut project(json!([box_2d(), cube_3d()]), true),
+        &mut renderer,
+    );
     let colour = colour.expect("the debug view gives the lines of the 2D box");
 
-    assert!(has_colour_near(&marked, pixel_of(2.0, 1.0), colour));
     assert!(
-        changed(&plain, &only_3d) > 30,
-        "{level:?} draws no 3D lines"
+        has_colour_near(&both, pixel_of(2.0, 1.0), colour),
+        "{level:?} draws no 2D lines beside the 3D lines"
     );
     assert!(
-        changed(&only_3d, &marked) > 30,
-        "{level:?} draws no 2D lines beside the 3D lines"
+        changed(&only_2d, &both) > 30,
+        "{level:?} draws no 3D lines beside the 2D lines"
     );
 }
 
