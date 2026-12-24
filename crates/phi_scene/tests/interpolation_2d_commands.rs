@@ -3,7 +3,7 @@
 use phi_core::{Entity, Transform2D, Transform3D, World};
 use phi_scene::{
     apply_scene_command, Body, BodyKind, Collider2D, InterpolatedPose2D, InterpolatedPose3D,
-    PhysicsTeleport2D, PhysicsTeleport3D, SceneCommand,
+    PhysicsFields, PhysicsTeleport2D, PhysicsTeleport3D, SceneCommand,
 };
 use serde_json::json;
 
@@ -130,4 +130,30 @@ fn an_update_resets_only_the_poses_of_the_dimension_of_the_body() {
     assert_eq!(pose(&world, deep), before);
     assert!(world.get_component::<PhysicsTeleport2D>(deep).is_none());
     assert!(world.get_component::<PhysicsTeleport3D>(deep).is_some());
+}
+
+fn set_body(world: &mut World, entity: Entity, kind: BodyKind) {
+    let fields = PhysicsFields {
+        body: Some(Body {
+            kind,
+            ..Body::default()
+        }),
+        ..PhysicsFields::default()
+    };
+    let command = SceneCommand::SetPhysics {
+        id: entity.to_u64(),
+        fields: Box::new(fields),
+    };
+    apply_scene_command(world, command).unwrap();
+}
+
+#[test]
+fn a_2d_body_that_does_not_move_now_loses_its_old_poses() {
+    let mut world = World::new();
+    let entity = moving_body(&mut world, BodyKind::Dynamic);
+    let before = pose(&world, entity);
+    set_body(&mut world, entity, BodyKind::Kinematic);
+    assert_eq!(pose(&world, entity), before);
+    set_body(&mut world, entity, BodyKind::Static);
+    assert!(world.get_component::<InterpolatedPose2D>(entity).is_none());
 }
