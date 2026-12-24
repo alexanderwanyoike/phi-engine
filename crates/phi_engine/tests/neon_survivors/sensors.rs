@@ -197,6 +197,36 @@ fn step_until(app: &mut App, seconds: f32, mut done: impl FnMut(&App) -> bool) -
 }
 
 #[test]
+fn a_bolt_destroys_an_enemy_on_the_player_and_its_crystal_gives_experience_one_time() {
+    let mut app = start_arranged();
+    let crystals: HashSet<Entity> = tagged(&app.world, "pickup").into_iter().collect();
+    let [swarmer] = hold_swarmers(&mut app, 1, None)[..] else {
+        unreachable!()
+    };
+
+    // The bolt starts inside the swarmer, and the crystal starts on the player.
+    step_until(&mut app, 2.0, |app| !app.world.is_alive(swarmer));
+    assert_eq!(shown(&app, "Score"), 10, "the kill gives its score");
+    let new: Vec<Entity> = tagged(&app.world, "pickup")
+        .into_iter()
+        .filter(|crystal| !crystals.contains(crystal))
+        .collect();
+    assert_eq!(new.len(), 1, "the kill spawns one crystal");
+
+    step_until(&mut app, 0.1, |app| !app.world.is_alive(new[0]));
+    assert_eq!(shown(&app, "Score"), 15, "the crystal gives its experience");
+    // Hold no enemy, so no kill comes after the pickup.
+    arrangement(&mut app).held.clear();
+    app.step_frames(frames(0.5), FRAME);
+    assert_no_script_error(&app);
+    assert_eq!(
+        shown(&app, "Score"),
+        15,
+        "the crystal gives its experience one time"
+    );
+}
+
+#[test]
 fn a_bolt_that_enters_two_enemies_in_one_step_destroys_one() {
     let mut app = start_arranged();
     let swarmers = hold_swarmers(&mut app, 2, Some(Vec2::new(3.0, 0.0)));
