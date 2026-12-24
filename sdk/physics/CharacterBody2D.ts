@@ -71,6 +71,7 @@ export class CharacterBody2D {
     this.#limits.floorMaxAngle = value;
   }
 
+  /** The maximum downward snap distance. Zero disables snap. */
   get floorSnapLength(): number {
     return this.#limits.floorSnapLength;
   }
@@ -87,6 +88,7 @@ export class CharacterBody2D {
     this.#limits.safeMargin = value;
   }
 
+  /** The maximum automatic step height. Zero disables steps. */
   get maxStepHeight(): number {
     return this.#limits.maxStepHeight;
   }
@@ -95,6 +97,7 @@ export class CharacterBody2D {
     this.#limits.maxStepHeight = value;
   }
 
+  /** The free space necessary to step forward. */
   get minStepWidth(): number {
     return this.#limits.minStepWidth;
   }
