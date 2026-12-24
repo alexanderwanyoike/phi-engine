@@ -29,6 +29,8 @@ mod absent_collider_tests;
 #[cfg(test)]
 mod angle_tests;
 #[cfg(test)]
+mod character_scene;
+#[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
 mod kinematic_tests;
