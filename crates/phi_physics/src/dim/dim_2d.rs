@@ -7,6 +7,10 @@ use rapier2d::math::Vector;
 
 use crate::PhysicsSettings;
 
+// The controller of rapier2d gives the angle of a surface with a sign, so Phi uses a copy with the
+// correction. ADR 0013 gives the reason.
+#[path = "dim_2d/character_controller.rs"]
+mod character_controller;
 #[path = "dim_2d/compound_transforms.rs"]
 mod compound_transforms;
 #[path = "dim_2d/parent_space.rs"]
@@ -16,6 +20,9 @@ pub(crate) mod rapier_math;
 #[path = "dim_2d/shapes.rs"]
 mod shapes;
 
+pub(crate) use character_controller::{
+    CharacterAutostep, CharacterLength, KinematicCharacterController as CharacterController,
+};
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Transform2D as Transform, Vec2 as Vect};
@@ -27,9 +34,6 @@ pub(crate) use phi_scene::{
     PhysicsTeleport2D as PhysicsTeleport, SingularParentTransform2D as SingularParentTransform,
 };
 pub(crate) use rapier2d as rapier;
-pub(crate) use rapier2d::control::{
-    CharacterAutostep, CharacterLength, KinematicCharacterController as CharacterController,
-};
 pub(crate) use rapier2d::pipeline::PhysicsWorld as RapierWorld;
 pub(crate) use shapes::{same_shape, shape};
 
@@ -41,10 +45,7 @@ pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Two;
 
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_2d";
 
-/// The names of the script calls, for the errors.
-pub(crate) const INTERSECT_RAY: &str = "Physics2D.intersectRay";
-pub(crate) const CAST_SHAPE: &str = "Physics2D.castShape";
-pub(crate) const INTERSECT_SHAPE: &str = "Physics2D.intersectShape";
+/// The name of the script call, for the errors.
 pub(crate) const MOVE_AND_SLIDE: &str = "CharacterBody2D.moveAndSlide";
 
 /// The examples of correct values, for the errors.

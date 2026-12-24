@@ -71,7 +71,7 @@ pub(crate) fn set(
     }
     world.insert_component(entity, transform);
     if old.position != transform.position || old.rotation != transform.rotation {
-        crate::physics::reset_interpolation(world, entity);
+        crate::physics::reset_interpolation_3d(world, entity);
     }
     world.insert_component(entity, args.light.normalized());
     Ok(SceneCommandResult::Updated { id: args.id })

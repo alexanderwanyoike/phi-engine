@@ -206,10 +206,16 @@ export class EntitySync {
     return entity.isAlive && this.entities.get(entity.id) === entity;
   }
 
-  hasPendingPosition(entity: RuntimeEntity): boolean {
+  hasPendingPosition2d(entity: RuntimeEntity): boolean {
+    const change = this.pending.get(entity);
+    if (change && change !== 'transform3d') return true;
+    return this.sharedValues.get(entity.id)?.hasPositionChange2d(entity) !== false;
+  }
+
+  hasPendingPosition3d(entity: RuntimeEntity): boolean {
     const change = this.pending.get(entity);
     if (change && change !== 'transform2d') return true;
-    return this.sharedValues.get(entity.id)?.hasPositionChange(entity) !== false;
+    return this.sharedValues.get(entity.id)?.hasPositionChange3d(entity) !== false;
   }
 
   finishStep(failed: boolean): void {

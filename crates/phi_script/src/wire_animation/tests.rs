@@ -86,6 +86,7 @@ fn step(
         physics_events: Vec::new(),
         marker_events: Vec::new(),
         interpolated_poses: Vec::new(),
+        interpolated_poses_2d: Vec::new(),
         rejected_spawns: rejected,
         dead_ids: &[],
         last_step_failed: false,

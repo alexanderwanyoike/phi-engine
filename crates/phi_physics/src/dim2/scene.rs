@@ -73,11 +73,14 @@ pub(super) fn set_velocity(physics: &mut PhysicsWorld2D, entity: Entity, velocit
 
 pub(super) fn ray_to_the_right(physics: &mut PhysicsWorld2D, y: f32) -> Option<RayHit2D> {
     physics
-        .intersect_ray(&RayQuery2D {
-            from: Vec2::new(0.0, y),
-            direction: Vec2::X,
-            max_distance: 20.0,
-            options: QueryOptions2D::default(),
-        })
+        .intersect_ray(
+            "test",
+            &RayQuery2D {
+                from: Vec2::new(0.0, y),
+                direction: Vec2::X,
+                max_distance: 20.0,
+                options: QueryOptions2D::default(),
+            },
+        )
         .unwrap()
 }

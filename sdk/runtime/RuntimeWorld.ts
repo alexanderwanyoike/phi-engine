@@ -391,6 +391,11 @@ export class RuntimeWorld implements EntityWorld {
     );
   }
 
+  /** A query uses the poses of the phase start, so it can hit an entity that left since then. */
+  findQueryEntity(id: number): RuntimeEntity | undefined {
+    return this.sync.entities.get(id) ?? this.destroyedDuringPhase.get(id);
+  }
+
   findByName(name: string): Entity | null {
     for (const e of this.sync.entities.values()) {
       if (e.isAlive && e.name === name) return e;

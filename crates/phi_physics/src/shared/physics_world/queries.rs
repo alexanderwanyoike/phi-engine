@@ -3,7 +3,7 @@ use phi_core::{Entity, World};
 use super::super::dim::rapier::geometry::{Collider, ColliderHandle, Ray};
 use super::super::dim::rapier::parry::partitioning::Bvh;
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
-use super::super::dim::{rapier_math, Vect, INTERSECT_RAY};
+use super::super::dim::{rapier_math, Vect};
 use super::super::ray_query::{PhysicsQueryError, QueryOptions, RayHit, RayQuery};
 use super::PhysicsWorld;
 
@@ -16,9 +16,14 @@ impl PhysicsWorld {
             .propagate_modified_body_positions_to_colliders(&mut self.rapier.colliders);
     }
 
-    pub fn intersect_ray(&mut self, query: &RayQuery) -> Result<Option<RayHit>, PhysicsQueryError> {
-        let direction = query.unit_direction(INTERSECT_RAY)?;
-        self.with_query(&query.options, INTERSECT_RAY, |pipeline| {
+    /// `call` is the name of the call that the user wrote, for the errors.
+    pub fn intersect_ray(
+        &mut self,
+        call: &'static str,
+        query: &RayQuery,
+    ) -> Result<Option<RayHit>, PhysicsQueryError> {
+        let direction = query.unit_direction(call)?;
+        self.with_query(&query.options, call, |pipeline| {
             let ray = Ray::new(
                 rapier_math::vector(query.from),
                 rapier_math::vector(direction),

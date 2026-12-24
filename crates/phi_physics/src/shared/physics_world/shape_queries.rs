@@ -10,9 +10,9 @@ use super::PhysicsWorld;
 impl PhysicsWorld {
     pub fn cast_shape(
         &mut self,
+        call: &'static str,
         query: &ShapeCastQuery,
     ) -> Result<Option<RayHit>, PhysicsQueryError> {
-        let call = dim::CAST_SHAPE;
         let direction = query.ray.unit_direction(call)?;
         validate_shape(call, &query.shape)?;
         let shape = dim::shape(&query.shape, Vect::ONE);
@@ -40,9 +40,9 @@ impl PhysicsWorld {
 
     pub fn intersect_shape(
         &mut self,
+        call: &'static str,
         query: &ShapeOverlapQuery,
     ) -> Result<Vec<Entity>, PhysicsQueryError> {
-        let call = dim::INTERSECT_SHAPE;
         if !query.position.is_finite() {
             return Err(PhysicsQueryError::Origin {
                 call,

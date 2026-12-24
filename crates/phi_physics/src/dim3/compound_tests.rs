@@ -128,12 +128,15 @@ fn removing_one_child_keeps_the_parent_and_other_collider() {
 
     physics.prepare_queries(&world);
     let hit = physics
-        .intersect_ray(&RayQuery3D {
-            from: Vec3::ZERO,
-            direction: Vec3::X,
-            max_distance: 5.0,
-            options: QueryOptions3D::default(),
-        })
+        .intersect_ray(
+            "test",
+            &RayQuery3D {
+                from: Vec3::ZERO,
+                direction: Vec3::X,
+                max_distance: 5.0,
+                options: QueryOptions3D::default(),
+            },
+        )
         .unwrap()
         .unwrap();
     assert_eq!(hit.entity, right);

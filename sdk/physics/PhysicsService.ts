@@ -16,7 +16,10 @@ export interface PhysicsService {
 
   /** Gives the render position of a moving root 3D body, or null. */
   interpolatedPosition(entity: Entity): Vector3 | null;
-  /** Sets both interpolation poses to the current position and rotation. */
+  /**
+   * Sets both interpolation poses to the current position and rotation. Call it after a teleport,
+   * or the picture goes from the old place to the new place in one fixed step.
+   */
   resetPhysicsInterpolation(entity: Entity): void;
   /** Gives the first hit of the moving shape, or null. */
   castShape(

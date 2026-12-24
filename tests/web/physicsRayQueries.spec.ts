@@ -4,15 +4,19 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, openTestPage, test } from './fixtures';
 
-const fixture = join(
-  import.meta.dirname,
-  '../../crates/phi_engine/tests/fixtures/physics_ray_queries',
-);
+const fixtures = join(import.meta.dirname, '../../crates/phi_engine/tests/fixtures');
 
-async function runRay(page: Page, basic: boolean, component: string) {
+/** Runs one step of a fixture with `component` in the place of the script `placeholder`. */
+async function runQuery(
+  page: Page,
+  basic: boolean,
+  [folder, placeholder]: readonly [string, string],
+  component: string,
+) {
+  const fixture = join(fixtures, folder);
   const manifestText = await readFile(join(fixture, 'phi.toml'), 'utf8');
   const sceneText = (await readFile(join(fixture, 'scenes/main.scn'), 'utf8')).replace(
-    'RayProbe',
+    placeholder,
     component,
   );
   const scripts = execFileSync(
@@ -41,6 +45,10 @@ async function runRay(page: Page, basic: boolean, component: string) {
   );
 }
 
+function runRay(page: Page, basic: boolean, component: string) {
+  return runQuery(page, basic, ['physics_ray_queries', 'RayProbe'], component);
+}
+
 for (const basic of [false, true]) {
   const level = basic ? 'Basic' : 'Standard';
   test(`physics ray queries on ${level}`, async ({ page }) => {
@@ -64,4 +72,11 @@ for (const basic of [false, true]) {
     ]);
     pageErrors.splice(0);
   });
+  for (const probe of ['RayProbe', 'CastProbe', 'OverlapProbe', 'BothWorldsProbe']) {
+    test(`2D physics ${probe} on ${level}`, async ({ page }) => {
+      const state = await runQuery(page, basic, ['physics_queries_2d', 'QueryProbe'], probe);
+      // The script makes the checks. It moves this entity after the last one.
+      expect(state.positions.Done).toEqual([1, 0, 0]);
+    });
+  }
 }

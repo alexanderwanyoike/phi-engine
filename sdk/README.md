@@ -36,15 +36,15 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Use `this.get(CharacterBody3D)` to set the world-space character velocity and call `moveAndSlide()` in a fixed step. The call writes the movement result into the character's local transform under its parent. Read the floor, wall and ceiling results immediately. Set `maxStepHeight`, `minStepWidth`, `floorSnapLength` and `floorMaxAngle` to tune movement.
 
-Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` for a 3D ray. It gives a typed `RayHit` or `null`. The optional `RayOptions` also select layer names and sensors.
+Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` for a 3D ray. It gives a typed `RayHit` or `null`. The optional `RayOptions` also select layer names and sensors. `Physics2D.intersectRay()` does the same for 2D colliders with `Vector2` values and gives a `RayHit2D`.
 
-Use `Physics.interpolatedPosition(entity)` for the shown position of a moving root 3D body. `Physics.resetPhysicsInterpolation(entity)` resets the render poses after a teleport. `Time.fixedFraction` gives the fraction of a fixed step.
+Use `Physics.interpolatedPosition(entity)` for the shown position of a moving root 3D body. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport to reset the render poses. `Physics2D` has the same two calls for a 2D body. `Time.fixedFraction` gives the fraction of a fixed step.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. Ray hits still give the child collider entity.
 
 Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
 
-Use `Physics.castShape(shape, from, direction, maxDistance)` to find the first collider of a moving shape. Use `Physics.intersectShape(shape, position)` to find overlapping entities. Both take the ray options.
+Use `Physics.castShape(shape, from, direction, maxDistance)` to find the first collider of a moving shape. Use `Physics.intersectShape(shape, position)` to find overlapping entities. Both take the ray options. `Physics2D` has the same two calls for 2D shapes. Each service finds only the colliders of its own dimension.
 
 ## Install
 

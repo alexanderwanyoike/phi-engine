@@ -39,8 +39,7 @@ function checkPolygon(points: readonly Readonly<Vector2>[], field: string): void
   );
 }
 
-export function checkShape2D(shape: ColliderShape2D): void {
-  const field = 'Collider2D.shape';
+export function checkShape2D(shape: ColliderShape2D, field = 'Collider2D.shape'): void {
   const { kind } = shape;
   switch (kind) {
     case 'rectangle':

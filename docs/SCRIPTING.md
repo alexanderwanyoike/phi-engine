@@ -1936,7 +1936,7 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 ### Physics Data
 
-Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. The other calls of `Physics` and the character classes work only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. `Physics2D` also has the calls of [Ray Queries](#ray-queries), [Shape Queries](#shape-queries) and [Physics Interpolation](#physics-interpolation). `moveAndSlide()` works only in 3D now. [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells what is not complete in 2D.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -1991,7 +1991,7 @@ body.floorMaxAngle = Math.PI / 4;
 
 A step height of zero disables automatic steps. A snap length of zero disables ground snap. Ground snap can follow a small drop while the player moves down or along the floor. It does not apply during a jump.
 
-The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a wall or a ceiling. When the move touches the floor and the velocity does not point up, the call sets `velocity.y` to 0 and keeps the horizontal velocity, as Godot does. The entity position and velocity change before the call returns.
+The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a ceiling. A wall is a surface that is steeper than `floorMaxAngle` and is not a ceiling. On a wall, the call keeps the vertical velocity and removes only the horizontal part into the wall, as Godot does with `floor_block_on_wall`. Thus a character does not climb a steep slope, and it slides down a steep slope with the speed of its fall. When a move touches two or more walls and no floor, and the sum of the wall normals is in `floorMaxAngle`, the sum is the floor normal, as in Godot. Thus a character can stand in a V of two steep slopes. When the move touches the floor and the velocity does not point up, the call sets `velocity.y` to 0 and keeps the horizontal velocity, as Godot does. The entity position and velocity change before the call returns.
 
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
 
@@ -2016,7 +2016,7 @@ The hooks receive the other entity. Phi sorts events by kind, then by the entity
 
 ### Ray Queries
 
-`Physics.intersectRay(from, direction, maxDistance, options)` gives the first 3D hit or `null`. The hit has the entity, point, surface normal and distance. The direction does not need a length of one.
+`Physics.intersectRay(from, direction, maxDistance, options)` gives the first 3D hit or `null`. `Physics2D.intersectRay()` does the same in 2D, with `Vector2` values. The hit is a `RayHit` in 3D and a `RayHit2D` in 2D. It has the entity, point, surface normal and distance. The direction does not need a length of one.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2036,13 +2036,33 @@ export class WallProbe extends Component {
 }
 ```
 
+This probe finds the ground below a 2D entity.
+
+```typescript
+import { Vector2 } from "phi-engine/math";
+import { Physics2D } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class GroundProbe extends Component {
+  override onFixedUpdate(): void {
+    const from = this.transform2d.position;
+    const hit = Physics2D.intersectRay(from, new Vector2(0, -1), 5, {
+      exclude: [this.entity],
+    });
+    if (hit) this.log(`The ground is ${hit.distance} below.`);
+  }
+}
+```
+
+Each service finds only the colliders of its own world. A 2D query never finds a 3D collider, and a 3D query never finds a 2D collider. This is not an error, because a query has no body of one dimension.
+
 The optional `mask` selects layer names from `phi.toml`. Omit it to query all layers. An empty mask selects none. The optional `exclude` list leaves out entities. Set `includeSensors: true` to query sensors too. Sensors are off by default.
 
 Queries work in all script phases. They see the physics state and scene edits from before the phase. A script spawn, move or removal in this phase appears in the next phase. A layer name that is not in the project, a zero direction or a non-finite value causes a script error.
 
 ### Physics Interpolation
 
-The renderer blends the last two fixed poses of a moving 2D or 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
+The renderer blends the last two fixed poses of a moving 2D or 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` for a 3D body or `Physics2D.interpolatedPosition(entity)` for a 2D body to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2058,7 +2078,22 @@ export class FollowCamera extends Component {
 }
 ```
 
-The position is `null` for an entity without a moving root 3D body. A moving root body with a 3D collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off.
+In 2D, a camera that reads `transform2d` moves only at each fixed step, so the picture shakes. Read the shown position:
+
+```typescript
+import { Physics2D } from "phi-engine/physics";
+import { Camera } from "phi-engine/render";
+import { Component } from "phi-engine/scene";
+
+export class FollowCamera2D extends Component {
+  override onUpdate(): void {
+    const position = Physics2D.interpolatedPosition(this.entity);
+    if (position) Camera.set2D(position.x, position.y);
+  }
+}
+```
+
+The position is `null` for an entity without a moving root body of the dimension of the service. A moving root body with a collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` or `Physics2D.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off. A reset for a body of the wrong dimension gives an error with the name of the correct service.
 
 Interpolation is on by default. Set `interpolation = false` in the `[physics]` section of `phi.toml` to turn it off. When off, the call and the renderer give the current world position. A script position edit in the current phase takes precedence. The render pose can be one fixed step behind the simulation when interpolation is on.
 
@@ -2086,7 +2121,7 @@ If the SDK refuses a render value of a new entity, that component is `null` in t
 
 ### Shape Queries
 
-Use `Physics.castShape(shape, from, direction, maxDistance, options)` to move a 3D shape through the query snapshot. It gives the first hit or `null`. The distance is how far the shape moves, and the point and normal belong to the surface that it hits.
+Use `Physics.castShape(shape, from, direction, maxDistance, options)` to move a 3D shape through the query snapshot. Use `Physics2D.castShape()` with a 2D shape and `Vector2` values in 2D. The call gives the first hit or `null`. The distance is how far the shape moves, and the point and normal belong to the surface that it hits.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2110,7 +2145,24 @@ export class CameraArm extends Component {
 }
 ```
 
-`Physics.intersectShape(shape, position, options)` gives the unique entities that overlap the shape in entity index order. Both calls use the ray options for masks, exclusions and sensors. Shapes use the same typed sizes as colliders and have no rotation.
+`Physics.intersectShape(shape, position, options)` and `Physics2D.intersectShape(shape, position, options)` give the unique entities that overlap the shape in entity index order. All these calls use the ray options for masks, exclusions and sensors. Shapes use the same typed sizes as colliders and have no rotation.
+
+This bomb finds each 2D entity in a circle.
+
+```typescript
+import { Physics2D } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class Bomb extends Component {
+  explode(): void {
+    const blast = { kind: "circle", radius: 2 } as const;
+    const hits = Physics2D.intersectShape(blast, this.transform2d.position, {
+      exclude: [this.entity],
+    });
+    for (const entity of hits) entity.destroy();
+  }
+}
+```
 
 
 ## Spot Lights

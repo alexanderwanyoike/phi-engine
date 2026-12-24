@@ -59,7 +59,7 @@ fn hit(game: &mut Game, target: Entity, from: Vec3, direction: Vec3) -> Option<R
             ..Default::default()
         },
     };
-    let hit = physics.intersect_ray(&query).unwrap();
+    let hit = physics.intersect_ray("collider size test", &query).unwrap();
     game.app.world.insert_resource(physics);
     hit.filter(|hit| hit.entity == target)
 }

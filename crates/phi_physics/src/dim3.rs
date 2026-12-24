@@ -26,6 +26,8 @@ mod shape_query;
 mod trigger_collector;
 
 #[cfg(test)]
+mod character_scene;
+#[cfg(test)]
 mod collider_debug_tests;
 #[cfg(test)]
 mod compound_tests;
@@ -36,6 +38,8 @@ mod event_tests;
 #[cfg(test)]
 mod floor_tests;
 #[cfg(test)]
+mod gravity_tests;
+#[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
 mod mirror_tests;
@@ -44,9 +48,15 @@ mod parent_tests;
 #[cfg(test)]
 mod query_tests;
 #[cfg(test)]
+mod step_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod turning_tests;
+#[cfg(test)]
+mod valley_tests;
+#[cfg(test)]
+mod wall_tests;
 
 pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision};
 pub use physics_plugin::PhysicsPlugin;

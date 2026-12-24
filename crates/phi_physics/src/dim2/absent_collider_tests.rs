@@ -119,14 +119,17 @@ fn a_collider_that_loses_its_shape_and_gets_it_back_is_correct_in_both_direction
         physics.step(world);
         physics.prepare_queries(world);
         let hits = physics
-            .intersect_shape(&ShapeOverlapQuery2D {
-                shape: ColliderShape2D::Circle { radius: 0.1 },
-                position: Vec2::new(-0.4, 0.0),
-                options: QueryOptions2D {
-                    include_sensors: true,
-                    ..Default::default()
+            .intersect_shape(
+                "test",
+                &ShapeOverlapQuery2D {
+                    shape: ColliderShape2D::Circle { radius: 0.1 },
+                    position: Vec2::new(-0.4, 0.0),
+                    options: QueryOptions2D {
+                        include_sensors: true,
+                        ..Default::default()
+                    },
                 },
-            })
+            )
             .unwrap();
         let mass = physics.body(sensor).unwrap().mass();
         let events: Vec<_> = world

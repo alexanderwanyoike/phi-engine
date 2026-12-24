@@ -5,10 +5,13 @@ import type { Vector3 } from '../math/Vector3';
 import type { CharacterMovement } from '../runtime/moveCharacter';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { Entity } from '../scene/Entity';
+import { Body2D } from './Body2D';
+import { CharacterBody2D } from './CharacterBody2D';
 import { checkImpulse } from './checkImpulse';
 import type { PhysicsService } from './PhysicsService';
 import type { RayHit } from './RayHit';
 import type { RayOptions } from './RayOptions';
+import { wrongDimensionError } from './wrongDimensionError';
 
 export class RuntimePhysics implements PhysicsService {
   private bus: EngineOutputBus | null = null;
@@ -24,7 +27,7 @@ export class RuntimePhysics implements PhysicsService {
     options: RayOptions = {},
   ): RayHit | null {
     if (!this.bus) throw new Error('Physics.intersectRay needs an active physics script phase.');
-    return this.bus.intersectRay(from, direction, maxDistance, options);
+    return this.bus.queries3d.intersectRay(from, direction, maxDistance, options);
   }
 
   interpolatedPosition(entity: Entity): Vector3 | null {
@@ -32,6 +35,9 @@ export class RuntimePhysics implements PhysicsService {
   }
 
   resetPhysicsInterpolation(entity: Entity): void {
+    if (entity.get(Body2D) ?? entity.get(CharacterBody2D)) {
+      throw wrongDimensionError('Physics', 'resetPhysicsInterpolation', entity);
+    }
     this.bus?.resetPhysicsInterpolation(entity.id);
   }
 
@@ -53,12 +59,12 @@ export class RuntimePhysics implements PhysicsService {
     options: RayOptions = {},
   ): ShapeHit | null {
     if (!this.bus) throw new Error('Physics.castShape needs an active physics script phase.');
-    return this.bus.castShape(shape, from, direction, maxDistance, options);
+    return this.bus.queries3d.castShape(shape, from, direction, maxDistance, options);
   }
 
   intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions = {}): Entity[] {
     if (!this.bus) throw new Error('Physics.intersectShape needs an active physics script phase.');
-    return this.bus.intersectShape(shape, position, options);
+    return this.bus.queries3d.intersectShape(shape, position, options);
   }
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */

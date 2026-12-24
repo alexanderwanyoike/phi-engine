@@ -1,7 +1,40 @@
 import type { Vector2 } from '../math/Vector2';
 import type { Entity } from '../scene/Entity';
+import type { ColliderShape2D } from './ColliderShape2D';
+import type { RayHit2D } from './RayHit2D';
+import type { RayOptions } from './RayOptions';
+import type { ShapeHit2D } from './ShapeHit2D';
 
 export interface Physics2DService {
+  /** Gives the first 2D collider in the query direction, or null. */
+  intersectRay(
+    from: Vector2,
+    direction: Vector2,
+    maxDistance: number,
+    options?: RayOptions,
+  ): RayHit2D | null;
+
+  /** Gives the first 2D collider that the moving shape hits, or null. */
+  castShape(
+    shape: ColliderShape2D,
+    from: Vector2,
+    direction: Vector2,
+    maxDistance: number,
+    options?: RayOptions,
+  ): ShapeHit2D | null;
+
+  /** Gives the entities with a 2D collider that overlap the shape, in entity index order. */
+  intersectShape(shape: ColliderShape2D, position: Vector2, options?: RayOptions): Entity[];
+
+  /** Gives the render position of a moving root 2D body, or null. */
+  interpolatedPosition(entity: Entity): Vector2 | null;
+
+  /**
+   * Sets both interpolation poses to the current position and rotation. Call it after a teleport,
+   * or the picture goes from the old place to the new place in one fixed step.
+   */
+  resetPhysicsInterpolation(entity: Entity): void;
+
   /** Applies an impulse on the next fixed step, unless the body is gone or no longer dynamic. */
   applyImpulse(entity: Entity, impulse: Vector2): void;
 }
