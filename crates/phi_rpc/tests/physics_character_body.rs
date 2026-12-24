@@ -69,8 +69,15 @@ fn a_body_becomes_a_character_body_in_two_calls() {
             error.message,
             format!("entity {crate_1}.character_body: a character body cannot share an entity with a body")
         );
+        agent.app.step_frames(10, 1.0 / 60.0);
+        let transform = format!("transform{dimension}");
+        let place = named(&mut agent, "scene.list", "Crate 1")[&transform].clone();
         agent.call("physics.set_body", json!({ "id": crate_1, "body": null }));
         agent.call(METHOD, params);
+        // Physics does not move a character body.
+        agent.app.step_frames(10, 1.0 / 60.0);
+        let crate_now = named(&mut agent, "scene.list", "Crate 1");
+        assert_eq!(crate_now[&transform], place, "{dimension}");
 
         let collider = json!({ "id": crate_1, "dimension": dimension, "collider": null });
         let error = agent.error("physics.set_collider", collider);
