@@ -146,7 +146,7 @@ impl PhysicsWorld {
                     slide_velocity(&mut output.velocity, normal);
                 } else {
                     output.wall_normal = Some(normal);
-                    walls.add(normal, 0.0);
+                    walls.add(handle, normal, 0.0);
                     slide_on_wall(&mut output.velocity, normal);
                 }
                 output.collisions.push(collision);
@@ -157,6 +157,7 @@ impl PhysicsWorld {
         if output.floor_normal.is_none() {
             if let Some(floor) = walls.floor(floor_threshold) {
                 output.floor_normal = Some(floor.normal);
+                floor_collider = floor.collider;
                 output.wall_normal = None;
                 floor_contact = true;
             }
@@ -321,7 +322,7 @@ fn find_floor_contact(
             if normal.y < floor_threshold {
                 if let Some(distance) = distance {
                     if normal.y > -floor_threshold {
-                        walls.add(normal, distance);
+                        walls.add(handle, normal, distance);
                     }
                 }
                 continue;
@@ -356,13 +357,15 @@ struct Walls {
     sum: Vect,
     count: u32,
     distance: f32,
+    last: Option<ColliderHandle>,
 }
 
 impl Walls {
-    fn add(&mut self, normal: Vect, distance: f32) {
+    fn add(&mut self, collider: ColliderHandle, normal: Vect, distance: f32) {
         self.sum += normal;
         self.count += 1;
         self.distance = self.distance.max(distance);
+        self.last = Some(collider);
     }
 
     fn floor(&self, floor_threshold: f32) -> Option<FloorContact> {
@@ -370,7 +373,7 @@ impl Walls {
         (self.count >= 2 && normal.y >= floor_threshold).then_some(FloorContact {
             normal,
             distance: self.distance,
-            collider: None,
+            collider: self.last,
             from_walls: true,
         })
     }
