@@ -182,17 +182,24 @@ impl PhysicsWorld {
         if floor_contact && grounded_move {
             output.velocity.y = 0.0;
         }
-        if let Some((platform, motion)) = carrier.filter(|_| is_first_move) {
-            let shape = shape.as_ref();
-            let carried = carry(
-                &pipeline,
-                platform,
-                shape,
-                &end,
-                motion,
-                settings.safe_margin,
-            );
-            output.position += Vect::from_array(carried.to_array());
+        if let Some((platform, motion)) = carrier {
+            if is_first_move {
+                let shape = shape.as_ref();
+                let carried = carry(
+                    &pipeline,
+                    platform,
+                    shape,
+                    &end,
+                    motion,
+                    settings.safe_margin,
+                );
+                output.position += Vect::from_array(carried.to_array());
+            }
+            // As in Godot, a character that ends its move with no floor and no wall left the
+            // platform.
+            if output.floor_normal.is_none() && output.wall_normal.is_none() {
+                output.velocity += Vect::from_array(motion.to_array()) / request.fixed_dt;
+            }
         }
         let carrier = floor_collider
             .and_then(|handle| self.rapier.colliders.get(handle)?.parent())
