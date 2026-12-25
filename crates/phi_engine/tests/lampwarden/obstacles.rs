@@ -19,7 +19,7 @@ fn assert_at_warden_height(game: &Game, when: &str) {
     assert_on_the_ground(
         y,
         WARDEN_HALF_HEIGHT,
-        safe_margin(game),
+        safe_margin(game, "Warden"),
         &format!("the warden {when}"),
     );
 }

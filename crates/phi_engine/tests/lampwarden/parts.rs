@@ -2,11 +2,11 @@
 //! their owner in each drawn frame, also between two fixed steps.
 
 use phi_core::{Entity, Name, Vec3};
-use phi_scene::CharacterBody;
 
 use crate::game::{Game, FRAME};
 use crate::ground::{assert_on_the_ground, GLOOM_HALF_HEIGHT};
 use crate::project::set_property;
+use crate::safe_margin;
 
 const TOLERANCE: f32 = 1e-4;
 
@@ -170,12 +170,7 @@ fn the_drawn_body_of_a_gloom_bobs_and_its_root_stays_at_its_height() {
     for gloom in &glooms {
         let body = game.entity(&format!("{gloom}Body"));
         let root = game.entity(gloom);
-        let margin = game
-            .app
-            .world
-            .get_component::<CharacterBody>(root)
-            .unwrap()
-            .safe_margin;
+        let margin = safe_margin(&game, gloom);
         let (mut lowest, mut highest) = (f32::MAX, f32::MIN);
         // A bob takes about 2.1 s, so 1.5 s has more than half of it.
         for frame in 0..90 {

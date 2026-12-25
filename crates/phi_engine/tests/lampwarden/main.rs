@@ -37,10 +37,10 @@ use game::{frames, Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 use project::{project_dir, set_property};
 
 /// Physics keeps the warden this far from a surface.
-fn safe_margin(game: &Game) -> f32 {
+pub fn safe_margin(game: &Game, name: &str) -> f32 {
     game.app
         .world
-        .get_component::<CharacterBody>(game.entity("Warden"))
+        .get_component::<CharacterBody>(game.entity(name))
         .unwrap()
         .safe_margin
 }
@@ -70,7 +70,7 @@ fn the_warden_walks_until_a_wall_stops_it() {
 fn walk_north_at_round_base(game: &mut Game, center: &str, radius: f32, seconds: f32) {
     let center = game.position(center);
     // The warden has a radius of 0.45 m.
-    let touch = radius + 0.45 + safe_margin(game);
+    let touch = radius + 0.45 + safe_margin(game, "Warden");
     let mut nearest = f32::INFINITY;
     game.walk(0.0, -1.0);
     for frame in 0..frames(seconds) {

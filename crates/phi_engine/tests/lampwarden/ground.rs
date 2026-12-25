@@ -38,14 +38,6 @@ fn game_with_glooms_and_no_loss() -> Game {
     })
 }
 
-fn margin_of(game: &Game, name: &str) -> f32 {
-    game.app
-        .world
-        .get_component::<CharacterBody>(game.entity(name))
-        .unwrap()
-        .safe_margin
-}
-
 /// Moves a character to a place on the ground, before the next move.
 fn place(game: &mut Game, name: &str, x: f32, z: f32) {
     let entity = game.entity(name);
@@ -144,7 +136,7 @@ fn assert_stays_on_the_ground(heights: &[f32], half_height: f32, margin: f32, na
 #[test]
 fn the_warden_stays_on_the_ground_while_it_pushes_against_the_north_wall_for_60_seconds() {
     let mut game = game_without_glooms_or_loss();
-    let margin = safe_margin(&game);
+    let margin = safe_margin(&game, "Warden");
     game.walk(0.0, -1.0);
     game.run(SETTLE);
 
@@ -181,7 +173,7 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_each_kind_of_obstacle_
     ];
     for (obstacle, start, target) in cases {
         let mut game = game_without_glooms_or_loss();
-        let margin = safe_margin(&game);
+        let margin = safe_margin(&game, "Warden");
         place(&mut game, "Warden", start.x, start.y);
         game.run(SETTLE);
 
@@ -198,7 +190,7 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_each_kind_of_obstacle_
 fn a_gloom_stays_on_the_ground_while_it_hunts_the_warden_at_the_north_wall_for_60_seconds() {
     let mut game = game_with_glooms_and_no_loss();
     place(&mut game, "Warden", -11.0, -6.0);
-    let margin = margin_of(&game, "Gloom1");
+    let margin = safe_margin(&game, "Gloom1");
     game.walk(-0.3, -1.0);
     game.run(SETTLE);
 
@@ -230,7 +222,7 @@ fn gloom_goes_home_from(x: f32, z: f32) -> (Game, Vec<f32>) {
 #[test]
 fn a_gloom_walks_around_a_planter_back_to_its_gate_on_the_ground() {
     let (game, heights) = gloom_goes_home_from(-5.5, 0.0);
-    let margin = margin_of(&game, "Gloom1");
+    let margin = safe_margin(&game, "Gloom1");
     for (frame, &height) in heights.iter().enumerate() {
         let what = format!("in frame {frame} Gloom1");
         assert_on_the_ground(height, GLOOM_HALF_HEIGHT, margin, &what);

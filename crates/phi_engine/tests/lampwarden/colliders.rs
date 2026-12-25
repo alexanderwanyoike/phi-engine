@@ -165,7 +165,7 @@ fn the_warden_is_a_character_with_a_round_shape_from_the_ground_to_its_top() {
     assert_on_the_ground(
         center.y,
         WARDEN_HALF_HEIGHT,
-        safe_margin(&game),
+        safe_margin(&game, "Warden"),
         "the warden",
     );
     assert_shape(
@@ -187,12 +187,7 @@ fn each_gloom_is_a_character_with_a_round_shape_from_the_ground() {
         let gloom = game.entity(&name);
         assert_character(&game, gloom, "gloom");
         let center = game.position(&name);
-        let margin = game
-            .app
-            .world
-            .get_component::<CharacterBody>(gloom)
-            .unwrap()
-            .safe_margin;
+        let margin = safe_margin(&game, &name);
         let (foot, top) = (center.y - GLOOM_HALF_HEIGHT, center.y + GLOOM_HALF_HEIGHT);
         assert_on_the_ground(center.y, GLOOM_HALF_HEIGHT, margin, &name);
         assert_shape(&mut game, gloom, center, Vec2::splat(0.45), true, foot, top);
