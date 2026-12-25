@@ -138,11 +138,14 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
             "the {kind:?} collider has the colours {colours:?}"
         );
     }
-    assert_eq!(
-        colours_at(&lines, -2.0)[0],
-        ColliderKind::Dynamic { asleep: true }.colour()
-    );
-    assert_eq!(colours_at(&lines, 2.0)[0], ColliderKind::Character.colour());
+    for (x, kind) in [
+        (-2.0, ColliderKind::Dynamic { asleep: true }),
+        (2.0, ColliderKind::Character),
+    ] {
+        assert!(colours_at(&lines, x)
+            .iter()
+            .all(|colour| *colour == kind.colour()));
+    }
 
     let all = [
         ColliderKind::Static,

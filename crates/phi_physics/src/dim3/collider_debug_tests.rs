@@ -1,7 +1,8 @@
 use phi_core::{Transform3D, Vec3, World};
-use phi_scene::Collider3D;
+use phi_scene::{CharacterBody, Collider3D};
 
 use super::collider_debug::collect;
+use crate::collider_kind::ColliderKind;
 use crate::PhysicsSettings;
 
 #[test]
@@ -33,10 +34,6 @@ fn debug_lines_follow_the_scaled_collider_offset() {
 
 #[test]
 fn a_3d_character_and_a_3d_sensor_have_their_own_colours() {
-    use phi_scene::CharacterBody;
-
-    use crate::collider_kind::ColliderKind;
-
     let mut world = World::new();
     world.insert_resource(PhysicsSettings {
         debug_view: true,
