@@ -6,6 +6,8 @@
 // Phi changed this file. ADR 0013 and THIRD_PARTY.md tell what changed and why. The functions
 // keep the order of the original, so that a comparison with a new Rapier release is simple.
 
+use std::iter::once;
+
 use super::dim::rapier::control::{CharacterCollision, EffectiveCharacterMovement};
 use super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
@@ -15,8 +17,11 @@ use super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDi
 use super::dim::rapier::pipeline::{QueryFilterFlags, QueryPipeline};
 use super::dim::rapier::utils;
 use super::dim::{angle_with_no_sign, horizontal_tangent_dir};
-use super::margin_cast::cast_with_margin;
+use super::margin_cast::{cast_to_margin, cast_with_margin};
 use super::push_out::push_out;
+
+/// A smaller height is a float error, and not a part of a step.
+const MIN_STEP_HEIGHT: Real = 1.0e-4;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 /// A length measure used for various options of a character controller.
@@ -215,6 +220,7 @@ impl KinematicCharacterController {
                         &(Pose::from_translation(result.translation) * *character_pos),
                         handle,
                         &hit_info,
+                        desired_translation,
                         &mut translation_remaining,
                         &mut result,
                     )
@@ -480,6 +486,7 @@ impl KinematicCharacterController {
         character_pos: &Pose,
         stair_handle: ColliderHandle,
         hit: &HitInfo,
+        movement_input: Vector,
         translation_remaining: &mut Vector,
         result: &mut EffectiveCharacterMovement,
     ) -> bool {
@@ -517,9 +524,8 @@ impl KinematicCharacterController {
             character_pos.rotation,
         );
 
-        let Some(horizontal_dir) =
-            (*translation_remaining - self.up * translation_remaining.dot(self.up)).try_normalize()
-        else {
+        let [_, mut walk] = self.split_into_components(*translation_remaining);
+        let Some(mut horizontal_dir) = walk.try_normalize() else {
             return false;
         };
 
@@ -541,93 +547,79 @@ impl KinematicCharacterController {
             return false;
         }
 
-        if cast_with_margin(
-            &queries,
-            &shifted_character_pos,
-            horizontal_dir,
-            character_shape,
-            ShapeCastOptions {
+        let wall_ahead = |direction: Vector| {
+            let options = ShapeCastOptions {
                 target_distance: offset,
                 stop_at_penetration: false,
                 max_time_of_impact: min_width,
                 compute_impact_geometry_on_penetration: true,
-            },
-        )
-        .is_some()
-        {
-            // We don’t have enough room on the stair to stay on it.
-            return false;
+            };
+            cast_with_margin(
+                &queries,
+                &shifted_character_pos,
+                direction,
+                character_shape,
+                options,
+            )
+        };
+        // As the move of `WalkStairs`, the walk slides along a wall beside the step. Else a
+        // character in this corner does not take the step, and it shakes there.
+        if let Some((_, wall)) = wall_ahead(horizontal_dir) {
+            let [_, normal] = self.split_into_components(wall.normal1);
+            let normal = normal.normalize_or_zero();
+            walk += normal * (self.normal_nudge_factor - walk.dot(normal));
+            horizontal_dir = walk.normalize_or_zero();
+            if horizontal_dir.dot(hit.toi.normal1) >= 0.0 || wall_ahead(horizontal_dir).is_some() {
+                // We don’t have enough room on the stair to stay on it.
+                return false;
+            }
         }
 
-        // Check that we are not getting into a ramp that is too steep
-        // after stepping.
-        if let Some((_, hit)) = cast_with_margin(
-            &queries,
-            &Pose::from_parts(
-                shifted_character_pos.translation + horizontal_dir * min_width,
+        // As `WalkStairs` of Jolt Physics (MIT), the character gets the height of the place where
+        // this move ends. A higher place is above the floor, and the character falls back.
+        let floor_below = |forward: Real| {
+            let start = Pose::from_parts(
+                shifted_character_pos.translation + horizontal_dir * forward,
                 shifted_character_pos.rotation,
-            ),
-            -self.up,
-            character_shape,
-            ShapeCastOptions {
+            );
+            let options = ShapeCastOptions {
                 target_distance: offset,
                 stop_at_penetration: false,
                 max_time_of_impact: max_height,
                 compute_impact_geometry_on_penetration: true,
-            },
-        ) {
-            let [vertical_slope_translation, horizontal_slope_translation] = self
-                .split_into_components(*translation_remaining)
-                .map(|remaining| subtract_hit(remaining, &hit));
+            };
+            cast_to_margin(&queries, &start, -self.up, character_shape, options)
+        };
+        let rise = |floor: &ShapeCastHit| max_height - floor.time_of_impact;
+        // The round end of a character can be on the edge of the step at the end of this move, so
+        // only the floor further on tells if the character can stand there. The character can also
+        // be on the edge there, so the contact gives the height of the step.
+        let foot = character_shape
+            .compute_aabb(character_pos)
+            .mins
+            .dot(self.up);
+        let Some((_, stand)) = floor_below(min_width).filter(|(_, floor)| {
+            angle_with_no_sign(self.up, floor.normal1) <= self.max_slope_climb_angle
+                && floor.witness1.dot(self.up) - foot <= autostep.max_height.get()
+        }) else {
+            return false;
+        };
+        let top = rise(&stand);
+        let walk = horizontal_dir.dot(walk);
+        // A walk that is shorter than the margin does not reach the step. A jump gets no such help.
+        let shortest = (movement_input.dot(self.up) <= 0.0).then_some(2.0 * offset);
+        let reach = once(walk).chain(shortest).find_map(|forward| {
+            let forward = forward.min(min_width);
+            let height = rise(&floor_below(forward)?.1);
+            (height > MIN_STEP_HEIGHT || top <= MIN_STEP_HEIGHT)
+                .then_some((forward, height.min(top)))
+        });
+        let Some((forward, height)) = reach else {
+            return false;
+        };
 
-            let slope_translation = horizontal_slope_translation + vertical_slope_translation;
-
-            let angle_with_floor = angle_with_no_sign(self.up, hit.normal1);
-            let climbing = self.up.dot(slope_translation) >= 0.0;
-
-            if climbing && angle_with_floor > self.max_slope_climb_angle {
-                return false; // The target ramp is too steep.
-            }
-        }
-
-        // We can step, we need to find the actual step height.
-        let step_height = max_height
-            - cast_with_margin(
-                &queries,
-                &Pose::from_parts(
-                    shifted_character_pos.translation + horizontal_dir * min_width,
-                    shifted_character_pos.rotation,
-                ),
-                -self.up,
-                character_shape,
-                ShapeCastOptions {
-                    target_distance: offset,
-                    stop_at_penetration: false,
-                    max_time_of_impact: max_height,
-                    compute_impact_geometry_on_penetration: true,
-                },
-            )
-            .map(|hit| hit.1.time_of_impact)
-            .unwrap_or(max_height);
-
-        // Remove the step height from the vertical part of the self.
-        let step = self.up * step_height;
-        *translation_remaining -= step;
-
-        // Advance the collider on the step horizontally, to make sure further
-        // movement won’t just get stuck on its edge.
-        let horizontal_nudge =
-            horizontal_dir * horizontal_dir.dot(*translation_remaining).min(min_width);
-        *translation_remaining -= horizontal_nudge;
-
-        result.translation += step + horizontal_nudge;
+        result.translation += self.up * height + horizontal_dir * forward;
+        *translation_remaining = horizontal_dir * (walk - forward).max(0.0);
         true
     }
-}
-
-fn subtract_hit(translation: Vector, hit: &ShapeCastHit) -> Vector {
-    let surface_correction = (-translation).dot(hit.normal1).max(0.0);
-    // This fixes some instances of moving through walls
-    let surface_correction = surface_correction * (1.0 + 1.0e-5);
-    translation + hit.normal1 * surface_correction
 }
