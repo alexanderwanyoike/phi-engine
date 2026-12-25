@@ -52,6 +52,7 @@ mod skin_vertex;
 mod sky_hook_tests;
 mod sky_light;
 mod sky_pass;
+mod sky_turn;
 mod sky_view;
 mod soft_edges;
 mod sprite_batch;

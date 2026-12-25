@@ -49,6 +49,8 @@ struct Scene3DUniform {
     fog_params: [f32; 4],
     sky_light: [f32; 4],
     view_size_time: [f32; 4],
+    /// x and y are the sine and the cosine of the turn of the sky. z and w are not used.
+    sky_turn: [f32; 4],
 }
 
 /// Forward PBR pass for both GPU levels.
@@ -238,6 +240,7 @@ impl Pass3D {
                 }),
             ),
             view_size_time: [size.0 as f32, size.1 as f32, frame.time, 0.0],
+            sky_turn: crate::sky_turn::turn_uniform(environment),
         };
         let bounds = crate::frustum::Bounds::for_frame(frame, |mesh| {
             #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
