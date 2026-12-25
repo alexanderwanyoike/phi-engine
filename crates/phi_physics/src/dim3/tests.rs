@@ -166,6 +166,7 @@ fn an_impulse_to_a_removed_entity_does_not_move_its_reused_slot() {
         SceneCommand::ApplyImpulse {
             id: old.to_u64(),
             impulse: Vec3::X,
+            at: None,
         },
     )
     .unwrap();
@@ -215,6 +216,7 @@ fn a_queued_impulse_is_cancelled_if_its_body_is_no_longer_dynamic() {
         SceneCommand::ApplyImpulse {
             id: entity.to_u64(),
             impulse: Vec3::X,
+            at: None,
         },
     )
     .unwrap();

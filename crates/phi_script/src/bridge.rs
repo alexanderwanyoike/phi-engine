@@ -222,6 +222,7 @@ pub fn apply_runtime_commands(
                 apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse {
                     id,
                     impulse: Vec3::from_array(impulse),
+                    at: None,
                 })
                 .err(),
             ),
@@ -229,6 +230,7 @@ pub fn apply_runtime_commands(
                 apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse2D {
                     id,
                     impulse: Vec2::from_array(impulse),
+                    at: None,
                 })
                 .err(),
             ),

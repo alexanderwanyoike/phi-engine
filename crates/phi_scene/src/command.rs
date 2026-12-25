@@ -226,14 +226,19 @@ pub enum SceneCommand {
     ResetPhysicsInterpolation {
         id: u64,
     },
+    /// `at` is a point in the world. Without it, the impulse acts at the centre of mass.
     ApplyImpulse {
         id: u64,
         impulse: Vec3,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Vec3>,
     },
     #[serde(rename = "apply_impulse_2d")]
     ApplyImpulse2D {
         id: u64,
         impulse: Vec2,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Vec2>,
     },
     DespawnEntity {
         id: u64,
@@ -397,6 +402,8 @@ pub enum SceneError {
     ImpulseParent { id: u64, parent: u64 },
     #[error("entity {0} needs a finite impulse")]
     ImpulseValue(u64),
+    #[error("entity {0} needs a finite point for an impulse, such as the point of a ray hit")]
+    ImpulsePoint(u64),
 }
 
 pub(crate) fn validate_vignette(value: f64) -> Result<f32, SceneError> {
@@ -686,12 +693,12 @@ pub fn apply_scene_command(
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::ApplyImpulse { id, impulse } => {
-            crate::physics::apply_impulse_3d(world, id, impulse)?;
+        SceneCommand::ApplyImpulse { id, impulse, at } => {
+            crate::physics::apply_impulse_3d(world, id, impulse, at)?;
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::ApplyImpulse2D { id, impulse } => {
-            crate::physics::apply_impulse_2d(world, id, impulse)?;
+        SceneCommand::ApplyImpulse2D { id, impulse, at } => {
+            crate::physics::apply_impulse_2d(world, id, impulse, at)?;
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::DespawnEntity { id } => {

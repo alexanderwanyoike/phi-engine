@@ -231,6 +231,7 @@ fn an_impulse_to_a_dynamic_child_changes_its_world_pose() {
         SceneCommand::ApplyImpulse {
             id: child.to_u64(),
             impulse: Vec3::X * 12.0,
+            at: None,
         },
     )
     .unwrap();

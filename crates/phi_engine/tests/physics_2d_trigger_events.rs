@@ -248,6 +248,7 @@ fn a_fast_body_that_crosses_a_thin_sensor_in_one_step_gives_an_enter_and_then_an
             .push(BodyImpulse2D {
                 entity: player,
                 impulse: Vec2::new(-240.0, 0.0),
+                at: None,
             });
         step(&mut app);
 

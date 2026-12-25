@@ -152,6 +152,7 @@ fn an_impulse_to_a_dynamic_child_changes_its_world_pose() {
     world.insert_resource(BodyImpulses2D(vec![BodyImpulse2D {
         entity: child,
         impulse: Vec2::X * 12.0,
+        at: None,
     }]));
 
     physics.step(&mut world);

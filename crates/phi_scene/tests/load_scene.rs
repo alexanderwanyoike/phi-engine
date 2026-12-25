@@ -53,10 +53,12 @@ fn a_load_removes_the_physics_data_of_the_old_scene_in_2d_and_3d() {
     world.insert_resource(BodyImpulses2D(vec![BodyImpulse2D {
         entity,
         impulse: Vec2::ONE,
+        at: None,
     }]));
     world.insert_resource(BodyImpulses3D(vec![BodyImpulse3D {
         entity,
         impulse: Vec3::ONE,
+        at: None,
     }]));
     world.insert_resource(BodyPoses2D(vec![BodyPose2D {
         entity,

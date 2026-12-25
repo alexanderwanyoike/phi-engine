@@ -40,10 +40,12 @@ pub(crate) fn apply_impulse(world: &mut World, params: Value) -> Result<Value, R
         Some(PhysicsDimension::Two) => SceneCommand::ApplyImpulse2D {
             id,
             impulse: Vec2::from_array(args.numbers()?),
+            at: None,
         },
         Some(PhysicsDimension::Three) => SceneCommand::ApplyImpulse {
             id,
             impulse: Vec3::from_array(args.numbers()?),
+            at: None,
         },
         None => {
             return Err(RpcErrorObject::server_error(format!(
