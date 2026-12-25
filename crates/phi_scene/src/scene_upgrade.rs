@@ -11,7 +11,7 @@ const SHADOW_CASTER_LAYERS_SCENE_VERSION: u32 = 24;
 const SKY_TURN_SCENE_VERSION: u32 = 24;
 const SHAPE_HALF_SIZE_SCENE_VERSION: u32 = 24;
 /// The half size that each shape sprite drew at before the files had `shape_half_size`.
-const OLD_SHAPE_HALF_SIZE: f32 = 0.82;
+const OLD_SHAPE_HALF_SIZE: f64 = 0.82;
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub const SCENE_VERSION: u32 = 24;
