@@ -170,3 +170,69 @@ fn a_2d_collider_that_does_not_join_the_3d_body_still_loads() {
         assert_eq!(load_scene(entities), Ok(()), "{name}");
     }
 }
+
+/// A body with both transforms and a 2D collider is a 2D body.
+fn board(children: Value) -> Value {
+    json!({
+        "name": "Board",
+        "transform2d": transform_2d(),
+        "transform3d": transform_3d(),
+        "body": {},
+        "collider2d": {},
+        "children": children
+    })
+}
+
+fn peg() -> Value {
+    json!({ "name": "Peg", "transform3d": transform_3d(), "collider3d": {} })
+}
+
+#[test]
+fn a_3d_collider_below_a_2d_body_with_both_transforms_is_refused() {
+    let expected = "entities[0].children[0].collider3d: the 3D collider of \"Peg\" cannot join \
+         the 2D body \"Board\" (entities[0]). Give the collider its own body, or move it below a \
+         3D body";
+    assert_eq!(
+        load_scene(json!([board(json!([peg()]))])),
+        Err(expected.to_owned())
+    );
+}
+
+#[test]
+fn a_prefab_file_with_a_3d_collider_below_a_2d_body_is_refused() {
+    let expected = "root.children[0].collider3d: the 3D collider of \"Peg\" cannot join the 2D \
+         body \"Board\" (root). Give the collider its own body, or move it below a 3D body";
+    assert_eq!(
+        load(json!([]), board(json!([peg()]))),
+        Err(expected.to_owned())
+    );
+}
+
+#[test]
+fn a_prefab_with_a_3d_collider_below_a_2d_body_of_the_scene_is_refused() {
+    let place = json!([board(json!([{ "prefab": PREFAB }]))]);
+    let error = load(place, peg()).unwrap_err();
+    assert!(
+        error.starts_with(
+            "prefab prefabs/cart.pfb has invalid physics: root.collider3d: the 3D collider of \
+             \"Peg\" cannot join the 2D body \"Board\" (entities[0])."
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_3d_collider_that_does_not_join_the_2d_body_still_loads() {
+    let mut own_body = peg();
+    own_body["body"] = json!({});
+    let body_3d = json!({ "transform3d": transform_3d(), "body": {}, "children": [peg()] });
+    let mut board_2d = board(json!([peg()]));
+    board_2d.as_object_mut().unwrap().remove("transform3d");
+    for (name, entities) in [
+        ("its own body", json!([board(json!([own_body]))])),
+        ("a 3D body between", json!([board(json!([body_3d]))])),
+        ("a 2D body without a 3D transform", json!([board_2d])),
+    ] {
+        assert_eq!(load_scene(entities), Ok(()), "{name}");
+    }
+}
