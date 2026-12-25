@@ -80,6 +80,9 @@ pub(crate) struct PhysicsBody {
     /// Rapier keeps the velocity of a kinematic body after an edit of its pose, until the next
     /// step.
     has_old_velocity: bool,
+    /// The body changed from kinematic to dynamic after the last physics step. Rapier keeps its
+    /// velocity through the change.
+    is_released: bool,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
 }
@@ -120,6 +123,7 @@ impl PhysicsBody {
             character_target: None,
             carrier: None,
             has_old_velocity: false,
+            is_released: false,
             inherited_target: None,
             settings: input.settings,
             colliders,
@@ -137,6 +141,8 @@ impl PhysicsBody {
         let rigid_body = &mut rapier.bodies[self.handle];
         let changed_kind = self.settings.kind != input.settings.kind;
         if changed_kind {
+            self.is_released = self.settings.kind == BodyKind::Kinematic
+                && input.settings.kind == BodyKind::Dynamic;
             rigid_body.set_body_type(body_type(input.settings.kind), true);
         }
         if self.settings != input.settings {
@@ -162,10 +168,14 @@ impl PhysicsBody {
             self.carrier = None;
         }
         let character_target = self.character_target.take();
-        if same_role
-            && same_parent
-            && (input.settings.kind == BodyKind::Dynamic || input.is_character)
-        {
+        let keeps_world_pose = if self.is_released {
+            // Before the fixed step, a released body goes with its parent. In the step, its own
+            // velocity moves it, so the motion of the parent must not move it too.
+            motion == KinematicSync::Move && !input.teleport
+        } else {
+            same_role && (input.settings.kind == BodyKind::Dynamic || input.is_character)
+        };
+        if same_parent && keeps_world_pose {
             // A parent edit is not an edit of a dynamic or character body's world pose.
             target.position = character_target
                 .filter(|goal| goal.local_position == input.local.position)
@@ -204,8 +214,10 @@ impl PhysicsBody {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
                 rigid_body.set_position(pose, true);
-                rigid_body.set_linvel(Vector::ZERO, true);
-                rigid_body.set_angvel(dim::zero_angular_velocity(), true);
+                if !self.is_released || input.teleport {
+                    rigid_body.set_linvel(Vector::ZERO, true);
+                    rigid_body.set_angvel(dim::zero_angular_velocity(), true);
+                }
                 self.has_old_velocity = motion == KinematicSync::Teleport;
             }
         }
@@ -213,6 +225,9 @@ impl PhysicsBody {
         self.local = input.local;
         self.parent = input.parent;
         self.is_character = input.is_character;
+        if motion == KinematicSync::Move {
+            self.is_released = false;
+        }
 
         // An inherited kinematic target can wait through a query phase before Rapier applies it.
         let pending_move = motion == KinematicSync::Move
