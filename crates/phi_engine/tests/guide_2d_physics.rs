@@ -6,7 +6,7 @@ use std::time::Duration;
 use phi_asset::{AssetPath, AssetServer};
 use phi_core::{App, Entity, Name, Transform2D, Vec2};
 use phi_engine::physics::PhysicsSettings;
-use phi_engine::scene::{Image, Sprite2D};
+use phi_engine::scene::{Collider2D, ColliderShape2D, Image, Sprite2D};
 use phi_engine::script::ScriptRuntime;
 use phi_engine::LoadedProject;
 use phi_input::{GamepadBackend, InputState, KeyCode};
@@ -101,9 +101,11 @@ fn the_player_walks_to_a_wall_and_stops_at_its_drawn_face() {
         .get_component::<Transform2D>(player)
         .unwrap()
         .scale;
-    // The left edge of the collider of the player, with its offset of 0.0625 and half width of
-    // 0.8125 in local units.
-    let edge = position(&app, "Player").x + (0.0625 - 0.8125) * scale.x;
+    let collider = app.world.get_component::<Collider2D>(player).unwrap();
+    let ColliderShape2D::Rectangle { half_extents } = collider.shape else {
+        panic!("the player collider is not a rectangle");
+    };
+    let edge = position(&app, "Player").x + (collider.offset.x - half_extents.x) * scale.x;
     let wall = find(&app, "WallLeft").unwrap();
     let wall_transform = app.world.get_component::<Transform2D>(wall).unwrap();
     let face = wall_transform.position.x + wall_transform.scale.x * DRAWN_QUAD;
@@ -157,11 +159,7 @@ fn space_next_to_a_wall_does_not_push_the_wall() {
     press(&mut app, KeyCode::Space);
     seconds(&mut app, 0.5);
 
-    let error = app
-        .world
-        .get_resource::<ScriptRuntime>()
-        .unwrap()
-        .first_error();
+    let error = first_error(&app);
     assert!(
         error.is_none(),
         "the ray of the push must not find the wall: {error:?}"
@@ -187,13 +185,13 @@ fn the_player_takes_the_coin_and_the_coin_goes() {
 fn the_ghost_floats_through_the_wall_and_goes_back_when_it_touches_the_player() {
     let mut app = start();
     let start_position = position(&app, "Ghost");
-    let face = position(&app, "WallLeft").x;
+    let wall_x = position(&app, "WallLeft").x;
     let mut inside = false;
     let mut back = false;
     for _ in 0..(10.0 / FRAME) as u32 {
         app.step_frames(1, FRAME);
         let ghost = position(&app, "Ghost");
-        if ghost.x > face + 1.0 {
+        if ghost.x > wall_x + 1.0 {
             inside = true;
         }
         if inside && ghost.distance(start_position) < 0.01 {
