@@ -131,8 +131,8 @@ impl SceneDocument {
         SceneNode::model_instances(&self.entities)
     }
 
-    /// Includes paths in the scene tree and in each prefab that the scene places. Each prefab is
-    /// prepared with the check of its collision layers.
+    /// Includes paths in the scene tree and in each prefab that the scene places. Gives an error
+    /// if a prefab that the scene places uses a collision layer that is not in `layers`.
     pub fn asset_paths(
         &self,
         library: &PrefabLibrary,
@@ -147,7 +147,6 @@ impl SceneDocument {
         Ok(paths)
     }
 
-    /// The paths of the scene without the paths of its prefabs.
     fn own_asset_paths(&self) -> BTreeSet<AssetPath> {
         let mut paths = BTreeSet::new();
         paths.extend(
