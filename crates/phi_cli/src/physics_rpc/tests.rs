@@ -80,8 +80,8 @@ fn a_vector_of_an_impulse_that_is_not_finite_gives_a_correct_example() {
         assert_eq!(
             request(&words).unwrap_err(),
             format!(
-                "{flag} needs finite numbers with commas between them, such as {flag} 1,2,0. It \
-                 got \"{value}\"."
+                "{flag} needs finite numbers with commas between them, such as {flag} 1,2 in 2D \
+                 or {flag} 1,2,0 in 3D. It got \"{value}\"."
             )
         );
     }
