@@ -1,8 +1,12 @@
 //! Plays the project of the website guide "Add 2D physics" without a window, so each code part
 //! of the page runs in CI.
 
+use std::time::Duration;
+
+use phi_asset::{AssetPath, AssetServer};
 use phi_core::{App, Entity, Name, Transform2D, Vec2};
 use phi_engine::physics::PhysicsSettings;
+use phi_engine::scene::{Image, Sprite2D};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadBackend, InputState, KeyCode};
 
@@ -14,6 +18,8 @@ const PROJECT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/guides/2
 const DRAWN_QUAD: f32 = 0.82;
 
 const TOLERANCE: f32 = 0.05;
+
+const PLAYER_IMAGE: &str = "assets/images/player.png";
 
 fn start() -> App {
     let mut app = LoadedProject::load(PROJECT)
@@ -199,5 +205,31 @@ fn with_a_downward_gravity_the_crate_falls_to_the_floor() {
     assert!(
         (bottom - face).abs() < TOLERANCE,
         "the crate stopped with its bottom at {bottom}, and the floor is at {face}"
+    );
+}
+
+#[test]
+fn the_sprite_sheet_of_the_player_loads() {
+    let mut app = start();
+    let player = find(&app, "Player").unwrap();
+    let handle = app
+        .world
+        .get_component::<Sprite2D>(player)
+        .and_then(|sprite| sprite.image)
+        .and_then(|image| image.image_handle())
+        .expect("the player sprite has no image");
+
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server
+        .wait_ready(
+            &[AssetPath::new(PLAYER_IMAGE).unwrap()],
+            Duration::from_secs(5),
+        )
+        .unwrap_or_else(|error| panic!("{PLAYER_IMAGE} did not load: {error}"));
+    let image = server.assets::<Image>().get(handle).unwrap().clone();
+    assert_eq!(
+        (image.width(), image.height()),
+        (64, 24),
+        "the player image is not the sheet of four frames of 16 x 24 pixels"
     );
 }
