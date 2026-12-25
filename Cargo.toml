@@ -13,6 +13,7 @@ members = [
     "crates/phi_audio",
     "crates/phi_physics",
     "crates/phi_particles",
+    "crates/phi_ragdoll",
     "crates/phi_render",
     "crates/phi_render_wgpu",
     "crates/phi_render_cpu",
@@ -101,6 +102,7 @@ phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
 phi_physics = { path = "crates/phi_physics" }
 phi_particles = { path = "crates/phi_particles" }
+phi_ragdoll = { path = "crates/phi_ragdoll" }
 phi_render = { path = "crates/phi_render" }
 phi_render_wgpu = { path = "crates/phi_render_wgpu" }
 phi_render_cpu = { path = "crates/phi_render_cpu" }
