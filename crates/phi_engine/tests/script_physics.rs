@@ -296,3 +296,15 @@ fn a_thrown_box_flies_on_with_the_speed_of_the_hand() {
         assert!((step - expected).abs() < 1e-4, "{index}: {steps:?}");
     }
 }
+
+#[test]
+fn a_box_that_a_script_teleports_and_releases_in_one_step_stays_at_the_new_place() {
+    let mut app = build_app_with_script(Some("TeleportThrowProbe"), false);
+    app.step_frames(20, DT);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+    // The hand made 4 steps to the right before it let the box go.
+    let expected = Vec3::new(1.0 + 4.0 * 3.0 * DT, 40.0, 0.0);
+    let found = position(&app, "Box");
+    assert!(found.abs_diff_eq(expected, 1e-4), "{found}");
+}
