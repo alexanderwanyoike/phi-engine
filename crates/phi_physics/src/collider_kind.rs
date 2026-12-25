@@ -43,3 +43,40 @@ impl ColliderKind {
         Color::from_srgba(red, green, blue, 1.0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_dynamic_body_shows_that_it_sleeps() {
+        assert_eq!(
+            ColliderKind::new(BodyKind::Kinematic, false, false, true),
+            ColliderKind::Kinematic
+        );
+        assert_eq!(
+            ColliderKind::new(BodyKind::Kinematic, true, false, true),
+            ColliderKind::Character
+        );
+        assert_eq!(
+            ColliderKind::new(BodyKind::Static, false, false, true),
+            ColliderKind::Static
+        );
+        assert_eq!(
+            ColliderKind::new(BodyKind::Dynamic, false, false, true),
+            ColliderKind::Dynamic { asleep: true }
+        );
+    }
+
+    #[test]
+    fn a_sensor_wins_over_the_kind_of_its_body() {
+        assert_eq!(
+            ColliderKind::new(BodyKind::Kinematic, true, true, false),
+            ColliderKind::Sensor
+        );
+        assert_eq!(
+            ColliderKind::new(BodyKind::Dynamic, false, true, true),
+            ColliderKind::Sensor
+        );
+    }
+}
