@@ -120,6 +120,19 @@ fn the_fog_command_changes_the_fog_density() {
 }
 
 #[test]
+fn the_sky_turn_command_turns_the_sky() {
+    assert_eq!(
+        rpc_request("sky-turn", Some("1.5")).ok(),
+        Some(("render.environment", json!({ "sky_turn": 1.5_f32 })))
+    );
+    // Rust reads these words as numbers, but JSON has no form for them.
+    for word in ["NaN", "inf", "-inf", "1e39", "east"] {
+        assert!(rpc_request("sky-turn", Some(word)).is_err(), "{word}");
+    }
+    assert!(rpc_request("sky-turn", None).is_err());
+}
+
+#[test]
 fn the_sky_command_sets_the_gradient_or_a_sky_material() {
     let sky = "assets/materials/space-sky.mat";
     for (args, params) in [
