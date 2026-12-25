@@ -74,7 +74,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-30, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [-17, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -85,40 +85,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -30], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-29, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -29], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-28, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
+      "transform2d": { "position": [-16, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -129,7 +96,40 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -28], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
+      "transform2d": { "position": [-15, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [-14, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [-13, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [-12, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -140,7 +140,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-27, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [-11, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -151,7 +151,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -27], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
+      "transform2d": { "position": [-10, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -162,7 +162,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-26, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [-9, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -173,7 +173,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -26], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
+      "transform2d": { "position": [0, -9], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -184,29 +184,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-25, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -25], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-24, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
+      "transform2d": { "position": [-8, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -217,7 +195,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -24], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
+      "transform2d": { "position": [0, -8], "rotation": 0, "scale": [21.951, 0.1], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -228,7 +206,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-23, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [-7, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -239,7 +217,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -23], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
+      "transform2d": { "position": [0, -7], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -250,7 +228,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-22, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [-6, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -261,7 +239,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -22], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
+      "transform2d": { "position": [0, -6], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -272,7 +250,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-21, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [-5, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -283,7 +261,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -21], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
+      "transform2d": { "position": [0, -5], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -294,18 +272,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-20, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -20], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
+      "transform2d": { "position": [-4, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -316,73 +283,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-19, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -19], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-18, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -18], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-17, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -17], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-16, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
+      "transform2d": { "position": [0, -4], "rotation": 0, "scale": [21.951, 0.1], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -393,7 +294,73 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -16], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
+      "transform2d": { "position": [-3, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, -3], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [-2, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, -2], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [-1, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, -1], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -404,73 +371,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-15, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -15], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-14, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -14], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-13, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -13], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-12, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
+      "transform2d": { "position": [0, 0], "rotation": 0, "scale": [21.951, 0.1], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -481,7 +382,73 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -12], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
+      "transform2d": { "position": [1, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 1], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [2, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 2], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [3, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 3], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [4, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -492,73 +459,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-11, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -11], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-10, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -10], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-9, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -9], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-8, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
+      "transform2d": { "position": [0, 4], "rotation": 0, "scale": [21.951, 0.1], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -569,7 +470,73 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -8], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
+      "transform2d": { "position": [5, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 5], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [6, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 6], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [7, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 7], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [8, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -580,73 +547,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-7, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -7], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-6, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -6], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-5, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -5], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-4, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
+      "transform2d": { "position": [0, 8], "rotation": 0, "scale": [21.951, 0.1], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -657,7 +558,51 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -4], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
+      "transform2d": { "position": [9, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [0, 9], "rotation": 0, "scale": [21.951, 0.056], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [10, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [11, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
+      "sprite2d": {
+        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "ArenaGridLine",
+      "tag": "grid",
+      "transform2d": { "position": [12, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -668,7 +613,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-3, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [13, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -679,7 +624,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -3], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
+      "transform2d": { "position": [14, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -690,7 +635,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [-2, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
+      "transform2d": { "position": [15, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
@@ -701,40 +646,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, -2], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [-1, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, -1], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
+      "transform2d": { "position": [16, 0], "rotation": 0, "scale": [0.1, 12.195], "z": -3.0 },
       "sprite2d": {
         "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
         "emissive": 1,
@@ -745,667 +657,7 @@
     {
       "name": "ArenaGridLine",
       "tag": "grid",
-      "transform2d": { "position": [0, 0], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [1, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 1], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [2, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 2], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [3, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 3], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [4, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 4], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [5, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 5], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [6, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 6], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [7, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 7], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [8, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 8], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [9, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 9], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [10, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 10], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [11, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 11], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [12, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 12], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [13, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 13], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [14, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 14], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [15, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 15], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [16, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 16], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [17, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 17], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [18, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 18], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [19, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 19], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [20, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 20], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [21, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 21], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [22, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 22], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [23, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 23], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [24, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 24], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [25, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 25], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [26, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 26], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [27, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 27], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [28, 0], "rotation": 0, "scale": [0.1, 37.195], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 28], "rotation": 0, "scale": [37.195, 0.1], "z": -3.0 },
-      "sprite2d": {
-        "color": { "r": 0.1, "g": 0.36, "b": 0.64, "a": 0.44 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [29, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 29], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [30, 0], "rotation": 0, "scale": [0.056, 37.195], "z": -4.0 },
-      "sprite2d": {
-        "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
-        "emissive": 1,
-        "shape": "quad",
-        "visible": true
-      }
-    },
-    {
-      "name": "ArenaGridLine",
-      "tag": "grid",
-      "transform2d": { "position": [0, 30], "rotation": 0, "scale": [37.195, 0.056], "z": -4.0 },
+      "transform2d": { "position": [17, 0], "rotation": 0, "scale": [0.056, 12.195], "z": -4.0 },
       "sprite2d": {
         "color": { "r": 0.09, "g": 0.22, "b": 0.39, "a": 0.24 },
         "emissive": 1,
