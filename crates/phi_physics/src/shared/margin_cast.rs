@@ -130,11 +130,13 @@ fn cast_pair(
         let time = match stop {
             Stop::Exact if closing > MIN_CLOSING => {
                 let distance = |time: Real| distance_at(pos12, vel12, g1, g2, time);
-                // The cast of parry can hit an edge that the shape passes at a small distance.
-                if distance(hit.time_of_impact).is_some_and(|(gap, _)| gap > TOUCH_DISTANCE) {
+                // The time of parry can be too early, and parry can hit an edge that the shape
+                // passes at a small distance.
+                let touch = approach(vel12, 0.0, hit.time_of_impact..Real::MAX, distance);
+                if distance(touch).is_some_and(|(gap, _)| gap > TOUCH_DISTANCE) {
                     return None;
                 }
-                let way = early..hit.time_of_impact;
+                let way = early..touch;
                 approach(vel12, options.target_distance, way, distance)
             }
             _ => early,
@@ -178,7 +180,7 @@ fn approach(
         };
         let gap = distance - margin;
         let closing = -normal.dot(vel12);
-        if gap < APPROACH_TOLERANCE || closing <= 0.0 {
+        if gap < APPROACH_TOLERANCE || closing <= MIN_CLOSING {
             break;
         }
         time = (time + gap / closing).min(way.end);
