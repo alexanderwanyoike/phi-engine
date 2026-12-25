@@ -66,7 +66,7 @@ pub type Camera2D = Camera2DData<LayerMask>;
 /// The main 2D camera in a scene file.
 pub type Camera2DFile = Camera2DData<ViewLayerSelection>;
 
-/// The background of a 2D frame when the scene gives no clear colour. It is almost black.
+/// A neutral dark default. A game sets its own clear colour in its scene file.
 const DEFAULT_CLEAR_COLOR: Color = Color::rgb(0.025, 0.028, 0.055);
 
 impl<L: Default> Default for Camera2DData<L> {
