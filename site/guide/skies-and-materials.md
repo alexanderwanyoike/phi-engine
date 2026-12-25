@@ -69,6 +69,23 @@ A photo sky looks best with a prefiltered sky light. The Khronos glTF IBL Sample
 
 `docs/RENDERING.md` in the repository gives the IBL Sampler commands and the errors of the loader.
 
+## Turn the sky
+
+`sky_turn` turns the sky and its light about the vertical axis, in radians. A positive turn is counter-clockwise when you look down from above. Turn a photo sky until its sun is in the direction of the scene sun:
+
+```json
+"environment": {
+  "sky": { "material": "assets/materials/storm-sky.mat" },
+  "sky_light_file": {
+    "diffuse": "assets/sky/storm-diffuse.ktx2",
+    "specular": "assets/sky/storm-specular.ktx2"
+  },
+  "sky_turn": 1.2
+}
+```
+
+The drawn sky and the sky light turn together. A sky shader gets `input.sun_direction` in the space of the sky, so a sun that the shader draws stays on the scene sun. A turn of a sky shader draws its sky light again.
+
 ## A portal with an unlit disk
 
 A texture camera draws into a render texture. A mesh shows the texture in its emissive map. The project names the render texture and a view layer for the things that only the portal shows:
