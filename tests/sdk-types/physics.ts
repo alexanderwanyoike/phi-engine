@@ -9,6 +9,7 @@ import {
   Physics,
   Physics2D,
 } from 'phi-engine/physics';
+import type { RayHit, RayHit2D } from 'phi-engine/physics';
 import type { Entity, EntityBlueprint } from 'phi-engine/scene';
 
 export function readPhysics(
@@ -55,6 +56,15 @@ export function pushWithWrongVector(entity: Entity): void {
   Physics2D.applyImpulse(entity, new Vector2(1, 0));
   // @ts-expect-error A 2D impulse needs a Vector2.
   Physics2D.applyImpulse(entity, new Vector3(1, 0, 0));
+}
+
+export function pushAtHit(hit: RayHit, hit2d: RayHit2D): void {
+  Physics.applyImpulse(hit.entity, new Vector3(1, 0, 0), hit.point);
+  Physics2D.applyImpulse(hit2d.entity, new Vector2(1, 0), hit2d.point);
+  // @ts-expect-error The point of a 3D impulse is a Vector3.
+  Physics.applyImpulse(hit.entity, new Vector3(1, 0, 0), hit2d.point);
+  // @ts-expect-error The point of a 2D impulse is a Vector2.
+  Physics2D.applyImpulse(hit2d.entity, new Vector2(1, 0), hit.point);
 }
 
 export const crate: EntityBlueprint = {
