@@ -3,6 +3,7 @@ import { Component } from 'phi-engine/scene';
 import { Bar, Column, type ContainerOptions, Image, Layer, Row, Text, Theme } from 'phi-engine/ui';
 import { bestScore } from './bestScore';
 import { LevelUpCallout } from './LevelUpCallout';
+import { NeonMagenta } from './palette';
 import { PlayerController } from './PlayerController';
 
 const HEALTHY = new Color(0.18, 0.88, 0.65);
@@ -20,7 +21,7 @@ function scoreText(): Text {
   return new Text('', {
     size: 32,
     color: Color.White,
-    outline: { width: 2, color: Color.NEON_MAGENTA },
+    outline: { width: 2, color: NeonMagenta },
   });
 }
 // #endregion score

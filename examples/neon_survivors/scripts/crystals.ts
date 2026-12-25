@@ -1,5 +1,5 @@
-import { Color } from 'phi-engine/math';
 import type { SceneAccessor } from 'phi-engine/scene';
+import { NeonLime } from './palette';
 import { CRYSTAL_RADIUS, CRYSTAL_SPRITE, XpCrystal } from './XpCrystal';
 
 /**
@@ -29,7 +29,7 @@ export function spawnCrystal(
       {
         name: CRYSTAL_SPRITE,
         transform2d: { scaleX: 0.34, scaleY: 0.34, z: 0.15 },
-        sprite2d: { color: Color.NEON_LIME, emissive, shape: 'diamond' },
+        sprite2d: { color: NeonLime, emissive, shape: 'diamond' },
       },
     ],
   });

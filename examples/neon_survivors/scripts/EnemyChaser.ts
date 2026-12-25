@@ -6,6 +6,7 @@ import { spawnCrystal } from './crystals';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { Hittable } from './Hittable';
 import { spawnHitBurst } from './hitBurst';
+import { NeonMagenta, NeonOrange } from './palette';
 import { PlayerController } from './PlayerController';
 
 export class EnemyChaser extends Hittable {
@@ -69,16 +70,16 @@ export class EnemyChaser extends Hittable {
       sprite.color = Color.White.clone();
       sprite.emissive = 5.0;
     } else if (this.kind === 'tank') {
-      sprite.color = Color.NEON_ORANGE.clone();
+      sprite.color = NeonOrange.clone();
       sprite.emissive = 2.8;
     } else {
-      sprite.color = Color.NEON_MAGENTA.clone();
+      sprite.color = NeonMagenta.clone();
       sprite.emissive = 3.1;
     }
   }
 
   override onDestroy(): void {
-    const burstColor = this.kind === 'tank' ? Color.NEON_ORANGE : Color.NEON_MAGENTA;
+    const burstColor = this.kind === 'tank' ? NeonOrange : NeonMagenta;
     spawnHitBurst(
       this.scene,
       this.transform2d.x,
