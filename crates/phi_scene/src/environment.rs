@@ -56,22 +56,13 @@ fn is_zero(value: &f32) -> bool {
 }
 
 fn deserialize_turn<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f32, D::Error> {
-    finite_turn(f32::deserialize(input)?)
-}
-
-pub(crate) fn deserialize_optional_turn<'de, D: serde::Deserializer<'de>>(
-    input: D,
-) -> Result<Option<f32>, D::Error> {
-    Option::<f32>::deserialize(input)?
-        .map(finite_turn)
-        .transpose()
-}
-
-fn finite_turn<E: serde::de::Error>(turn: f32) -> Result<f32, E> {
+    let turn = f32::deserialize(input)?;
     if turn.is_finite() {
         Ok(turn)
     } else {
-        Err(E::custom("sky_turn must be a finite number of radians"))
+        Err(serde::de::Error::custom(
+            "sky_turn must be a finite number of radians",
+        ))
     }
 }
 
