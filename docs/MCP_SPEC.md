@@ -374,7 +374,7 @@ phi rpc set-character-body 12 '{"max_step_height":0.5}'
 An agent can push a body and change the physics while the game runs, for example to look at the colliders. The game needs no scripts.
 
 1. Call `physics_set_settings` with `{"debug_view":true}`. Then `render_capture_viewport` shows the lines of the 2D and the 3D colliders. The colour of a line gives the kind of the collider. The [2D physics guide](../site/guide/2d-physics.md#see-the-colliders) gives the table.
-2. Call `physics_apply_impulse` with `{"id":12,"impulse":[0,5]}`. The answer is `{ "kind": "updated", "id": 12 }`. It tells that the game took the impulse. The body moves at the next fixed step. To push the body at a point, and so also turn it, add `at` with a point in the world, such as `{"id":12,"impulse":[0,5],"at":[0.5,1]}`. The `point` of `physics_ray_cast` works directly. Without `at`, the impulse acts at the centre of mass.
+2. Call `physics_apply_impulse` with `{"id":12,"impulse":[0,5]}`. The answer is `{ "kind": "updated", "id": 12 }`. It tells that the game took the impulse. The body moves at the next fixed step. To push the body at a point, and so also turn it, add `at` with a point in the world, such as `{"id":12,"impulse":[0,5],"at":[0.5,1]}`. The `point` of `physics_ray_cast` works directly. If the hit is a collider part, use the `id` of the entity with the body. Without `at`, the impulse acts at the centre of mass.
 3. Call `physics_set_settings` with `{"gravity_2d":[0,-20]}`. The answer has all settings after the change:
 
 ```json

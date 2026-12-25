@@ -115,7 +115,7 @@ A **mask** is the list of layers that a collider or a query can find. The push i
 - `Physics2D.intersectRay()` gives the first hit, or `null`. A hit has the `entity`, the `point`, the surface `normal` and the `distance`.
 - `mask: ['props']` lets the ray find only the colliders on the `props` layer, so the walls are not hits. An impulse on a static wall is a script error.
 - `exclude` removes the player from the hits, because the ray starts in the collider of the player.
-- `Physics2D.applyImpulse()` changes the velocity of a dynamic body at the next fixed step. A body with more mass gets a smaller change. The density of the collider and its area give the mass. With `hit.point` as the third value, the impulse acts at that point and also turns the crate.
+- `Physics2D.applyImpulse()` changes the velocity of a dynamic body at the next fixed step. A body with more mass gets a smaller change. The density of the collider and its area give the mass. With `hit.point` as the third value, the impulse acts at that point. A hit away from the centre of the crate also turns it.
 
 `Physics2D.castShape()` moves a full shape in place of a line. `Physics2D.intersectShape()` finds all colliders in a shape. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#ray-queries) give all queries.
 

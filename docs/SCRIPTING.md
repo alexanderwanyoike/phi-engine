@@ -1955,7 +1955,7 @@ export class Crate extends Component {
 }
 ```
 
-An impulse acts at the centre of mass, so it moves the body and does not turn it. Give a point in the world as the third value to push the body at that point. The body then gets the same velocity, and a point away from the centre of mass also turns it. The point of a ray hit works directly, for example for a shot:
+An impulse acts at the centre of mass, so it moves the body and does not turn it. Give a point in the world as the third value to push the body at that point. The body then gets the same velocity, and a point away from the centre of mass also turns it. The point of a ray hit works directly, for example for a shot at an entity with a body:
 
 ```typescript
 const hit = Physics.intersectRay(muzzle, direction, 50);
@@ -1964,7 +1964,7 @@ if (hit?.entity.get(Body3D)?.kind === "dynamic") {
 }
 ```
 
-`Physics2D.applyImpulse()` takes a `Vector2` as the point. A point that is not finite gives an error at the call, such as `Physics.applyImpulse needs a finite point, such as hit.point. It got (NaN, 0, 0).` A body with `lockRotation` does not turn.
+`Physics2D.applyImpulse()` takes a `Vector2` as the point. A point that is not finite gives an error at the call, such as `Physics.applyImpulse needs a finite point, such as hit.point. It got (NaN, 0, 0).` If the ray hits a collider part, `hit.entity` is the part. Give the entity with the body to `applyImpulse()`, with the same point. A body with `lockRotation` or with no collider does not turn.
 
 Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. Without a shape, a 2D collider is a rectangle with half extents of 1, which covers a sprite with an image. A 3D collider is a box with half extents of 0.5, which covers a cube. An impulse needs a dynamic body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
 
