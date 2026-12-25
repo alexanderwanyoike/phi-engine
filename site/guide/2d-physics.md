@@ -55,6 +55,7 @@ In `onFixedUpdate()`, it sets the velocity of the character body and calls `move
 
 - Call `moveAndSlide()` in `onFixedUpdate()`. Physics moves in fixed steps, so the character moves the same distance at each frame rate.
 - `moveAndSlide()` moves the character by its velocity for one fixed step. When the character touches a collider, it stops at the collider and slides along it.
+- In the floating mode, `moveAndSlide()` does not change `velocity` after a hit. This player sets its velocity again at each step, so this is not a problem. A script that keeps its speed from step to step must stop that speed itself. Read the hits with `getSlideCollisionCount()` and `getSlideCollision(index)`, and remove the part of the speed into the normal of each hit.
 - `Input.vector()` gives a vector with a length of at most 1, so the player does not move faster on a diagonal.
 
 In `onUpdate()`, the camera follows the position that the player has on the screen:
