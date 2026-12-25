@@ -189,13 +189,12 @@ fn rpc_request(
             ("render.environment", json!({ "fog_density": density }))
         }
         "sky-turn" => {
-            let turn: f32 = arg
-                .ok_or(InvalidArguments)?
-                .parse()
-                .map_err(|_| InvalidArguments)?;
-            if !turn.is_finite() {
-                return Err(InvalidArguments);
-            }
+            let word = arg.ok_or(InvalidArguments)?;
+            let turn = word
+                .parse::<f32>()
+                .ok()
+                .filter(|turn| turn.is_finite())
+                .ok_or_else(|| RpcRequestError::InvalidSkyTurn(word.to_owned()))?;
             ("render.environment", json!({ "sky_turn": turn }))
         }
         "vsync" => {
