@@ -4,6 +4,7 @@ use phi_scene::MotionMode;
 
 use super::character_scene::tilt;
 use super::dim::{rotate, Vect};
+use super::margin_cast::MIN_CLOSING;
 use super::platform_scene::{Gravity, Ride, HALF_HEIGHT, MARGIN};
 use super::wide_floor_tests::{reach, shapes};
 
@@ -18,12 +19,11 @@ fn wall(half_height: f32) -> Ride {
     ride
 }
 
-/// The cast ignores an approach of less than 1e-6 of the way. The approach here is a little
-/// smaller, so it is the largest error of one move.
+/// The approach is a little below the limit of the cast, so this is the largest error of one move.
 #[test]
 fn a_fast_move_nearly_along_a_wall_stays_at_the_margin() {
     const LENGTH: f32 = 100.0;
-    const APPROACH: f32 = 0.9e-6;
+    const APPROACH: f32 = 0.9 * MIN_CLOSING;
     for shape in shapes() {
         let mut ride = wall(LENGTH);
         let mut rider = ride.rider(&shape, Gravity::Never, 0.0);

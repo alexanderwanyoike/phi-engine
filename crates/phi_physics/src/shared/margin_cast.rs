@@ -28,7 +28,7 @@ const MAX_APPROACH_STEPS: usize = 8;
 
 /// The rounding error of a move along a surface. A cast to a large shape has a wrong time in such a
 /// move, and the character then stays at its place.
-const MIN_CLOSING: Real = 1.0e-6;
+pub(super) const MIN_CLOSING: Real = 1.0e-6;
 
 /// How a cast finds the place of the margin.
 #[derive(Clone, Copy)]
