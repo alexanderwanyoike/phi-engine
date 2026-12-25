@@ -16,12 +16,10 @@ fn standard_draws_a_sprite_and_restores_the_picture_when_bloom_is_disabled() {
         bloom_enabled: false,
         ..Default::default()
     });
+    const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
     let sprite = world.spawn();
     world.insert_component(sprite, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
-    world.insert_component(
-        sprite,
-        Sprite2D::neon(Color::NEON_CYAN, 3.2, Shape2D::Circle),
-    );
+    world.insert_component(sprite, Sprite2D::neon(CYAN, 3.2, Shape2D::Circle));
     let mut frame = FrameDesc::extract(&world);
 
     let mut renderer = HeadlessRenderer::new_with_level(160, 100, Some(RenderLevel::Standard))

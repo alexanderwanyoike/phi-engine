@@ -10,6 +10,9 @@ use phi_scene::{
 };
 
 use super::HeadlessRenderer;
+
+const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
+const MAGENTA: Color = Color::rgb(1.0, 0.12, 0.68);
 use crate::gpu::HeadlessGpu;
 use phi_scene::Tonemap;
 
@@ -333,8 +336,8 @@ fn sprite_frame(camera: Camera2D) -> FrameDesc {
     let mut world = World::new();
     world.insert_resource(camera);
     for (x, y, color, shape) in [
-        (-2.4, 0.0, Color::NEON_CYAN, Shape2D::Circle),
-        (0.0, 0.8, Color::NEON_MAGENTA, Shape2D::Quad),
+        (-2.4, 0.0, CYAN, Shape2D::Circle),
+        (0.0, 0.8, MAGENTA, Shape2D::Quad),
         (2.4, -0.4, Color::rgb(0.18, 1.0, 0.2), Shape2D::Triangle),
     ] {
         let sprite = world.spawn();
@@ -380,7 +383,7 @@ fn mesh_scene() -> FrameDesc {
     }
     let light = world.spawn();
     world.insert_component(light, Transform3D::from_xyz(1.0, 1.3, -0.2));
-    world.insert_component(light, PointLight::new(Color::NEON_CYAN, 7.0, 6.0));
+    world.insert_component(light, PointLight::new(CYAN, 7.0, 6.0));
     FrameDesc::extract(&world)
 }
 
