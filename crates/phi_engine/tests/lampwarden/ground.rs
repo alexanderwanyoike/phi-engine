@@ -278,3 +278,35 @@ fn the_warden_and_a_gloom_walk_on_the_ground_with_no_stop() {
         last = place;
     }
 }
+
+/// Moves a character up from its place, before the next move.
+fn lift(game: &mut Game, name: &str, height: f32) {
+    let entity = game.entity(name);
+    let transform = game.app.world.get_component_mut::<Transform3D>(entity);
+    transform.unwrap().position.y = height;
+}
+
+#[test]
+fn the_warden_falls_to_the_ground_from_above() {
+    let mut game = game_without_glooms_or_loss();
+    lift(&mut game, "Warden", 1.5);
+
+    game.run(1.0);
+
+    let height = game.position("Warden").y;
+    let margin = safe_margin(&game, "Warden");
+    assert_on_the_ground(height, WARDEN_HALF_HEIGHT, margin, "the warden");
+}
+
+#[test]
+fn a_gloom_falls_to_the_ground_from_above() {
+    let mut game = game_with_glooms_and_no_loss();
+    place(&mut game, "Warden", 3.0, -6.0);
+    lift(&mut game, "Gloom1", 1.5);
+
+    game.run(1.0);
+
+    let height = game.position("Gloom1").y;
+    let margin = safe_margin(&game, "Gloom1");
+    assert_on_the_ground(height, GLOOM_HALF_HEIGHT, margin, "Gloom1");
+}
