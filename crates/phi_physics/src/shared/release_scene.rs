@@ -1,8 +1,9 @@
 //! A hand that carries a kinematic body, for the tests of a body that becomes dynamic.
 
 use phi_core::{Entity, World};
-use phi_scene::{set_parent, Body, BodyKind, KeepTransform};
+use phi_scene::{set_parent, Body, BodyKind, CharacterBody, KeepTransform};
 
+use super::character_move::CharacterMove;
 use super::character_scene::{box_shape, tilt, FIXED_DT};
 use super::dim::rapier::dynamics::RigidBody;
 use super::dim::{Collider, PhysicsTeleport, Transform, Vect};
@@ -20,7 +21,8 @@ pub(super) struct Throw {
 }
 
 impl Throw {
-    /// The object is 1 unit to the right of the hand and has gravity in no test.
+    /// The object is 1 unit to the right of the hand and has gravity in no test. The hand has a
+    /// kinematic body, because only a root body can teleport.
     pub(super) fn new() -> Self {
         let mut world = World::new();
         world.insert_resource(PhysicsSettings {
@@ -42,7 +44,13 @@ impl Throw {
             ..Default::default()
         };
         world.insert_component(object, collider);
-        world.insert_component(object, Body::default());
+        for entity in [hand, object] {
+            let kinematic = Body {
+                kind: BodyKind::Kinematic,
+                ..Default::default()
+            };
+            world.insert_component(entity, kinematic);
+        }
         let mut throw = Self {
             world,
             physics: PhysicsWorld::default(),
@@ -50,7 +58,6 @@ impl Throw {
             object,
         };
         throw.set_parent(Some(hand));
-        throw.set_kind(BodyKind::Kinematic);
         throw
     }
 
@@ -99,6 +106,32 @@ impl Throw {
     /// `Physics.resetPhysicsInterpolation()` of the entity.
     pub(super) fn reset(&mut self, entity: Entity) {
         self.world.insert_component(entity, PhysicsTeleport);
+    }
+
+    /// Changes the object into a character.
+    pub(super) fn make_character(&mut self) {
+        self.world.remove_component::<Body>(self.object);
+        self.world
+            .insert_component(self.object, CharacterBody::default());
+    }
+
+    /// `moveAndSlide()` of the object, which is a character.
+    pub(super) fn walk(&mut self, velocity: Vect) {
+        let Transform {
+            position, rotation, ..
+        } = *self.transform(self.object);
+        let movement = self
+            .physics
+            .move_and_slide(&CharacterMove {
+                entity: self.object,
+                position,
+                rotation,
+                velocity,
+                settings: CharacterBody::default(),
+                fixed_dt: FIXED_DT,
+            })
+            .unwrap();
+        self.transform(self.object).position = movement.position;
     }
 
     pub(super) fn body(&self) -> &RigidBody {

@@ -50,17 +50,63 @@ fn a_teleport_and_a_release_in_two_phases_before_one_step_give_the_same() {
     assert_motion(&throw, new_place(), Vect::ZERO);
 }
 
+/// The usual throw also takes the object from the hand. It was below the character at the teleport.
 #[test]
-fn a_reset_of_the_released_body_itself_removes_its_velocity() {
+fn a_teleport_and_a_throw_with_no_parent_give_the_new_place_and_no_velocity() {
+    fn throw_away(throw: &mut Throw) {
+        throw.set_parent(None);
+        throw.release();
+    }
+    type Edit = fn(&mut Throw);
+    let nothing: Edit = |_| ();
+    let teleport_and_throw: Edit = |throw| {
+        teleport(throw);
+        throw_away(throw);
+    };
+    let teleport_and_leave: Edit = |throw| {
+        teleport(throw);
+        throw.set_parent(None);
+    };
+    for (update, fixed) in [
+        (teleport_and_throw, nothing),
+        (nothing, teleport_and_throw),
+        (teleport as Edit, throw_away as Edit),
+        (teleport_and_leave, Throw::release as Edit),
+    ] {
+        let mut throw = Throw::in_motion();
+        throw.step(update, fixed);
+        assert_motion(&throw, new_place(), Vect::ZERO);
+    }
+}
+
+#[test]
+fn a_reset_of_a_root_body_that_is_released_removes_its_velocity() {
     let mut throw = Throw::in_motion();
+    throw.set_parent(None);
     throw.step(
-        |_| (),
         |throw| {
             throw.release();
             throw.reset(throw.object);
         },
+        |_| (),
     );
     assert_motion(&throw, new_place() - Vect::Y * FAR, Vect::ZERO);
+}
+
+/// A character does not go with its parent, so its own step stays a motion.
+#[test]
+fn a_teleport_is_no_teleport_of_a_character_below_the_entity() {
+    let mut throw = Throw::new();
+    throw.make_character();
+    throw.step(|_| (), |_| ());
+    throw.step(
+        |_| (),
+        |throw| {
+            throw.walk(Vect::X * SPEED);
+            teleport(throw);
+        },
+    );
+    assert_motion(&throw, Vect::X * (1.0 + ONE_STEP), Vect::X * SPEED);
 }
 
 #[test]
