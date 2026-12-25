@@ -7,14 +7,15 @@ import { Component, type Entity } from 'phi-engine/scene';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
+import { GRAVITY } from './gravity';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
 import { PULSES } from './pulses';
 import { SafeLights } from './SafeLights';
 import { Warden } from './Warden';
 
-/** The height of the centre of a Gloom above the ground. */
-export const GLOOM_HEIGHT = 0.75;
+/** Half the height of a Gloom. */
+export const GLOOM_HALF_HEIGHT = 0.75;
 
 /** Hunts the warden in the dark and takes lantern oil. */
 export class Gloom extends Component {
@@ -66,7 +67,7 @@ export class Gloom extends Component {
     if (!this.playState.isActive) return;
 
     this.restSeconds = Math.max(0, this.restSeconds - dt);
-    this.move(this.safeLights.avoid(this, this.chooseDirection()));
+    this.move(this.safeLights.avoid(this, this.chooseDirection()), dt);
 
     if (this.restSeconds === 0 && this.canReachWarden()) {
       this.attack();
@@ -89,8 +90,9 @@ export class Gloom extends Component {
     return offset.length() > 0.2 ? offset.normalized() : new Vector2();
   }
 
-  private move(direction: Vector2): void {
-    this.character.velocity = new Vector3(direction.x * this.speed, 0, direction.y * this.speed);
+  private move(direction: Vector2, dt: number): void {
+    const fall = this.character.velocity.y - GRAVITY * dt;
+    this.character.velocity = new Vector3(direction.x * this.speed, fall, direction.y * this.speed);
     this.character.moveAndSlide();
     if (direction.lengthSquared() > 0.01) {
       this.transform3d.setEuler(new Euler(0, Math.atan2(direction.x, direction.y), 0));

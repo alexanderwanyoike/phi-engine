@@ -22,6 +22,7 @@ declare module "phi-engine/game" {
       | "scenes/title.scn";
     layers:
       | "gloom"
+      | "ground"
       | "obstacle"
       | "warden";
     renderTextures: never;

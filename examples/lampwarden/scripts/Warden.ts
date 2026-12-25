@@ -3,6 +3,7 @@ import { Euler, Vector2, Vector3 } from 'phi-engine/math';
 import { CharacterBody3D, Physics } from 'phi-engine/physics';
 import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
+import { GRAVITY } from './gravity';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
 
@@ -63,7 +64,8 @@ export class Warden extends Component {
     const change = direction.scale(speed).sub(this.velocity);
     this.velocity = this.velocity.add(change.scale(1 - Math.exp(-this.response * dt)));
 
-    this.body.velocity = new Vector3(this.velocity.x, 0, this.velocity.y);
+    const fall = this.body.velocity.y - GRAVITY * dt;
+    this.body.velocity = new Vector3(this.velocity.x, fall, this.velocity.y);
     this.body.moveAndSlide();
     // A wall takes away the part of the velocity into it, so a push cannot hold the warden there.
     this.velocity = new Vector2(this.body.velocity.x, this.body.velocity.z);

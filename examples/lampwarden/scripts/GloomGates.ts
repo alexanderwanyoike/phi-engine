@@ -1,6 +1,6 @@
 import { Color, Vector3 } from 'phi-engine/math';
 import { Component, type Entity, type Mesh3DOptions } from 'phi-engine/scene';
-import { GLOOM_HEIGHT, Gloom } from './Gloom';
+import { GLOOM_HALF_HEIGHT, Gloom } from './Gloom';
 
 const BODY = new Color(0.04, 0.055, 0.062);
 const HOOD = new Color(0.065, 0.085, 0.09);
@@ -8,6 +8,8 @@ const EYE = new Color(0.66, 0.86, 0.78);
 const SHADE = new Color(0.022, 0.024, 0.027);
 const BODY_SCALE = new Vector3(0.95, 1.15, 0.95);
 const GLOOM_RADIUS = 0.45;
+/** The gap that a Gloom keeps to the ground, so a Gloom starts this much above the ground. */
+const SAFE_MARGIN = 0.01;
 
 /** A part of a Gloom. The offset turns with the Gloom. Offset and scale use world units. */
 interface Part {
@@ -74,13 +76,13 @@ export class GloomGates extends Component {
     const gloom = this.scene.spawn({
       name,
       tag: 'gloom',
-      transform3d: { x, y: GLOOM_HEIGHT, z },
-      characterBody: { maxStepHeight: 0, floorSnapLength: 0 },
+      transform3d: { x, y: GLOOM_HALF_HEIGHT + SAFE_MARGIN, z },
+      characterBody: { maxStepHeight: 0, floorSnapLength: 0, safeMargin: SAFE_MARGIN },
       // The shape reaches the ground, so a Gloom cannot pass over the low base of a lamp.
       collider3d: {
-        shape: { kind: 'cylinder', radius: GLOOM_RADIUS, height: 2 * GLOOM_HEIGHT },
+        shape: { kind: 'cylinder', radius: GLOOM_RADIUS, height: 2 * GLOOM_HALF_HEIGHT },
         layers: ['gloom'],
-        mask: ['obstacle'],
+        mask: ['obstacle', 'ground'],
       },
       children: [
         {

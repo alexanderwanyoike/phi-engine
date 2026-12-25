@@ -5,6 +5,8 @@ use phi_physics::{PhysicsWorld3D, QueryOptions3D, RayHit3D, RayQuery3D};
 use phi_scene::{CharacterBody, Collider3D, GlobalTransform3D, Mesh3D, MeshShape3D, MeshSource3D};
 
 use crate::game::Game;
+use crate::ground::{assert_on_the_ground, GLOOM_HALF_HEIGHT, WARDEN_HALF_HEIGHT};
+use crate::safe_margin;
 
 const TOLERANCE: f32 = 0.01;
 /// The rays start this far from the surface that they look for.
@@ -96,13 +98,17 @@ fn assert_shape(
     );
 }
 
-/// The character collides only with the obstacles, not with the warden or another Gloom.
+/// The character collides only with the obstacles and the ground, not with the warden or
+/// another Gloom.
 fn assert_character(game: &Game, entity: Entity, layer: &str) {
     let world = &game.app.world;
     assert!(world.get_component::<CharacterBody>(entity).is_some());
     let collider = world.get_component::<Collider3D>(entity).unwrap();
     assert_eq!(collider.layers, [layer]);
-    assert_eq!(collider.mask, Some(vec!["obstacle".to_owned()]));
+    assert_eq!(
+        collider.mask,
+        Some(vec!["obstacle".to_owned(), "ground".to_owned()])
+    );
 }
 
 #[test]
@@ -155,7 +161,22 @@ fn the_warden_is_a_character_with_a_round_shape_from_the_ground_to_its_top() {
     let warden = game.entity("Warden");
     assert_character(&game, warden, "warden");
     let center = game.position("Warden");
-    assert_shape(&mut game, warden, center, Vec2::splat(0.45), true, 0.0, 1.4);
+    let (foot, top) = (center.y - WARDEN_HALF_HEIGHT, center.y + WARDEN_HALF_HEIGHT);
+    assert_on_the_ground(
+        center.y,
+        WARDEN_HALF_HEIGHT,
+        safe_margin(&game, "Warden"),
+        "the warden",
+    );
+    assert_shape(
+        &mut game,
+        warden,
+        center,
+        Vec2::splat(0.45),
+        true,
+        foot,
+        top,
+    );
 }
 
 #[test]
@@ -166,6 +187,27 @@ fn each_gloom_is_a_character_with_a_round_shape_from_the_ground() {
         let gloom = game.entity(&name);
         assert_character(&game, gloom, "gloom");
         let center = game.position(&name);
-        assert_shape(&mut game, gloom, center, Vec2::splat(0.45), true, 0.0, 1.5);
+        let margin = safe_margin(&game, &name);
+        let (foot, top) = (center.y - GLOOM_HALF_HEIGHT, center.y + GLOOM_HALF_HEIGHT);
+        assert_on_the_ground(center.y, GLOOM_HALF_HEIGHT, margin, &name);
+        assert_shape(&mut game, gloom, center, Vec2::splat(0.45), true, foot, top);
     }
+}
+
+/// The ground is one box with no seam, so a character does not find an edge on it.
+#[test]
+fn the_ground_is_one_box_with_the_size_of_its_mesh() {
+    let mut game = Game::start_without_glooms();
+    let ground = game.entity("Ground");
+    let world = &game.app.world;
+    let (scale, _, center) = world
+        .get_component::<GlobalTransform3D>(ground)
+        .unwrap()
+        .0
+        .to_scale_rotation_translation();
+    let collider = world.get_component::<Collider3D>(ground).unwrap();
+    assert_eq!(collider.layers, ["ground"]);
+    assert_eq!(collider.mask, None);
+    let half = Vec2::new(scale.x, scale.z) / 2.0;
+    assert_shape(&mut game, ground, center, half, false, -1.0, 0.0);
 }
