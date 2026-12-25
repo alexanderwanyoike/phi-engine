@@ -17,6 +17,8 @@ pub const WARDEN_HALF_HEIGHT: f32 = 0.7;
 pub const GLOOM_HALF_HEIGHT: f32 = 0.75;
 /// The first moves put the warden on the ground, so the checks start after them.
 const SETTLE: f32 = 0.1;
+/// In the measurements, a character was at most 0.0003 m from its rest height.
+const HEIGHT_TOLERANCE: f32 = 0.001;
 /// In a measurement, the height after 60 s of pushing was not lower than after 10 s, and a
 /// slide went at most 0.0001 m below the rest height.
 const DRIFT: f32 = 0.0005;
@@ -105,12 +107,12 @@ fn heights_on_the_ground(
     heights
 }
 
-/// Physics keeps the foot a safe margin above the ground. During a slide, the gap can become a
-/// little smaller.
+/// Physics keeps the foot a safe margin above the ground. The band is smaller than the margin, so
+/// the old fixed height of the scripts, with no gap, is not in it.
 pub fn assert_on_the_ground(height: f32, half_height: f32, margin: f32, what: &str) {
     let rest = half_height + margin;
     assert!(
-        (height - rest).abs() <= margin,
+        (height - rest).abs() <= HEIGHT_TOLERANCE,
         "{what} is at a height of {height}, and the rest height is {rest}"
     );
 }
