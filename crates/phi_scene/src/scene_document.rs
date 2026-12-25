@@ -158,7 +158,7 @@ impl SceneDocument {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
                 SceneNode::Model(instance) => paths.extend(instance.asset_paths()),
                 SceneNode::Prefab(instance) => {
-                    paths.extend(prepare_prefab(library, instance, Some(layers))?.asset_paths())
+                    paths.extend(prepare_prefab(library, instance, layers)?.asset_paths())
                 }
             }
         }
@@ -245,7 +245,7 @@ impl SceneDocument {
         let mut prefabs = Vec::new();
         visit_with_body_above(&self.entities, |node, path, above| {
             if let SceneNode::Prefab(instance) = node {
-                let prefab = prepare_prefab(library, instance, Some(layers))?;
+                let prefab = prepare_prefab(library, instance, layers)?;
                 prefab.validate_texture_links(textures)?;
                 prefab.check_joined_bodies(instance, path, above)?;
                 prefabs.push(prefab);
