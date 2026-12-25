@@ -28,7 +28,7 @@ pub(crate) use phi_scene::{
 };
 pub(crate) use rapier2d as rapier;
 pub(crate) use rapier2d::pipeline::PhysicsWorld as RapierWorld;
-pub(crate) use shapes::{same_shape, shape};
+pub(crate) use shapes::{nearest_face, same_shape, shape};
 
 /// A 2D rotation is an angle in radians.
 pub(crate) type Rot = f32;

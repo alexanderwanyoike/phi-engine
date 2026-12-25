@@ -14,6 +14,7 @@ use super::dim::rapier::parry::query::{
     DefaultQueryDispatcher, QueryDispatcher, ShapeCastStatus, Unsupported,
 };
 use super::dim::rapier::pipeline::QueryPipeline;
+use super::flat_face::exact_normals;
 use super::near_part::{NearPartDispatcher, Way};
 
 /// Two shapes that are nearer than this touch.
@@ -123,7 +124,8 @@ fn cast_pair(
         None => DefaultQueryDispatcher.cast_shapes(pos12, vel12, g1, g2, bare)?,
     };
     Ok(hit.and_then(|hit| {
-        let closing = -hit.normal1.dot(vel12);
+        let (normal1, normal2) = exact_normals(pos12, g1, g2, hit.normal1, hit.normal2);
+        let closing = -normal1.dot(vel12);
         let early = (hit.time_of_impact - options.target_distance / closing).max(0.0);
         let time = match stop {
             Stop::Exact if closing > MIN_CLOSING => {
@@ -139,6 +141,8 @@ fn cast_pair(
         };
         (closing > MIN_CLOSING && time <= max_time).then_some(ShapeCastHit {
             time_of_impact: time,
+            normal1,
+            normal2,
             ..hit
         })
     }))
