@@ -50,12 +50,18 @@ fn move_again(game: &Game, name: &str, velocity: Vec3) -> CharacterMovement3D {
     .unwrap()
 }
 
-/// Runs the game and gives the height of the character after each frame. Each move after the
-/// first ones must end on the ground.
-fn heights_on_the_ground(game: &mut Game, name: &str, seconds: f32) -> Vec<f32> {
+/// Runs the game and gives the height of the character after each frame. `steer` sets the input
+/// before each frame. Each move after the first ones must end on the ground.
+fn heights_on_the_ground(
+    game: &mut Game,
+    name: &str,
+    seconds: f32,
+    mut steer: impl FnMut(&mut Game),
+) -> Vec<f32> {
     let mut last = game.position(name);
     let mut heights = Vec::new();
     for frame in 0..frames(seconds) {
+        steer(game);
         game.run(FRAME);
         let place = game.position(name);
         let mut velocity = (place - last) / FRAME;
@@ -106,7 +112,7 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_the_north_wall_for_60_
     game.walk(0.0, -1.0);
     game.run(SETTLE);
 
-    let heights = heights_on_the_ground(&mut game, "Warden", 60.0);
+    let heights = heights_on_the_ground(&mut game, "Warden", 60.0, |_| {});
 
     assert!(
         game.position("Warden").z < -9.0,
