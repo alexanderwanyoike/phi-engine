@@ -5,7 +5,7 @@ use phi_scene::{export_scene, load_scene_into_world, ChildOf, Children, SceneDoc
 use serde_json::{json, Value};
 
 fn scene_with(entities: &Value) -> SceneDocument {
-    serde_json::from_value(json!({ "version": 4, "entities": entities })).unwrap()
+    serde_json::from_value(json!({ "version": 24, "entities": entities })).unwrap()
 }
 
 fn exported_entities(world: &World) -> Value {

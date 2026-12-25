@@ -11,7 +11,10 @@ type SpriteImage = [TextureLink, null][number];
 export type Shape2D = 'quad' | 'circle' | 'ring' | 'diamond' | 'triangle';
 
 export type Sprite2DOptions = Partial<
-  Pick<Sprite2D, 'color' | 'emissive' | 'shape' | 'visible' | 'image' | 'region' | 'filter'>
+  Pick<
+    Sprite2D,
+    'color' | 'emissive' | 'shape' | 'visible' | 'image' | 'region' | 'filter' | 'shapeHalfSize'
+  >
 >;
 
 const OptionFields = Object.keys({
@@ -22,6 +25,7 @@ const OptionFields = Object.keys({
   image: true,
   region: true,
   filter: true,
+  shapeHalfSize: true,
 } satisfies Record<keyof Sprite2DOptions, true>);
 
 function checkRegion(region: ImageRegion, image: unknown, requireReady = true): ImageRegion {
@@ -75,6 +79,8 @@ export class Sprite2D {
 
   private currentFilter: ImageFilter = 'smooth';
 
+  private currentShapeHalfSize = 1;
+
   constructor(init?: Sprite2DOptions) {
     checkOptions('Sprite2D', init, OptionFields, "{ shape: 'circle' }");
     this.color = init?.color ? init.color.clone() : Color.White.clone();
@@ -84,6 +90,7 @@ export class Sprite2D {
     this.image = init?.image ?? null;
     this.region = init?.region ?? null;
     this.filter = init?.filter ?? 'smooth';
+    this.shapeHalfSize = init?.shapeHalfSize ?? 1;
   }
 
   static [fromSpriteSnapshot](init: Sprite2DOptions): Sprite2D {
@@ -139,5 +146,19 @@ export class Sprite2D {
       throw new Error(`Sprite2D.filter needs smooth or pixelated. It got ${String(filter)}.`);
     }
     this.currentFilter = filter;
+  }
+
+  /** The half size of the shape at a scale of 1. A sprite with an image does not use it. */
+  get shapeHalfSize(): number {
+    return this.currentShapeHalfSize;
+  }
+
+  set shapeHalfSize(halfSize: number) {
+    if (typeof halfSize !== 'number' || !Number.isFinite(halfSize) || halfSize <= 0) {
+      throw new RangeError(
+        `Sprite2D.shapeHalfSize needs a finite number above 0, such as 1. It got ${String(halfSize)}.`,
+      );
+    }
+    this.currentShapeHalfSize = halfSize;
   }
 }

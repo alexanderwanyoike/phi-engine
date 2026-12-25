@@ -8,7 +8,8 @@
       "color": { "r": 1.0, "g": 0.78, "b": 0.12, "a": 1.0 },
       "emissive": 1.5,
       "shape": "circle",
-      "visible": true
+      "visible": true,
+      "shape_half_size": 0.82
     },
     "collider2d": {
       "shape": { "circle": { "radius": 0.82 } },

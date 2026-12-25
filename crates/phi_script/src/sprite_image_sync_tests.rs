@@ -40,6 +40,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         ))),
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
+        shape_half_size: 1.0,
     };
     EntityWrite {
         render: WireRenderData {
@@ -66,6 +67,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         ))),
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
+        shape_half_size: 1.0,
     };
     let error = EntityWrite {
         render: WireRenderData {

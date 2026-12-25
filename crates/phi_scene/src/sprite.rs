@@ -71,6 +71,20 @@ pub struct Sprite<I> {
     pub region: Option<ImageRegion>,
     #[serde(default, skip_serializing_if = "ImageFilter::is_smooth")]
     pub filter: ImageFilter,
+    /// The half size of the shape at a scale of 1. A sprite with an image does not use it.
+    #[serde(
+        default = "default_shape_half_size",
+        skip_serializing_if = "is_default_shape_half_size"
+    )]
+    pub shape_half_size: f32,
+}
+
+fn default_shape_half_size() -> f32 {
+    1.0
+}
+
+fn is_default_shape_half_size(half_size: &f32) -> bool {
+    *half_size == default_shape_half_size()
 }
 
 /// A live sprite uses an image handle or render texture ID from the same world.
@@ -88,12 +102,16 @@ impl<I> Default for Sprite<I> {
             image: None,
             region: None,
             filter: ImageFilter::Smooth,
+            shape_half_size: default_shape_half_size(),
         }
     }
 }
 
 impl<I> Sprite<I> {
     fn validate_fields(&self, render_link: bool) -> Result<(), SpriteAssetError> {
+        if !self.shape_half_size.is_finite() || self.shape_half_size <= 0.0 {
+            return Err(SpriteAssetError::ShapeHalfSize(self.shape_half_size));
+        }
         if self.image.is_some() && self.shape != Shape2D::Quad {
             return Err(SpriteAssetError::ImageShape);
         }
@@ -125,6 +143,7 @@ impl<I> Sprite<I> {
             image: self.image.map(map).transpose()?,
             region: self.region,
             filter: self.filter,
+            shape_half_size: self.shape_half_size,
         })
     }
 }

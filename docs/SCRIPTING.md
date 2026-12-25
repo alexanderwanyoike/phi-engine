@@ -776,7 +776,7 @@ Many constructors take an options object, such as `new Sprite2D({ ... })` or `ne
 
 ### Image sprites
 
-A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape. An image is 2 units wide and high at a scale of 1, and a quad or a circle without an image is about 0.82 as wide and high.
+A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape. An image is 2 units wide and high at a scale of 1. `shapeHalfSize` (default 1) sets the half size of a shape with no image at a scale of 1, so a quad or a circle with the default is also 2 units wide and high. A value that is not a finite number above 0 throws a RangeError. A sprite with an image does not use `shapeHalfSize`. Scripts made before this field drew their shapes at 0.82 of this size. Give `shapeHalfSize: 0.82` to keep that size.
 
 An invalid image path or a path to a different file type gives an error at the assignment. A missing file with valid path syntax gives an asset load error. A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
 

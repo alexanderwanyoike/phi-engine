@@ -44,6 +44,8 @@ pub struct SpawnEntityArgs {
     pub emissive: f32,
     #[serde(default)]
     pub shape: Shape2D,
+    #[serde(default = "default_one")]
+    pub shape_half_size: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,6 +115,8 @@ pub struct UpdateEntityArgs {
     pub emissive: Option<f32>,
     #[serde(default)]
     pub shape: Option<Shape2D>,
+    #[serde(default)]
+    pub shape_half_size: Option<f32>,
     #[serde(default)]
     pub visible: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -465,6 +469,14 @@ pub fn apply_scene_command(
             })
         }
         SceneCommand::SpawnEntity(args) => {
+            let sprite = Sprite2D {
+                color: Color::rgba(args.color[0], args.color[1], args.color[2], args.color[3]),
+                emissive: args.emissive,
+                shape: args.shape,
+                shape_half_size: args.shape_half_size,
+                ..Default::default()
+            };
+            sprite.validate()?;
             let entity = world.spawn();
             if let Some(name) = args.name {
                 world.insert_component(entity, Name(name));
@@ -481,16 +493,7 @@ pub fn apply_scene_command(
                     z: args.z,
                 },
             );
-            world.insert_component(
-                entity,
-                Sprite2D {
-                    color: Color::rgba(args.color[0], args.color[1], args.color[2], args.color[3]),
-                    emissive: args.emissive,
-                    shape: args.shape,
-                    visible: true,
-                    ..Default::default()
-                },
-            );
+            world.insert_component(entity, sprite);
             Ok(SceneCommandResult::Spawned {
                 id: entity.to_u64(),
             })
@@ -574,6 +577,20 @@ pub fn apply_scene_command(
             } else {
                 None
             };
+            if let (Some(shape_half_size), Some(sprite)) = (
+                args.shape_half_size,
+                world.get_component::<Sprite2D>(entity),
+            ) {
+                Sprite2D {
+                    shape_half_size,
+                    ..*sprite
+                }
+                .validate()
+                .map_err(|source| crate::SpriteAssetError::Entity {
+                    entity: args.id,
+                    source: Box::new(source),
+                })?;
+            }
             if let (Some(shape), Some(sprite)) =
                 (args.shape, world.get_component::<Sprite2D>(entity))
             {
@@ -640,6 +657,9 @@ pub fn apply_scene_command(
                 }
                 if let Some(shape) = args.shape {
                     sprite.shape = shape;
+                }
+                if let Some(shape_half_size) = args.shape_half_size {
+                    sprite.shape_half_size = shape_half_size;
                 }
                 if let Some(visible) = args.visible {
                     sprite.visible = visible;
