@@ -172,14 +172,14 @@ Add `debug_view = true` under `[physics]` in `phi.toml`. Phi then draws a line a
 
 The colour of a line tells you what the collider does:
 
-| Colour    | Collider                                  |
-| --------- | ----------------------------------------- |
-| Orange    | A static body, or a collider with no body |
-| Sky blue  | A dynamic body that is awake              |
-| Grey blue | A dynamic body that sleeps                |
-| Yellow    | A kinematic body                          |
-| Green     | A character body                          |
-| Pink      | A sensor, on all kinds of body            |
+| Colour    | Collider                                                       |
+| --------- | -------------------------------------------------------------- |
+| Orange    | A static body, or a collider with no body on it or on a parent |
+| Sky blue  | A dynamic body that is awake                                   |
+| Grey blue | A dynamic body that sleeps                                     |
+| Yellow    | A kinematic body                                               |
+| Green     | A character body                                               |
+| Pink      | A sensor, on all kinds of body                                 |
 
 A dynamic body that stays still for a short time goes to sleep. Physics then does not move it until something wakes it, for example a touch or an impulse. So the resting crate has a grey blue line. A static, kinematic or character body keeps its colour when it stands still. Each line has a thin dark edge below it and to its right, so that you can also see the line on a light scene. The colours are the same on all three render levels.
 
