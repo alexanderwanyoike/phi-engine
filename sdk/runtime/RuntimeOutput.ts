@@ -178,6 +178,7 @@ export class RuntimeOutput implements EngineOutputBus {
       patch: {
         sky_light_intensity: patch.skyLightIntensity ?? null,
         sky_light_rotation: patch.skyLightRotation ?? null,
+        sky_turn: patch.skyTurn ?? null,
         sky: patch.sky === undefined ? null : wireSky(patch.sky),
         // A missing key keeps the file, and null removes it.
         ...(patch.skyLightFile === undefined
