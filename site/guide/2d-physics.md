@@ -72,14 +72,15 @@ The scene places the prefabs. A placement can change the name, the position and 
 
 A sprite and a collider can have different sizes at the same scale. A collider that is larger than its sprite stops the player before the player touches the wall. A collider that is smaller lets the player go into the drawn wall.
 
-| Sprite                 | Phi draws it from | The collider that fits it             |
-| ---------------------- | ----------------- | ------------------------------------- |
-| A sprite with an image | -1 to 1           | A rectangle with half extents of 1    |
-| A quad with no image   | -0.82 to 0.82     | A rectangle with half extents of 0.82 |
-| A circle with no image | a radius of 0.82  | A circle with a radius of 0.82        |
+| Sprite                 | Phi draws it from                       | The collider that fits it                          |
+| ---------------------- | --------------------------------------- | -------------------------------------------------- |
+| A sprite with an image | -1 to 1                                 | A rectangle with half extents of 1                 |
+| A quad with no image   | `-shape_half_size` to `shape_half_size` | A rectangle with half extents of `shape_half_size` |
+| A circle with no image | a radius of `shape_half_size`           | A circle with a radius of `shape_half_size`        |
 
-- The scale of the entity multiplies the sprite and the collider. The wall prefab has a scale of 0.5, so its drawn half size and its collider half size are both 0.41.
-- A collider without a shape is a rectangle with half extents of 1. It fits a sprite with an image, and it is too large for a quad with no image.
+- `shape_half_size` is 1 when the sprite does not give it. The shapes of this project give 0.82.
+- The scale of the entity multiplies the sprite and the collider. The wall prefab has a scale of 0.5 and a `shape_half_size` of 0.82, so its drawn half size and its collider half size are both 0.41.
+- A collider without a shape is a rectangle with half extents of 1. It fits a sprite with an image and a quad with the default `shape_half_size` of 1.
 - A quad with no image has round corners. Its rectangle collider has square corners.
 
 Most art does not fill its image. The robot of the player is 13 of 16 pixels wide and 21 of 24 pixels high. It is half a pixel right of the centre of its image and half a pixel below the centre. So the player collider has:
