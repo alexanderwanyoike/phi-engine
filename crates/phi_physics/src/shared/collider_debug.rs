@@ -91,6 +91,8 @@ impl DebugRenderBackend for LineCollector<'_> {
         end: Vector,
         _: DebugColor,
     ) {
+        // `collect` asks only for `COLLIDER_SHAPES`. A mode such as `JOINTS` needs its own
+        // colours here before its lines can show.
         let DebugRenderObject::Collider(_, collider) = object else {
             return;
         };

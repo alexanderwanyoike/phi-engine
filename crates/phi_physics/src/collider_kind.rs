@@ -27,9 +27,10 @@ impl ColliderKind {
         }
     }
 
-    /// The hues are from the Okabe-Ito palette, which people with a red-green colour vision
-    /// deficiency can also tell apart, made lighter so that each line has a relative luminance
-    /// of at least 0.3 on a dark scene.
+    /// Static, dynamic and kinematic use colours of the Okabe-Ito palette. The character and the
+    /// sensor use lighter Okabe-Ito hues, and a sleeping body a quieter sky blue, so that each
+    /// colour has a relative luminance of at least 0.3. The tests check that people with
+    /// protanopia or deuteranopia can tell the six colours apart.
     pub(crate) fn colour(self) -> Color {
         let [red, green, blue] = match self {
             Self::Static => [230, 159, 0],
