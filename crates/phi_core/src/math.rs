@@ -14,13 +14,6 @@ pub struct Color {
 impl Color {
     pub const WHITE: Self = Self::rgb(1.0, 1.0, 1.0);
     pub const BLACK: Self = Self::rgb(0.0, 0.0, 0.0);
-    pub const DEEP_VOID: Self = Self::rgb(0.025, 0.028, 0.055);
-    pub const NEON_CYAN: Self = Self::rgb(0.08, 0.92, 1.0);
-    pub const NEON_MAGENTA: Self = Self::rgb(1.0, 0.12, 0.68);
-    pub const NEON_ORANGE: Self = Self::rgb(1.0, 0.42, 0.06);
-    pub const NEON_LIME: Self = Self::rgb(0.28, 1.0, 0.22);
-    pub const NEON_GOLD: Self = Self::rgb(1.0, 0.82, 0.12);
-    pub const SLATE_METAL: Self = Self::rgb(0.18, 0.22, 0.32);
 
     pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self { r, g, b, a }
