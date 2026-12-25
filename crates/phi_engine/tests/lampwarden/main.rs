@@ -65,12 +65,17 @@ fn the_warden_walks_until_a_wall_stops_it() {
     assert!((game.position("Warden").x - stopped.x).abs() < 0.01);
 }
 
+/// The physics uses `f32`, and a distance here is less than 2 m.
+const FLOAT_ERROR: f32 = 1.0e-6;
+
 /// Walks north at the centre of a round base, which is solid in each frame. A head-on push
-/// can slide around the round base, but not into it.
+/// can slide around the round base, but not into it. During the slide, the gap can be smaller than
+/// the safe margin.
 fn walk_north_at_round_base(game: &mut Game, center: &str, radius: f32, seconds: f32) {
     let center = game.position(center);
     // The warden has a radius of 0.45 m.
-    let touch = radius + 0.45 + safe_margin(game, "Warden");
+    let touch = radius + 0.45;
+    let margin = safe_margin(game, "Warden");
     let mut nearest = f32::INFINITY;
     game.walk(0.0, -1.0);
     for frame in 0..frames(seconds) {
@@ -78,13 +83,13 @@ fn walk_north_at_round_base(game: &mut Game, center: &str, radius: f32, seconds:
         let warden = game.position("Warden");
         let gap = Vec2::new(warden.x - center.x, warden.z - center.z).length();
         assert!(
-            gap >= touch - 0.005,
+            gap >= touch - FLOAT_ERROR,
             "in frame {frame} the warden is {gap} m from the centre of the base"
         );
         nearest = nearest.min(gap);
     }
     assert!(
-        nearest < touch + 0.005,
+        nearest < touch + margin + 0.005,
         "the warden did not get to the base: it came {nearest} m near its centre"
     );
 }
