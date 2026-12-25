@@ -203,3 +203,21 @@ fn a_patch_with_a_turn_that_is_not_a_finite_number_is_an_error() {
         "{error}"
     );
 }
+
+#[test]
+fn a_command_with_a_turn_that_is_not_a_finite_number_is_an_error_and_changes_nothing() {
+    let mut world = World::new();
+    let patch = EnvironmentPatch {
+        sky_turn: Some(f32::NAN),
+        fog_density: Some(0.5),
+        ..Default::default()
+    };
+
+    let error = apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "sky_turn must be a finite number of radians. It got NaN."
+    );
+    assert_eq!(world.get_resource::<Environment>(), None);
+}
