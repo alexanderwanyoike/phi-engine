@@ -25,7 +25,7 @@
     },
     {
       "name": "WallLeft",
-      "transform2d": { "position": [-18.5, 0.0], "rotation": 0.0, "scale": [1.0, 22.0], "z": 0.0 },
+      "transform2d": { "position": [-18.41, 0.0], "rotation": 0.0, "scale": [0.5, 13.195], "z": 0.0 },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
@@ -33,11 +33,11 @@
         "visible": true
       },
       "body": { "kind": "static" },
-      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.82, 0.82] } } }
     },
     {
       "name": "WallRight",
-      "transform2d": { "position": [18.5, 0.0], "rotation": 0.0, "scale": [1.0, 22.0], "z": 0.0 },
+      "transform2d": { "position": [18.41, 0.0], "rotation": 0.0, "scale": [0.5, 13.195], "z": 0.0 },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
@@ -45,11 +45,11 @@
         "visible": true
       },
       "body": { "kind": "static" },
-      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.82, 0.82] } } }
     },
     {
       "name": "WallTop",
-      "transform2d": { "position": [0.0, 10.5], "rotation": 0.0, "scale": [38.0, 1.0], "z": 0.0 },
+      "transform2d": { "position": [0.0, 10.41], "rotation": 0.0, "scale": [22.951, 0.5], "z": 0.0 },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
@@ -57,11 +57,11 @@
         "visible": true
       },
       "body": { "kind": "static" },
-      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.82, 0.82] } } }
     },
     {
       "name": "WallBottom",
-      "transform2d": { "position": [0.0, -10.5], "rotation": 0.0, "scale": [38.0, 1.0], "z": 0.0 },
+      "transform2d": { "position": [0.0, -10.41], "rotation": 0.0, "scale": [22.951, 0.5], "z": 0.0 },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
@@ -69,7 +69,7 @@
         "visible": true
       },
       "body": { "kind": "static" },
-      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.82, 0.82] } } }
     },
     {
       "name": "ArenaGridLine",
