@@ -229,8 +229,12 @@ impl PhysicsBody {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
                 rigid_body.set_position(pose, true);
-                if !self.is_released || teleport {
+                let keeps_velocity = self.is_released && !teleport;
+                if !keeps_velocity {
                     rigid_body.set_linvel(Vector::ZERO, true);
+                }
+                // The lock of Rapier stops only a new turn, and not the one that the body has.
+                if !keeps_velocity || input.settings.lock_rotation {
                     rigid_body.set_angvel(dim::zero_angular_velocity(), true);
                 }
                 self.has_old_velocity = motion == KinematicSync::Teleport;
