@@ -100,6 +100,12 @@ mod polygon_wall_tests;
 #[cfg(test)]
 mod push_path_tests;
 #[cfg(test)]
+#[path = "shared/release_scene.rs"]
+mod release_scene;
+#[cfg(test)]
+#[path = "shared/release_tests.rs"]
+mod release_tests;
+#[cfg(test)]
 mod same_shape_tests;
 #[cfg(test)]
 mod scene;
