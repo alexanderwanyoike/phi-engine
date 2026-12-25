@@ -8,8 +8,7 @@ use phi_engine::storage::{Storage, StorageTarget};
 use phi_script::ScriptRuntime;
 use serde_json::{json, Value};
 
-use crate::styled_text::styled_text;
-use crate::{build, frames, set_player, wait_for_loads, Player, FRAME, ONE_HIT, STRONG};
+use crate::{build, frames, set_player, shown, wait_for_loads, Player, FRAME, ONE_HIT, STRONG};
 
 const SAVE: &str = "saves/score/main.json";
 
@@ -22,12 +21,6 @@ fn start_in(folder: &Path, player: Player) -> App {
     set_player(&mut app, player);
     app.startup();
     wait_for_loads(app)
-}
-
-/// The number after `label` in the HUD.
-fn shown(app: &App, label: &str) -> u32 {
-    let (text, _) = styled_text(app, &format!("{label} ")).unwrap_or_else(|| panic!("no {label}"));
-    text.content[label.len() + 1..].parse().unwrap()
 }
 
 /// Runs the game with no input until the shield is empty, which halves the score. Gives the

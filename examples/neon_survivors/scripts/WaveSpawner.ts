@@ -1,8 +1,8 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
+import { spawnCrystal } from './crystals';
 import { EnemyChaser } from './EnemyChaser';
 import { PlayerController } from './PlayerController';
-import { XpCrystal } from './XpCrystal';
 
 export class WaveSpawner extends Component {
   public maxEnemies = 24;
@@ -22,6 +22,7 @@ export class WaveSpawner extends Component {
   private spawnEnemy(angle: number, dist: number, kind: 'swarmer' | 'tank'): void {
     const isTank = kind === 'tank';
     const scale = isTank ? 0.92 : 0.58;
+    const radius = isTank ? 0.95 : 0.62;
     this.scene.spawn({
       name: isTank ? 'NeonTank' : 'NeonSwarmer',
       tag: 'enemy',
@@ -31,6 +32,14 @@ export class WaveSpawner extends Component {
         scaleX: scale,
         scaleY: scale,
         z: 0.2,
+      },
+      body: { kind: 'kinematic' },
+      collider2d: {
+        // The scale of the entity also scales the circle.
+        shape: { kind: 'circle', radius: radius / scale },
+        sensor: true,
+        layers: ['enemy'],
+        mask: ['player', 'projectile'],
       },
       sprite2d: {
         color: isTank ? Color.NEON_ORANGE : Color.NEON_MAGENTA,
@@ -44,7 +53,6 @@ export class WaveSpawner extends Component {
             kind,
             hp: isTank ? 3 : 1,
             speed: isTank ? 2.4 : 4.2 + this.rand() * 1.1,
-            radius: isTank ? 0.95 : 0.62,
             scoreValue: isTank ? 30 : 10,
           },
         },
@@ -60,19 +68,7 @@ export class WaveSpawner extends Component {
 
     for (let i = 0; i < 5; i += 1) {
       const a = (i / 5) * Math.PI * 2 + 0.9;
-      this.scene.spawn({
-        name: 'XpCrystal',
-        tag: 'pickup',
-        transform2d: {
-          x: Math.cos(a) * 4.8,
-          y: Math.sin(a) * 4.8,
-          scaleX: 0.34,
-          scaleY: 0.34,
-          z: 0.15,
-        },
-        sprite2d: { color: Color.NEON_LIME, emissive: 3.4, shape: 'diamond' },
-        components: [{ type: XpCrystal, props: { phase: i * 1.2 } }],
-      });
+      spawnCrystal(this.scene, Math.cos(a) * 4.8, Math.sin(a) * 4.8, i * 1.2, 3.4);
     }
   }
 

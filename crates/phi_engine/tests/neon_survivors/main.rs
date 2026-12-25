@@ -2,10 +2,12 @@
 
 mod arena;
 mod audio;
+mod bodies;
 mod follow;
 mod hits;
 mod menu;
 mod saves;
+mod sensors;
 #[path = "../support/styled_text.rs"]
 mod styled_text;
 mod vibration;
@@ -14,12 +16,13 @@ mod visible_elements;
 
 use std::path::{Path, PathBuf};
 
-use phi_core::{App, Entity, Name, Time};
+use phi_core::{App, Entity, Name, Tag, Time, World};
 use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::scene::ScriptComponents;
 use phi_engine::{LoadedProject, RunOptions};
 use phi_script::ScriptRuntime;
 use serde_json::json;
+use styled_text::styled_text;
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -120,4 +123,19 @@ fn entity_named(app: &App, wanted: &str) -> Entity {
 fn assert_no_script_error(app: &App) {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert_eq!(runtime.first_error(), None);
+}
+
+/// The number after `label` in the HUD.
+fn shown(app: &App, label: &str) -> u32 {
+    let (text, _) = styled_text(app, &format!("{label} ")).unwrap_or_else(|| panic!("no {label}"));
+    text.content[label.len() + 1..].parse().unwrap()
+}
+
+fn tagged(world: &World, wanted: &str) -> Vec<Entity> {
+    world
+        .query::<Tag>()
+        .into_iter()
+        .filter(|(_, tag)| tag.0 == wanted)
+        .map(|(entity, _)| entity)
+        .collect()
 }
