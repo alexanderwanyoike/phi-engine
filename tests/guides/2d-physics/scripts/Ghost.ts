@@ -1,5 +1,5 @@
 import { Vector2 } from 'phi-engine/math';
-import { CharacterBody2D } from 'phi-engine/physics';
+import { CharacterBody2D, Physics2D } from 'phi-engine/physics';
 import { Component } from 'phi-engine/scene';
 
 /** A ghost floats to the player through walls and crates. A touch sends it back to its start. */
@@ -23,6 +23,7 @@ export class Ghost extends Component {
 
     if (body.getSlideCollisionCount() > 0) {
       this.transform2d.position = this.start;
+      Physics2D.resetPhysicsInterpolation(this.entity);
     }
   }
 }
