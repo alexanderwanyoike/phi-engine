@@ -37,7 +37,7 @@ impl ColliderKind {
             Self::Dynamic { asleep: true } => [125, 155, 185],
             Self::Kinematic => [240, 228, 66],
             Self::Character => [40, 200, 150],
-            Self::Sensor => [220, 140, 190],
+            Self::Sensor => [240, 170, 215],
         }
         .map(|channel: u8| f32::from(channel) / 255.0);
         Color::from_srgba(red, green, blue, 1.0)
