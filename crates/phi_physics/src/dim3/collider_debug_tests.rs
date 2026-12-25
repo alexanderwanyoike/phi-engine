@@ -30,3 +30,40 @@ fn debug_lines_follow_the_scaled_collider_offset() {
     let max = x.fold(f32::NEG_INFINITY, f32::max);
     assert_eq!((min, max), (9.0, 11.0));
 }
+
+#[test]
+fn a_3d_character_and_a_3d_sensor_have_their_own_colours() {
+    use phi_scene::CharacterBody;
+
+    use crate::collider_kind::ColliderKind;
+
+    let mut world = World::new();
+    world.insert_resource(PhysicsSettings {
+        debug_view: true,
+        ..Default::default()
+    });
+    let character = world.spawn();
+    world.insert_component(character, Transform3D::from_xyz(-5.0, 0.0, 0.0));
+    world.insert_component(character, Collider3D::default());
+    world.insert_component(character, CharacterBody::default());
+    let sensor = world.spawn();
+    world.insert_component(sensor, Transform3D::from_xyz(5.0, 0.0, 0.0));
+    world.insert_component(
+        sensor,
+        Collider3D {
+            sensor: true,
+            ..Default::default()
+        },
+    );
+
+    let lines = collect(&world).unwrap().lines_3d;
+    for (side, kind) in [(-1.0, ColliderKind::Character), (1.0, ColliderKind::Sensor)] {
+        let colours: Vec<_> = lines
+            .iter()
+            .filter(|line| line.start.x * side > 0.0)
+            .map(|line| line.color)
+            .collect();
+        assert!(!colours.is_empty(), "no line of the {kind:?} collider");
+        assert!(colours.iter().all(|colour| *colour == kind.colour()));
+    }
+}
