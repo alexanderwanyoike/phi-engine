@@ -68,6 +68,14 @@ fn press(app: &mut App, key: KeyCode) {
     hold(app, key, FRAME);
 }
 
+fn first_error(app: &App) -> Option<String> {
+    app.world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .first_error()
+        .map(str::to_owned)
+}
+
 /// Gives the position after `settle` seconds, and asserts that it does not change in the next
 /// second.
 fn rest_position(app: &mut App, name: &str, settle: f32) -> Vec2 {
@@ -199,6 +207,7 @@ fn the_ghost_floats_through_the_wall_and_goes_back_when_it_touches_the_player() 
         position(&app, "Player").distance(Vec2::ZERO) < 0.01,
         "the ghost pushed the player"
     );
+    assert_eq!(first_error(&app), None);
 }
 
 #[test]
