@@ -1,7 +1,9 @@
 //! How far a character goes in one move at a step.
 
-use super::platform_scene::{Gravity, MARGIN};
-use super::stair_scene::{climber, floor, stairs};
+use super::character_scene::box_shape;
+use super::dim::Vect;
+use super::platform_scene::{Gravity, HALF_HEIGHT, MARGIN};
+use super::stair_scene::{climber, floor, stairs, EDGE, FLOOR};
 use super::wide_floor_tests::shapes;
 
 const HEIGHT: f32 = 0.2;
@@ -91,6 +93,57 @@ fn a_step_does_not_lift_a_slow_character_in_a_jump() {
                     );
                 }
             }
+        }
+    }
+}
+
+/// The place for the character is behind a rail that is thinner than `min_step_width`.
+#[test]
+fn a_narrow_character_does_not_go_into_a_thin_rail() {
+    let shape = box_shape(0.04, HALF_HEIGHT);
+    let half_rail = 0.005;
+    for walk in [0.5, 1.0, 3.0, 6.0] {
+        let mut ride = floor();
+        let rail = Vect::X * EDGE + Vect::Y * (FLOOR + HEIGHT / 2.0);
+        ride.wall(rail, half_rail, HEIGHT / 2.0);
+        let mut rider = climber(&mut ride, &shape, Gravity::InAir, walk, 0.0);
+        for index in 0..(1.0 / walk * 60.0) as usize {
+            ride.move_rider(&mut rider);
+            let position = rider.movement.position;
+            let is_beside = (position.x - EDGE).abs() > 0.04 + half_rail;
+            assert!(
+                is_beside || position.y > FLOOR + HEIGHT + HALF_HEIGHT,
+                "a character at {walk} is in the rail in step {index} at {position}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_step_does_not_make_a_jump_lower() {
+    let (walk, jump) = (3.0, 6.0);
+    let highest = |height: f32, back: f32| {
+        let mut ride = floor();
+        if height > 0.0 {
+            stairs(&mut ride, 1, height);
+        }
+        let mut rider = climber(&mut ride, &shapes()[0], Gravity::InAir, walk, back);
+        ride.move_rider(&mut rider);
+        rider.velocity.y = jump;
+        while rider.velocity.y > 0.0 {
+            ride.move_rider(&mut rider);
+        }
+        rider.movement.position.y
+    };
+    let flat = highest(0.0, 0.0);
+    for height in [0.2, 0.4, 0.6] {
+        for start in 0..40 {
+            let back = 0.1 - start as f32 * 0.013;
+            let top = highest(height, back);
+            assert!(
+                top > flat - 0.005,
+                "a jump from start {start} at a step of {height} goes to {top} and not to {flat}"
+            );
         }
     }
 }

@@ -92,6 +92,8 @@ mod query_tests;
 #[cfg(test)]
 mod shape_cast_tests;
 #[cfg(test)]
+mod stair_angle_tests;
+#[cfg(test)]
 mod stair_corner_tests;
 #[cfg(test)]
 #[path = "shared/stair_limit_tests.rs"]

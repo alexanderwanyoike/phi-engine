@@ -118,3 +118,29 @@ fn a_character_does_not_shake_at_a_ledge_in_a_corner() {
         block(ride, Vec3::Z * SIDE, Vec3::Z, 3.0);
     });
 }
+
+#[test]
+fn a_ledge_before_a_turned_wall_is_a_wall() {
+    for shape in shapes() {
+        for angle in [2.0_f32, 4.0, 10.0] {
+            let mut ride = floor();
+            stairs(&mut ride, 1, 0.2);
+            let forward = Quat::from_rotation_y(angle.to_radians()) * Vec3::X;
+            // A sphere touches the edge of the ledge below its widest part.
+            let is_ball = matches!(shape, ColliderShape3D::Sphere { .. });
+            let depth = if is_ball { 0.15 } else { 0.05 };
+            block(&mut ride, Vec3::X * (EDGE + depth), forward, 3.0);
+            let mut rider = climber(&mut ride, &shape, Gravity::InAir, 3.0, 0.0);
+            for index in 0..60 {
+                rider.velocity.z = 0.0;
+                ride.move_rider(&mut rider);
+                let movement = &rider.movement;
+                assert!(
+                    index < 12 || (movement.wall_normal.is_some() && movement.position.x < EDGE),
+                    "{shape:?} at a wall of {angle} degrees has no wall in step {index}: \
+                     {movement:?}"
+                );
+            }
+        }
+    }
+}
