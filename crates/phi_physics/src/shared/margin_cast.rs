@@ -127,8 +127,9 @@ fn cast_pair(
         let early = (hit.time_of_impact - options.target_distance / closing).max(0.0);
         let time = match stop {
             Stop::Exact if closing > MIN_CLOSING => {
+                let distance = |time: Real| distance_at(pos12, vel12, g1, g2, time);
                 let way = early..hit.time_of_impact;
-                approach(pos12, vel12, g1, g2, options.target_distance, way)
+                approach(vel12, options.target_distance, way, distance)
             }
             _ => early,
         };
@@ -139,26 +140,36 @@ fn cast_pair(
     }))
 }
 
-/// The time in `way` at which the shapes are at the margin. The normal of a round shape turns
-/// during the approach, so each step uses the normal at its place. The distance to a convex shape
-/// falls most quickly at the start, so no step goes past the margin.
-fn approach(
+/// The distance of the shapes after `time`, and the normal of `g1`.
+fn distance_at(
     pos12: &Pose,
     vel12: Vector,
     g1: &dyn Shape,
     g2: &dyn Shape,
+    time: Real,
+) -> Option<(Real, Vector)> {
+    let mut at = *pos12;
+    at.translation += vel12 * time;
+    let contact = DefaultQueryDispatcher.contact(&at, g1, g2, Real::MAX);
+    contact.ok()?.map(|contact| (contact.dist, contact.normal1))
+}
+
+/// The time in `way` at which the shapes are at the margin. The normal of a round shape turns
+/// during the approach, so each step uses the normal at its place. The distance to a convex shape
+/// falls most quickly at the start, so no step goes past the margin.
+fn approach(
+    vel12: Vector,
     margin: Real,
     way: Range<Real>,
+    distance: impl Fn(Real) -> Option<(Real, Vector)>,
 ) -> Real {
     let mut time = way.start;
     for _ in 0..MAX_APPROACH_STEPS {
-        let mut at = *pos12;
-        at.translation += vel12 * time;
-        let Ok(Some(contact)) = DefaultQueryDispatcher.contact(&at, g1, g2, Real::MAX) else {
+        let Some((distance, normal)) = distance(time) else {
             break;
         };
-        let gap = contact.dist - margin;
-        let closing = -contact.normal1.dot(vel12);
+        let gap = distance - margin;
+        let closing = -normal.dot(vel12);
         if gap < APPROACH_TOLERANCE || closing <= 0.0 {
             break;
         }
