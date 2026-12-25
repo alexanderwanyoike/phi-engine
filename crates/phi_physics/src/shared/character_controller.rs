@@ -6,8 +6,6 @@
 // Phi changed this file. ADR 0013 and THIRD_PARTY.md tell what changed and why. The functions
 // keep the order of the original, so that a comparison with a new Rapier release is simple.
 
-use std::iter::once;
-
 use super::dim::rapier::control::{CharacterCollision, EffectiveCharacterMovement};
 use super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
@@ -533,8 +531,12 @@ impl KinematicCharacterController {
             character_pos.rotation,
         );
 
-        let [_, mut walk] = self.split_into_components(*translation_remaining);
-        let mut horizontal_dir = walk.try_normalize()?;
+        let [_, walk] = self.split_into_components(*translation_remaining);
+        let direction = walk.try_normalize()?;
+        let [_, normal] = self.split_into_components(hit.toi.normal1);
+        let into_step = -normal.try_normalize()?;
+        // A jump gets no help at a step.
+        let goes_up = movement_input.dot(self.up) > 0.0;
 
         if cast_with_margin(
             &queries,
@@ -554,11 +556,12 @@ impl KinematicCharacterController {
             return None;
         }
 
-        let wall_ahead = |direction: Vector| {
+        let wall_on = |way: Vector| {
+            let (direction, distance) = utils::try_normalize_and_get_length(way, 1.0e-5)?;
             let options = ShapeCastOptions {
                 target_distance: offset,
                 stop_at_penetration: false,
-                max_time_of_impact: min_width,
+                max_time_of_impact: distance,
                 compute_impact_geometry_on_penetration: true,
             };
             cast_with_margin(
@@ -569,59 +572,84 @@ impl KinematicCharacterController {
                 options,
             )
         };
-        // As the move of `WalkStairs`, the walk slides along a wall beside the step. Else a
-        // character in this corner does not take the step, and it shakes there.
-        if let Some((_, wall)) = wall_ahead(horizontal_dir) {
+        // As the move of `WalkStairs`, a way above the step slides along a wall. Else a character
+        // in a corner with a step does not take the step, and it shakes there.
+        let free_way = |way: Vector| {
+            let Some((_, wall)) = wall_on(way) else {
+                return Some(way);
+            };
             let [_, normal] = self.split_into_components(wall.normal1);
-            let normal = normal.normalize_or_zero();
-            walk += normal * (self.normal_nudge_factor - walk.dot(normal));
-            horizontal_dir = walk.normalize_or_zero();
-            if horizontal_dir.dot(hit.toi.normal1) >= 0.0 || wall_ahead(horizontal_dir).is_some() {
-                // We don’t have enough room on the stair to stay on it.
-                return None;
-            }
+            let normal = normal.try_normalize()?;
+            let slide = way + normal * (self.normal_nudge_factor - way.dot(normal));
+            (!goes_up && wall_on(slide).is_none()).then_some(slide)
+        };
+        // The character starts one margin before the step, so a shorter way does not reach it.
+        let shortest = 2.0 * offset;
+        // As in Jolt, the place for the character is straight into the step. A walk that is nearly
+        // along the edge does not come to this place.
+        let ahead = if goes_up { direction } else { into_step };
+        let place = free_way(ahead * min_width.max(shortest))?;
+        let near_walk = walk.clamp_length_max(min_width.max(shortest));
+        let step = free_way(near_walk)?;
+        if place.dot(into_step) < shortest || step.dot(into_step) <= 0.0 {
+            // We don’t have enough room on the stair to stay on it.
+            return None;
         }
 
-        // As `WalkStairs` of Jolt Physics (MIT), the character gets the height of the place where
-        // this move ends. A higher place is above the floor, and the character falls back.
-        let floor_below = |forward: Real| {
+        // The round end of a character is lower than the edge that it is on, so the contact gives
+        // the height of the step.
+        let foot = character_shape
+            .compute_aabb(character_pos)
+            .mins
+            .dot(self.up);
+        let floor_below = |way: Vector| {
             let start = Pose::from_parts(
-                shifted_character_pos.translation + horizontal_dir * forward,
+                shifted_character_pos.translation + way,
                 shifted_character_pos.rotation,
             );
             let options = ShapeCastOptions {
                 target_distance: offset,
                 stop_at_penetration: false,
-                max_time_of_impact: max_height,
+                // The gap to a level floor can be a little more than the margin.
+                max_time_of_impact: max_height + offset,
                 compute_impact_geometry_on_penetration: true,
             };
-            cast_to_margin(&queries, &start, -self.up, character_shape, options)
+            cast_to_margin(&queries, &start, -self.up, character_shape, options).filter(
+                |(_, floor)| floor.witness1.dot(self.up) - foot <= autostep.max_height.get(),
+            )
         };
-        let rise = |floor: &ShapeCastHit| max_height - floor.time_of_impact;
-        // The round end of a character can be on the edge of the step at the end of this move, so
-        // only the floor further on tells if the character can stand there. The character can also
-        // be on the edge there, so the contact gives the height of the step.
-        let foot = character_shape
-            .compute_aabb(character_pos)
-            .mins
-            .dot(self.up);
-        let (collider, stand) = floor_below(min_width).filter(|(_, floor)| {
+        let height_at = |way: Vector| Some(max_height - floor_below(way)?.1.time_of_impact);
+
+        // The character can be on the edge of the step at the end of this move, so only the floor
+        // at the place tells if the character can stand there.
+        let (collider, stand) = floor_below(place).filter(|(_, floor)| {
             angle_with_no_sign(self.up, floor.normal1) <= self.max_slope_climb_angle
-                && floor.witness1.dot(self.up) - foot <= autostep.max_height.get()
-        })?;
-        let top = rise(&stand);
-        let walk = horizontal_dir.dot(walk);
-        // A walk that is shorter than the margin does not reach the step. A jump gets no such help.
-        let shortest = (movement_input.dot(self.up) <= 0.0).then_some(2.0 * offset);
-        let (forward, height) = once(walk).chain(shortest).find_map(|forward| {
-            let forward = forward.min(min_width);
-            let height = rise(&floor_below(forward)?.1);
-            (height > MIN_STEP_HEIGHT || top <= MIN_STEP_HEIGHT)
-                .then_some((forward, height.min(top)))
         })?;
 
-        result.translation += self.up * height + horizontal_dir * forward;
-        *translation_remaining = horizontal_dir * (walk - forward).max(0.0);
+        // As `WalkStairs` of Jolt Physics (MIT), the character gets the height of the place where
+        // this move ends. A higher place is above the floor, and the character falls back.
+        let mut way = step;
+        let mut height = height_at(step)?;
+        if height <= MIN_STEP_HEIGHT {
+            let missing = (shortest - step.dot(into_step)).max(0.0);
+            let further = step + place * (missing / place.dot(into_step));
+            let further_height = height_at(further)?;
+            // If this place is also level, the hit is the seam of two floors.
+            if further_height > MIN_STEP_HEIGHT {
+                if goes_up || wall_on(further).is_some() {
+                    return None;
+                }
+                way = further;
+                height = further_height;
+            }
+        }
+
+        result.translation += self.up * height + way;
+        let rise = translation_remaining.dot(self.up);
+        *translation_remaining = walk - near_walk;
+        if goes_up {
+            *translation_remaining += self.up * (rise - height).max(0.0);
+        }
         Some(StepFloor {
             collider,
             normal: stand.normal1,
