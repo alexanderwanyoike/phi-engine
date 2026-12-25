@@ -189,7 +189,7 @@ pub use effect_loader::EffectLoader;
 pub use effect_path::EffectPath;
 pub use emitter_status::EmitterStatus;
 pub use entity_node::EntityNode;
-pub use environment::Environment;
+pub use environment::{serialize_live_lighting, Environment};
 pub use environment_patch::EnvironmentPatch;
 pub use environment_update::EnvironmentUpdate;
 pub use expanded_prefab_node::ExpandedPrefabNode;

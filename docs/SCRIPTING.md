@@ -2357,6 +2357,10 @@ class Rift extends Component {
     Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
   }
 
+  turnTowardsTheSun(): void {
+    Environment.set({ skyTurn: 1.2 });
+  }
+
   open(): void {
     Environment.set({
       sky: {
@@ -2392,5 +2396,6 @@ registerComponents({ Rift });
 - `skyLightFile` is a `SkyLightFile`, `{ diffuse, specular }`, or `null`. The two cubes light the meshes in place of the cubes that Phi draws from the sky, as `environment.sky_light_file` in a scene file does (see "The sky light file" in [RENDERING.md](RENDERING.md#the-sky-light-file)). `null` removes the file. Each path is a `CubeMapPath`, a `.ktx2` file from the `cubeMaps` list of `phi-names.d.ts`. A misspelt cube path is a TypeScript error. With no names file, no cube path is valid.
 - The call checks the file before it sends the patch. A value that is not an object or `null`, or a path that is not a named `.ktx2` file in the assets folder, throws a `RangeError`, for example `Environment.set skyLightFile.diffuse needs a cube path, such as assets/sky/storm-diffuse.ktx2. It got "assets/images/sky.png".` An unknown key throws a `TypeError` with the nearest key.
 - Preload the cubes with `Assets.preload(['assets/sky/storm-diffuse.ktx2', 'assets/sky/storm-specular.ktx2'])` before the change. A cube that has not loaded, or that cannot load, leaves the drawn cubes.
-- `skyLightIntensity` and `skyLightRotation` must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
+- `skyTurn` turns the sky and its light about world Y, in radians, as `environment.sky_turn` in a scene file does (see "The turn of the sky" in [RENDERING.md](RENDERING.md#the-turn-of-the-sky)). A positive turn is counter-clockwise seen from above. A sky shader gets its ray and its sun in the space of the sky, so a sun that the shader draws stays on the scene sun. A change of the turn draws the sky light of a sky material again. So a turn in each frame, for example for slow clouds, costs that redraw in each frame. On lavapipe at 640 x 360, a sky material goes from about 18 to 7 fps on Full and from about 69 to 18 fps on Standard. A turn of the gradient or of a sky light file costs nothing.
+- `skyLightIntensity`, `skyLightRotation` and `skyTurn` must be finite numbers that fit a Rust `f32`. A value that is not, such as `NaN`, throws a `RangeError`, for example `Environment.set skyTurn needs a finite number, such as 0.5. It got NaN.` The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
 - Phi 0.11 and older called `EnvironmentPatch` `SkyLightPatch`.

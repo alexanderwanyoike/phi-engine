@@ -120,6 +120,23 @@ fn the_fog_command_changes_the_fog_density() {
 }
 
 #[test]
+fn the_sky_turn_command_turns_the_sky() {
+    assert_eq!(
+        rpc_request("sky-turn", Some("1.5")).ok(),
+        Some(("render.environment", json!({ "sky_turn": 1.5_f32 })))
+    );
+    // An f32 reads NaN and inf, but JSON has no form for them.
+    for word in ["NaN", "inf", "-inf", "1e39", "east"] {
+        let error = rpc_request("sky-turn", Some(word)).unwrap_err().to_string();
+        assert_eq!(
+            error,
+            format!("sky-turn needs a finite number of radians, such as 1.5. It got {word}.")
+        );
+    }
+    assert!(rpc_request("sky-turn", None).is_err());
+}
+
+#[test]
 fn the_sky_command_sets_the_gradient_or_a_sky_material() {
     let sky = "assets/materials/space-sky.mat";
     for (args, params) in [

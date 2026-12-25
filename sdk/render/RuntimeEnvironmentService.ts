@@ -9,6 +9,7 @@ const FIELDS: readonly (keyof EnvironmentPatch)[] = [
   'sky',
   'skyLightIntensity',
   'skyLightRotation',
+  'skyTurn',
   'skyLightFile',
 ];
 
@@ -21,7 +22,7 @@ export class RuntimeEnvironmentService implements EnvironmentService {
 
   set(patch: EnvironmentPatch): void {
     checkRequiredOptions('Environment.set', patch, FIELDS, "{ sky: 'gradient' }");
-    for (const name of ['skyLightIntensity', 'skyLightRotation'] as const) {
+    for (const name of ['skyLightIntensity', 'skyLightRotation', 'skyTurn'] as const) {
       const value = patch[name];
       if (
         value !== undefined &&

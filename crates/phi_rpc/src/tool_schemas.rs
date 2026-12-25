@@ -238,6 +238,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "sky_horizon_glow": color_schema("A band of light that the sky adds at the horizon. Black adds no band."),
                     "sky_light_intensity": { "type": "number", "minimum": 0, "description": "Intensity of procedural sky light. Zero keeps the legacy ambient light." },
                     "sky_light_rotation": { "type": "number", "description": "Tilt of the sky light about world X, in radians." },
+                    "sky_turn": { "type": "number", "description": "Turn of the sky and its light about world Y, in radians. A positive turn is counter-clockwise seen from above. A change of the turn draws the sky light of a sky material again, so a turn in each frame costs that redraw in each frame." },
                     "sky_ambient": color_schema("The ambient light from above."),
                     "ground_ambient": color_schema("The ambient light from below."),
                     "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),

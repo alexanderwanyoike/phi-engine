@@ -58,6 +58,7 @@ fn each_value_of_the_environment_can_change() {
             fog_density: Some(0.5),
             sky_light_intensity: Some(1.5),
             sky_light_rotation: Some(0.6),
+            sky_turn: Some(0.4),
             sky: None,
             sky_light_file: None,
         },
@@ -75,7 +76,7 @@ fn each_value_of_the_environment_can_change() {
             fog_density: 0.5,
             sky_light_intensity: 1.5,
             sky_light_rotation: 0.6,
-            sky_turn: 0.0,
+            sky_turn: 0.4,
         }
     );
 }
@@ -173,4 +174,39 @@ fn a_loaded_mesh_material_as_the_sky_gives_expected_sky_and_keeps_the_environmen
         world.get_resource::<Sky>().cloned().unwrap_or_default(),
         Sky::default()
     );
+}
+
+fn patch(value: serde_json::Value) -> Result<EnvironmentPatch, String> {
+    serde_json::from_value(value).map_err(|error| error.to_string())
+}
+
+#[test]
+fn a_patch_turns_the_sky_and_a_patch_with_no_turn_keeps_it() {
+    let mut world = World::new();
+
+    set_environment(
+        &mut world,
+        patch(serde_json::json!({ "sky_turn": 1.5 })).unwrap(),
+    );
+    let result = set_environment(&mut world, EnvironmentPatch::default());
+
+    assert_eq!(result.sky_turn, 1.5);
+}
+
+#[test]
+fn a_command_with_a_turn_that_is_not_a_finite_number_is_an_error_and_changes_nothing() {
+    let mut world = World::new();
+    let patch = EnvironmentPatch {
+        sky_turn: Some(f32::NAN),
+        fog_density: Some(0.5),
+        ..Default::default()
+    };
+
+    let error = apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "sky_turn must be a finite number of radians, such as 1.5. It got NaN."
+    );
+    assert_eq!(world.get_resource::<Environment>(), None);
 }
