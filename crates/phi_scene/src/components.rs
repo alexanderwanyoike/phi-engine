@@ -66,12 +66,15 @@ pub type Camera2D = Camera2DData<LayerMask>;
 /// The main 2D camera in a scene file.
 pub type Camera2DFile = Camera2DData<ViewLayerSelection>;
 
+/// A neutral dark default. A game sets its own clear colour in its scene file.
+const DEFAULT_CLEAR_COLOR: Color = Color::rgb(0.025, 0.028, 0.055);
+
 impl<L: Default> Default for Camera2DData<L> {
     fn default() -> Self {
         Self {
             position: Vec2::ZERO,
             half_height: 12.0,
-            clear: CameraClear::Color(Color::DEEP_VOID),
+            clear: CameraClear::Color(DEFAULT_CLEAR_COLOR),
             layers: L::default(),
         }
     }
