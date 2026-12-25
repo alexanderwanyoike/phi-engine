@@ -154,7 +154,7 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_the_north_wall_for_60_
         game.position("Warden").z < -9.0,
         "the warden is not at the north wall"
     );
-    assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT + margin, margin, "the warden");
+    assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT, margin, "the warden");
 }
 
 #[test]
