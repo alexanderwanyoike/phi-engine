@@ -20,7 +20,10 @@
         "filter": "pixelated"
       },
       "character_body": { "motion_mode": "floating" },
-      "collider2d": { "shape": { "rectangle": { "half_extents": [0.8, 0.85] } } },
+      "collider2d": {
+        "shape": { "rectangle": { "half_extents": [0.8125, 0.875] } },
+        "offset": [0.0625, -0.041667]
+      },
       "scripts": [{ "component": "PlayerController", "props": { "speed": 8.0 } }]
     },
     {
