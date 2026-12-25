@@ -30,27 +30,50 @@ fn seconds(app: &mut App, seconds: f32) {
     app.step_frames((seconds / FRAME).round() as u32, FRAME);
 }
 
-#[test]
-fn the_player_runs_into_the_top_right_walls_and_stops() {
+/// Holds the keys for 5 s, and gives the position at which the player stopped.
+fn stop_at_walls(keys: [KeyCode; 2]) -> (App, [f32; 2]) {
     let mut app = start();
     let input = app.world.get_resource_mut::<InputState>().unwrap();
-    input.set_key(KeyCode::D, true);
-    input.set_key(KeyCode::W, true);
+    for key in keys {
+        input.set_key(key, true);
+    }
 
     seconds(&mut app, 5.0);
     let stopped = position2d(&app, "Player");
     seconds(&mut app, 1.0);
-    let [x, y] = position2d(&app, "Player");
 
-    assert_eq!([x, y], stopped, "the player still moves at the walls");
-    let right = position2d(&app, "WallRight")[0] - HALF_WALL;
-    let top = position2d(&app, "WallTop")[1] - HALF_WALL;
-    assert!(
-        x < right && x > right - 2.0,
-        "the player is at x {x}, and the right wall is at {right}"
+    assert_eq!(
+        position2d(&app, "Player"),
+        stopped,
+        "the player still moves at the walls"
     );
+    (app, stopped)
+}
+
+/// Checks that `at` is inside the inner face of a wall, and near it.
+fn assert_at_wall(at: f32, face: f32, wall: &str) {
     assert!(
-        y < top && y > top - 2.0,
-        "the player is at y {y}, and the top wall is at {top}"
+        (at - face).abs() < 2.0 && at.abs() < face.abs(),
+        "the player is at {at}, and the inner face of {wall} is at {face}"
+    );
+}
+
+#[test]
+fn the_player_runs_into_the_top_right_walls_and_stops() {
+    let (app, [x, y]) = stop_at_walls([KeyCode::D, KeyCode::W]);
+
+    assert_at_wall(x, position2d(&app, "WallRight")[0] - HALF_WALL, "WallRight");
+    assert_at_wall(y, position2d(&app, "WallTop")[1] - HALF_WALL, "WallTop");
+}
+
+#[test]
+fn the_player_runs_into_the_bottom_left_walls_and_stops() {
+    let (app, [x, y]) = stop_at_walls([KeyCode::A, KeyCode::S]);
+
+    assert_at_wall(x, position2d(&app, "WallLeft")[0] + HALF_WALL, "WallLeft");
+    assert_at_wall(
+        y,
+        position2d(&app, "WallBottom")[1] + HALF_WALL,
+        "WallBottom",
     );
 }
