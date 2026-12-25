@@ -1,6 +1,7 @@
 use phi_core::Vec2;
 use phi_scene::ColliderShape2D;
-use rapier2d::geometry::SharedShape;
+use rapier2d::geometry::{Shape, SharedShape};
+use rapier2d::math::Vector;
 
 use super::rapier_math::vector;
 
@@ -96,4 +97,18 @@ fn signed_area(points: &[Vec2]) -> f32 {
         .map(|edge| (edge[0] - origin).perp_dot(edge[1] - origin))
         .sum();
     doubled * 0.5
+}
+
+/// The normal of the flat face of `shape` that is nearest to `normal`, both in the space of the
+/// shape.
+pub(crate) fn nearest_face(shape: &dyn Shape, normal: Vector) -> Option<Vector> {
+    if shape.as_cuboid().is_some() {
+        let is_side = normal.x.abs() > normal.y.abs();
+        let axis = if is_side { Vector::X } else { Vector::Y };
+        return Some(axis * normal.dot(axis).signum());
+    }
+    let normals = shape.as_convex_polygon()?.normals().iter();
+    normals
+        .copied()
+        .max_by(|a, b| a.dot(normal).total_cmp(&b.dot(normal)))
 }

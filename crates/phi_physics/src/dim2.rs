@@ -17,6 +17,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_2d.rs"]
 mod dim;
+#[path = "shared/flat_face.rs"]
+mod flat_face;
 #[path = "shared/floating.rs"]
 mod floating;
 #[path = "shared/joined_dimension.rs"]
@@ -49,6 +51,9 @@ mod collider_colour_tests;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+#[path = "shared/flat_wall_tests.rs"]
+mod flat_wall_tests;
+#[cfg(test)]
 mod floating_tests;
 #[cfg(test)]
 mod gravity_tests;
@@ -58,6 +63,8 @@ mod joined_dimension_tests;
 mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
+#[cfg(test)]
+mod margin_cast_tests;
 #[cfg(test)]
 mod margin_tests;
 #[cfg(test)]
@@ -88,6 +95,8 @@ mod platform_scene;
 mod platform_tree_tests;
 #[cfg(test)]
 mod polygon_tests;
+#[cfg(test)]
+mod polygon_wall_tests;
 #[cfg(test)]
 mod push_path_tests;
 #[cfg(test)]

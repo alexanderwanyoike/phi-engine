@@ -28,7 +28,7 @@ pub(crate) use phi_scene::{
 };
 pub(crate) use rapier3d as rapier;
 pub(crate) use rapier3d::pipeline::PhysicsWorld as RapierWorld;
-pub(crate) use shapes::{same_shape, shape};
+pub(crate) use shapes::{nearest_face, same_shape, shape};
 
 /// Physics takes only the entities of this dimension.
 pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Three;

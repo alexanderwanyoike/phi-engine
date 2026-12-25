@@ -14,6 +14,7 @@ use super::dim::rapier::parry::query::{
     DefaultQueryDispatcher, QueryDispatcher, ShapeCastStatus, Unsupported,
 };
 use super::dim::rapier::pipeline::QueryPipeline;
+use super::flat_face::exact_normals;
 use super::near_part::{NearPartDispatcher, Way};
 
 /// Two shapes that are nearer than this touch.
@@ -24,6 +25,10 @@ const NORMAL_DISTANCE: Real = 0.005;
 /// The approach stops at this distance from the margin.
 const APPROACH_TOLERANCE: Real = 1.0e-4;
 const MAX_APPROACH_STEPS: usize = 8;
+
+/// The rounding error of a move along a surface. A cast to a large shape has a wrong time in such a
+/// move, and the character then stays at its place.
+pub(super) const MIN_CLOSING: Real = 1.0e-6;
 
 /// How a cast finds the place of the margin.
 #[derive(Clone, Copy)]
@@ -119,43 +124,63 @@ fn cast_pair(
         None => DefaultQueryDispatcher.cast_shapes(pos12, vel12, g1, g2, bare)?,
     };
     Ok(hit.and_then(|hit| {
-        let closing = -hit.normal1.dot(vel12);
+        let (normal1, normal2) = exact_normals(pos12, g1, g2, hit.normal1, hit.normal2);
+        let closing = -normal1.dot(vel12);
         let early = (hit.time_of_impact - options.target_distance / closing).max(0.0);
         let time = match stop {
-            Stop::Exact if closing > 0.0 => {
-                let way = early..hit.time_of_impact;
-                approach(pos12, vel12, g1, g2, options.target_distance, way)
+            Stop::Exact if closing > MIN_CLOSING => {
+                let distance = |time: Real| distance_at(pos12, vel12, g1, g2, time);
+                // The time of parry can be too early, and parry can hit an edge that the shape
+                // passes at a small distance.
+                let touch = approach(vel12, 0.0, hit.time_of_impact..Real::MAX, distance);
+                if distance(touch).is_some_and(|(gap, _)| gap > TOUCH_DISTANCE) {
+                    return None;
+                }
+                let way = early..touch;
+                approach(vel12, options.target_distance, way, distance)
             }
             _ => early,
         };
-        (closing > 0.0 && time <= max_time).then_some(ShapeCastHit {
+        (closing > MIN_CLOSING && time <= max_time).then_some(ShapeCastHit {
             time_of_impact: time,
+            normal1,
+            normal2,
             ..hit
         })
     }))
+}
+
+/// The distance of the shapes after `time`, and the normal of `g1`.
+fn distance_at(
+    pos12: &Pose,
+    vel12: Vector,
+    g1: &dyn Shape,
+    g2: &dyn Shape,
+    time: Real,
+) -> Option<(Real, Vector)> {
+    let mut at = *pos12;
+    at.translation += vel12 * time;
+    let contact = DefaultQueryDispatcher.contact(&at, g1, g2, Real::MAX);
+    contact.ok()?.map(|contact| (contact.dist, contact.normal1))
 }
 
 /// The time in `way` at which the shapes are at the margin. The normal of a round shape turns
 /// during the approach, so each step uses the normal at its place. The distance to a convex shape
 /// falls most quickly at the start, so no step goes past the margin.
 fn approach(
-    pos12: &Pose,
     vel12: Vector,
-    g1: &dyn Shape,
-    g2: &dyn Shape,
     margin: Real,
     way: Range<Real>,
+    distance: impl Fn(Real) -> Option<(Real, Vector)>,
 ) -> Real {
     let mut time = way.start;
     for _ in 0..MAX_APPROACH_STEPS {
-        let mut at = *pos12;
-        at.translation += vel12 * time;
-        let Ok(Some(contact)) = DefaultQueryDispatcher.contact(&at, g1, g2, Real::MAX) else {
+        let Some((distance, normal)) = distance(time) else {
             break;
         };
-        let gap = contact.dist - margin;
-        let closing = -contact.normal1.dot(vel12);
-        if gap < APPROACH_TOLERANCE || closing <= 0.0 {
+        let gap = distance - margin;
+        let closing = -normal.dot(vel12);
+        if gap < APPROACH_TOLERANCE || closing <= MIN_CLOSING {
             break;
         }
         time = (time + gap / closing).min(way.end);

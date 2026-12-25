@@ -18,6 +18,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_3d.rs"]
 mod dim;
+#[path = "shared/flat_face.rs"]
+mod flat_face;
 #[path = "shared/floating.rs"]
 mod floating;
 #[path = "shared/joined_dimension.rs"]
@@ -49,6 +51,9 @@ mod compound_tests;
 mod dimension_tests;
 #[cfg(test)]
 mod event_tests;
+#[cfg(test)]
+#[path = "shared/flat_wall_tests.rs"]
+mod flat_wall_tests;
 #[cfg(test)]
 mod floating_tests;
 #[cfg(test)]
@@ -118,6 +123,8 @@ mod stair_speed_tests;
 mod step_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod turned_wall_tests;
 #[cfg(test)]
 mod turning_tests;
 #[cfg(test)]
