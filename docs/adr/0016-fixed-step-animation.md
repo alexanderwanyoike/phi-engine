@@ -1,6 +1,6 @@
 # ADR 0016: Fixed-step skeletal animation
 
-- **Status**: Accepted. [ADR 0025](0025-ragdolls-are-an-opt-in-plugin.md) moves the clip pose to the end of `FixedUpdate`, before the physics step
+- **Status**: Accepted. Amended by [ADR 0025](0025-ragdolls-are-an-opt-in-plugin.md), which moves the clip pose to the end of `FixedUpdate`, before the physics step
 - **Date**: 2026-12-10
 
 ## Context

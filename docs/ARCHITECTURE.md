@@ -18,7 +18,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
-| `phi_ragdoll` | `phi_core`. Only `phi_engine` uses it |
+| `phi_ragdoll` | `phi_core` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
