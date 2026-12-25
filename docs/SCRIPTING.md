@@ -2040,7 +2040,7 @@ body.moveAndSlide();
 if (body.isOnFloor() && body.isOnCeiling()) this.entity.destroy();
 ```
 
-A character that pushes a flat wall does not drift along it. A character that walks straight at the exact middle of a round obstacle stays there, because the walk has no part to a side. Give an enemy a direction around an obstacle if it must always arrive.
+A character that pushes a flat wall does not drift along it. A character that walks straight at the exact middle of a round obstacle can stay there, because the walk has no part to a side. Give an enemy a direction around an obstacle if it must always arrive.
 
 A 2D character can turn around with a negative x scale, as [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells for colliders.
 

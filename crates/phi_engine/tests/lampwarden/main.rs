@@ -65,7 +65,7 @@ fn the_warden_walks_until_a_wall_stops_it() {
     assert!((game.position("Warden").x - stopped.x).abs() < 0.01);
 }
 
-/// The physics uses `f32`, and a distance here is less than 2 m.
+/// Two steps of `f32` at the place that is most far from the origin, 7.6 m.
 const FLOAT_ERROR: f32 = 1.0e-6;
 
 /// Walks north at the centre of a round base, which is solid in each frame. A head-on push
