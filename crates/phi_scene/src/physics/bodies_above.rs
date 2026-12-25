@@ -11,6 +11,8 @@ use crate::{PrefabDocument, PrefabInstanceNode, SceneNode};
 pub(crate) struct BodiesAbove {
     /// The 3D body that is the nearest body above in the chain of 2D transforms.
     for_2d: Option<Rc<Body3D>>,
+    /// The 2D body that is the nearest body above in the chain of 3D transforms.
+    for_3d: Option<Rc<Body2D>>,
 }
 
 /// A 3D body that a 2D collider without its own body wants to join.
@@ -21,18 +23,25 @@ struct Body3D {
     has_collider: bool,
 }
 
+/// A 2D body with a 3D transform, that a 3D collider without its own body wants to join.
+struct Body2D {
+    name: Option<String>,
+    place: String,
+}
+
 impl BodiesAbove {
     /// The bodies above the children of `node`. The physics uses the same chain when it looks for
     /// the body of a collider.
-    pub(crate) fn of_children(&self, node: &NodeParts<'_>, place: impl FnOnce() -> String) -> Self {
+    pub(crate) fn of_children(&self, node: &NodeParts<'_>, place: impl Fn() -> String) -> Self {
         Self {
-            for_2d: body_3d_for_children(node, place, self.for_2d.as_ref()),
+            for_2d: body_3d_for_children(node, &place, self.for_2d.as_ref()),
+            for_3d: body_2d_for_children(node, &place, self.for_3d.as_ref()),
         }
     }
 
     /// Without a body above, a node cannot stop a collider below it.
     pub(crate) fn is_empty(&self) -> bool {
-        self.for_2d.is_none()
+        self.for_2d.is_none() && self.for_3d.is_none()
     }
 
     /// # Errors
@@ -41,8 +50,9 @@ impl BodiesAbove {
         if node.has_body() {
             return Ok(());
         }
-        match &self.for_2d {
-            Some(body) if node.has_collider_2d() => Err(body.refusal(node, path)),
+        match (&self.for_2d, &self.for_3d) {
+            (Some(body), _) if node.has_collider_2d() => Err(body.refusal(node, path)),
+            (_, Some(body)) if node.has_collider_3d() => Err(body.refusal(node, path)),
             _ => Ok(()),
         }
     }
@@ -50,7 +60,7 @@ impl BodiesAbove {
 
 fn body_3d_for_children(
     node: &NodeParts<'_>,
-    place: impl FnOnce() -> String,
+    place: impl Fn() -> String,
     above: Option<&Rc<Body3D>>,
 ) -> Option<Rc<Body3D>> {
     if !node.has_transform_2d() {
@@ -69,12 +79,28 @@ fn body_3d_for_children(
     })
 }
 
+fn body_2d_for_children(
+    node: &NodeParts<'_>,
+    place: impl Fn() -> String,
+    above: Option<&Rc<Body2D>>,
+) -> Option<Rc<Body2D>> {
+    if !node.has_transform_3d() {
+        return None;
+    }
+    if !node.has_body() {
+        return above.cloned();
+    }
+    (node.dimension() == Some(PhysicsDimension::Two)).then(|| {
+        Rc::new(Body2D {
+            name: node.entity.name.clone(),
+            place: place(),
+        })
+    })
+}
+
 impl Body3D {
     fn refusal(&self, node: &NodeParts<'_>, path: &str) -> ScenePhysicsError {
-        let collider = match quoted(&node.entity.name) {
-            name if name.is_empty() => name,
-            name => format!(" of{name}"),
-        };
+        let collider = collider_name(node);
         let change = if self.has_collider {
             " and change its collider3d to a collider2d"
         } else {
@@ -91,6 +117,29 @@ impl Body3D {
                 self.transform_source,
             ),
         )
+    }
+}
+
+impl Body2D {
+    fn refusal(&self, node: &NodeParts<'_>, path: &str) -> ScenePhysicsError {
+        ScenePhysicsError::new(
+            path,
+            "collider3d",
+            format!(
+                "the 3D collider{} cannot join the 2D body{} ({}). Give the collider its own \
+                 body, or move it below a 3D body",
+                collider_name(node),
+                quoted(&self.name),
+                self.place,
+            ),
+        )
+    }
+}
+
+fn collider_name(node: &NodeParts<'_>) -> String {
+    match quoted(&node.entity.name) {
+        name if name.is_empty() => name,
+        name => format!(" of{name}"),
     }
 }
 
