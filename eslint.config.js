@@ -7,6 +7,7 @@ const typescriptFiles = [
   'examples/*/scripts/**/*.ts',
   'tests/web/*.ts',
   'tests/replay/*/scripts/**/*.ts',
+  'tests/guides/*/scripts/**/*.ts',
   'tests/web/mouse-look-project/scripts/**/*.ts',
   'tests/web/fixtures/meshy/scripts/**/*.ts',
   'tests/web/fixtures/animation/scripts/**/*.ts',

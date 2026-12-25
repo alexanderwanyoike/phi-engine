@@ -1,7 +1,7 @@
-import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { spawnCrystal } from './crystals';
 import { EnemyChaser } from './EnemyChaser';
+import { NeonMagenta, NeonOrange } from './palette';
 import { PlayerController } from './PlayerController';
 
 export class WaveSpawner extends Component {
@@ -42,7 +42,7 @@ export class WaveSpawner extends Component {
         mask: ['player', 'projectile'],
       },
       sprite2d: {
-        color: isTank ? Color.NEON_ORANGE : Color.NEON_MAGENTA,
+        color: isTank ? NeonOrange : NeonMagenta,
         emissive: isTank ? 2.8 : 3.1,
         shape: isTank ? 'quad' : 'diamond',
       },

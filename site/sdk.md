@@ -83,7 +83,7 @@ Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to mak
 
 ## Physics
 
-Use `this.get(Body3D)` and `this.get(Collider3D)` to read physics data in a component. Use `Body2D` and `Collider2D` for a 2D entity. Read the latest body pose with `this.transform3d` or `this.transform2d`, and the velocities with `linearVelocity` and `angularVelocity` of the body. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step, and `Physics2D.applyImpulse(entity, impulse)` does this for a 2D body. See the [physics reference](./reference/physics/).
+Use `this.get(Body3D)` and `this.get(Collider3D)` to read physics data in a component. Use `Body2D` and `Collider2D` for a 2D entity. Read the latest body pose with `this.transform3d` or `this.transform2d`, and the velocities with `linearVelocity` and `angularVelocity` of the body. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step, and `Physics2D.applyImpulse(entity, impulse)` does this for a 2D body. See the [physics reference](./reference/physics/). The guide [Add 2D physics](./guide/2d-physics) makes a small 2D game with these calls.
 
 For a player with a character body and a collider, call `moveAndSlide()` during the fixed step. Velocity is in world space. Movement changes the local transform under the parent.
 
@@ -197,7 +197,7 @@ The `outline` of a text is a stroke under its letters, with a width above 0 and 
 
 ```ts
 const clock = new Text('02:41', { size: 64, outline: { width: 4, color: INK } });
-clock.outline = { width: 6, color: Color.DANGER_RED };
+clock.outline = { width: 6, color: new Color(1, 0.18, 0.28) };
 ```
 
 A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow. The `emissive` of a text in that layer multiplies its colour, so a value above 1 glows more and a value below 1 is darker. Basic has no bloom and draws the layer as a normal layer:

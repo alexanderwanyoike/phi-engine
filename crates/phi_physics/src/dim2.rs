@@ -45,6 +45,8 @@ mod angle_tests;
 #[cfg(test)]
 mod character_scene;
 #[cfg(test)]
+mod collider_colour_tests;
+#[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
 #[path = "shared/flat_wall_tests.rs"]

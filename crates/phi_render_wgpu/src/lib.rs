@@ -110,7 +110,8 @@ mod tests {
 
         let e = world.spawn();
         world.insert_component(e, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
-        world.insert_component(e, Sprite2D::neon(Color::NEON_CYAN, 3.2, Shape2D::Circle));
+        const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
+        world.insert_component(e, Sprite2D::new(CYAN, 3.2, Shape2D::Circle));
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer
@@ -154,6 +155,7 @@ mod tests {
         world.insert_resource(DirectionalLight::default());
         world.insert_resource(PostProcessSettings::default());
 
+        const MAGENTA: Color = Color::rgb(1.0, 0.12, 0.68);
         let orb = world.spawn();
         world.insert_component(
             orb,
@@ -161,12 +163,9 @@ mod tests {
         );
         world.insert_component(
             orb,
-            Mesh3D::new(
-                MeshShape3D::Sphere,
-                Material3D::emissive(Color::NEON_MAGENTA, 3.2),
-            ),
+            Mesh3D::new(MeshShape3D::Sphere, Material3D::emissive(MAGENTA, 3.2)),
         );
-        world.insert_component(orb, PointLight::new(Color::NEON_MAGENTA, 8.0, 14.0));
+        world.insert_component(orb, PointLight::new(MAGENTA, 8.0, 14.0));
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer

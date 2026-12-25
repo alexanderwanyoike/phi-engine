@@ -22,9 +22,10 @@ const WEB_FIXTURES: [&str; 7] = [
 /// The folders of the projects that Rust tests load in place. A load in place writes a stale
 /// names file, so a test run would hide it. Each project that commits a names file is checked,
 /// also a new one. A web fixture in these folders is checked two times.
-const RUST_FIXTURE_FOLDERS: [&str; 3] = [
+const RUST_FIXTURE_FOLDERS: [&str; 4] = [
     "crates/phi_cli/tests/fixtures",
     "crates/phi_engine/tests/fixtures",
+    "tests/guides",
     "tests/replay",
 ];
 

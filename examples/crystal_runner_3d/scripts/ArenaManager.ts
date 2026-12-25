@@ -1,6 +1,6 @@
-import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { EnergyShard } from './EnergyShard';
+import { DangerRed, NeonCyan, NeonGold, NeonLime, NeonMagenta, SlateMetal } from './palette';
 import { PatrolSentinel } from './PatrolSentinel';
 
 export class ArenaManager extends Component {
@@ -28,9 +28,9 @@ export class ArenaManager extends Component {
         name: `Pillar_${i}`,
         tag: 'scenery',
         transform3d: { x, y: h * 0.5, z, scaleX: 1.1, scaleY: h, scaleZ: 1.1 },
-        mesh3d: { shape: 'cube', albedo: Color.SLATE_METAL, metallic: 0.78, roughness: 0.26 },
+        mesh3d: { shape: 'cube', albedo: SlateMetal, metallic: 0.78, roughness: 0.26 },
       });
-      const capColor = i % 2 === 0 ? Color.NEON_CYAN : Color.NEON_GOLD;
+      const capColor = i % 2 === 0 ? NeonCyan : NeonGold;
       this.scene.spawn({
         name: `PillarCap_${i}`,
         tag: 'scenery',
@@ -45,7 +45,7 @@ export class ArenaManager extends Component {
       const dist = 5.5 + (i % 2) * 3.2;
       const x = Math.cos(a) * dist;
       const z = Math.sin(a) * dist - 1.5;
-      const color = i % 2 === 0 ? Color.NEON_LIME : Color.NEON_GOLD;
+      const color = i % 2 === 0 ? NeonLime : NeonGold;
       this.scene.spawn({
         name: `EnergyShard_${i}`,
         tag: 'shard',
@@ -71,13 +71,13 @@ export class ArenaManager extends Component {
         transform3d: { x: ox, y: 1.25, z: oz, scaleX: 1.15, scaleY: 2.4, scaleZ: 1.15 },
         mesh3d: {
           shape: 'cylinder',
-          albedo: Color.DANGER_RED,
+          albedo: DangerRed,
           metallic: 0.65,
           roughness: 0.24,
-          emissive: Color.NEON_MAGENTA,
+          emissive: NeonMagenta,
           emissiveStrength: 2.1,
         },
-        pointLight: { color: Color.NEON_MAGENTA, intensity: 11.0, radius: 13.0 },
+        pointLight: { color: NeonMagenta, intensity: 11.0, radius: 13.0 },
         components: [
           {
             type: PatrolSentinel,

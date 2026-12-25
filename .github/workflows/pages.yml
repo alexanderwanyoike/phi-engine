@@ -12,6 +12,9 @@ on:
       - "examples/particle_gallery/**"
       - "examples/material_gallery/**"
       - "examples/animation_gallery/**"
+      # The guides take code from these projects.
+      - "tests/guides/**"
+      - "tests/replay/platformer-2d/**"
       # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
       - "crates/**"
       - "Cargo.toml"
@@ -36,6 +39,9 @@ on:
       - "examples/particle_gallery/**"
       - "examples/material_gallery/**"
       - "examples/animation_gallery/**"
+      # The guides take code from these projects.
+      - "tests/guides/**"
+      - "tests/replay/platformer-2d/**"
       # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
       - "crates/**"
       - "Cargo.toml"

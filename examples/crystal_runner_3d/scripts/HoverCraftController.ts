@@ -1,9 +1,10 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
-import { Color, Euler, Vector3 } from 'phi-engine/math';
+import { Euler, Vector3 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component, Mesh3D } from 'phi-engine/scene';
+import { DangerRed, NeonCyan, NeonGold } from './palette';
 
 const BOOST_COST = 0.45;
 
@@ -158,13 +159,13 @@ export class HoverCraftController extends Component {
     const mesh = this.get(Mesh3D);
     if (mesh) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 20) % 2 === 0) {
-        mesh.emissive = Color.DANGER_RED.clone();
+        mesh.emissive = DangerRed.clone();
         mesh.emissiveStrength = 3.2;
       } else if (this.boostTimer > 0) {
-        mesh.emissive = Color.NEON_GOLD.clone();
+        mesh.emissive = NeonGold.clone();
         mesh.emissiveStrength = 3.0;
       } else {
-        mesh.emissive = Color.NEON_CYAN.clone();
+        mesh.emissive = NeonCyan.clone();
         mesh.emissiveStrength = 1.7;
       }
     }

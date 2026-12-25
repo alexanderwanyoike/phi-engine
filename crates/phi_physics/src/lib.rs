@@ -3,6 +3,7 @@
 // `dim2` and `dim3` load the same shared files on purpose. Each gives them its own module `dim`.
 #![allow(clippy::duplicate_mod)]
 
+mod collider_kind;
 mod dim2;
 mod dim3;
 mod physics_settings;
