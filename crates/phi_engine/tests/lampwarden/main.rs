@@ -33,7 +33,7 @@ use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
 use phi_scene::{Camera3D, CharacterBody};
 
-use game::{Device, Game, FRAME, LAMPS, SCENE_CHANGE};
+use game::{frames, Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 use project::{project_dir, set_property};
 
 /// Physics keeps the warden this far from a surface.
@@ -65,24 +65,40 @@ fn the_warden_walks_until_a_wall_stops_it() {
     assert!((game.position("Warden").x - stopped.x).abs() < 0.01);
 }
 
-/// The base of the hearth is solid, from the first step.
-#[test]
-fn the_warden_walks_until_the_base_of_the_hearth_stops_it() {
-    let mut game = Game::start_without_glooms();
+/// Walks north at the centre of a round base, which is solid in each frame. A head-on push
+/// can slide around the round base, but not into it.
+fn walk_north_at_round_base(game: &mut Game, center: &str, radius: f32, seconds: f32) {
+    let center = game.position(center);
+    // The warden has a radius of 0.45 m.
+    let touch = radius + 0.45 + safe_margin(game);
+    let mut nearest = f32::INFINITY;
     game.walk(0.0, -1.0);
-    game.run(3.0);
-
-    let gap = game.position("Warden").z - game.position("Hearth").z;
-    // The base has a radius of 0.9 m, and the warden has a radius of 0.45 m.
+    for frame in 0..frames(seconds) {
+        game.run(FRAME);
+        let warden = game.position("Warden");
+        let gap = Vec2::new(warden.x - center.x, warden.z - center.z).length();
+        assert!(
+            gap >= touch - 0.005,
+            "in frame {frame} the warden is {gap} m from the centre of the base"
+        );
+        nearest = nearest.min(gap);
+    }
     assert!(
-        (gap - 1.35 - safe_margin(&game)).abs() < 0.005,
-        "the warden stopped {gap} m from the hearth"
+        nearest < touch + 0.005,
+        "the warden did not get to the base: it came {nearest} m near its centre"
     );
 }
 
-/// The base of a lamp stops the warden at its stand, not at the world origin.
+/// The base of the hearth is solid, from the first step.
 #[test]
-fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
+fn the_warden_does_not_go_into_the_base_of_the_hearth_when_it_walks_at_it() {
+    let mut game = Game::start_without_glooms();
+    walk_north_at_round_base(&mut game, "Hearth", 0.9, 3.0);
+}
+
+/// The base of a lamp is at its stand, not at the world origin.
+#[test]
+fn the_warden_does_not_go_into_the_base_of_a_lamp_when_it_walks_at_it() {
     let mut game = Game::start_without_glooms();
     // North of the hearth, on the line to the third lamp.
     let warden = game.entity("Warden");
@@ -92,15 +108,7 @@ fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
         .unwrap()
         .position
         .z = -4.0;
-    game.walk(0.0, -1.0);
-    game.run(2.0);
-
-    let gap = game.position("Warden").z - game.position("Lamp3").z;
-    // The base has a radius of 0.4 m, and the warden has a radius of 0.45 m.
-    assert!(
-        (gap - 0.85 - safe_margin(&game)).abs() < 0.005,
-        "the warden stopped {gap} m from the lamp"
-    );
+    walk_north_at_round_base(&mut game, "Lamp3", 0.4, 2.0);
 }
 
 #[test]

@@ -12,7 +12,7 @@ fonts = ["fonts/Bangers-Regular.ttf"]
 
 # A character collides only with the obstacles, so the warden and the Glooms go through each other.
 [physics]
-layers = ["obstacle", "warden", "gloom"]
+layers = ["obstacle", "warden", "gloom", "ground"]
 
 # The fittings next to a light go on their own layer, so that light does not cast their shadow.
 [render]

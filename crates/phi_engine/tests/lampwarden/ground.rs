@@ -12,9 +12,14 @@ use crate::safe_margin;
 /// The gravity of the scripts.
 const GRAVITY: f32 = 9.81;
 /// The centre of the warden is this far above its foot.
-const WARDEN_HALF_HEIGHT: f32 = 0.7;
+pub const WARDEN_HALF_HEIGHT: f32 = 0.7;
+/// The centre of a Gloom is this far above its foot.
+pub const GLOOM_HALF_HEIGHT: f32 = 0.75;
 /// The first moves put the warden on the ground, so the checks start after them.
 const SETTLE: f32 = 0.1;
+/// In a measurement, the height after 60 s of pushing was not lower than after 10 s, and a
+/// slide went at most 0.0001 m below the rest height.
+const DRIFT: f32 = 0.0005;
 
 /// Starts with no Glooms and a lantern that uses no oil, so the night does not end.
 fn game_without_glooms_or_loss() -> Game {
@@ -66,14 +71,32 @@ fn heights_on_the_ground(game: &mut Game, name: &str, seconds: f32) -> Vec<f32> 
     heights
 }
 
-/// The height stays near the rest height and does not drift down.
-fn assert_stays_on_the_ground(heights: &[f32], rest: f32, margin: f32, what: &str) {
+/// Physics keeps the foot a safe margin above the ground. During a slide, the gap can become a
+/// little smaller.
+pub fn assert_on_the_ground(height: f32, half_height: f32, margin: f32, what: &str) {
+    let rest = half_height + margin;
+    assert!(
+        (height - rest).abs() <= margin,
+        "{what} is at a height of {height}, and the rest height is {rest}"
+    );
+}
+
+/// The height stays near the rest height in each frame, and it does not drift down.
+fn assert_stays_on_the_ground(heights: &[f32], half_height: f32, margin: f32, name: &str) {
     for (frame, &height) in heights.iter().enumerate() {
-        assert!(
-            (height - rest).abs() <= margin,
-            "in frame {frame} {what} is at a height of {height}, and the rest height is {rest}"
+        assert_on_the_ground(
+            height,
+            half_height,
+            margin,
+            &format!("in frame {frame} {name}"),
         );
     }
+    let after_10_seconds = heights[frames(10.0) as usize];
+    let last = heights[heights.len() - 1];
+    assert!(
+        last >= after_10_seconds - DRIFT,
+        "{name} went down from {after_10_seconds} after 10 s to {last}"
+    );
 }
 
 #[test]

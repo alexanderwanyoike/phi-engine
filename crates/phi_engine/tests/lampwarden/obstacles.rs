@@ -4,9 +4,8 @@
 use phi_core::{Transform3D, Vec2, Vec3};
 
 use crate::game::{frames, Game, FRAME};
-
-/// The height of the centre of the warden, which stays the same because nothing lifts it.
-const WARDEN_HEIGHT: f32 = 0.7;
+use crate::ground::{assert_on_the_ground, WARDEN_HALF_HEIGHT};
+use crate::safe_margin;
 const WARDEN_RADIUS: f32 = 0.45;
 /// The inner faces of the north and the south wall are this far from the centre.
 const INNER_WALL_Z: f32 = 10.0;
@@ -17,17 +16,19 @@ fn ground(position: Vec3) -> Vec2 {
 
 fn assert_at_warden_height(game: &Game, when: &str) {
     let y = game.position("Warden").y;
-    assert!(
-        (y - WARDEN_HEIGHT).abs() < 1e-4,
-        "the warden is at a height of {y} {when}"
+    assert_on_the_ground(
+        y,
+        WARDEN_HALF_HEIGHT,
+        safe_margin(game),
+        &format!("the warden {when}"),
     );
 }
 
 #[test]
 fn the_warden_slides_along_a_wall_when_it_walks_into_the_wall_at_an_angle() {
     let mut game = Game::start_without_glooms();
-    game.walk_to_point(Vec3::new(-3.0, WARDEN_HEIGHT, 2.2), 0.1);
-    game.walk_to_point(Vec3::new(-4.0, WARDEN_HEIGHT, -8.0), 0.1);
+    game.walk_to_point(Vec3::new(-3.0, WARDEN_HALF_HEIGHT, 2.2), 0.1);
+    game.walk_to_point(Vec3::new(-4.0, WARDEN_HALF_HEIGHT, -8.0), 0.1);
 
     game.walk(-1.0, -1.0);
     game.run(1.0);
@@ -54,7 +55,7 @@ fn the_warden_slides_along_a_wall_when_it_walks_into_the_wall_at_an_angle() {
 fn the_warden_walks_around_a_planter_to_a_place_behind_it() {
     let mut game = Game::start_without_glooms();
     let planter = ground(game.position("Planter7"));
-    game.walk_to_point(Vec3::new(-4.5, WARDEN_HEIGHT, 0.3), 0.1);
+    game.walk_to_point(Vec3::new(-4.5, WARDEN_HALF_HEIGHT, 0.3), 0.1);
 
     let goal = Vec2::new(-10.3, 0.3);
     for frame in 0..frames(10.0) {
@@ -144,7 +145,7 @@ fn the_warden_stays_inside_the_north_wall_while_a_gloom_pushes_it_into_the_wall(
 fn a_gloom_walks_around_a_planter_to_reach_the_warden() {
     let mut game = Game::start();
     let planter = ground(game.position("Planter8"));
-    game.walk_to_point(Vec3::new(5.5, WARDEN_HEIGHT, 0.3), 0.1);
+    game.walk_to_point(Vec3::new(5.5, WARDEN_HALF_HEIGHT, 0.3), 0.1);
 
     let mut reached = false;
     for frame in 0..frames(8.0) {
