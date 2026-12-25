@@ -861,6 +861,8 @@ Props set the fields of a game component. Do not set a member that `Component` s
 
 ### Named Values
 
+`Color` has 7 game colours: `NEON_CYAN`, `NEON_MAGENTA`, `NEON_ORANGE`, `NEON_LIME`, `NEON_GOLD`, `DANGER_RED` and `SLATE_METAL`. They are deprecated, and the next minor release removes them. A game gives its own colours, for example in a `palette.ts` of the game.
+
 `phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Quaternion.Identity`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
 
 - A write such as `Vector3.Up.y = 2` is a TypeScript error.
