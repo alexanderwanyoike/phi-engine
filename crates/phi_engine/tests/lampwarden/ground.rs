@@ -157,41 +157,47 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_the_north_wall_for_60_
     assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT, margin, "the warden");
 }
 
+/// The warden starts at `start` and walks for 60 s at `target`, through the obstacle.
+fn assert_stays_on_the_ground_at(obstacle: &str, start: Vec2, target: Vec2) {
+    let mut game = game_without_glooms_or_loss();
+    let margin = safe_margin(&game, "Warden");
+    place(&mut game, "Warden", start.x, start.y);
+    game.run(SETTLE);
+
+    let heights = heights_on_the_ground(&mut game, "Warden", 60.0, LONG_PROBE_EVERY, |game| {
+        steer_at(game, target.x, target.y);
+    });
+
+    let what = format!("the warden at {obstacle}");
+    assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT, margin, &what);
+}
+
 #[test]
-fn the_warden_stays_on_the_ground_while_it_pushes_against_each_kind_of_obstacle_for_60_seconds() {
-    // The start on the ground, and the point that the warden walks at, through the obstacle.
-    let cases = [
-        ("the hearth", Vec2::new(0.0, 2.2), Vec2::new(0.0, 0.0)),
-        (
-            "the base of a lamp",
-            Vec2::new(-10.5, 4.5),
-            Vec2::new(-10.5, 6.5),
-        ),
-        (
-            "the west wall",
-            Vec2::new(-12.0, 1.0),
-            Vec2::new(-16.0, 1.0),
-        ),
-        (
-            "a crate in a corner",
-            Vec2::new(-11.0, -8.6),
-            Vec2::new(-13.3, -9.4),
-        ),
-        ("a planter", Vec2::new(-5.0, 0.4), Vec2::new(-7.4, 0.0)),
-    ];
-    for (obstacle, start, target) in cases {
-        let mut game = game_without_glooms_or_loss();
-        let margin = safe_margin(&game, "Warden");
-        place(&mut game, "Warden", start.x, start.y);
-        game.run(SETTLE);
+fn the_warden_stays_on_the_ground_while_it_pushes_against_the_hearth_for_60_seconds() {
+    assert_stays_on_the_ground_at("the hearth", Vec2::new(0.0, 2.2), Vec2::new(0.0, 0.0));
+}
 
-        let heights = heights_on_the_ground(&mut game, "Warden", 60.0, LONG_PROBE_EVERY, |game| {
-            steer_at(game, target.x, target.y);
-        });
+#[test]
+fn the_warden_stays_on_the_ground_while_it_pushes_against_the_base_of_a_lamp_for_60_seconds() {
+    let (start, target) = (Vec2::new(-10.5, 4.5), Vec2::new(-10.5, 6.5));
+    assert_stays_on_the_ground_at("the base of a lamp", start, target);
+}
 
-        let what = format!("the warden at {obstacle}");
-        assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT, margin, &what);
-    }
+#[test]
+fn the_warden_stays_on_the_ground_while_it_pushes_against_the_west_wall_for_60_seconds() {
+    let (start, target) = (Vec2::new(-12.0, 1.0), Vec2::new(-16.0, 1.0));
+    assert_stays_on_the_ground_at("the west wall", start, target);
+}
+
+#[test]
+fn the_warden_stays_on_the_ground_while_it_pushes_into_a_corner_with_a_crate_for_60_seconds() {
+    let (start, target) = (Vec2::new(-11.0, -8.6), Vec2::new(-13.3, -9.4));
+    assert_stays_on_the_ground_at("a crate in a corner", start, target);
+}
+
+#[test]
+fn the_warden_stays_on_the_ground_while_it_pushes_against_a_planter_for_60_seconds() {
+    assert_stays_on_the_ground_at("a planter", Vec2::new(-5.0, 0.4), Vec2::new(-7.4, 0.0));
 }
 
 #[test]
