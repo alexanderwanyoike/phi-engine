@@ -2,7 +2,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use phi_scene::BodyKind;
+use phi_scene::{Body, BodyKind};
 
 use super::character_scene::tilt;
 use super::dim::{rotate, Vect};
@@ -43,6 +43,23 @@ fn a_body_that_moves_alone_keeps_its_velocity() {
         let expected = rotate(tilt(0.2), Vect::X);
         assert!(direction.abs_diff_eq(expected, 1e-4), "{direction}");
     }
+}
+
+/// Rapier turns a body on with the spin that it has, also when its rotation is locked.
+#[test]
+fn a_released_body_with_a_locked_rotation_does_not_turn() {
+    let mut throw = Throw::new();
+    throw.set_parent(None);
+    let body = throw.world.get_component_mut::<Body>(throw.object);
+    body.unwrap().lock_rotation = true;
+    let turn = |throw: &mut Throw| throw.transform(throw.object).rotation = tilt(0.05);
+    throw.step(|_| (), turn);
+    for _ in 0..10 {
+        throw.step(|_| (), Throw::release);
+    }
+    let direction = rotate(throw.transform(throw.object).rotation, Vect::X);
+    let expected = rotate(tilt(0.05), Vect::X);
+    assert!(direction.abs_diff_eq(expected, 1e-4), "{direction}");
 }
 
 #[test]
