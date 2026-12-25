@@ -1,0 +1,45 @@
+//! The kind of a collider in the debug view, and the colour of its line.
+
+use phi_core::Color;
+use phi_scene::BodyKind;
+
+/// What a collider does, as a person who reads the debug view needs to know it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ColliderKind {
+    Static,
+    Dynamic { asleep: bool },
+    Kinematic,
+    Character,
+    Sensor,
+}
+
+impl ColliderKind {
+    /// A sensor stops nothing, so its kind wins over the kind of its body. Only a dynamic body
+    /// shows that it sleeps, because a static, kinematic or character body that stands still
+    /// tells a person nothing.
+    pub(crate) fn new(body: BodyKind, is_character: bool, is_sensor: bool, asleep: bool) -> Self {
+        match (is_sensor, is_character, body) {
+            (true, _, _) => Self::Sensor,
+            (false, true, _) => Self::Character,
+            (false, false, BodyKind::Static) => Self::Static,
+            (false, false, BodyKind::Kinematic) => Self::Kinematic,
+            (false, false, BodyKind::Dynamic) => Self::Dynamic { asleep },
+        }
+    }
+
+    /// The hues are from the Okabe-Ito palette, which people with a red-green colour vision
+    /// deficiency can also tell apart, made lighter so that each line has a relative luminance
+    /// of at least 0.3 on a dark scene.
+    pub(crate) fn colour(self) -> Color {
+        let [red, green, blue] = match self {
+            Self::Static => [230, 159, 0],
+            Self::Dynamic { asleep: false } => [86, 180, 233],
+            Self::Dynamic { asleep: true } => [110, 160, 205],
+            Self::Kinematic => [240, 228, 66],
+            Self::Character => [40, 200, 150],
+            Self::Sensor => [220, 140, 190],
+        }
+        .map(|channel: u8| f32::from(channel) / 255.0);
+        Color::from_srgba(red, green, blue, 1.0)
+    }
+}
