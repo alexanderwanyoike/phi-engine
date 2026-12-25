@@ -13,8 +13,10 @@ gravity_2d = [0.0, 0.0]
 layers = ["world", "player", "props", "pickup", "ghost"]
 # endregion physics
 
+# region push-action
 [input.actions]
 push = [{ device = "key", code = "Space" }, { device = "gamepad", code = "South" }]
+# endregion push-action
 
 [input.axes.move_x]
 positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
