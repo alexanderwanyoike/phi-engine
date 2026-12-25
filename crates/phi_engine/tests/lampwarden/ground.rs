@@ -1,7 +1,7 @@
 //! The warden and the Glooms stand on the ground of the courtyard. Gravity holds them on it, so
 //! their height does not change when they push against an obstacle.
 
-use phi_core::{Transform3D, Vec3};
+use phi_core::{Transform3D, Vec2, Vec3};
 use phi_physics::{CharacterMove3D, CharacterMovement3D, PhysicsWorld3D};
 use phi_scene::CharacterBody;
 
@@ -28,6 +28,42 @@ fn game_without_glooms_or_loss() -> Game {
         set_property(app, "Night", "extraGloomsEachNight", 0.into());
         set_property(app, "Lantern", "oilPerSecond", 0.into());
     })
+}
+
+/// Starts with a lantern that has 100 times its oil, so the night does not end in 60 s.
+fn game_with_glooms_and_no_loss() -> Game {
+    Game::start_with(|app| {
+        set_property(app, "Lantern", "capacity", 10_000.into());
+        set_property(app, "Lantern", "oil", 10_000.into());
+    })
+}
+
+fn margin_of(game: &Game, name: &str) -> f32 {
+    game.app
+        .world
+        .get_component::<CharacterBody>(game.entity(name))
+        .unwrap()
+        .safe_margin
+}
+
+/// Moves a character to a place on the ground, before the next move.
+fn place(game: &mut Game, name: &str, x: f32, z: f32) {
+    let entity = game.entity(name);
+    let position = &mut game
+        .app
+        .world
+        .get_component_mut::<Transform3D>(entity)
+        .unwrap()
+        .position;
+    (position.x, position.z) = (x, z);
+}
+
+/// Walks the warden at a point on the ground, so it pushes against what is between.
+fn steer_at(game: &mut Game, x: f32, z: f32) {
+    let warden = game.position("Warden");
+    let offset = Vec2::new(x - warden.x, z - warden.z);
+    let direction = offset.normalize_or_zero();
+    game.walk(direction.x, direction.y);
 }
 
 /// Asks the controller again from the place after the move, in a new physics world of the same
@@ -119,4 +155,132 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_the_north_wall_for_60_
         "the warden is not at the north wall"
     );
     assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT + margin, margin, "the warden");
+}
+
+#[test]
+fn the_warden_stays_on_the_ground_while_it_pushes_against_each_kind_of_obstacle_for_60_seconds() {
+    // The start on the ground, and the point that the warden walks at, through the obstacle.
+    let cases = [
+        ("the hearth", Vec2::new(0.0, 2.2), Vec2::new(0.0, 0.0)),
+        (
+            "the base of a lamp",
+            Vec2::new(-10.5, 4.5),
+            Vec2::new(-10.5, 6.5),
+        ),
+        (
+            "the west wall",
+            Vec2::new(-12.0, 1.0),
+            Vec2::new(-16.0, 1.0),
+        ),
+        (
+            "a crate in a corner",
+            Vec2::new(-11.0, -8.6),
+            Vec2::new(-13.3, -9.4),
+        ),
+        ("a planter", Vec2::new(-5.0, 0.4), Vec2::new(-7.4, 0.0)),
+    ];
+    for (obstacle, start, target) in cases {
+        let mut game = game_without_glooms_or_loss();
+        let margin = safe_margin(&game);
+        place(&mut game, "Warden", start.x, start.y);
+        game.run(SETTLE);
+
+        let heights = heights_on_the_ground(&mut game, "Warden", 60.0, |game| {
+            steer_at(game, target.x, target.y);
+        });
+
+        let what = format!("the warden at {obstacle}");
+        assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT, margin, &what);
+    }
+}
+
+#[test]
+fn a_gloom_stays_on_the_ground_while_it_hunts_the_warden_at_the_north_wall_for_60_seconds() {
+    let mut game = game_with_glooms_and_no_loss();
+    place(&mut game, "Warden", -11.0, -6.0);
+    let margin = margin_of(&game, "Gloom1");
+    game.walk(-0.3, -1.0);
+    game.run(SETTLE);
+
+    let heights = heights_on_the_ground(&mut game, "Gloom1", 60.0, |_| {});
+
+    assert!(
+        game.oil() < 1.0,
+        "no Gloom hit the warden, so the Gloom did not hunt it"
+    );
+    assert_stays_on_the_ground(&heights, GLOOM_HALF_HEIGHT, margin, "Gloom1");
+}
+
+/// A Gloom goes back to its gate when it cannot see the warden. The warden stands where no
+/// gate of the first night can see it.
+fn gloom_goes_home_from(x: f32, z: f32) -> (Game, Vec<f32>) {
+    let mut game = game_with_glooms_and_no_loss();
+    place(&mut game, "Warden", 3.0, -6.0);
+    place(&mut game, "Gloom1", x, z);
+    let heights = heights_on_the_ground(&mut game, "Gloom1", 10.0, |_| {});
+    let gloom = game.position("Gloom1");
+    let gate = game.position("Gate1");
+    assert!(
+        Vec2::new(gloom.x - gate.x, gloom.z - gate.z).length() < 0.3,
+        "Gloom1 is at {gloom}, not at its gate {gate}"
+    );
+    (game, heights)
+}
+
+#[test]
+fn a_gloom_walks_around_a_planter_back_to_its_gate_on_the_ground() {
+    let (game, heights) = gloom_goes_home_from(-5.5, 0.0);
+    let margin = margin_of(&game, "Gloom1");
+    for (frame, &height) in heights.iter().enumerate() {
+        let what = format!("in frame {frame} Gloom1");
+        assert_on_the_ground(height, GLOOM_HALF_HEIGHT, margin, &what);
+    }
+}
+
+/// On the flat ground, the speed does not drop for a step, as it would at a seam or a false wall.
+#[test]
+fn the_warden_and_a_gloom_walk_on_the_ground_with_no_stop() {
+    let mut game = game_without_glooms_or_loss();
+    game.walk(1.0, 0.0);
+    // The warden reaches its walk speed of 4.4 m/s in the first half second.
+    game.run(0.5);
+    let mut last = game.position("Warden");
+    for frame in 0..frames(1.5) {
+        game.run(FRAME);
+        let place = game.position("Warden");
+        let step = Vec2::new(place.x - last.x, place.z - last.z).length();
+        assert!(
+            (step - 4.4 * FRAME).abs() < 0.01 * 4.4 * FRAME,
+            "in frame {frame} the warden moved {step} m at {place}"
+        );
+        let movement = move_again(&game, "Warden", Vec3::new(4.4, -GRAVITY * FRAME, 0.0));
+        assert!(
+            movement.wall_normal.is_none(),
+            "in frame {frame} the free ground at {place} has a wall: {movement:?}"
+        );
+        last = place;
+    }
+
+    // A straight way back to the gate, with no obstacle on it.
+    let mut game = game_with_glooms_and_no_loss();
+    place(&mut game, "Warden", 3.0, -6.0);
+    place(&mut game, "Gloom1", -8.5, 5.0);
+    game.run(FRAME);
+    let speed = {
+        let first = game.position("Gloom1");
+        game.run(FRAME);
+        let second = game.position("Gloom1");
+        Vec2::new(second.x - first.x, second.z - first.z).length() / FRAME
+    };
+    let mut last = game.position("Gloom1");
+    for frame in 0..frames(1.0) {
+        game.run(FRAME);
+        let place = game.position("Gloom1");
+        let step = Vec2::new(place.x - last.x, place.z - last.z).length();
+        assert!(
+            (step - speed * FRAME).abs() < 0.01 * speed * FRAME,
+            "in frame {frame} Gloom1 moved {step} m at {place}, not {speed} m/s"
+        );
+        last = place;
+    }
 }
