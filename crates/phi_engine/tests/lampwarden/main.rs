@@ -7,6 +7,7 @@ mod colliders;
 mod display;
 mod drawn;
 mod game;
+mod ground;
 mod hud;
 mod journey;
 #[path = "../level_render/mod.rs"]
