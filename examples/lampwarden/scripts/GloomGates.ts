@@ -1,6 +1,6 @@
 import { Color, Vector3 } from 'phi-engine/math';
 import { Component, type Entity, type Mesh3DOptions } from 'phi-engine/scene';
-import { GLOOM_HEIGHT, Gloom } from './Gloom';
+import { GLOOM_HALF_HEIGHT, Gloom } from './Gloom';
 
 const BODY = new Color(0.04, 0.055, 0.062);
 const HOOD = new Color(0.065, 0.085, 0.09);
@@ -76,11 +76,11 @@ export class GloomGates extends Component {
     const gloom = this.scene.spawn({
       name,
       tag: 'gloom',
-      transform3d: { x, y: GLOOM_HEIGHT + SAFE_MARGIN, z },
+      transform3d: { x, y: GLOOM_HALF_HEIGHT + SAFE_MARGIN, z },
       characterBody: { maxStepHeight: 0, floorSnapLength: 0, safeMargin: SAFE_MARGIN },
       // The shape reaches the ground, so a Gloom cannot pass over the low base of a lamp.
       collider3d: {
-        shape: { kind: 'cylinder', radius: GLOOM_RADIUS, height: 2 * GLOOM_HEIGHT },
+        shape: { kind: 'cylinder', radius: GLOOM_RADIUS, height: 2 * GLOOM_HALF_HEIGHT },
         layers: ['gloom'],
         mask: ['obstacle', 'ground'],
       },

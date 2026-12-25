@@ -15,7 +15,7 @@ import { SafeLights } from './SafeLights';
 import { Warden } from './Warden';
 
 /** Half the height of a Gloom. */
-export const GLOOM_HEIGHT = 0.75;
+export const GLOOM_HALF_HEIGHT = 0.75;
 
 /** Hunts the warden in the dark and takes lantern oil. */
 export class Gloom extends Component {
