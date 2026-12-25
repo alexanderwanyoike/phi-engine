@@ -50,6 +50,7 @@ fn scene() -> (World, phi_core::Entity) {
             image: Some(TextureLink::Render(source)),
             color: Color::rgb(0.5, 0.5, 0.5),
             filter: ImageFilter::Pixelated,
+            shape_half_size: 0.82,
             ..Default::default()
         },
     );
