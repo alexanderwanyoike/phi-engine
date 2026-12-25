@@ -7,7 +7,8 @@
       "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
       "emissive": 1.0,
       "shape": "quad",
-      "visible": true
+      "visible": true,
+      "shape_half_size": 0.82
     },
     "body": { "kind": "static" },
     "collider2d": { "shape": { "rectangle": { "half_extents": [0.82, 0.82] } } }

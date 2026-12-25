@@ -29,7 +29,7 @@ export function spawnCrystal(
       {
         name: CRYSTAL_SPRITE,
         transform2d: { scaleX: 0.34, scaleY: 0.34, z: 0.15 },
-        sprite2d: { color: NeonLime, emissive, shape: 'diamond' },
+        sprite2d: { color: NeonLime, emissive, shape: 'diamond', shapeHalfSize: 0.82 },
       },
     ],
   });
