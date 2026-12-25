@@ -26,14 +26,19 @@ fn a_2d_collider_below_a_3d_body_warns_once_until_the_tree_is_correct_again() {
     assert!(world.get_component::<Collider2D>(flag).is_some());
     let mut physics = PhysicsWorld2D::default();
 
-    let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
-        world.insert_component(cart, Transform3D::default());
-        steps(&mut physics, &mut world, 60);
-        world.remove_component::<Transform3D>(cart);
-        steps(&mut physics, &mut world, 5);
-        world.insert_component(cart, Transform3D::default());
-        steps(&mut physics, &mut world, 60);
-    });
+    let mut window = |world: &mut World, transform_3d: bool, count: usize| {
+        if transform_3d {
+            world.insert_component(cart, Transform3D::default());
+        } else {
+            world.remove_component::<Transform3D>(cart);
+        }
+        phi_test_log::log_text_at(tracing::Level::WARN, || steps(&mut physics, world, count))
+    };
+    let logs = [
+        window(&mut world, true, 60),
+        window(&mut world, false, 5),
+        window(&mut world, true, 60),
+    ];
 
     let warning = format!(
         "The 2D collider \"Cart/Group/Flag\" (entity {}) cannot join the 3D body \"Cart\" \
@@ -42,7 +47,9 @@ fn a_2d_collider_below_a_3d_body_warns_once_until_the_tree_is_correct_again() {
         flag.to_u64(),
         cart.to_u64()
     );
-    assert_eq!(log.matches(&warning).count(), 2, "{log}");
+    let counts = logs.each_ref().map(|log| log.matches(&warning).count());
+    assert_eq!(counts, [1, 0, 1], "{logs:?}");
+    assert!(logs[1].is_empty(), "{}", logs[1]);
 }
 
 #[test]
