@@ -130,11 +130,19 @@ impl PhysicsWorld {
             &pose,
             rapier_math::vector(request.velocity * request.fixed_dt),
             carrier.is_some(),
-            |collision| {
+            |collision, step_floor| {
                 let handle = collision.handle;
                 let collision = slide_collision(&pipeline, handle, &collision.hit);
                 let normal = collision.normal;
-                if normal.y >= floor_threshold {
+                if let Some(step) = step_floor {
+                    // The place on the step gives the floor, because a round end on the edge has
+                    // a steep normal, and the character then loses its floor and its platform.
+                    if grounded_move {
+                        output.floor_normal = Some(Vect::from_array(step.normal.to_array()));
+                        floor_collider = Some(step.collider);
+                        floor_contact = true;
+                    }
+                } else if normal.y >= floor_threshold {
                     output.floor_normal = Some(normal);
                     floor_collider = Some(handle);
                     floor_contact = true;

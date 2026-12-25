@@ -20,6 +20,12 @@ use super::dim::{angle_with_no_sign, horizontal_tangent_dir};
 use super::margin_cast::{cast_to_margin, cast_with_margin};
 use super::push_out::push_out;
 
+/// The floor on which a character stands after a step.
+pub(super) struct StepFloor {
+    pub(super) collider: ColliderHandle,
+    pub(super) normal: Vector,
+}
+
 /// A smaller height is a float error, and not a part of a step.
 const MIN_STEP_HEIGHT: Real = 1.0e-4;
 
@@ -145,7 +151,7 @@ impl KinematicCharacterController {
         character_pos: &Pose,
         desired_translation: Vector,
         was_on_platform: bool,
-        mut events: impl FnMut(CharacterCollision),
+        mut events: impl FnMut(CharacterCollision, Option<StepFloor>),
     ) -> EffectiveCharacterMovement {
         let mut result = EffectiveCharacterMovement {
             translation: Vector::ZERO,
@@ -200,21 +206,21 @@ impl KinematicCharacterController {
                 result.translation += allowed_translation;
                 translation_remaining -= allowed_translation;
 
-                events(CharacterCollision {
+                let collision = CharacterCollision {
                     handle,
                     character_pos: Pose::from_translation(result.translation) * *character_pos,
                     translation_applied: result.translation,
                     translation_remaining,
                     hit,
-                });
+                };
 
                 let hit_info = self.compute_hit_info(hit);
 
                 // Try to go upstairs. As in Jolt Physics (MIT), only a walk into the surface can be a
                 // step. Else the fall of a character that slides along a wall lifts it.
                 let [_, walk] = self.split_into_components(desired_translation);
-                if walk.dot(hit_info.toi.normal1) >= 0.0
-                    || !self.handle_stairs(
+                let step_floor = if walk.dot(hit_info.toi.normal1) < 0.0 {
+                    self.handle_stairs(
                         *queries,
                         character_shape,
                         &(Pose::from_translation(result.translation) * *character_pos),
@@ -224,7 +230,12 @@ impl KinematicCharacterController {
                         &mut translation_remaining,
                         &mut result,
                     )
-                {
+                } else {
+                    None
+                };
+                let is_step = step_floor.is_some();
+                events(collision, step_floor);
+                if !is_step {
                     // No stairs, try to move along slopes.
                     translation_remaining = self.handle_slopes(
                         &hit_info,
@@ -489,14 +500,12 @@ impl KinematicCharacterController {
         movement_input: Vector,
         translation_remaining: &mut Vector,
         result: &mut EffectiveCharacterMovement,
-    ) -> bool {
-        let Some(autostep) = self.autostep else {
-            return false;
-        };
+    ) -> Option<StepFloor> {
+        let autostep = self.autostep?;
 
         // Only try to autostep on walls.
         if !hit.is_wall {
-            return false;
+            return None;
         }
 
         let offset = self.offset.get();
@@ -513,7 +522,7 @@ impl KinematicCharacterController {
                 == Some(true)
             {
                 // The "stair" is a dynamic body, which the user wants to ignore.
-                return false;
+                return None;
             }
 
             queries.filter.flags |= QueryFilterFlags::EXCLUDE_DYNAMIC;
@@ -525,9 +534,7 @@ impl KinematicCharacterController {
         );
 
         let [_, mut walk] = self.split_into_components(*translation_remaining);
-        let Some(mut horizontal_dir) = walk.try_normalize() else {
-            return false;
-        };
+        let mut horizontal_dir = walk.try_normalize()?;
 
         if cast_with_margin(
             &queries,
@@ -544,7 +551,7 @@ impl KinematicCharacterController {
         .is_some()
         {
             // We can’t go up.
-            return false;
+            return None;
         }
 
         let wall_ahead = |direction: Vector| {
@@ -571,7 +578,7 @@ impl KinematicCharacterController {
             horizontal_dir = walk.normalize_or_zero();
             if horizontal_dir.dot(hit.toi.normal1) >= 0.0 || wall_ahead(horizontal_dir).is_some() {
                 // We don’t have enough room on the stair to stay on it.
-                return false;
+                return None;
             }
         }
 
@@ -598,28 +605,26 @@ impl KinematicCharacterController {
             .compute_aabb(character_pos)
             .mins
             .dot(self.up);
-        let Some((_, stand)) = floor_below(min_width).filter(|(_, floor)| {
+        let (collider, stand) = floor_below(min_width).filter(|(_, floor)| {
             angle_with_no_sign(self.up, floor.normal1) <= self.max_slope_climb_angle
                 && floor.witness1.dot(self.up) - foot <= autostep.max_height.get()
-        }) else {
-            return false;
-        };
+        })?;
         let top = rise(&stand);
         let walk = horizontal_dir.dot(walk);
         // A walk that is shorter than the margin does not reach the step. A jump gets no such help.
         let shortest = (movement_input.dot(self.up) <= 0.0).then_some(2.0 * offset);
-        let reach = once(walk).chain(shortest).find_map(|forward| {
+        let (forward, height) = once(walk).chain(shortest).find_map(|forward| {
             let forward = forward.min(min_width);
             let height = rise(&floor_below(forward)?.1);
             (height > MIN_STEP_HEIGHT || top <= MIN_STEP_HEIGHT)
                 .then_some((forward, height.min(top)))
-        });
-        let Some((forward, height)) = reach else {
-            return false;
-        };
+        })?;
 
         result.translation += self.up * height + horizontal_dir * forward;
         *translation_remaining = horizontal_dir * (walk - forward).max(0.0);
-        true
+        Some(StepFloor {
+            collider,
+            normal: stand.normal1,
+        })
     }
 }
