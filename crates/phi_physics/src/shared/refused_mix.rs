@@ -4,9 +4,9 @@ use phi_scene::{physics_dimension, Collider2D, Collider3D, PhysicsDimension};
 use super::dim;
 use super::joined_dimension::entity_path;
 
-/// A mix of 2D and 3D on an entity with a collider of this physics world. The loader refuses
-/// it in a file, and physics passes over the entity. A script or a tool can make it in a running
-/// game.
+/// A mix of 2D and 3D on an entity with a collider of this physics world. The loader and the
+/// commands refuse it, and physics passes over the entity. Rust code or a tool can make it in a
+/// running game.
 pub(crate) enum RefusedMix {
     BothColliders,
     OtherTransform,
