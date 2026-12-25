@@ -167,9 +167,20 @@ A query, such as the ray of the push, has its own `mask`. Without a mask, a quer
 
 Add `debug_view = true` under `[physics]` in `phi.toml`. Phi then draws a line around each collider, over the sprites:
 
-![A part of the guide project with the debug view: a line around the player, the coin and the ghost](/guide/2d-physics-debug.webp)
+![A part of the guide project with the debug view: a line around the player, the crate, the coin and the ghost](/guide/2d-physics-debug.webp)
 
-The lines use the colours of Rapier, the physics library of Phi. A body that stays still for a short time goes to sleep, and its line is then almost black. So the lines of the resting crate and of the standing player are dark.
+The colour of a line tells you what the collider does:
+
+| Colour    | Collider                                  |
+| --------- | ----------------------------------------- |
+| Orange    | A static body, or a collider with no body |
+| Sky blue  | A dynamic body that is awake              |
+| Grey blue | A dynamic body that sleeps                |
+| Yellow    | A kinematic body                          |
+| Green     | A character body                          |
+| Pink      | A sensor, on all kinds of body            |
+
+A dynamic body that stays still for a short time goes to sleep. Physics then does not move it until something wakes it, for example a touch or an impulse. So the resting crate has a grey blue line. A static, kinematic or character body keeps its colour when it stands still. Each line has a thin dark edge below it and to its right, so that you can also see the line on a light scene. The colours are the same on all three render levels.
 
 Use the debug view to make a collider fit its sprite. An agent can turn on the debug view in a running game with the `physics_set_settings` tool and `{"debug_view": true}`, and then capture a frame. `phi.toml` does not change. The [agent tools](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/MCP_SPEC.md) give the details.
 
