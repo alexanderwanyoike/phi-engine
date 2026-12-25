@@ -317,6 +317,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
                     image: sprite.image,
                     region: sprite.region,
                     filter: sprite.filter,
+                    shape_half_size: sprite.shape_half_size,
                     layer_bit: layer_bit(world, entity),
                 },
             ))

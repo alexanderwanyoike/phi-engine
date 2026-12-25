@@ -20,11 +20,16 @@ function bodyOf(entity: Entity, dimension: '2D' | '3D'): Body2D | Body3D | null 
   return dimension === '2D' ? entity.get(Body2D) : entity.get(Body3D);
 }
 
+function isFinite32(number: number): boolean {
+  return Number.isFinite(Math.fround(number));
+}
+
 /** Throws at the script call when the impulse cannot go to a body of the service. */
 export function checkImpulse(
   service: keyof typeof services,
   entity: Entity,
   numbers: readonly number[],
+  point: readonly number[] | undefined,
 ): void {
   const { dimension, otherDimension, example } = services[service];
   const call = `${service}.applyImpulse`;
@@ -36,7 +41,12 @@ export function checkImpulse(
         `It got entity ${entity.id} (body ${body?.kind ?? 'none'}, live ${entity.isAlive}).`,
     );
   }
-  if (!numbers.every((number) => Number.isFinite(Math.fround(number)))) {
+  if (!numbers.every(isFinite32)) {
     throw new RangeError(`${call} needs a finite ${example}. It got (${numbers.join(', ')}).`);
+  }
+  if (point && !point.every(isFinite32)) {
+    throw new RangeError(
+      `${call} needs a finite point, such as hit.point. It got (${point.join(', ')}).`,
+    );
   }
 }

@@ -106,7 +106,7 @@ fn the_schemas_of_the_tools_that_change_the_physics_accept_only_the_documented_f
         (
             "physics_apply_impulse",
             json!(["id", "impulse"]),
-            vec!["id", "impulse"],
+            vec!["at", "id", "impulse"],
         ),
         (
             "physics_set_body",

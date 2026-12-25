@@ -45,6 +45,7 @@ export class WaveSpawner extends Component {
         color: isTank ? NeonOrange : NeonMagenta,
         emissive: isTank ? 2.8 : 3.1,
         shape: isTank ? 'quad' : 'diamond',
+        shapeHalfSize: 0.82,
       },
       components: [
         {

@@ -3,7 +3,6 @@ use crate::model_placement::spawn_prepared_model;
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
@@ -11,7 +10,7 @@ use thiserror::Error;
 
 use crate::physics::{
     check_prefab_bodies, validate_entity_layers, validate_physics_dimensions,
-    validate_physics_entity, Body3DAbove, NodeParts,
+    validate_physics_entity, BodiesAbove, NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
@@ -127,12 +126,12 @@ impl PreparedPrefab {
         Ok(())
     }
 
-    /// Checks the prefab as this placement gives it, below the 3D body `above` of the scene.
+    /// Checks the prefab as this placement gives it, below the bodies `above` of the scene.
     pub(crate) fn check_joined_bodies(
         &self,
         instance: &PrefabInstanceNode,
         path: &str,
-        above: Option<&Rc<Body3DAbove>>,
+        above: &BodiesAbove,
     ) -> Result<(), PrefabPlacementError> {
         check_prefab_bodies(&self.prefab, Some((instance, path)), above).map_err(|source| {
             PrefabPlacementError::Physics {
@@ -240,7 +239,7 @@ pub fn spawn_prefab(
     let layers = world
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
-    let mut prepared = prepare_prefab(library, instance, Some(layers))?;
+    let mut prepared = prepare_prefab(library, instance, layers)?;
     prepared.validate_texture_cameras(
         world
             .get_resource::<crate::RenderTextures>()
@@ -265,7 +264,7 @@ pub fn spawn_prefab(
 pub(crate) fn prepare_prefab(
     library: &PrefabLibrary,
     instance: &PrefabInstanceNode,
-    layers: Option<&CollisionLayerNames>,
+    layers: &CollisionLayerNames,
 ) -> Result<PreparedPrefab, PrefabPlacementError> {
     let (path, prefab) =
         library
@@ -287,9 +286,7 @@ pub(crate) fn prepare_prefab(
         path: path.as_str().to_owned(),
         source: Box::new(source),
     };
-    if let Some(layers) = layers {
-        prefab.validate_physics(layers).map_err(physics_error)?;
-    }
+    prefab.validate_physics(layers).map_err(physics_error)?;
     let mut components = Vec::new();
     for (component, props) in &instance.props {
         let engine = root
@@ -332,9 +329,7 @@ pub(crate) fn prepare_prefab(
             component.apply(&mut effective);
         }
         validate_physics_entity(&effective, "root").map_err(physics_error)?;
-        if let Some(layers) = layers {
-            validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
-        }
+        validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
         Some(Box::new(effective))
     };
     if let Some(effective) = overridden_root.as_deref().or(root) {

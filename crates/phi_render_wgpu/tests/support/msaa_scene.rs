@@ -51,7 +51,13 @@ pub fn frame(msaa: Msaa) -> FrameDesc {
             .with_scale(1.0, 0.18)
             .with_rotation(-0.43),
     );
-    world.insert_component(sprite, Sprite2D::new(Color::WHITE, 1.0, Shape2D::Quad));
+    world.insert_component(
+        sprite,
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::WHITE, 1.0, Shape2D::Quad)
+        },
+    );
     world.insert_resource(UiDrawList {
         layers: vec![DrawLayer {
             layer: ElementId(1),

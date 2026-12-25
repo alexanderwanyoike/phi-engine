@@ -38,6 +38,7 @@ fn push(app: &mut App, entity: Entity) {
         .push(BodyImpulse2D {
             entity,
             impulse: Vec2::X,
+            at: None,
         });
 }
 

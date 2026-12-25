@@ -58,7 +58,12 @@ fn scene(sprite: Value) -> SceneDocument {
 fn an_image_path_round_trips_through_a_typed_sprite_handle() {
     let node = sprite(PATH, 1, "quad");
     let scene = scene(node.clone());
-    let paths = scene.asset_paths(&PrefabLibrary::default()).unwrap();
+    let paths = scene
+        .asset_paths(
+            &PrefabLibrary::default(),
+            &phi_scene::CollisionLayerNames::default(),
+        )
+        .unwrap();
     assert_eq!(
         paths.into_iter().collect::<Vec<_>>(),
         [AssetPath::new(PATH).unwrap()]
@@ -134,7 +139,9 @@ fn a_prefab_image_override_is_included_in_the_hold_and_resolved() {
         "entities": [{ "prefab": "prefabs/sprite.pfb", "props": {"Sprite2D": {"image": OTHER}} }]
     }))
     .unwrap();
-    let paths = scene.asset_paths(&library).unwrap();
+    let paths = scene
+        .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+        .unwrap();
     assert!(paths.contains(&AssetPath::new(PATH).unwrap()));
     assert!(paths.contains(&AssetPath::new(OTHER).unwrap()));
     let mut app = app();
@@ -307,7 +314,10 @@ fn scene_and_prefab_sprites_round_trip_named_render_textures_without_asset_paths
         ]
     }))
     .unwrap();
-    assert!(doc.asset_paths(&library).unwrap().is_empty());
+    assert!(doc
+        .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+        .unwrap()
+        .is_empty());
     let mut world = phi_core::World::new();
     world.insert_resource(library);
     world.insert_resource(render_textures());
@@ -363,7 +373,8 @@ fn a_prefab_render_texture_sprite_can_override_its_image_with_a_file() {
         "version":19,"entities":[{"prefab":"prefabs/screen.pfb","props":{"Sprite2D":{"image":OTHER}}}]
     })).unwrap();
     assert_eq!(
-        doc.asset_paths(&library).unwrap(),
+        doc.asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+            .unwrap(),
         [AssetPath::new(OTHER).unwrap()].into()
     );
     let mut app = app();
@@ -396,4 +407,96 @@ fn a_prefab_override_quotes_an_unknown_key_with_a_dot() {
         error.contains(r#".color["r.g"] is not a property of this component"#),
         "{error}"
     );
+}
+
+fn shape_scene(sprite: Value) -> Result<SceneDocument, serde_json::Error> {
+    serde_json::from_value(json!({
+        "version": 24,
+        "entities": [{"name": "shape", "sprite2d": sprite}]
+    }))
+}
+
+fn load_shape(scene: &SceneDocument) -> (App, Sprite2D) {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin);
+    let entity = load_scene_into_world(&mut app.world, scene).unwrap()[0];
+    let sprite = *app.world.get_component::<Sprite2D>(entity).unwrap();
+    (app, sprite)
+}
+
+#[test]
+fn a_shape_sprite_reads_its_half_size_and_has_a_half_size_of_1_by_default() {
+    let base = json!({"color": Color::WHITE, "emissive": 1.0, "shape": "circle", "visible": true});
+    let mut sized = base.clone();
+    sized["shape_half_size"] = json!(0.5);
+
+    assert_eq!(
+        load_shape(&shape_scene(base).unwrap()).1.shape_half_size,
+        1.0
+    );
+    let (app, sprite) = load_shape(&shape_scene(sized).unwrap());
+    assert_eq!(sprite.shape_half_size, 0.5);
+    let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+    assert_eq!(
+        exported["entities"][0]["sprite2d"]["shape_half_size"],
+        json!(0.5)
+    );
+}
+
+#[test]
+fn a_shape_half_size_that_is_zero_negative_or_too_large_is_an_error() {
+    for value in [json!(0.0), json!(-1.0), json!(1e39)] {
+        let sprite = json!({
+            "color": Color::WHITE, "emissive": 1.0, "shape": "quad", "visible": true,
+            "shape_half_size": value
+        });
+        let error = shape_scene(sprite).unwrap_err().to_string();
+        assert!(
+            error.contains("shape_half_size must be a finite number above 0"),
+            "{value}: {error}"
+        );
+    }
+}
+
+#[test]
+fn the_spawn_and_update_commands_set_the_shape_half_size_and_refuse_a_value_that_is_not_above_0() {
+    use phi_scene::{apply_scene_command, SceneCommand, SceneCommandResult};
+
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin);
+    let spawn = |world: &mut phi_core::World, half_size: f32| {
+        let args =
+            serde_json::from_value(json!({ "shape": "circle", "shape_half_size": half_size }))
+                .unwrap();
+        apply_scene_command(world, SceneCommand::SpawnEntity(args))
+    };
+    let Ok(SceneCommandResult::Spawned { id }) = spawn(&mut app.world, 0.5) else {
+        panic!("the spawn failed");
+    };
+    let entity = phi_core::Entity::from_u64(id);
+    let half_size = |app: &App| {
+        app.world
+            .get_component::<Sprite2D>(entity)
+            .unwrap()
+            .shape_half_size
+    };
+    assert_eq!(half_size(&app), 0.5);
+    let update = |world: &mut phi_core::World, half_size: f32| {
+        let args = serde_json::from_value(
+            json!({ "id": id, "shape_half_size": half_size, "emissive": 4.0 }),
+        )
+        .unwrap();
+        apply_scene_command(world, SceneCommand::UpdateEntity(args))
+    };
+    update(&mut app.world, 2.0).unwrap();
+    assert_eq!(half_size(&app), 2.0);
+
+    for value in [0.0, -1.0] {
+        let error = update(&mut app.world, value).unwrap_err().to_string();
+        assert!(error.contains("shape_half_size"), "{value}: {error}");
+        let error = spawn(&mut app.world, value).unwrap_err().to_string();
+        assert!(error.contains("shape_half_size"), "{value}: {error}");
+    }
+    let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
+    assert_eq!((sprite.shape_half_size, sprite.emissive), (2.0, 4.0));
 }

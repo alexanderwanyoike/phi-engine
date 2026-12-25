@@ -56,9 +56,10 @@ export class RuntimePhysics implements PhysicsService {
   }
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */
-  applyImpulse(entity: Entity, impulse: Vector3): void {
+  applyImpulse(entity: Entity, impulse: Vector3, at?: Vector3): void {
     const numbers: [number, number, number] = [impulse.x, impulse.y, impulse.z];
-    checkImpulse('Physics', entity, numbers);
-    this.bus?.applyImpulse(entity.id, numbers);
+    const point: [number, number, number] | undefined = at && [at.x, at.y, at.z];
+    checkImpulse('Physics', entity, numbers, point);
+    this.bus?.applyImpulse(entity.id, numbers, point);
   }
 }

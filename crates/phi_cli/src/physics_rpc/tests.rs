@@ -66,6 +66,28 @@ fn a_wrong_count_of_numbers_goes_to_the_game_for_its_error() {
 }
 
 #[test]
+fn a_vector_of_an_impulse_that_is_not_finite_gives_a_correct_example() {
+    for (flag, value) in [
+        ("--impulse", "0,up"),
+        ("--at", "1,NaN,0"),
+        ("--at", "1,,0"),
+        ("--at", "hit.point"),
+    ] {
+        let mut words = vec!["apply-impulse", "12", flag, value];
+        if flag == "--at" {
+            words.extend(["--impulse", "0,5,0"]);
+        }
+        assert_eq!(
+            request(&words).unwrap_err(),
+            format!(
+                "{flag} needs finite numbers with commas between them, such as {flag} 1,2 in 2D \
+                 or {flag} 1,2,0 in 3D. It got \"{value}\"."
+            )
+        );
+    }
+}
+
+#[test]
 fn a_wrong_physics_command_sends_no_call() {
     let ray = ["--from", "0,1", "--direction", "1,0", "--max-distance", "8"];
     let with_ray = |words: &[&'static str]| [words, &ray].concat();
@@ -94,7 +116,19 @@ fn a_wrong_physics_command_sends_no_call() {
         vec!["apply-impulse", "--impulse", "0,5"],
         vec!["apply-impulse", "12"],
         vec!["apply-impulse", "Crate", "--impulse", "0,5"],
-        vec!["apply-impulse", "12", "--impulse", "0,up"],
+        vec!["apply-impulse", "12", "--at", "0,1"],
+        vec!["apply-impulse", "12", "--impulse", "0,5", "--at"],
+        vec![
+            "apply-impulse",
+            "12",
+            "--impulse",
+            "0,5",
+            "--at",
+            "0,1",
+            "--at",
+            "0,2",
+        ],
+        vec!["apply-impulse", "12", "--impulse", "0,5", "0,1"],
         vec!["set-body", "12"],
         vec!["set-body", "Crate", "{}"],
         vec!["set-body", "12", "dynamic"],

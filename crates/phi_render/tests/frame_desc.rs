@@ -186,6 +186,7 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         image: sprite.image,
         region: sprite.region,
         filter: sprite.filter,
+        shape_half_size: sprite.shape_half_size,
     };
     assert_eq!(
         frame.sprites,

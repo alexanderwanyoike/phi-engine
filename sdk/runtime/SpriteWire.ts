@@ -17,6 +17,7 @@ export function spriteToWire(sprite: Sprite2D): SpriteWire {
     image: sprite.image === null ? null : wireTextureLink<'image'>(sprite.image),
     region: sprite.region,
     filter: sprite.filter,
+    shapeHalfSize: sprite.shapeHalfSize,
   };
 }
 

@@ -143,6 +143,7 @@ mod tests {
             image: Some(phi_scene::TextureLink::Image(handle)),
             region: None,
             filter: ImageFilter::Smooth,
+            shape_half_size: 1.0,
         };
         for x in 0..8 {
             images.prepare(&assets);

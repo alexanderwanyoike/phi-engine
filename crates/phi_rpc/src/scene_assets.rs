@@ -1,13 +1,13 @@
 use phi_asset::{sync_loading_pause, AssetServer};
 use phi_core::World;
-use phi_scene::{PrefabLibrary, SceneDocument};
+use phi_scene::SceneDocument;
 
 pub(crate) fn wait_for_scene_assets(
     world: &mut World,
     scene: &SceneDocument,
 ) -> Result<(), String> {
     let paths = scene
-        .asset_paths(world.resource_or_default::<PrefabLibrary>())
+        .world_asset_paths(world)
         .map_err(|error| error.to_string())?;
     wait_for_assets(world, paths)
 }
