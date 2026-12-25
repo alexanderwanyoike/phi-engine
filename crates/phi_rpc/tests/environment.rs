@@ -445,5 +445,20 @@ fn the_environment_method_refuses_a_turn_that_is_not_a_finite_number() {
         "{error}"
     );
     let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
-    assert!(state["environment"].get("sky_turn").is_none(), "{state}");
+    assert_eq!(state["environment"]["sky_turn"], 0.0);
+}
+
+#[test]
+fn the_environment_result_gives_a_turn_of_0() {
+    let (mut app, mut rpc) = game();
+
+    let result = rpc
+        .dispatch(
+            &mut app,
+            "render.environment",
+            json!({ "fog_density": 0.1 }),
+        )
+        .unwrap();
+
+    assert_eq!(result["sky_turn"], 0.0, "{result}");
 }
