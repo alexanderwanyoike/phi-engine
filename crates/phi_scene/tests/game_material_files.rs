@@ -50,7 +50,12 @@ fn a_scene_resolves_and_exports_a_game_material_file() {
     }))
     .unwrap();
     assert_eq!(
-        document.asset_paths(&PrefabLibrary::default()).unwrap(),
+        document
+            .asset_paths(
+                &PrefabLibrary::default(),
+                &phi_scene::CollisionLayerNames::default()
+            )
+            .unwrap(),
         [AssetPath::new(MATERIAL).unwrap()].into_iter().collect()
     );
     let mut app = app();
@@ -86,7 +91,9 @@ fn a_prefab_resolves_its_game_material_file() {
     }))
     .unwrap();
     assert_eq!(
-        document.asset_paths(&library).unwrap(),
+        document
+            .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+            .unwrap(),
         [AssetPath::new(MATERIAL).unwrap()].into_iter().collect()
     );
     let mut app = app();

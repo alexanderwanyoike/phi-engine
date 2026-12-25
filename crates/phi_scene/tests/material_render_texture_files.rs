@@ -38,7 +38,10 @@ fn render_texture_materials_load_and_export_by_name_without_asset_paths() {
         ]
     }))
     .unwrap();
-    assert!(doc.asset_paths(&library).unwrap().is_empty());
+    assert!(doc
+        .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+        .unwrap()
+        .is_empty());
 
     let mut world = World::new();
     world.insert_resource(library);

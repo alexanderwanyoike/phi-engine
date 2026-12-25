@@ -605,3 +605,5 @@ fn a_scene_change_waits_for_a_held_asset_before_the_first_fixed_step() {
 
 #[path = "scene_change/bad_effect.rs"]
 mod bad_effect;
+#[path = "scene_change/prefab_layers.rs"]
+mod prefab_layers;

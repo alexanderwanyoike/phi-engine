@@ -144,7 +144,12 @@ fn a_patch_image_is_an_asset_of_the_scene_and_round_trips() {
     let scene = json!({ "version": 21, "entities": [{ "particles": particles }] });
     let document: SceneDocument = serde_json::from_value(scene).unwrap();
     assert_eq!(
-        document.asset_paths(&PrefabLibrary::default()).unwrap(),
+        document
+            .asset_paths(
+                &PrefabLibrary::default(),
+                &phi_scene::CollisionLayerNames::default()
+            )
+            .unwrap(),
         [
             AssetPath::new(GLOW).unwrap(),
             AssetPath::new(SPARKS).unwrap()

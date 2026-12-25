@@ -66,7 +66,14 @@ fn material_frame(
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(ScenePlugin);
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    server.hold(scene.asset_paths(&PrefabLibrary::default()).unwrap());
+    server.hold(
+        scene
+            .asset_paths(
+                &PrefabLibrary::default(),
+                &phi_scene::CollisionLayerNames::default(),
+            )
+            .unwrap(),
+    );
     server.complete_held().unwrap();
     load_scene_into_world(&mut app.world, &scene).unwrap();
     app.insert_resource(Camera3D {
@@ -211,7 +218,14 @@ fn screen(s: ScreenInput) -> vec4<f32> {
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(ScenePlugin);
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    server.hold(scene.asset_paths(&PrefabLibrary::default()).unwrap());
+    server.hold(
+        scene
+            .asset_paths(
+                &PrefabLibrary::default(),
+                &phi_scene::CollisionLayerNames::default(),
+            )
+            .unwrap(),
+    );
     server.complete_held().unwrap();
     load_scene_into_world(&mut app.world, &scene).unwrap();
     let frame = FrameDesc::extract(&app.world);

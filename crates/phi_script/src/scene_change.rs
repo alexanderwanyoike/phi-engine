@@ -1,6 +1,6 @@
 use phi_asset::{sync_loading_pause, AssetServer};
 use phi_core::World;
-use phi_scene::{PrefabLibrary, PrefabPlacementError, SceneDocument};
+use phi_scene::{PrefabPlacementError, SceneDocument};
 
 /// The scene that the scripts asked for stays pending until its assets are ready.
 pub(crate) struct SceneChange {
@@ -20,9 +20,7 @@ impl SceneChange {
 
     pub fn request_assets(&mut self, world: &mut World) -> Result<(), PrefabPlacementError> {
         if !self.requested {
-            let paths = self
-                .scene
-                .asset_paths(world.resource_or_default::<PrefabLibrary>())?;
+            let paths = self.scene.world_asset_paths(world)?;
             if !paths.is_empty() {
                 world.resource_or_default::<AssetServer>().hold(paths);
             }

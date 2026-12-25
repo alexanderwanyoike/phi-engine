@@ -240,7 +240,7 @@ pub fn spawn_prefab(
     let layers = world
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
-    let mut prepared = prepare_prefab(library, instance, Some(layers))?;
+    let mut prepared = prepare_prefab(library, instance, layers)?;
     prepared.validate_texture_cameras(
         world
             .get_resource::<crate::RenderTextures>()
@@ -265,7 +265,7 @@ pub fn spawn_prefab(
 pub(crate) fn prepare_prefab(
     library: &PrefabLibrary,
     instance: &PrefabInstanceNode,
-    layers: Option<&CollisionLayerNames>,
+    layers: &CollisionLayerNames,
 ) -> Result<PreparedPrefab, PrefabPlacementError> {
     let (path, prefab) =
         library
@@ -287,9 +287,7 @@ pub(crate) fn prepare_prefab(
         path: path.as_str().to_owned(),
         source: Box::new(source),
     };
-    if let Some(layers) = layers {
-        prefab.validate_physics(layers).map_err(physics_error)?;
-    }
+    prefab.validate_physics(layers).map_err(physics_error)?;
     let mut components = Vec::new();
     for (component, props) in &instance.props {
         let engine = root
@@ -332,9 +330,7 @@ pub(crate) fn prepare_prefab(
             component.apply(&mut effective);
         }
         validate_physics_entity(&effective, "root").map_err(physics_error)?;
-        if let Some(layers) = layers {
-            validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
-        }
+        validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
         Some(Box::new(effective))
     };
     if let Some(effective) = overridden_root.as_deref().or(root) {

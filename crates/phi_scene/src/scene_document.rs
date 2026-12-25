@@ -131,11 +131,23 @@ impl SceneDocument {
         SceneNode::model_instances(&self.entities)
     }
 
-    /// Includes paths in the scene tree and in each prefab that the scene places.
+    /// Includes paths in the scene tree and in each prefab that the scene places. Gives an error
+    /// if a prefab that the scene places uses a collision layer that is not in `layers`.
     pub fn asset_paths(
         &self,
         library: &PrefabLibrary,
+        layers: &CollisionLayerNames,
     ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        let mut paths = self.own_asset_paths();
+        for (_, node) in self.nodes() {
+            if let SceneNode::Prefab(instance) = node {
+                paths.extend(prepare_prefab(library, instance, layers)?.asset_paths());
+            }
+        }
+        Ok(paths)
+    }
+
+    fn own_asset_paths(&self) -> BTreeSet<AssetPath> {
         let mut paths = BTreeSet::new();
         paths.extend(
             self.environment
@@ -155,12 +167,26 @@ impl SceneDocument {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
                 SceneNode::Model(instance) => paths.extend(instance.asset_paths()),
-                SceneNode::Prefab(instance) => {
-                    paths.extend(prepare_prefab(library, instance, None)?.asset_paths())
-                }
+                SceneNode::Prefab(_) => {}
             }
         }
-        Ok(paths)
+        paths
+    }
+
+    /// The asset paths of the scene with the prefab library and the collision layers of `world`,
+    /// as a load of the scene into `world` prepares its prefabs.
+    pub fn world_asset_paths(
+        &self,
+        world: &World,
+    ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        self.asset_paths(
+            world
+                .get_resource::<PrefabLibrary>()
+                .unwrap_or(&PrefabLibrary::default()),
+            world
+                .get_resource::<CollisionLayerNames>()
+                .unwrap_or(&CollisionLayerNames::default()),
+        )
     }
 
     /// Checks the physics fields and gives the first invalid field's JSON path.
@@ -227,7 +253,7 @@ impl SceneDocument {
         let mut prefabs = Vec::new();
         visit_with_body_above(&self.entities, |node, path, above| {
             if let SceneNode::Prefab(instance) = node {
-                let prefab = prepare_prefab(library, instance, Some(layers))?;
+                let prefab = prepare_prefab(library, instance, layers)?;
                 prefab.validate_texture_links(textures)?;
                 prefab.check_joined_bodies(instance, path, above)?;
                 prefabs.push(prefab);
@@ -293,7 +319,8 @@ impl SceneDocument {
                 SceneNode::Prefab(_) | SceneNode::Model(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
-        let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
+        let mut paths = self.own_asset_paths();
+        paths.extend(prefabs.iter().flat_map(PreparedPrefab::asset_paths));
         let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;

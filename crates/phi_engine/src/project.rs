@@ -340,7 +340,7 @@ impl LoadedProject {
         }
         for (scene_path, scene) in &self.scenes {
             let paths = scene
-                .asset_paths(&self.prefabs)
+                .asset_paths(&self.prefabs, &self.manifest.physics.layers)
                 .map_err(|error| prefab_error(scene_path, error))?;
             check(scene_path, paths)?;
         }
@@ -591,7 +591,7 @@ impl LoadedProject {
         }
         let mut paths = self
             .entry_scene()?
-            .asset_paths(&self.prefabs)
+            .asset_paths(&self.prefabs, &self.manifest.physics.layers)
             .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
         if let Some(path) = &self.manifest.render.default_material {
             paths.insert(path.asset_path().clone());
