@@ -28,7 +28,12 @@
     },
     {
       "name": "WallLeft",
-      "transform2d": { "position": [-18.41, 0.0], "rotation": 0.0, "scale": [0.5, 13.195], "z": 0.0 },
+      "transform2d": {
+        "position": [-18.41, 0.0],
+        "rotation": 0.0,
+        "scale": [0.5, 13.195],
+        "z": 0.0
+      },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
@@ -40,7 +45,12 @@
     },
     {
       "name": "WallRight",
-      "transform2d": { "position": [18.41, 0.0], "rotation": 0.0, "scale": [0.5, 13.195], "z": 0.0 },
+      "transform2d": {
+        "position": [18.41, 0.0],
+        "rotation": 0.0,
+        "scale": [0.5, 13.195],
+        "z": 0.0
+      },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
@@ -52,7 +62,12 @@
     },
     {
       "name": "WallTop",
-      "transform2d": { "position": [0.0, 10.41], "rotation": 0.0, "scale": [22.951, 0.5], "z": 0.0 },
+      "transform2d": {
+        "position": [0.0, 10.41],
+        "rotation": 0.0,
+        "scale": [22.951, 0.5],
+        "z": 0.0
+      },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
@@ -64,7 +79,12 @@
     },
     {
       "name": "WallBottom",
-      "transform2d": { "position": [0.0, -10.41], "rotation": 0.0, "scale": [22.951, 0.5], "z": 0.0 },
+      "transform2d": {
+        "position": [0.0, -10.41],
+        "rotation": 0.0,
+        "scale": [22.951, 0.5],
+        "z": 0.0
+      },
       "sprite2d": {
         "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
         "emissive": 1.0,
