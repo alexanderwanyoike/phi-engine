@@ -10,7 +10,12 @@
     {
       "name": "Player",
       "tag": "player",
-      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [0.697, 0.5904], "z": 1.0 },
+      "transform2d": {
+        "position": [0.0, 0.0],
+        "rotation": 0.0,
+        "scale": [0.697, 0.5904],
+        "z": 1.0
+      },
       "sprite2d": {
         "color": { "r": 0.06, "g": 0.94, "b": 1.0, "a": 1.0 },
         "emissive": 3.4,
