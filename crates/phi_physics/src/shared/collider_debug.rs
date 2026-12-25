@@ -36,7 +36,7 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
                 .map(|input| (entity.index, (entity, input)))
         })
         .collect();
-    let parts = collect_parts(world, &mut inputs);
+    let (parts, _) = collect_parts(world, &mut inputs);
     for (index, (entity, input)) in inputs {
         let Some(parts) = parts.get(&index) else {
             continue;

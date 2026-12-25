@@ -26,6 +26,8 @@ pub struct PhysicsWorld {
     query_layers: CollisionLayerNames,
     /// The bodies under a singular parent in the last sync, so that each logs once.
     singular: HashSet<Entity>,
+    /// The colliders that could not join their body in the last sync, so that each logs once.
+    blocked: HashSet<Entity>,
     /// The gravity of the last step, or `None` before the first step.
     last_gravity: Option<Vect>,
     #[cfg(test)]
@@ -78,7 +80,14 @@ impl PhysicsWorld {
                 }
             })
             .collect();
-        let mut parts = collect_parts(world, &mut inputs);
+        let (mut parts, blocked) = collect_parts(world, &mut inputs);
+        let was_blocked = std::mem::take(&mut self.blocked);
+        for join in blocked {
+            if !was_blocked.contains(&join.collider) {
+                tracing::warn!("{}", join.warning(world));
+            }
+            self.blocked.insert(join.collider);
+        }
         self.bodies.retain(|index, body| {
             if inputs
                 .get(index)
