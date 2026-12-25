@@ -109,12 +109,19 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
     set_body(&mut world, kinematic, BodyKind::Kinematic);
     let sensor = spawn_box(&mut world, Vec2::new(0.0, 3.0), Vec2::ONE);
     set_body(&mut world, sensor, BodyKind::Dynamic);
-    world.get_component_mut::<Collider2D>(sensor).unwrap().sensor = true;
+    world
+        .get_component_mut::<Collider2D>(sensor)
+        .unwrap()
+        .sensor = true;
     let wall = spawn_box(&mut world, Vec2::new(10.0, 3.0), Vec2::ONE);
 
     let lines = collect(&world).unwrap().lines_2d;
     let lines_at = |entity: Entity| {
-        let x = world.get_component::<Transform2D>(entity).unwrap().position.x;
+        let x = world
+            .get_component::<Transform2D>(entity)
+            .unwrap()
+            .position
+            .x;
         colours_at(&lines, x)
     };
     let expected = [
@@ -148,6 +155,9 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
     .map(ColliderKind::colour);
     for (index, colour) in all.iter().enumerate() {
         assert!(luminance(*colour) >= MIN_LUMINANCE, "{colour:?} is dark");
-        assert!(!all[..index].contains(colour), "{colour:?} is used two times");
+        assert!(
+            !all[..index].contains(colour),
+            "{colour:?} is used two times"
+        );
     }
 }

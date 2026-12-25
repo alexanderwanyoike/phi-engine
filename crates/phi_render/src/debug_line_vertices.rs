@@ -38,7 +38,12 @@ pub fn debug_line_vertices(frame: &FrameDesc, size: (u32, u32)) -> Vec<DebugLine
     });
     let coloured: Vec<_> = lines_3d.chain(lines_2d).collect();
     // A pixel in clip space is a pixel in normalized device coordinates multiplied by w.
-    let pixel = Vec4::new(2.0 / size.0.max(1) as f32, -2.0 / size.1.max(1) as f32, 0.0, 0.0);
+    let pixel = Vec4::new(
+        2.0 / size.0.max(1) as f32,
+        -2.0 / size.1.max(1) as f32,
+        0.0,
+        0.0,
+    );
     // All edges come first, so that the edge of one line cannot cover the line of a neighbour.
     let edges = coloured.iter().map(|vertex| DebugLineVertex {
         position: vertex.position + pixel * vertex.position.w,

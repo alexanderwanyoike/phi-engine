@@ -80,10 +80,17 @@ fn each_line_has_a_dark_edge_one_pixel_down_and_to_the_right_and_all_edges_come_
 
     let vertices = debug_line_vertices(&frame, SIZE);
 
-    let edges: Vec<_> = ends_3d.iter().chain(&ends_2d).map(|end| pixel(*end)).collect();
+    let edges: Vec<_> = ends_3d
+        .iter()
+        .chain(&ends_2d)
+        .map(|end| pixel(*end))
+        .collect();
     assert_eq!(vertices.len(), 8);
     for (vertex, end) in vertices[..4].iter().zip(&edges) {
-        assert!((vertex.position - *end).abs().max_element() < 1e-6, "{vertex:?}");
+        assert!(
+            (vertex.position - *end).abs().max_element() < 1e-6,
+            "{vertex:?}"
+        );
         assert_eq!(vertex.color, DEBUG_LINE_EDGE);
     }
     assert_eq!(
