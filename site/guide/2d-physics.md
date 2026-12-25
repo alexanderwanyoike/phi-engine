@@ -8,7 +8,7 @@ Physics moves the objects of a game and stops them when they touch. This page ma
 
 ![The room of the guide project: the player, a crate, a coin and a ghost](/guide/2d-physics-room.webp)
 
-The code on this page is the code of the project in `tests/guides/2d-physics`. CI plays each step of the page on the desktop, so the code is always correct for this version of Phi. To play it, run `phi run tests/guides/2d-physics` in a copy of the Phi repository.
+The code on this page is the code of the project in `tests/guides/2d-physics`. CI plays each step of the page on the desktop. To play it, run `phi run tests/guides/2d-physics` in a copy of the Phi repository.
 
 ## Before you start
 
@@ -21,7 +21,7 @@ yarn install
 phi run .
 ```
 
-The template player already stops at the four walls of the room. The guide project keeps this player and these walls. It puts each object in a prefab file in `prefabs/`, so that this page can show each object in one file. It does not have the grid lines of the template.
+The template player already stops at the four walls of the room. The guide project keeps this player and these walls. It puts each object in a prefab file in `prefabs/`, so that this page can show each object in one file. It does not have the grid lines, the walk animation and the sound of the template, so that it shows only physics. You can keep them in your project.
 
 ## A wall and a player
 
@@ -31,15 +31,25 @@ Three words come first:
 - A **body** tells physics how the entity moves. A `static` body does not move. A `dynamic` body moves when gravity, an impulse or another body pushes it.
 - A **character body** is a body that a script moves. It stops at the colliders in its path and slides along them.
 
-A wall has a static body and a rectangle collider:
+A **layer** is a name for a group of colliders. The template `phi.toml` already has a `[physics]` table with the `gravity_2d` line. Add the `layers` line with the layer names of the game. [Layers and masks](#layers-and-masks) tells how the layers select the colliders that touch.
+
+<<< ../../tests/guides/2d-physics/phi.toml#physics{toml}
+
+Then run `phi types`, so that TypeScript knows the layer names. A wrong layer name in a script is then a TypeScript error.
+
+A wall has a static body and a rectangle collider. A collider without `layers` is on the first layer of the list, so the walls are on `world`:
 
 <<< ../../tests/guides/2d-physics/prefabs/wall.pfb{json}
 
-The player has a character body and a rectangle collider. The `floating` motion mode is for a game that you see from above. It has no floor and no gravity, and the character can move in all directions.
+The player has a character body and a rectangle collider. The `floating` motion mode is for a game that you see from above. It has no floor, and the character can move in all directions.
 
 <<< ../../tests/guides/2d-physics/prefabs/player.pfb{json}
 
-The `PlayerController` script sets the velocity of the character body and calls `moveAndSlide()`:
+The `PlayerController` script starts with its imports and fields. The next parts use `pushReach`, `pushStrength`, `coins` and `facing`:
+
+<<< ../../tests/guides/2d-physics/scripts/PlayerController.ts#fields
+
+In `onFixedUpdate()`, it sets the velocity of the character body and calls `moveAndSlide()`:
 
 <<< ../../tests/guides/2d-physics/scripts/PlayerController.ts#move
 
@@ -47,19 +57,19 @@ The `PlayerController` script sets the velocity of the character body and calls 
 - `moveAndSlide()` moves the character by its velocity for one fixed step. When the character touches a collider, it stops at the collider and slides along it.
 - `Input.vector()` gives a vector with a length of at most 1, so the player does not move faster on a diagonal.
 
-The camera follows the position that the player has on the screen:
+In `onUpdate()`, the camera follows the position that the player has on the screen:
 
 <<< ../../tests/guides/2d-physics/scripts/PlayerController.ts#camera
 
-Physics moves the player only in the fixed steps. Between two steps, Phi shows a position between the last two positions, so the movement is smooth. `Physics2D.interpolatedPosition()` gives that shown position. `transform2d.position` changes only at a fixed step, so a camera that follows it moves in small jumps.
+Physics moves the player only in the fixed steps. Between two steps, Phi shows a position between the last two positions, so the movement is smooth. `Physics2D.interpolatedPosition()` gives that shown position. `transform2d.position` changes only at a fixed step, so a camera that follows it moves in small jumps. As in the template, the camera moves half as far as the player, so the room stays in view.
 
-The scene places the walls, the player and the objects of the next steps. A placement can change the name, the position and the scale of a prefab:
+The scene places the prefabs. A placement can change the name, the position and the scale of a prefab. This is the scene of the finished project, so it also places the crate, the coin and the ghost of the next parts. Until you make their prefabs, keep only the walls and the player:
 
 <<< ../../tests/guides/2d-physics/scenes/main.scn{json}
 
 ## How a sprite and a collider fit
 
-A sprite and a collider have different sizes at the same scale. A collider that is larger than its sprite stops the player before the player touches the wall. A collider that is smaller lets the player go into the drawn wall.
+A sprite and a collider can have different sizes at the same scale. A collider that is larger than its sprite stops the player before the player touches the wall. A collider that is smaller lets the player go into the drawn wall.
 
 | Sprite                 | Phi draws it from | The collider that fits it             |
 | ---------------------- | ----------------- | ------------------------------------- |
@@ -85,19 +95,19 @@ The crate has a dynamic body:
 <<< ../../tests/guides/2d-physics/prefabs/crate.pfb{json}
 
 - `linear_damping` slows the crate, so it stops again after a push. `angular_damping` does the same for its turn.
-- The `layers` of the collider are for [Layers and masks](#layers-and-masks).
+- The collider of the crate is on the `props` layer.
 
-A top-down game has no gravity, because the floor is the ground that you see from above. Without gravity, the crate stays where it is until something pushes it. Set the gravity in `phi.toml`:
-
-<<< ../../tests/guides/2d-physics/phi.toml#physics{toml}
+A top-down game has no gravity, because the floor is the ground that you see from above. The `gravity_2d = [0.0, 0.0]` line of the template sets this. Without gravity, the crate stays where it is until something pushes it.
 
 ## A ray
 
 A ray is a line that starts at a point and finds the first collider in its direction. When the player presses Space, a ray goes from the player in the direction of the last move. If it finds the crate, an impulse pushes the crate.
 
-The `push` action uses Space and the South button of a gamepad:
+The template has an action with the name `action` on Space and the South button of a gamepad, and its script plays a sound with it. The guide project gives this action the name `push`. Change the name in `phi.toml`, and remove the sound from the script:
 
 <<< ../../tests/guides/2d-physics/phi.toml#push-action{toml}
+
+A **mask** is the list of layers that a collider or a query can find. The push is in `onUpdate()`, because `Press.WasPressed` tells about the press of this frame:
 
 <<< ../../tests/guides/2d-physics/scripts/PlayerController.ts#push
 
@@ -119,16 +129,12 @@ When the player goes into the coin, Phi calls `onTriggerEnter()` of the player s
 <<< ../../tests/guides/2d-physics/scripts/PlayerController.ts#pickup
 
 - `onTriggerEnter()` gets the other entity. The `tag` of the coin tells the player what it touched.
-- `onTriggerExit()` is called when the overlap ends.
-- After `destroy()`, Phi sends no more trigger calls for the coin.
+- Phi calls `onTriggerExit()` when the overlap ends.
+- After `destroy()`, Phi calls no more trigger hooks for the coin.
 
 ## Layers and masks
 
-A **layer** is a name for a group of colliders. A **mask** is the list of layers that a collider can touch. Give the project its layer names under `[physics]` in `phi.toml`:
-
-<<< ../../tests/guides/2d-physics/phi.toml#physics{toml}
-
-Then run `phi types`, so that TypeScript knows the layer names. A wrong layer name in a script is then a TypeScript error.
+The layers of the project are in the `[physics]` table of `phi.toml`, as in [A wall and a player](#a-wall-and-a-player). The colliders use them so:
 
 - A collider without `layers` is on the first layer of the list. So the walls are on `world`.
 - A collider without a `mask` can touch all layers. An empty mask touches no layers.
@@ -140,7 +146,12 @@ The ghost floats to the player through the walls and the crate. Its mask has onl
 
 <<< ../../tests/guides/2d-physics/scripts/Ghost.ts
 
-`getSlideCollisionCount()` gives the number of contacts of the last `moveAndSlide()`. The ghost can touch only the player, so a touch sends the ghost back to its start.
+- `getSlideCollisionCount()` gives the number of surfaces that the last `moveAndSlide()` touched. The ghost can touch only the player, so a touch sends the ghost back to its start.
+- `Physics2D.resetPhysicsInterpolation()` tells Phi that the ghost jumped to a new position. Without it, the ghost slides back on the screen in one fixed step.
+
+Add the `Ghost` component to `scripts/index.ts`, so that the ghost prefab can use it:
+
+<<< ../../tests/guides/2d-physics/scripts/index.ts
 
 | Collider | Layer    | Mask     | It touches                                   |
 | -------- | -------- | -------- | -------------------------------------------- |
@@ -158,7 +169,7 @@ Add `debug_view = true` under `[physics]` in `phi.toml`. Phi then draws a line a
 
 ![A part of the guide project with the debug view: a line around the player, the coin and the ghost](/guide/2d-physics-debug.webp)
 
-The lines use the colours of Rapier, the physics library of Phi. A dynamic body that rests is asleep, and its line is almost black. So the line of the crate is clear only while the crate moves.
+The lines use the colours of Rapier, the physics library of Phi. A body that stays still for a short time goes to sleep, and its line is then almost black. So the lines of the resting crate and of the standing player are dark.
 
 Use the debug view to make a collider fit its sprite. An agent can turn on the debug view in a running game with the `physics_set_settings` tool and `{"debug_view": true}`, and then capture a frame. `phi.toml` does not change. The [agent tools](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/MCP_SPEC.md) give the details.
 
@@ -169,6 +180,8 @@ Without the `gravity_2d` line, the gravity is `[0, -9.81]`, and the crate falls 
 A player in a game from the side needs the default motion mode in place of `floating`. Give it an empty `"character_body": {}`. In this mode, the character has a floor, walls and a ceiling. The script adds gravity to the velocity, and the player can jump only when `isOnFloor()` is true:
 
 <<< ../../tests/replay/platformer-2d/scripts/PlatformPlayer.ts#side-view
+
+The `jump` action of that project uses Space.
 
 A character in this mode also goes up low steps and slopes, and a moving platform carries it. The [2D platformer test project](https://github.com/alexanderwanyoike/phi-engine/tree/main/tests/replay/platformer-2d) has a floor, platforms and coins. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#character-movement) give the floor angle, the step height and the other settings of a character.
 

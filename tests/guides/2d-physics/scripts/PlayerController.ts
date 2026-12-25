@@ -1,3 +1,4 @@
+// #region fields
 import { Input, Press } from 'phi-engine/input';
 import { Vector2 } from 'phi-engine/math';
 import { CharacterBody2D, Physics2D } from 'phi-engine/physics';
@@ -14,6 +15,7 @@ export class PlayerController extends Component {
   public coins = 0;
 
   private facing = new Vector2(1, 0);
+  // #endregion fields
 
   // #region move
   override onFixedUpdate(): void {
