@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 use phi_scene::BodyKind;
 
 use super::character_scene::tilt;
-use super::dim::{self, Vect};
+use super::dim::{rotate, Vect};
 use super::release_scene::{assert_motion, Throw, ONE_STEP, SPEED};
 
 /// The place of the object after the 3 steps of `Throw::in_motion`.
@@ -37,11 +37,11 @@ fn a_body_that_moves_alone_keeps_its_velocity() {
                 },
             );
         }
-        let spin = throw.body().angvel();
-        assert_ne!(spin, dim::zero_angular_velocity());
         release(&mut throw, in_update);
         assert_motion(&throw, start() + Vect::X * ONE_STEP, Vect::X * SPEED);
-        assert_eq!(throw.body().angvel(), spin);
+        let direction = rotate(throw.transform(throw.object).rotation, Vect::X);
+        let expected = rotate(tilt(0.2), Vect::X);
+        assert!(direction.abs_diff_eq(expected, 1e-4), "{direction}");
     }
 }
 
