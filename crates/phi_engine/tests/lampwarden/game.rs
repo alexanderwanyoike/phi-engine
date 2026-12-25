@@ -422,8 +422,8 @@ impl Game {
             *is_refilling = false;
         }
 
-        // A lamp is nearer only by more than the tie distance, so a tiny change of the place
-        // of the warden cannot select another lamp.
+        // The courtyard is a mirror image, so two lamps can be at almost the same distance.
+        // Then they go in the order of LAMPS.
         let lamp = LAMPS
             .into_iter()
             .filter(|lamp| self.brightness(lamp) == 0.0)

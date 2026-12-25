@@ -9,7 +9,7 @@ use crate::game::{frames, Game, FRAME};
 use crate::project::set_property;
 use crate::safe_margin;
 
-/// The gravity of the scripts.
+/// The gravity of the scripts, in `examples/lampwarden/scripts/gravity.ts`.
 const GRAVITY: f32 = 9.81;
 /// The centre of the warden is this far above its foot.
 pub const WARDEN_HALF_HEIGHT: f32 = 0.7;
@@ -81,7 +81,7 @@ fn move_again(game: &Game, name: &str, velocity: Vec3) -> CharacterMovement3D {
 }
 
 /// Runs the game and gives the height of the character after each frame. `steer` sets the input
-/// before each frame. Each move after the first ones must end on the ground.
+/// before each frame. Each move must end on the ground.
 fn heights_on_the_ground(
     game: &mut Game,
     name: &str,
