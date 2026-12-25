@@ -83,6 +83,8 @@ mod platform_tree_tests;
 #[cfg(test)]
 mod polygon_tests;
 #[cfg(test)]
+mod polygon_wall_tests;
+#[cfg(test)]
 mod push_path_tests;
 #[cfg(test)]
 mod same_shape_tests;
