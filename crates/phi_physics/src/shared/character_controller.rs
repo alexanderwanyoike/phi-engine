@@ -588,13 +588,11 @@ impl KinematicCharacterController {
         // As in Jolt, the place for the character is straight into the step. A walk that is nearly
         // along the edge does not come to this place.
         let ahead = if goes_up { direction } else { into_step };
-        let place = free_way(ahead * min_width.max(shortest))?;
+        // We don’t have enough room on the stair to stay on it.
+        let place = free_way(ahead * min_width.max(shortest))
+            .filter(|place| place.dot(into_step) >= shortest)?;
         let near_walk = walk.clamp_length_max(min_width.max(shortest));
-        let step = free_way(near_walk)?;
-        if place.dot(into_step) < shortest || step.dot(into_step) <= 0.0 {
-            // We don’t have enough room on the stair to stay on it.
-            return None;
-        }
+        let step = free_way(near_walk).filter(|step| step.dot(into_step) > 0.0)?;
 
         // The round end of a character is lower than the edge that it is on, so the contact gives
         // the height of the step.
