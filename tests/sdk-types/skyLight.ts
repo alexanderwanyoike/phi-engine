@@ -1,7 +1,7 @@
 import { Assets, type CubeMapPath } from 'phi-engine/assets';
 import { Environment, type SkyLightFile } from 'phi-engine/render';
 
-Environment.set({ skyLightIntensity: 0.8, skyLightRotation: 0.5 });
+Environment.set({ skyLightIntensity: 0.8, skyLightRotation: 0.5, skyTurn: 1.2 });
 
 export const diffuse: CubeMapPath = 'assets/sky/storm-diffuse.ktx2';
 const file: SkyLightFile = { diffuse, specular: 'assets/sky/storm-specular.ktx2' };

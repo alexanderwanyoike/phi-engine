@@ -7,6 +7,8 @@ use crate::unknown_command::unknown_name_line;
 pub enum RpcRequestError {
     #[error("invalid RPC command or argument")]
     InvalidArguments,
+    #[error("sky-turn needs a finite number of radians, such as 1.5. It got {0}.")]
+    InvalidSkyTurn(String),
     #[error("invalid RPC command or argument: {0}")]
     ArgumentJson(phi_json::JsonError),
     #[error(
