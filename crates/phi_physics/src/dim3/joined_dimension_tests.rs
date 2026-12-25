@@ -1,4 +1,5 @@
-//! A 2D body can have both transforms, so a 3D collider can get below it in a running game.
+//! Rust code or a tool can make a mix of 2D and 3D in a running game, and physics tells it. A 2D
+//! body can have both transforms, so a 3D collider can get below it.
 
 use phi_core::{Name, Transform2D, Transform3D, World};
 use phi_scene::{set_parent, Body, Collider2D, Collider3D, KeepTransform};
@@ -78,6 +79,10 @@ fn an_entity_with_both_colliders_warns_once_in_both_worlds_until_it_is_correct_a
     );
     let counts = logs.each_ref().map(|log| log.matches(&warning).count());
     assert_eq!(counts, [1, 0, 1], "{logs:?}");
+    let all = logs
+        .each_ref()
+        .map(|log| log.matches("Physics passes over").count());
+    assert_eq!(all, counts, "{logs:?}");
     assert!(logs[1].is_empty(), "{}", logs[1]);
 }
 

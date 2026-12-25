@@ -1,5 +1,6 @@
-//! A script or a tool can put a 2D collider below a 3D body in a running game. The loader refuses
-//! this tree in a file, so physics tells it at run time.
+//! A script or a tool can put a 2D collider below a 3D body in a running game, and Rust code can
+//! give a 2D collider only a 3D transform. The loader refuses these in a file, so physics tells
+//! them at run time.
 
 use phi_core::{Name, Transform2D, Transform3D, World};
 use phi_scene::{BodyKind, Collider2D, Collider3D};
