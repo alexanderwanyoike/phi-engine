@@ -26,7 +26,9 @@ declare module "phi-engine/game" {
       | "warden";
     renderTextures: never;
     viewLayers:
-      | "default";
+      | "default"
+      | "hearth_fittings"
+      | "lamp_fittings";
     prefabs:
       | "prefabs/hearth.pfb"
       | "prefabs/lamp-stand.pfb";

@@ -477,8 +477,14 @@ impl Game {
 
     /// Walks to the lamp and holds the light action until the lamp burns.
     pub fn light(&mut self, lamp: &str) {
+        self.light_or_wait_at(lamp, true);
+    }
+
+    /// Walks to the lamp and stays there for the time that lights it, with the light action held
+    /// or not.
+    pub fn light_or_wait_at(&mut self, lamp: &str, held: bool) {
         self.walk_to(lamp, 1.4);
-        self.hold("light", true);
+        self.hold("light", held);
         self.run(1.5);
         self.hold("light", false);
     }

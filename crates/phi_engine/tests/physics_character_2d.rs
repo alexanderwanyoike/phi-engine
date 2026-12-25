@@ -182,8 +182,7 @@ fn a_turned_character_that_walks_to_the_left_mirrors_the_walk_to_the_right() {
     );
 }
 
-/// The rider adds gravity in each step, as the platformer of the HLDD does. Rapier moves a
-/// character with a kinematic body only in a move that touches the body.
+/// The rider adds gravity in each step, as the platformer of the HLDD does.
 fn lift_level(speed: f32) -> Value {
     let mut lift = block("Lift", [0.0, -0.25], [2.0, 0.25]);
     lift["body"] = json!({"kind": "kinematic"});
@@ -290,8 +289,6 @@ fn moving_block(name: &str, position: [f32; 2], half_extents: [f32; 2], speed: f
     block
 }
 
-/// The floater moves down into the lift in each step, because Rapier moves a grounded character
-/// with a kinematic body only in a move that touches the body.
 #[test]
 fn a_floating_character_does_not_move_with_a_platform_below_it() {
     let start = Vec2::new(0.0, STANDING);

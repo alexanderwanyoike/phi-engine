@@ -118,6 +118,17 @@ pub(super) const CAPSULE: ColliderShape3D = ColliderShape3D::Capsule {
     height: 1.0,
 };
 
+/// A box for the tests that 2D and 3D share.
+pub(super) fn box_shape(half_width: f32, half_height: f32) -> ColliderShape3D {
+    let half_extents = Vec3::new(half_width, half_height, 4.0);
+    ColliderShape3D::Box { half_extents }
+}
+
+/// A turn in the plane of X and Y, for the tests that 2D and 3D share.
+pub(super) fn tilt(angle: f32) -> Quat {
+    Quat::from_rotation_z(angle)
+}
+
 /// A character that can take steps up to 0.5.
 pub(super) fn high_steps() -> CharacterBody {
     CharacterBody {
