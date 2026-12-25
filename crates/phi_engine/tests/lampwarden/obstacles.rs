@@ -27,8 +27,8 @@ fn assert_at_warden_height(game: &Game, when: &str) {
 #[test]
 fn the_warden_slides_along_a_wall_when_it_walks_into_the_wall_at_an_angle() {
     let mut game = Game::start_without_glooms();
-    game.walk_to_point(Vec3::new(-3.0, WARDEN_HALF_HEIGHT, 2.2), 0.1);
-    game.walk_to_point(Vec3::new(-4.0, WARDEN_HALF_HEIGHT, -8.0), 0.1);
+    game.walk_to_point(Vec3::new(-3.0, 0.0, 2.2), 0.1);
+    game.walk_to_point(Vec3::new(-4.0, 0.0, -8.0), 0.1);
 
     game.walk(-1.0, -1.0);
     game.run(1.0);
@@ -55,7 +55,7 @@ fn the_warden_slides_along_a_wall_when_it_walks_into_the_wall_at_an_angle() {
 fn the_warden_walks_around_a_planter_to_a_place_behind_it() {
     let mut game = Game::start_without_glooms();
     let planter = ground(game.position("Planter7"));
-    game.walk_to_point(Vec3::new(-4.5, WARDEN_HALF_HEIGHT, 0.3), 0.1);
+    game.walk_to_point(Vec3::new(-4.5, 0.0, 0.3), 0.1);
 
     let goal = Vec2::new(-10.3, 0.3);
     for frame in 0..frames(10.0) {
@@ -145,7 +145,7 @@ fn the_warden_stays_inside_the_north_wall_while_a_gloom_pushes_it_into_the_wall(
 fn a_gloom_walks_around_a_planter_to_reach_the_warden() {
     let mut game = Game::start();
     let planter = ground(game.position("Planter8"));
-    game.walk_to_point(Vec3::new(5.5, WARDEN_HALF_HEIGHT, 0.3), 0.1);
+    game.walk_to_point(Vec3::new(5.5, 0.0, 0.3), 0.1);
 
     let mut reached = false;
     for frame in 0..frames(8.0) {
