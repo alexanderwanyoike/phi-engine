@@ -2,7 +2,7 @@ import { Assets } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
-import { Color, Vector2 } from 'phi-engine/math';
+import { Vector2 } from 'phi-engine/math';
 import { CharacterBody2D, Physics2D } from 'phi-engine/physics';
 import { Camera } from 'phi-engine/render';
 import type { Entity } from 'phi-engine/scene';
@@ -10,6 +10,7 @@ import { Component, Sprite2D } from 'phi-engine/scene';
 import { reportScore } from './bestScore';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
+import { DangerRed, NeonCyan, NeonGold, NeonLime } from './palette';
 import { Projectile } from './Projectile';
 import { PULSES } from './pulses';
 import { CRYSTAL_RADIUS, MAGNET_RADIUS, XpCrystal } from './XpCrystal';
@@ -98,7 +99,7 @@ export class PlayerController extends Component {
       this.shake = 0.35;
       reportScore(this.score);
       Audio.play(EFFECT_SOUNDS.levelUp, { bus: 'effects' });
-      spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
+      spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, NeonLime, 10);
       this.log(`Level up! Level ${this.level} (Score: ${this.score})`);
     }
   }
@@ -110,7 +111,7 @@ export class PlayerController extends Component {
     this.shake = 0.45;
     Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects' });
     Input.vibrate(this.hp > 0 ? PULSES.hit : PULSES.shieldEmpty);
-    spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
+    spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, DangerRed, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
       // #region shield-empty
@@ -136,7 +137,7 @@ export class PlayerController extends Component {
           : Vector2.fromAngle(this.transform2d.rotation);
       this.shake = Math.max(this.shake, 0.25);
       Audio.play(EFFECT_SOUNDS.dash, { bus: 'effects' });
-      spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_CYAN, 6);
+      spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, NeonCyan, 6);
     }
 
     if (this.dashTimer > 0) {
@@ -201,10 +202,10 @@ export class PlayerController extends Component {
     const sprite = this.get(Sprite2D);
     if (sprite) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 24) % 2 === 0) {
-        sprite.color = Color.DANGER_RED.clone();
+        sprite.color = DangerRed.clone();
         sprite.emissive = 4.5;
       } else {
-        sprite.color = Color.NEON_CYAN.clone();
+        sprite.color = NeonCyan.clone();
         sprite.emissive = 3.4;
       }
     }
@@ -238,7 +239,7 @@ export class PlayerController extends Component {
           layers: ['projectile'],
           mask: ['enemy'],
         },
-        sprite2d: { color: Color.NEON_GOLD, emissive: 4.5, shape: 'quad' },
+        sprite2d: { color: NeonGold, emissive: 4.5, shape: 'quad' },
         components: [
           {
             type: Projectile,
