@@ -7,6 +7,7 @@ use phi_asset::{AssetPath, AssetServer};
 use phi_core::{App, Entity, Name, Transform2D, Vec2};
 use phi_engine::physics::PhysicsSettings;
 use phi_engine::scene::{Image, Sprite2D};
+use phi_engine::script::ScriptRuntime;
 use phi_engine::LoadedProject;
 use phi_input::{GamepadBackend, InputState, KeyCode};
 
@@ -137,6 +138,25 @@ fn space_does_not_push_the_crate_when_the_player_looks_away() {
     assert!(
         position(&app, "Crate").distance(before) < 0.01,
         "the crate moved, but the player looked away from it"
+    );
+}
+
+#[test]
+fn space_next_to_a_wall_does_not_push_the_wall() {
+    let mut app = start();
+    hold(&mut app, KeyCode::A, 4.0);
+
+    press(&mut app, KeyCode::Space);
+    seconds(&mut app, 0.5);
+
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .first_error();
+    assert!(
+        error.is_none(),
+        "the ray of the push must not find the wall: {error:?}"
     );
 }
 
