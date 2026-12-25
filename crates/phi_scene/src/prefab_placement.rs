@@ -3,7 +3,6 @@ use crate::model_placement::spawn_prepared_model;
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
@@ -11,7 +10,7 @@ use thiserror::Error;
 
 use crate::physics::{
     check_prefab_bodies, validate_entity_layers, validate_physics_dimensions,
-    validate_physics_entity, Body3DAbove, NodeParts,
+    validate_physics_entity, BodiesAbove, NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
@@ -127,12 +126,12 @@ impl PreparedPrefab {
         Ok(())
     }
 
-    /// Checks the prefab as this placement gives it, below the 3D body `above` of the scene.
+    /// Checks the prefab as this placement gives it, below the bodies `above` of the scene.
     pub(crate) fn check_joined_bodies(
         &self,
         instance: &PrefabInstanceNode,
         path: &str,
-        above: Option<&Rc<Body3DAbove>>,
+        above: &BodiesAbove,
     ) -> Result<(), PrefabPlacementError> {
         check_prefab_bodies(&self.prefab, Some((instance, path)), above).map_err(|source| {
             PrefabPlacementError::Physics {

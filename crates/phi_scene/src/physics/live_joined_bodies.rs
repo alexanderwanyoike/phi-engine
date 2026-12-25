@@ -1,8 +1,6 @@
-use std::rc::Rc;
-
 use phi_core::{Entity, World};
 
-use super::{Body3DAbove, NodeParts};
+use super::{BodiesAbove, NodeParts};
 use crate::hierarchy::live_children;
 use crate::{ancestors, EntityNode, SceneError};
 
@@ -13,44 +11,26 @@ pub(crate) fn check_live_joined_bodies(
     entity: Entity,
     changed: &EntityNode,
 ) -> Result<(), SceneError> {
-    let mut above = None;
+    let mut above = BodiesAbove::default();
     let parents: Vec<_> = ancestors(world, entity).collect();
     for &parent in parents.iter().rev() {
         let node = EntityNode::from_entity(world, parent)?;
-        above = above_children(parent, &NodeParts::new(&node), above.as_ref());
+        above = above.of_children(&NodeParts::new(&node), || place(parent));
     }
     let parts = NodeParts::new(changed);
-    check(entity, &parts, above.as_ref())?;
-    let mut pending = vec![(entity, above_children(entity, &parts, above.as_ref()))];
+    above.check(&parts, &place(entity))?;
+    let mut pending = vec![(entity, above.of_children(&parts, || place(entity)))];
     while let Some((parent, above)) = pending.pop() {
-        // Without a 3D body above, a change of this entity cannot stop a collider below it.
-        if above.is_none() {
+        if above.is_empty() {
             continue;
         }
         for child in live_children(world, parent) {
             let node = EntityNode::from_entity(world, child)?;
             let parts = NodeParts::new(&node);
-            check(child, &parts, above.as_ref())?;
-            pending.push((child, above_children(child, &parts, above.as_ref())));
+            above.check(&parts, &place(child))?;
+            pending.push((child, above.of_children(&parts, || place(child))));
         }
     }
-    Ok(())
-}
-
-fn above_children(
-    entity: Entity,
-    parts: &NodeParts<'_>,
-    above: Option<&Rc<Body3DAbove>>,
-) -> Option<Rc<Body3DAbove>> {
-    Body3DAbove::of_children(parts, || place(entity), above)
-}
-
-fn check(
-    entity: Entity,
-    parts: &NodeParts<'_>,
-    above: Option<&Rc<Body3DAbove>>,
-) -> Result<(), SceneError> {
-    above.map_or(Ok(()), |body| body.check(parts, &place(entity)))?;
     Ok(())
 }
 

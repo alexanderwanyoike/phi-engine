@@ -355,7 +355,7 @@ These are the input schemas:
 - Physics sees a change at the next fixed step or query. So a body that goes away and comes back before that, for example in a paused game, keeps its velocity and the impulses that wait.
 - The checks are those of the scene loader. A refused change gives `-32602` and changes nothing, such as `entity 12.collider2d.shape.circle.radius: the size must be positive and finite`. An unknown field gives an error with its name.
 - An entity cannot have both colliders. Remove the old one before you add a collider of the other dimension.
-- A 2D collider without its own body cannot join a 3D body above it. A change of a body also gives this error, for a collider below that body.
+- A 2D collider without its own body cannot join a 3D body above it, and a 3D collider without its own body cannot join a 2D body above it. A change of a body also gives this error, for a collider below that body.
 - An entity with a character body cannot have a body, and it cannot lose its collider. Remove the character body first.
 - A scene file has no physics fields for a model. So an entity of a model file gives an error. Use an entity above the model, or an entity on one of its bones. An entity on a bone can have a collider, but no body and no character body.
 - `scene_export_json` writes the entities of a prefab instance as entities of the scene, with the change. The prefab file does not change.
