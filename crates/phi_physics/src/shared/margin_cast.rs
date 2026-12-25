@@ -25,6 +25,10 @@ const NORMAL_DISTANCE: Real = 0.005;
 const APPROACH_TOLERANCE: Real = 1.0e-4;
 const MAX_APPROACH_STEPS: usize = 8;
 
+/// The rounding error of a move along a surface. A cast to a large shape has a wrong time in such a
+/// move, and the character then stays at its place.
+const MIN_CLOSING: Real = 1.0e-6;
+
 /// How a cast finds the place of the margin.
 #[derive(Clone, Copy)]
 pub(super) enum Stop {
@@ -122,13 +126,13 @@ fn cast_pair(
         let closing = -hit.normal1.dot(vel12);
         let early = (hit.time_of_impact - options.target_distance / closing).max(0.0);
         let time = match stop {
-            Stop::Exact if closing > 0.0 => {
+            Stop::Exact if closing > MIN_CLOSING => {
                 let way = early..hit.time_of_impact;
                 approach(pos12, vel12, g1, g2, options.target_distance, way)
             }
             _ => early,
         };
-        (closing > 0.0 && time <= max_time).then_some(ShapeCastHit {
+        (closing > MIN_CLOSING && time <= max_time).then_some(ShapeCastHit {
             time_of_impact: time,
             ..hit
         })
