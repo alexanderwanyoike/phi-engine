@@ -1,8 +1,9 @@
-//! Tests the scene command that pushes a 2D body.
+//! Tests the scene commands that push a body, as a tool sends them.
 
 use phi_core::{Entity, Transform2D, Transform3D, Vec2, World};
 use phi_scene::{
-    apply_scene_command, set_parent, Body, BodyImpulses2D, BodyKind, KeepTransform, SceneCommand,
+    apply_scene_command, set_parent, Body, BodyImpulses2D, BodyImpulses3D, BodyKind, KeepTransform,
+    SceneCommand,
 };
 use serde_json::json;
 
@@ -62,4 +63,36 @@ fn a_2d_impulse_needs_a_live_dynamic_2d_body_and_an_invertible_parent() {
         assert!(error.to_string().contains(reason), "{error}");
     }
     assert!(world.get_resource::<BodyImpulses2D>().is_none());
+}
+
+#[test]
+fn an_impulse_with_a_point_that_is_not_finite_is_refused() {
+    let mut world = World::new();
+    let flat = spawn_body_2d(&mut world, BodyKind::Dynamic);
+    let deep = world.spawn();
+    world.insert_component(deep, Transform3D::default());
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    world.insert_component(deep, body);
+
+    // The number is too large for an `f32`.
+    for (entity, command, impulse, at) in [
+        (flat, "apply_impulse_2d", json!([1, 0]), json!([0, 1e39])),
+        (deep, "apply_impulse", json!([1, 0, 0]), json!([0, 1e39, 0])),
+    ] {
+        let id = entity.to_u64();
+        let command = json!({ "type": command, "id": id, "impulse": impulse, "at": at });
+        let command = serde_json::from_value(command).unwrap();
+        let error = apply_scene_command(&mut world, command).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "entity {id} needs a finite point for an impulse, such as the point of a ray hit"
+            )
+        );
+    }
+    assert!(world.get_resource::<BodyImpulses2D>().is_none());
+    assert!(world.get_resource::<BodyImpulses3D>().is_none());
 }
