@@ -138,6 +138,17 @@ impl SceneDocument {
         library: &PrefabLibrary,
         layers: &CollisionLayerNames,
     ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        let mut paths = self.own_asset_paths();
+        for (_, node) in self.nodes() {
+            if let SceneNode::Prefab(instance) = node {
+                paths.extend(prepare_prefab(library, instance, layers)?.asset_paths());
+            }
+        }
+        Ok(paths)
+    }
+
+    /// The paths of the scene without the paths of its prefabs.
+    fn own_asset_paths(&self) -> BTreeSet<AssetPath> {
         let mut paths = BTreeSet::new();
         paths.extend(
             self.environment
@@ -157,12 +168,10 @@ impl SceneDocument {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
                 SceneNode::Model(instance) => paths.extend(instance.asset_paths()),
-                SceneNode::Prefab(instance) => {
-                    paths.extend(prepare_prefab(library, instance, layers)?.asset_paths())
-                }
+                SceneNode::Prefab(_) => {}
             }
         }
-        Ok(paths)
+        paths
     }
 
     /// The asset paths of the scene with the prefab library and the collision layers of `world`,
@@ -311,7 +320,8 @@ impl SceneDocument {
                 SceneNode::Prefab(_) | SceneNode::Model(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
-        let paths = self.asset_paths(library, layers)?;
+        let mut paths = self.own_asset_paths();
+        paths.extend(prefabs.iter().flat_map(PreparedPrefab::asset_paths));
         let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;
