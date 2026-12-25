@@ -131,10 +131,12 @@ impl SceneDocument {
         SceneNode::model_instances(&self.entities)
     }
 
-    /// Includes paths in the scene tree and in each prefab that the scene places.
+    /// Includes paths in the scene tree and in each prefab that the scene places. Each prefab is
+    /// prepared with the check of its collision layers.
     pub fn asset_paths(
         &self,
         library: &PrefabLibrary,
+        layers: &CollisionLayerNames,
     ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
         let mut paths = BTreeSet::new();
         paths.extend(
@@ -156,11 +158,27 @@ impl SceneDocument {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
                 SceneNode::Model(instance) => paths.extend(instance.asset_paths()),
                 SceneNode::Prefab(instance) => {
-                    paths.extend(prepare_prefab(library, instance, None)?.asset_paths())
+                    paths.extend(prepare_prefab(library, instance, Some(layers))?.asset_paths())
                 }
             }
         }
         Ok(paths)
+    }
+
+    /// The asset paths of the scene with the prefab library and the collision layers of `world`,
+    /// as a load of the scene into `world` prepares its prefabs.
+    pub fn world_asset_paths(
+        &self,
+        world: &World,
+    ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        self.asset_paths(
+            world
+                .get_resource::<PrefabLibrary>()
+                .unwrap_or(&PrefabLibrary::default()),
+            world
+                .get_resource::<CollisionLayerNames>()
+                .unwrap_or(&CollisionLayerNames::default()),
+        )
     }
 
     /// Checks the physics fields and gives the first invalid field's JSON path.
@@ -293,7 +311,7 @@ impl SceneDocument {
                 SceneNode::Prefab(_) | SceneNode::Model(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
-        let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
+        let paths = self.asset_paths(library, layers)?;
         let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;

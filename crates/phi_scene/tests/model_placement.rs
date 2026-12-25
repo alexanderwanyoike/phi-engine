@@ -245,7 +245,9 @@ fn a_model_in_a_prefab_is_held_and_expanded() {
     }))
     .unwrap();
     assert_eq!(
-        scene.asset_paths(&library).unwrap(),
+        scene
+            .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+            .unwrap(),
         [AssetPath::new(&path).unwrap()].into_iter().collect()
     );
     let mut world = model_world();

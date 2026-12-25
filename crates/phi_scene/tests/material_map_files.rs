@@ -62,7 +62,12 @@ fn scene_material_paths_resolve_and_export_in_current_version() {
         "version":18, "entities":[{"name":"mapped","mesh3d":mesh()}]
     }))
     .unwrap();
-    let paths = document.asset_paths(&PrefabLibrary::default()).unwrap();
+    let paths = document
+        .asset_paths(
+            &PrefabLibrary::default(),
+            &phi_scene::CollisionLayerNames::default(),
+        )
+        .unwrap();
     assert_eq!(
         paths,
         [
@@ -91,7 +96,13 @@ fn a_prefab_material_resolves_both_texture_paths() {
         "version":18, "entities":[{"prefab":PREFAB}]
     }))
     .unwrap();
-    assert_eq!(document.asset_paths(&library).unwrap().len(), 2);
+    assert_eq!(
+        document
+            .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+            .unwrap()
+            .len(),
+        2
+    );
     let mut app = app();
     app.insert_resource(library);
     let entity = load_scene_into_world(&mut app.world, &document).unwrap()[0];

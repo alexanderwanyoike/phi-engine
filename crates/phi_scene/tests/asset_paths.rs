@@ -15,8 +15,13 @@ fn a_scene_collects_asset_paths_from_its_prefabs() {
         r#"{"version":8,"entities":[{"name":"root","children":[{"prefab":"prefabs/test.pfb"}]}]}"#,
     )
     .unwrap();
-    assert!(scene.asset_paths(&library).unwrap().is_empty());
-    assert!(scene.asset_paths(&PrefabLibrary::default()).is_err());
+    assert!(scene
+        .asset_paths(&library, &CollisionLayerNames::default())
+        .unwrap()
+        .is_empty());
+    assert!(scene
+        .asset_paths(&PrefabLibrary::default(), &CollisionLayerNames::default())
+        .is_err());
 }
 
 #[test]

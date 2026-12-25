@@ -298,7 +298,12 @@ fn scenes_and_prefabs_wait_for_each_clip_file() {
         "entities": [{ "model": HARROW, "animator": animator }]
     }))
     .unwrap();
-    let paths = scene.asset_paths(&PrefabLibrary::default()).unwrap();
+    let paths = scene
+        .asset_paths(
+            &PrefabLibrary::default(),
+            &phi_scene::CollisionLayerNames::default(),
+        )
+        .unwrap();
     assert!(paths.contains(&moves));
     let mut world = world_with(&[HARROW]);
     let error = load_scene_into_world(&mut world, &scene).unwrap_err();
