@@ -1,7 +1,7 @@
 //! The debug lines of a frame in clip space.
 
 use phi_core::{Color, Vec2, Vec3, Vec4, World};
-use phi_render::{debug_line_vertices, DebugLineVertex, FrameDesc};
+use phi_render::{debug_line_vertices, DebugLineVertex, FrameDesc, DEBUG_LINE_EDGE};
 use phi_scene::{Camera2D, Camera3D, CameraClear, DebugLine2D, DebugLine3D, DebugLines};
 
 const RED: Color = Color::rgb(1.0, 0.0, 0.0);
@@ -52,8 +52,8 @@ fn the_3d_lines_use_the_3d_camera_and_the_2d_lines_use_the_2d_camera() {
     let projection = frame.camera_3d.view_projection(2.0);
 
     assert_eq!(
-        debug_line_vertices(&frame, SIZE),
-        vec![
+        debug_line_vertices(&frame, SIZE)[4..],
+        [
             vertex(projection * Vec4::W, GREEN),
             vertex(projection * Vec3::X.extend(1.0), GREEN),
             vertex(Vec4::new(0.0, 0.0, 0.0, 1.0), RED),
@@ -66,5 +66,40 @@ fn the_3d_lines_use_the_3d_camera_and_the_2d_lines_use_the_2d_camera() {
 fn a_2d_line_uses_the_smallest_half_height_of_the_2d_view() {
     let vertices = debug_line_vertices(&frame(0.1), SIZE);
 
-    assert_eq!(vertices[3], vertex(Vec4::new(4.0, 4.0, 0.0, 1.0), RED));
+    assert_eq!(vertices[7], vertex(Vec4::new(4.0, 4.0, 0.0, 1.0), RED));
+}
+
+#[test]
+fn each_line_has_a_dark_edge_one_pixel_down_and_to_the_right_and_all_edges_come_first() {
+    let frame = frame(2.0);
+    let projection = frame.camera_3d.view_projection(2.0);
+    // One pixel of the 200 x 100 target in clip space, multiplied by w.
+    let pixel = |position: Vec4| position + Vec4::new(0.01, -0.02, 0.0, 0.0) * position.w;
+    let ends_3d = [projection * Vec4::W, projection * Vec3::X.extend(1.0)];
+    let ends_2d = [Vec4::new(0.0, 0.0, 0.0, 1.0), Vec4::new(1.0, 1.0, 0.0, 1.0)];
+
+    let vertices = debug_line_vertices(&frame, SIZE);
+
+    let edges: Vec<_> = ends_3d
+        .iter()
+        .chain(&ends_2d)
+        .map(|end| pixel(*end))
+        .collect();
+    assert_eq!(vertices.len(), 8);
+    for (vertex, end) in vertices[..4].iter().zip(&edges) {
+        assert!(
+            (vertex.position - *end).abs().max_element() < 1e-6,
+            "{vertex:?}"
+        );
+        assert_eq!(vertex.color, DEBUG_LINE_EDGE);
+    }
+    assert_eq!(
+        vertices[4..],
+        [
+            vertex(ends_3d[0], GREEN),
+            vertex(ends_3d[1], GREEN),
+            vertex(ends_2d[0], RED),
+            vertex(ends_2d[1], RED),
+        ]
+    );
 }
