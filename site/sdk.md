@@ -197,7 +197,7 @@ The `outline` of a text is a stroke under its letters, with a width above 0 and 
 
 ```ts
 const clock = new Text('02:41', { size: 64, outline: { width: 4, color: INK } });
-clock.outline = { width: 6, color: Color.DANGER_RED };
+clock.outline = { width: 6, color: new Color(1, 0.18, 0.28) };
 ```
 
 A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow. The `emissive` of a text in that layer multiplies its colour, so a value above 1 glows more and a value below 1 is darker. Basic has no bloom and draws the layer as a normal layer:

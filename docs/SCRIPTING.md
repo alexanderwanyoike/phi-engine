@@ -1813,8 +1813,9 @@ import { Color } from "phi-engine/math";
 import { Text } from "phi-engine/ui";
 
 const INK = new Color(0.05, 0.06, 0.1);
+const RED = new Color(1, 0.18, 0.28);
 const clock = new Text("02:41", { size: 64, outline: { width: 4, color: INK } });
-clock.outline = { width: 6, color: Color.DANGER_RED }; // A wider red outline.
+clock.outline = { width: 6, color: RED }; // A wider red outline.
 clock.outline = null; // No outline.
 ```
 
