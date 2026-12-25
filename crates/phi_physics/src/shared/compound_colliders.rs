@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use phi_core::{Entity, World};
-use phi_scene::{ancestors, Body, CharacterBody, CollisionLayerNames};
+use phi_scene::{ancestors, physics_dimension, Body, CharacterBody, CollisionLayerNames};
 
 use super::body::BodyInput;
 use super::collider::collider;
@@ -12,6 +12,7 @@ use super::dim::{
     body_stretch, own_transform, rapier_math, relative_transform, rotate, same_shape, Collider,
     RapierWorld, Transform, Vect,
 };
+use super::joined_dimension::{other_dimension, BlockedJoin};
 
 pub(crate) struct ColliderPart<'a> {
     entity: Entity,
@@ -33,12 +34,14 @@ impl ColliderPart<'_> {
 }
 
 /// Bodyless colliders use the first rigid body on their ancestor path, as in bevy_rapier
-/// (Apache 2.0). A collider on an explicit body always belongs to that body.
+/// (Apache 2.0). A collider on an explicit body always belongs to that body. The second value
+/// holds the colliders whose nearest body is in the other physics world.
 pub(crate) fn collect_parts<'a>(
     world: &World,
     inputs: &mut BTreeMap<u32, (Entity, BodyInput<'a>)>,
-) -> BTreeMap<u32, Vec<ColliderPart<'a>>> {
+) -> (BTreeMap<u32, Vec<ColliderPart<'a>>>, Vec<BlockedJoin>) {
     let mut parts = BTreeMap::<_, Vec<_>>::new();
+    let mut blocked = Vec::new();
     let mut joined = BTreeSet::new();
     let mut stretches = BTreeMap::new();
     for (entity, input) in inputs.values() {
@@ -46,13 +49,26 @@ pub(crate) fn collect_parts<'a>(
         let owner = if explicit_body(world, *entity) {
             None
         } else {
-            ancestors(world, *entity)
+            let mut bodies = ancestors(world, *entity)
                 .take_while(|&ancestor| world.get_component::<Transform>(ancestor).is_some())
-                .find(|&ancestor| {
-                    inputs.get(&ancestor.index).is_some_and(|(candidate, _)| {
-                        *candidate == ancestor && explicit_body(world, ancestor)
-                    })
-                })
+                .filter(|&ancestor| explicit_body(world, ancestor))
+                .peekable();
+            let nearest = bodies.peek().copied();
+            let owner = bodies.find(|&ancestor| {
+                inputs
+                    .get(&ancestor.index)
+                    .is_some_and(|(candidate, _)| *candidate == ancestor)
+            });
+            if let Some(nearest) = nearest.filter(|&nearest| {
+                owner != Some(nearest)
+                    && physics_dimension(world, nearest) == Some(other_dimension())
+            }) {
+                blocked.push(BlockedJoin {
+                    collider: *entity,
+                    body: nearest,
+                });
+            }
+            owner
         };
         let body = owner.unwrap_or(*entity);
         let stretch = *stretches
@@ -71,7 +87,7 @@ pub(crate) fn collect_parts<'a>(
         });
     }
     inputs.retain(|index, _| !joined.contains(index));
-    parts
+    (parts, blocked)
 }
 
 fn explicit_body(world: &World, entity: Entity) -> bool {

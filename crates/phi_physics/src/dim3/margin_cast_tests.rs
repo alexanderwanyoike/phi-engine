@@ -106,3 +106,31 @@ fn a_real_edge_of_a_large_box_keeps_its_place() {
         assert!(below.is_none(), "a cast beside the box gives {below:?}");
     }
 }
+
+/// Without its check, the exact cast hits the edge in about 30% of these casts.
+#[test]
+fn an_exact_cast_does_not_hit_an_edge_that_the_shape_passes() {
+    let step = Cuboid::new(Vector::new(5.0, 0.1, 5.0));
+    let half_extents = Vector::new(0.25, REACH, 0.25);
+    let shape = Cuboid::new(half_extents);
+    for beside in [0.0015, 0.003, 0.005, 0.0085, 0.012] {
+        for index in 0..60 {
+            let gap = 0.0101 + index as f32 * 0.005;
+            let start = Vector::new(-5.0 - 0.25 - beside, 0.1 + REACH + gap, 0.3);
+            let options = ShapeCastOptions {
+                target_distance: MARGIN,
+                stop_at_penetration: false,
+                max_time_of_impact: 1.5,
+                compute_impact_geometry_on_penetration: true,
+            };
+            let pose = Pose::from_parts(start, Rotation::IDENTITY);
+            let hit = margin_dispatcher(0.5, Stop::Exact)
+                .cast_shapes(&pose, Vector::NEG_Y, &step, &shape, options)
+                .unwrap();
+            assert!(
+                hit.is_none(),
+                "a cast from {gap} above and {beside} beside the edge gives {hit:?}"
+            );
+        }
+    }
+}

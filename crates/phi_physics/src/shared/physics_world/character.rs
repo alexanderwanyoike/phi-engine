@@ -15,6 +15,7 @@ use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
 use super::super::dim::{is_valid_rotation, rapier_math, Rot, Transform, Vect};
+use super::super::flat_face::exact_normals;
 use super::super::floating::move_floating;
 use super::super::push_out::push_out;
 use super::PhysicsWorld;
@@ -320,7 +321,16 @@ fn find_floor_contact(
                 ))
             })?;
         for manifold in &manifolds {
-            let normal = Vect::from_array((-(pose.rotation * manifold.local_n1)).to_array());
+            // The collider is first. On a nearly level floor, the foot of the character is also a
+            // face near this normal.
+            let (normal, _) = exact_normals(
+                &collider.position().inv_mul(pose),
+                collider.shape(),
+                shape,
+                manifold.local_n2,
+                manifold.local_n1,
+            );
+            let normal = Vect::from_array((collider.position().rotation * normal).to_array());
             let distance = manifold
                 .points
                 .iter()
