@@ -397,3 +397,52 @@ fn a_prefab_override_quotes_an_unknown_key_with_a_dot() {
         "{error}"
     );
 }
+
+fn shape_scene(sprite: Value) -> Result<SceneDocument, serde_json::Error> {
+    serde_json::from_value(json!({
+        "version": 24,
+        "entities": [{"name": "shape", "sprite2d": sprite}]
+    }))
+}
+
+fn load_shape(scene: &SceneDocument) -> (App, Sprite2D) {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin);
+    let entity = load_scene_into_world(&mut app.world, scene).unwrap()[0];
+    let sprite = *app.world.get_component::<Sprite2D>(entity).unwrap();
+    (app, sprite)
+}
+
+#[test]
+fn a_shape_sprite_reads_its_half_size_and_has_a_half_size_of_1_by_default() {
+    let base = json!({"color": Color::WHITE, "emissive": 1.0, "shape": "circle", "visible": true});
+    let mut sized = base.clone();
+    sized["shape_half_size"] = json!(0.5);
+
+    assert_eq!(
+        load_shape(&shape_scene(base).unwrap()).1.shape_half_size,
+        1.0
+    );
+    let (app, sprite) = load_shape(&shape_scene(sized).unwrap());
+    assert_eq!(sprite.shape_half_size, 0.5);
+    let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+    assert_eq!(
+        exported["entities"][0]["sprite2d"]["shape_half_size"],
+        json!(0.5)
+    );
+}
+
+#[test]
+fn a_shape_half_size_that_is_zero_negative_or_too_large_is_an_error() {
+    for value in [json!(0.0), json!(-1.0), json!(1e39)] {
+        let sprite = json!({
+            "color": Color::WHITE, "emissive": 1.0, "shape": "quad", "visible": true,
+            "shape_half_size": value
+        });
+        let error = shape_scene(sprite).unwrap_err().to_string();
+        assert!(
+            error.contains("shape_half_size must be a finite number above 0"),
+            "{value}: {error}"
+        );
+    }
+}
