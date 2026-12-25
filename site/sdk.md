@@ -83,7 +83,7 @@ Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to mak
 
 ## Physics
 
-Use `this.get(Body3D)` and `this.get(Collider3D)` to read physics data in a component. Use `Body2D` and `Collider2D` for a 2D entity. Read the latest body pose with `this.transform3d` or `this.transform2d`, and the velocities with `linearVelocity` and `angularVelocity` of the body. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step, and `Physics2D.applyImpulse(entity, impulse)` does this for a 2D body. See the [physics reference](./reference/physics/). The guide [Add 2D physics](./guide/2d-physics) makes a small 2D game with these calls.
+Use `this.get(Body3D)` and `this.get(Collider3D)` to read physics data in a component. Use `Body2D` and `Collider2D` for a 2D entity. Read the latest body pose with `this.transform3d` or `this.transform2d`, and the velocities with `linearVelocity` and `angularVelocity` of the body. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step, and `Physics2D.applyImpulse(entity, impulse)` does this for a 2D body. A third value, such as `hit.point`, gives the point where the impulse acts, so the body also turns. See the [physics reference](./reference/physics/). The guide [Add 2D physics](./guide/2d-physics) makes a small 2D game with these calls.
 
 For a player with a character body and a collider, call `moveAndSlide()` during the fixed step. Velocity is in world space. Movement changes the local transform under the parent.
 
