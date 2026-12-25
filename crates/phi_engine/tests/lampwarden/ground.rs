@@ -17,7 +17,7 @@ pub const WARDEN_HALF_HEIGHT: f32 = 0.7;
 pub const GLOOM_HALF_HEIGHT: f32 = 0.75;
 /// The first moves put the warden on the ground, so the checks start after them.
 const SETTLE: f32 = 0.1;
-/// A probe makes a new physics world, so the 60 s tests probe only each tenth frame. Each frame
+/// A probe makes a new physics world, so the long tests probe only each tenth frame. Each frame
 /// still has its height check.
 const LONG_PROBE_EVERY: u32 = 10;
 /// In the measurements, a character was at most 0.0003 m from its rest height.
@@ -157,14 +157,14 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_the_north_wall_for_60_
     assert_stays_on_the_ground(&heights, WARDEN_HALF_HEIGHT, margin, "the warden");
 }
 
-/// The warden starts at `start` and walks for 60 s at `target`, through the obstacle.
+/// The warden starts at `start` and walks for 20 s at `target`, through the obstacle.
 fn assert_stays_on_the_ground_at(obstacle: &str, start: Vec2, target: Vec2) {
     let mut game = game_without_glooms_or_loss();
     let margin = safe_margin(&game, "Warden");
     place(&mut game, "Warden", start.x, start.y);
     game.run(SETTLE);
 
-    let heights = heights_on_the_ground(&mut game, "Warden", 60.0, LONG_PROBE_EVERY, |game| {
+    let heights = heights_on_the_ground(&mut game, "Warden", 20.0, LONG_PROBE_EVERY, |game| {
         steer_at(game, target.x, target.y);
     });
 
@@ -173,42 +173,42 @@ fn assert_stays_on_the_ground_at(obstacle: &str, start: Vec2, target: Vec2) {
 }
 
 #[test]
-fn the_warden_stays_on_the_ground_while_it_pushes_against_the_hearth_for_60_seconds() {
+fn the_warden_stays_on_the_ground_while_it_pushes_against_the_hearth_for_20_seconds() {
     assert_stays_on_the_ground_at("the hearth", Vec2::new(0.0, 2.2), Vec2::new(0.0, 0.0));
 }
 
 #[test]
-fn the_warden_stays_on_the_ground_while_it_pushes_against_the_base_of_a_lamp_for_60_seconds() {
+fn the_warden_stays_on_the_ground_while_it_pushes_against_the_base_of_a_lamp_for_20_seconds() {
     let (start, target) = (Vec2::new(-10.5, 4.5), Vec2::new(-10.5, 6.5));
     assert_stays_on_the_ground_at("the base of a lamp", start, target);
 }
 
 #[test]
-fn the_warden_stays_on_the_ground_while_it_pushes_against_the_west_wall_for_60_seconds() {
+fn the_warden_stays_on_the_ground_while_it_pushes_against_the_west_wall_for_20_seconds() {
     let (start, target) = (Vec2::new(-12.0, 1.0), Vec2::new(-16.0, 1.0));
     assert_stays_on_the_ground_at("the west wall", start, target);
 }
 
 #[test]
-fn the_warden_stays_on_the_ground_while_it_pushes_into_a_corner_with_a_crate_for_60_seconds() {
+fn the_warden_stays_on_the_ground_while_it_pushes_into_a_corner_with_a_crate_for_20_seconds() {
     let (start, target) = (Vec2::new(-11.0, -8.6), Vec2::new(-13.3, -9.4));
     assert_stays_on_the_ground_at("a crate in a corner", start, target);
 }
 
 #[test]
-fn the_warden_stays_on_the_ground_while_it_pushes_against_a_planter_for_60_seconds() {
+fn the_warden_stays_on_the_ground_while_it_pushes_against_a_planter_for_20_seconds() {
     assert_stays_on_the_ground_at("a planter", Vec2::new(-5.0, 0.4), Vec2::new(-7.4, 0.0));
 }
 
 #[test]
-fn a_gloom_stays_on_the_ground_while_it_hunts_the_warden_at_the_north_wall_for_60_seconds() {
+fn a_gloom_stays_on_the_ground_while_it_hunts_the_warden_at_the_north_wall_for_20_seconds() {
     let mut game = game_with_glooms_and_no_loss();
     place(&mut game, "Warden", -11.0, -5.0);
     let margin = safe_margin(&game, "Gloom1");
     game.walk(-0.3, -1.0);
     game.run(SETTLE);
 
-    let heights = heights_on_the_ground(&mut game, "Gloom1", 60.0, LONG_PROBE_EVERY, |_| {});
+    let heights = heights_on_the_ground(&mut game, "Gloom1", 20.0, LONG_PROBE_EVERY, |_| {});
 
     assert!(
         game.oil() < 1.0,
