@@ -34,7 +34,7 @@ impl ColliderKind {
         let [red, green, blue] = match self {
             Self::Static => [230, 159, 0],
             Self::Dynamic { asleep: false } => [86, 180, 233],
-            Self::Dynamic { asleep: true } => [110, 160, 205],
+            Self::Dynamic { asleep: true } => [125, 155, 185],
             Self::Kinematic => [240, 228, 66],
             Self::Character => [40, 200, 150],
             Self::Sensor => [220, 140, 190],
