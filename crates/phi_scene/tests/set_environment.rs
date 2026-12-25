@@ -58,6 +58,7 @@ fn each_value_of_the_environment_can_change() {
             fog_density: Some(0.5),
             sky_light_intensity: Some(1.5),
             sky_light_rotation: Some(0.6),
+            sky_turn: Some(0.4),
             sky: None,
             sky_light_file: None,
         },
@@ -75,7 +76,7 @@ fn each_value_of_the_environment_can_change() {
             fog_density: 0.5,
             sky_light_intensity: 1.5,
             sky_light_rotation: 0.6,
-            sky_turn: 0.0,
+            sky_turn: 0.4,
         }
     );
 }
