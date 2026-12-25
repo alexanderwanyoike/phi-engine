@@ -97,6 +97,9 @@ mod stair_limit_tests;
 #[path = "shared/stair_move_tests.rs"]
 mod stair_move_tests;
 #[cfg(test)]
+#[path = "shared/stair_result_tests.rs"]
+mod stair_result_tests;
+#[cfg(test)]
 #[path = "shared/stair_scene.rs"]
 mod stair_scene;
 #[cfg(test)]

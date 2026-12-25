@@ -1,6 +1,9 @@
-//! A character takes each step at each speed and step rate.
+//! A character takes each step at each speed and step rate, also on a moving platform.
 
-use super::platform_scene::{Gravity, HALF_HEIGHT, MARGIN};
+use phi_scene::{set_parent, KeepTransform};
+
+use super::dim::Vect;
+use super::platform_scene::{Gravity, Ride, HALF_HEIGHT, MARGIN};
 use super::stair_scene::{climber, floor, stairs, DEPTH, EDGE, FLOOR};
 use super::wide_floor_tests::shapes;
 
@@ -45,6 +48,42 @@ fn a_character_takes_steps_at_each_speed_and_step_rate() {
                         );
                     }
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_character_takes_the_stairs_of_a_moving_platform() {
+    let speeds = [
+        Vect::ZERO,
+        Vect::X * 2.0,
+        Vect::X * -2.0,
+        Vect::Y * 2.0,
+        Vect::Y * -2.0,
+    ];
+    for shape in shapes() {
+        for walk in [0.5, 1.0, 3.0] {
+            for speed in speeds {
+                let mut ride = Ride::new();
+                for stair in stairs(&mut ride, 5, 0.2) {
+                    set_parent(
+                        &mut ride.world,
+                        stair,
+                        Some(ride.platform),
+                        KeepTransform::Local,
+                    )
+                    .unwrap();
+                }
+                let mut rider = climber(&mut ride, &shape, Gravity::Always, walk, 0.0);
+                let end = EDGE + 4.0 * DEPTH + 0.3;
+                let steps = (end - EDGE + 0.6) / walk * 60.0 * LONGEST;
+                ride.steps(&mut rider, steps as usize, speed);
+                let place = ride.place(&rider);
+                assert!(
+                    place.x > end && (place.y - 1.0).abs() < 0.05,
+                    "{shape:?} at {walk} on a platform at {speed} is at {place}"
+                );
             }
         }
     }
