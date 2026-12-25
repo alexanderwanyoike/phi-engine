@@ -68,6 +68,7 @@ impl WireSprite2D {
             image,
             region,
             filter: self.filter,
+            ..SpriteFile::default()
         })
     }
 }

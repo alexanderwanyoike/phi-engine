@@ -9,6 +9,8 @@ pub enum SpriteAssetError {
     TextureLink(Box<crate::TextureLinkError>),
     #[error("a sprite with an image must have shape quad")]
     ImageShape,
+    #[error("the sprite shape_half_size must be a finite number above 0, such as 1; got {0}")]
+    ShapeHalfSize(f32),
     #[error("a sprite region needs an image")]
     RegionWithoutImage,
     #[error("the sprite region needs unsigned integer pixel coordinates and sizes; got {0}")]
