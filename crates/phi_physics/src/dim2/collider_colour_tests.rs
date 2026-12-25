@@ -161,3 +161,82 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
         );
     }
 }
+
+/// The simulation of protanopia and deuteranopia at severity 1.0 in linear RGB, from Machado,
+/// Oliveira and Fernandes, "A Physiologically-based Model for Simulation of Color Vision
+/// Deficiency", IEEE TVCG 15(6), 2009.
+const PROTANOPIA: [[f32; 3]; 3] = [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+];
+const DEUTERANOPIA: [[f32; 3]; 3] = [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.011820, 0.042940, 0.968881],
+];
+const FULL_COLOUR: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+/// The smallest CIE76 colour difference of two kinds that a person can tell apart at a glance.
+const MIN_DIFFERENCE: f32 = 10.0;
+
+/// CIELAB with the D65 white point, from linear sRGB.
+fn lab([red, green, blue]: [f32; 3]) -> [f32; 3] {
+    let x = (0.4124 * red + 0.3576 * green + 0.1805 * blue) / 0.95047;
+    let y = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    let z = (0.0193 * red + 0.1192 * green + 0.9505 * blue) / 1.08883;
+    let f = |t: f32| {
+        const DELTA: f32 = 6.0 / 29.0;
+        if t > DELTA.powi(3) {
+            t.cbrt()
+        } else {
+            t / (3.0 * DELTA * DELTA) + 4.0 / 29.0
+        }
+    };
+    let (fx, fy, fz) = (f(x), f(y), f(z));
+    [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)]
+}
+
+fn seen(vision: [[f32; 3]; 3], colour: Color) -> [f32; 3] {
+    let rgb = colour.to_rgb_array();
+    lab(vision.map(|row| {
+        let channel: f32 = row
+            .iter()
+            .zip(rgb)
+            .map(|(weight, value)| weight * value)
+            .sum();
+        channel.clamp(0.0, 1.0)
+    }))
+}
+
+#[test]
+fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_kinds_apart() {
+    let kinds = [
+        ColliderKind::Static,
+        ColliderKind::Dynamic { asleep: false },
+        ColliderKind::Dynamic { asleep: true },
+        ColliderKind::Kinematic,
+        ColliderKind::Character,
+        ColliderKind::Sensor,
+    ];
+    for (name, vision) in [
+        ("full colour vision", FULL_COLOUR),
+        ("protanopia", PROTANOPIA),
+        ("deuteranopia", DEUTERANOPIA),
+    ] {
+        for (index, first) in kinds.iter().enumerate() {
+            for second in &kinds[index + 1..] {
+                let [a, b] = [first, second].map(|kind| seen(vision, kind.colour()));
+                let difference = a
+                    .iter()
+                    .zip(b)
+                    .map(|(a, b)| (a - b).powi(2))
+                    .sum::<f32>()
+                    .sqrt();
+                assert!(
+                    difference >= MIN_DIFFERENCE,
+                    "with {name}, {first:?} and {second:?} differ by only {difference}"
+                );
+            }
+        }
+    }
+}
