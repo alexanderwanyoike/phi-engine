@@ -551,9 +551,10 @@ fn a_version_23_prefab_placement_that_removes_the_image_keeps_the_old_shape_size
     .unwrap();
 
     let scene = serde_json::to_value(&scene).unwrap();
+    // A placement keeps its props as JSON, so the file gets the number that the step writes.
     assert_eq!(
         scene["entities"][0]["props"]["Sprite2D"]["shape_half_size"],
-        f64::from(OLD_SHAPE_HALF_SIZE)
+        0.82
     );
     assert!(scene["entities"][1]["props"]["Sprite2D"]
         .get("shape_half_size")
