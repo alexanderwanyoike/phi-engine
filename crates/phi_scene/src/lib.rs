@@ -410,6 +410,7 @@ mod tests {
                 color: [0.1, 0.9, 1.0, 1.0],
                 emissive: 2.5,
                 shape: Shape2D::Triangle,
+                shape_half_size: 1.0,
             }),
         )
         .unwrap();
