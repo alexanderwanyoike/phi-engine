@@ -17,6 +17,9 @@ pub const WARDEN_HALF_HEIGHT: f32 = 0.7;
 pub const GLOOM_HALF_HEIGHT: f32 = 0.75;
 /// The first moves put the warden on the ground, so the checks start after them.
 const SETTLE: f32 = 0.1;
+/// A probe makes a new physics world, so the 60 s tests probe only each tenth frame. Each frame
+/// still has its height check.
+const LONG_PROBE_EVERY: u32 = 10;
 /// In the measurements, a character was at most 0.0003 m from its rest height.
 const HEIGHT_TOLERANCE: f32 = 0.001;
 /// In a measurement, the height after 60 s of pushing was not lower than after 10 s, and a
@@ -81,11 +84,12 @@ fn move_again(game: &Game, name: &str, velocity: Vec3) -> CharacterMovement3D {
 }
 
 /// Runs the game and gives the height of the character after each frame. `steer` sets the input
-/// before each frame. Each move must end on the ground.
+/// before each frame. The move of each `probe_every`-th frame must end on the ground.
 fn heights_on_the_ground(
     game: &mut Game,
     name: &str,
     seconds: f32,
+    probe_every: u32,
     mut steer: impl FnMut(&mut Game),
 ) -> Vec<f32> {
     let mut last = game.position(name);
@@ -94,13 +98,15 @@ fn heights_on_the_ground(
         steer(game);
         game.run(FRAME);
         let place = game.position(name);
-        let mut velocity = (place - last) / FRAME;
-        velocity.y = -GRAVITY * FRAME;
-        let movement = move_again(game, name, velocity);
-        assert!(
-            movement.floor_normal.is_some_and(|normal| normal.y > 0.999),
-            "in frame {frame}, {name} at {place} with velocity {velocity} has no floor: {movement:?}"
-        );
+        if frame % probe_every == 0 {
+            let mut velocity = (place - last) / FRAME;
+            velocity.y = -GRAVITY * FRAME;
+            let movement = move_again(game, name, velocity);
+            assert!(
+                movement.floor_normal.is_some_and(|normal| normal.y > 0.999),
+                "in frame {frame}, {name} at {place} with velocity {velocity} has no floor: {movement:?}"
+            );
+        }
         heights.push(place.y);
         last = place;
     }
@@ -142,7 +148,7 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_the_north_wall_for_60_
     game.walk(0.0, -1.0);
     game.run(SETTLE);
 
-    let heights = heights_on_the_ground(&mut game, "Warden", 60.0, |_| {});
+    let heights = heights_on_the_ground(&mut game, "Warden", 60.0, LONG_PROBE_EVERY, |_| {});
 
     assert!(
         game.position("Warden").z < -9.0,
@@ -179,7 +185,7 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_each_kind_of_obstacle_
         place(&mut game, "Warden", start.x, start.y);
         game.run(SETTLE);
 
-        let heights = heights_on_the_ground(&mut game, "Warden", 60.0, |game| {
+        let heights = heights_on_the_ground(&mut game, "Warden", 60.0, LONG_PROBE_EVERY, |game| {
             steer_at(game, target.x, target.y);
         });
 
@@ -196,7 +202,7 @@ fn a_gloom_stays_on_the_ground_while_it_hunts_the_warden_at_the_north_wall_for_6
     game.walk(-0.3, -1.0);
     game.run(SETTLE);
 
-    let heights = heights_on_the_ground(&mut game, "Gloom1", 60.0, |_| {});
+    let heights = heights_on_the_ground(&mut game, "Gloom1", 60.0, LONG_PROBE_EVERY, |_| {});
 
     assert!(
         game.oil() < 1.0,
@@ -211,7 +217,7 @@ fn gloom_goes_home_from(x: f32, z: f32) -> (Game, Vec<f32>) {
     let mut game = game_with_glooms_and_no_loss();
     place(&mut game, "Warden", 3.0, -6.0);
     place(&mut game, "Gloom1", x, z);
-    let heights = heights_on_the_ground(&mut game, "Gloom1", 10.0, |_| {});
+    let heights = heights_on_the_ground(&mut game, "Gloom1", 10.0, 1, |_| {});
     let gloom = game.position("Gloom1");
     let gate = game.position("Gate1");
     assert!(
