@@ -1,14 +1,15 @@
 use phi_core::{Entity, World};
-use phi_scene::{ancestors, physics_dimension, Body, BodyKind, CharacterBody, CollisionLayerNames};
+use phi_scene::{physics_dimension, Body, BodyKind, CharacterBody, CollisionLayerNames};
 
 use super::compound_colliders::{ColliderBindings, ColliderPart};
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use super::dim::rapier::geometry::ColliderHandle;
 use super::dim::rapier::math::Vector;
 use super::dim::{
-    self, rapier_math, BodyPose, Collider, ParentSpace, PhysicsTeleport, RapierWorld, Rot,
-    SingularParentTransform, Transform, Vect,
+    self, rapier_math, BodyPose, Collider, ParentSpace, RapierWorld, Rot, SingularParentTransform,
+    Transform, Vect,
 };
+use super::teleports::Teleports;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KinematicSync {
@@ -23,9 +24,6 @@ pub(crate) struct BodyInput<'a> {
     local: Transform,
     parent: Option<ParentSpace>,
     pub collider: Option<&'a Collider>,
-    pub teleport: bool,
-    /// An entity above this one teleports.
-    parent_teleport: bool,
     pub is_character: bool,
 }
 
@@ -46,7 +44,6 @@ impl<'a> BodyInput<'a> {
             settings.kind = BodyKind::Kinematic;
         }
         let parent = ParentSpace::read(world, entity)?;
-        let has_teleport = |entity| world.get_component::<PhysicsTeleport>(entity).is_some();
         let (position, rotation) = parent.map_or((local.position, local.rotation), |parent| {
             (
                 parent.world_position(local.position),
@@ -63,8 +60,6 @@ impl<'a> BodyInput<'a> {
             parent,
             settings,
             collider,
-            teleport: has_teleport(entity),
-            parent_teleport: ancestors(world, entity).any(has_teleport),
             is_character,
         }))
     }
@@ -87,6 +82,8 @@ pub(crate) struct PhysicsBody {
     /// The body changed from kinematic to dynamic after the last physics step. Rapier keeps its
     /// velocity through the change.
     is_released: bool,
+    /// The body teleported after the last physics step.
+    is_teleported: bool,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
 }
@@ -128,6 +125,7 @@ impl PhysicsBody {
             carrier: None,
             has_old_velocity: false,
             is_released: false,
+            is_teleported: false,
             inherited_target: None,
             settings: input.settings,
             colliders,
@@ -141,6 +139,7 @@ impl PhysicsBody {
         rapier: &mut RapierWorld,
         layers: &CollisionLayerNames,
         motion: KinematicSync,
+        teleports: &Teleports<'_>,
     ) -> bool {
         let rigid_body = &mut rapier.bodies[self.handle];
         let changed_kind = self.settings.kind != input.settings.kind;
@@ -153,11 +152,17 @@ impl PhysicsBody {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
-        // A dynamic body that had a step does not go with its parent, so a jump of the parent is
-        // no teleport of it.
-        let teleport = input.teleport
-            || (input.parent_teleport
-                && (input.settings.kind == BodyKind::Kinematic || self.is_released));
+        // A character does not go with its parent. A body that leaves its parent in the phase of the
+        // teleport was below it, so the old parent counts too.
+        self.is_teleported |= if input.is_character {
+            teleports.has(self.entity)
+        } else {
+            teleports.reach(self.entity)
+                || self
+                    .parent
+                    .is_some_and(|parent| teleports.reach(parent.entity))
+        };
+        let teleport = self.is_teleported;
         let same_parent =
             self.parent.map(|parent| parent.entity) == input.parent.map(|parent| parent.entity);
         let same_role = !changed_kind && self.is_character == input.is_character;
@@ -237,6 +242,7 @@ impl PhysicsBody {
         self.is_character = input.is_character;
         if motion == KinematicSync::Move {
             self.is_released = false;
+            self.is_teleported = false;
         }
 
         // An inherited kinematic target can wait through a query phase before Rapier applies it.

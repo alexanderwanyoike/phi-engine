@@ -37,6 +37,8 @@ mod push_out;
 mod ray_query;
 #[path = "shared/shape_query.rs"]
 mod shape_query;
+#[path = "shared/teleports.rs"]
+mod teleports;
 #[path = "shared/trigger_collector.rs"]
 mod trigger_collector;
 
