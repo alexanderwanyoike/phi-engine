@@ -1,5 +1,5 @@
 use phi_core::{Entity, World};
-use phi_scene::{physics_dimension, Body, BodyKind, CharacterBody, CollisionLayerNames};
+use phi_scene::{ancestors, physics_dimension, Body, BodyKind, CharacterBody, CollisionLayerNames};
 
 use super::compound_colliders::{ColliderBindings, ColliderPart};
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
@@ -24,6 +24,8 @@ pub(crate) struct BodyInput<'a> {
     parent: Option<ParentSpace>,
     pub collider: Option<&'a Collider>,
     pub teleport: bool,
+    /// An entity above this one teleports.
+    parent_teleport: bool,
     pub is_character: bool,
 }
 
@@ -44,6 +46,7 @@ impl<'a> BodyInput<'a> {
             settings.kind = BodyKind::Kinematic;
         }
         let parent = ParentSpace::read(world, entity)?;
+        let has_teleport = |entity| world.get_component::<PhysicsTeleport>(entity).is_some();
         let (position, rotation) = parent.map_or((local.position, local.rotation), |parent| {
             (
                 parent.world_position(local.position),
@@ -60,7 +63,8 @@ impl<'a> BodyInput<'a> {
             parent,
             settings,
             collider,
-            teleport: world.get_component::<PhysicsTeleport>(entity).is_some(),
+            teleport: has_teleport(entity),
+            parent_teleport: ancestors(world, entity).any(has_teleport),
             is_character,
         }))
     }
@@ -149,6 +153,11 @@ impl PhysicsBody {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
+        // A dynamic body that had a step does not go with its parent, so a jump of the parent is
+        // no teleport of it.
+        let teleport = input.teleport
+            || (input.parent_teleport
+                && (input.settings.kind == BodyKind::Kinematic || self.is_released));
         let same_parent =
             self.parent.map(|parent| parent.entity) == input.parent.map(|parent| parent.entity);
         let same_role = !changed_kind && self.is_character == input.is_character;
@@ -171,7 +180,7 @@ impl PhysicsBody {
         let keeps_world_pose = if self.is_released {
             // Before the fixed step, a released body goes with its parent. In the step, its own
             // velocity moves it, so the motion of the parent must not move it too.
-            motion == KinematicSync::Move && !input.teleport
+            motion == KinematicSync::Move && !teleport
         } else {
             same_role && (input.settings.kind == BodyKind::Dynamic || input.is_character)
         };
@@ -202,6 +211,7 @@ impl PhysicsBody {
             self.has_old_velocity = false;
         }
         let pose_changed = changed_kind
+            || (self.is_released && teleport)
             || self.world_pose.position != target.position
             || self.world_pose.rotation != target.rotation;
         if pose_changed {
@@ -209,12 +219,12 @@ impl PhysicsBody {
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
                 && (motion == KinematicSync::Move || inherited_motion)
-                && !input.teleport
+                && !teleport
             {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
                 rigid_body.set_position(pose, true);
-                if !self.is_released || input.teleport {
+                if !self.is_released || teleport {
                     rigid_body.set_linvel(Vector::ZERO, true);
                     rigid_body.set_angvel(dim::zero_angular_velocity(), true);
                 }
