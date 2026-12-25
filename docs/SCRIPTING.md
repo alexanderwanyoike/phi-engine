@@ -2053,9 +2053,9 @@ body.floorMaxAngle = Math.PI / 4;
 
 A snap length of zero disables ground snap. Ground snap can follow a small drop while the player moves down or along the floor. It does not apply during a jump.
 
-A character that walks into a step takes it, at each speed and step rate. A step height of zero disables automatic steps. The rules are:
+A character that walks into a step takes it, at each speed, angle and step rate. A step height of zero disables automatic steps. The rules are:
 
-- **The step must have a place for the character.** The step is not higher than `maxStepHeight`, the way up is free, and the character can stand on the floor at `minStepWidth` further on. If one of these is not true, the step is a wall.
+- **The step must have a place for the character.** The step is not higher than `maxStepHeight`, with `safeMargin` as the tolerance. The way up is free, and the character can stand on the floor at `minStepWidth` further on, straight into the step. If one of these is not true, the step is a wall.
 - **A step that the character takes is not a wall.** `isOnWall()` is `false`, `isOnFloor()` is `true` and the character keeps its horizontal velocity. In a jump, `isOnFloor()` stays `false`. `getSlideCollision(index)` still gives the hit, so a script can find the step there.
 - **A slow character goes a little further at the step.** A walk that is shorter than the gap between the character and the step goes forward by up to two times `safeMargin`, one time for each step. This does not occur in a jump.
 - **A large round character needs a larger `minStepWidth` for a high step.** Its side touches the edge of the step first, and at `minStepWidth` further on it is still on the edge. The surface there must not be steeper than `floorMaxAngle`. With the default values, this is the limit for a circle or a sphere with a radius of 0.5 at a step of 0.3, so it does not always take the step. Use 0.15 for this character. A larger value also needs a deeper ledge.
