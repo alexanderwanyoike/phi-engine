@@ -50,4 +50,5 @@
 
 /tests/replay/jump-buffer/phi-names.d.ts
 /tests/replay/platformer-2d/phi-names.d.ts
+/tests/guides/2d-physics/phi-names.d.ts
 /tests/web/mouse-look-project/phi-names.d.ts
