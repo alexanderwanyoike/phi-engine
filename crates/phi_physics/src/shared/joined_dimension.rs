@@ -22,16 +22,11 @@ impl BlockedJoin {
             PhysicsDimension::Two => ("2D", "3D", "remove transform3d from the 3D body"),
             PhysicsDimension::Three => ("3D", "2D", "move it below a 3D body"),
         };
-        let mut path: Vec<_> = ancestors(world, self.collider)
-            .map(|ancestor| segment(world, ancestor))
-            .collect();
-        path.reverse();
-        path.push(segment(world, self.collider));
         format!(
             "The {this} collider \"{}\" (entity {}) cannot join the {other} body {}(entity {}) \
              above it, so physics passes over that body. Give the collider its own body, or \
              {advice}",
-            path.join("/"),
+            entity_path(world, self.collider),
             self.collider.to_u64(),
             world
                 .get_component::<Name>(self.body)
@@ -39,6 +34,16 @@ impl BlockedJoin {
             self.body.to_u64(),
         )
     }
+}
+
+/// The names of the entity and its ancestors, from the root, for a warning.
+pub(crate) fn entity_path(world: &World, entity: Entity) -> String {
+    let mut path: Vec<_> = ancestors(world, entity)
+        .map(|ancestor| segment(world, ancestor))
+        .collect();
+    path.reverse();
+    path.push(segment(world, entity));
+    path.join("/")
 }
 
 fn segment(world: &World, entity: Entity) -> String {
