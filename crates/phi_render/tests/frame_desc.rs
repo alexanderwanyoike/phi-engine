@@ -51,6 +51,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         fog_density: 0.03,
         sky_light_intensity: 1.5,
         sky_light_rotation: 0.2,
+        sky_turn: 0.7,
     };
     let post = PostProcessSettings {
         exposure: 1.4,
