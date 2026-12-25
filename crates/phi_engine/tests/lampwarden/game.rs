@@ -21,6 +21,8 @@ pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 /// The time that a scene change and the start of the new scene take.
 pub const SCENE_CHANGE: f32 = 0.1;
+/// The careful player takes two choices as equal when they differ by less than this distance.
+const TIE_DISTANCE: f32 = 0.01;
 /// The UI action that presses the focused button.
 const ACCEPT: &str = "ui_accept";
 pub const TITLE_SCENE: &str = "scenes/title.scn";
@@ -420,14 +422,20 @@ impl Game {
             *is_refilling = false;
         }
 
+        // The courtyard is a mirror image, so two lamps can be at almost the same distance.
+        // Then they go in the order of LAMPS.
         let lamp = LAMPS
             .into_iter()
             .filter(|lamp| self.brightness(lamp) == 0.0)
-            .min_by(|a, b| {
-                let a = ground_distance(self.position(a)).length();
-                let b = ground_distance(self.position(b)).length();
-                a.total_cmp(&b)
-            });
+            .map(|lamp| (lamp, ground_distance(self.position(lamp)).length()))
+            .reduce(|nearest, next| {
+                if next.1 < nearest.1 - TIE_DISTANCE {
+                    next
+                } else {
+                    nearest
+                }
+            })
+            .map(|(lamp, _)| lamp);
         let (goal, stop_distance) = match lamp {
             Some(lamp) if !*is_refilling => (self.position(lamp), 1.5),
             _ => (self.position("Hearth"), 2.2),
@@ -577,7 +585,9 @@ fn around_hearth(direction: Vec2, to_hearth: Vec2) -> Vec2 {
         return direction;
     }
     let side = to_hearth.perp().normalize();
-    if side.dot(direction) < 0.0 {
+    // On the line through the hearth both sides are equal, so the warden takes a fixed side.
+    let miss_distance = to_hearth.length() * side.dot(direction);
+    if miss_distance < -TIE_DISTANCE {
         -side
     } else {
         side

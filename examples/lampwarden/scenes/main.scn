@@ -71,6 +71,9 @@
           "emissive_strength": 0.0
         },
         "visible": true
+      },
+      "collider3d": {
+        "layers": ["ground"]
       }
     },
     {
@@ -2514,7 +2517,7 @@
     {
       "name": "Warden",
       "transform3d": {
-        "position": [0.0, 0.7, 2.2],
+        "position": [0.0, 0.71, 2.2],
         "rotation": [0.0, 0.0, 0.0, 1.0],
         "scale": [1.15, 1.4, 1.15]
       },
@@ -2535,7 +2538,7 @@
           "cylinder": { "radius": 0.391304, "height": 1.0 }
         },
         "layers": ["warden"],
-        "mask": ["obstacle"]
+        "mask": ["obstacle", "ground"]
       },
       "scripts": [
         {
