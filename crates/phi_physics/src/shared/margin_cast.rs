@@ -5,6 +5,8 @@
 //! back along the normal, as the first form of `CharacterVirtual` in Jolt Physics did (MIT):
 //! <https://github.com/jrouwe/JoltPhysics/commit/5237d4a31>.
 
+use std::ops::Range;
+
 use super::dim::rapier::geometry::{ColliderHandle, Shape, ShapeCastHit};
 use super::dim::rapier::math::{Pose, Real, Vector};
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
@@ -19,6 +21,22 @@ const TOUCH_DISTANCE: Real = 0.001;
 /// The way from the start to the place that gives the normal of a touch.
 const NORMAL_DISTANCE: Real = 0.005;
 
+/// The approach stops at this distance from the margin.
+const APPROACH_TOLERANCE: Real = 1.0e-4;
+const MAX_APPROACH_STEPS: usize = 8;
+
+/// How a cast finds the place of the margin.
+#[derive(Clone, Copy)]
+pub(super) enum Stop {
+    /// From the normal of the touch, as if each surface was a plane. On a round shape, this is too
+    /// early in a shallow hit.
+    FromTouch,
+    /// Nearer to the margin, step by step. A move cannot use this at the seam of two floors. It
+    /// stops at the margin from the edge of the next floor, and the gap to its surface is then too
+    /// small (`a_character_walks_on_a_wide_floor_of_two_parts`).
+    Exact,
+}
+
 /// Casts `shape` along the unit vector `direction`, and stops at the target distance of `options`
 /// before the first collider. A start inside this distance gives the time 0 if the cast goes
 /// nearer to the surface.
@@ -29,6 +47,28 @@ pub(super) fn cast_with_margin(
     shape: &dyn Shape,
     options: ShapeCastOptions,
 ) -> Option<(ColliderHandle, ShapeCastHit)> {
+    cast(queries, pose, direction, shape, options, Stop::FromTouch)
+}
+
+/// The same cast, which goes to the margin also in a shallow hit of a round shape.
+pub(super) fn cast_to_margin(
+    queries: &QueryPipeline,
+    pose: &Pose,
+    direction: Vector,
+    shape: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Option<(ColliderHandle, ShapeCastHit)> {
+    cast(queries, pose, direction, shape, options, Stop::Exact)
+}
+
+fn cast(
+    queries: &QueryPipeline,
+    pose: &Pose,
+    direction: Vector,
+    shape: &dyn Shape,
+    options: ShapeCastOptions,
+    stop: Stop,
+) -> Option<(ColliderHandle, ShapeCastHit)> {
     // The bare shapes can meet after the end of the move, also on the next collider of a floor.
     let size = shape.compute_aabb(pose).extents().max_element();
     let further = ShapeCastOptions {
@@ -36,7 +76,7 @@ pub(super) fn cast_with_margin(
         ..options
     };
     QueryPipeline {
-        dispatcher: &margin_dispatcher(options.max_time_of_impact),
+        dispatcher: &margin_dispatcher(options.max_time_of_impact, stop),
         ..*queries
     }
     .cast_shape(pose, direction, shape, further)
@@ -46,7 +86,7 @@ pub(super) fn cast_with_margin(
 /// must be in the time of each pair of shapes.
 ///
 /// `max_time` is the end of the move. The time limit of the options is after it.
-pub(super) fn margin_dispatcher(max_time: Real) -> impl QueryDispatcher {
+pub(super) fn margin_dispatcher(max_time: Real, stop: Stop) -> impl QueryDispatcher {
     NearPartDispatcher {
         way: Way::Full,
         cast_pair: move |pos12: &Pose,
@@ -54,7 +94,7 @@ pub(super) fn margin_dispatcher(max_time: Real) -> impl QueryDispatcher {
                          g1: &dyn Shape,
                          g2: &dyn Shape,
                          options: ShapeCastOptions| {
-            cast_pair(max_time, pos12, vel12, g1, g2, options)
+            cast_pair(max_time, stop, pos12, vel12, g1, g2, options)
         },
     }
 }
@@ -62,6 +102,7 @@ pub(super) fn margin_dispatcher(max_time: Real) -> impl QueryDispatcher {
 /// The bare cast has no time limit, because the margin can move a later hit back into the move.
 fn cast_pair(
     max_time: Real,
+    stop: Stop,
     pos12: &Pose,
     vel12: Vector,
     g1: &dyn Shape,
@@ -79,12 +120,47 @@ fn cast_pair(
     };
     Ok(hit.and_then(|hit| {
         let closing = -hit.normal1.dot(vel12);
-        let time = (hit.time_of_impact - options.target_distance / closing).max(0.0);
+        let early = (hit.time_of_impact - options.target_distance / closing).max(0.0);
+        let time = match stop {
+            Stop::Exact if closing > 0.0 => {
+                let way = early..hit.time_of_impact;
+                approach(pos12, vel12, g1, g2, options.target_distance, way)
+            }
+            _ => early,
+        };
         (closing > 0.0 && time <= max_time).then_some(ShapeCastHit {
             time_of_impact: time,
             ..hit
         })
     }))
+}
+
+/// The time in `way` at which the shapes are at the margin. The normal of a round shape turns
+/// during the approach, so each step uses the normal at its place. The distance to a convex shape
+/// falls most quickly at the start, so no step goes past the margin.
+fn approach(
+    pos12: &Pose,
+    vel12: Vector,
+    g1: &dyn Shape,
+    g2: &dyn Shape,
+    margin: Real,
+    way: Range<Real>,
+) -> Real {
+    let mut time = way.start;
+    for _ in 0..MAX_APPROACH_STEPS {
+        let mut at = *pos12;
+        at.translation += vel12 * time;
+        let Ok(Some(contact)) = DefaultQueryDispatcher.contact(&at, g1, g2, Real::MAX) else {
+            break;
+        };
+        let gap = contact.dist - margin;
+        let closing = -contact.normal1.dot(vel12);
+        if gap < APPROACH_TOLERANCE || closing <= 0.0 {
+            break;
+        }
+        time = (time + gap / closing).min(way.end);
+    }
+    time
 }
 
 /// The hit of two shapes that touch at the start.
