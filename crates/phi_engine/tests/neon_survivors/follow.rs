@@ -1,12 +1,14 @@
-//! The player, the shield and the camera move in each frame, also when a frame is shorter than
-//! a fixed step.
+//! The player, the shield and the camera move in each frame, and a new bolt starts at the shown
+//! player, also when a frame is shorter than a fixed step.
+
+use std::collections::HashSet;
 
 use phi_core::{App, Entity, Name, Stage, Time, Transform2D, Vec2, World};
 use phi_engine::scene::{Camera2D, InterpolatedPose2D};
 use phi_input::InputState;
 
 use crate::{
-    assert_no_script_error, build, entity_named, set_player, wait_for_loads, FRAME, STRONG,
+    assert_no_script_error, build, entity_named, set_player, tagged, wait_for_loads, FRAME, STRONG,
 };
 
 /// Two frames for each fixed step, as on a display at 120 Hz.
@@ -142,4 +144,37 @@ fn the_camera_moves_by_almost_the_same_distance_in_each_frame() {
             pair[1]
         );
     }
+}
+
+fn bolts(app: &App) -> HashSet<Entity> {
+    tagged(&app.world, "projectile").into_iter().collect()
+}
+
+#[test]
+fn a_new_bolt_starts_in_front_of_the_shown_player() {
+    let mut app = start_moving_right();
+    let mut old = bolts(&app);
+    let mut checked = 0;
+
+    for _ in 0..CHECKED_FRAMES {
+        app.step_frames(1, SHORT_FRAME);
+        let now = bolts(&app);
+        for &bolt in now.difference(&old) {
+            let start = app
+                .world
+                .get_component::<Transform2D>(bolt)
+                .unwrap()
+                .position;
+            let expected = shown_player(&app) + Vec2::from_angle(player_rotation(&app)) * 0.85;
+            assert!(
+                start.distance(expected) < 1e-3,
+                "a bolt starts at {start}, and not at {expected} in front of the shown player"
+            );
+            checked += 1;
+        }
+        old = now;
+    }
+
+    assert_no_script_error(&app);
+    assert!(checked >= 3, "only {checked} bolts");
 }

@@ -5,14 +5,24 @@ import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { CharacterBody2D, Physics2D } from 'phi-engine/physics';
 import { Camera } from 'phi-engine/render';
+import type { Entity } from 'phi-engine/scene';
 import { Component, Sprite2D } from 'phi-engine/scene';
 import { reportScore } from './bestScore';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
 import { PULSES } from './pulses';
+import { CRYSTAL_RADIUS, MAGNET_RADIUS, XpCrystal } from './XpCrystal';
 
 const DASH_COOLDOWN = 1.1;
+
+/** The size of the sensor of a bolt, in world units. */
+const BOLT_RADIUS = 0.35;
+
+const BOLT_LENGTH = 0.44;
+
+/** The player turns to the nearest enemy nearer than this. */
+const TARGET_RANGE = 15.0;
 
 export class PlayerController extends Component {
   public speed = 7.8;
@@ -136,6 +146,28 @@ export class PlayerController extends Component {
       this.body.velocity = move.scale(this.speed);
     }
     this.body.moveAndSlide();
+    this.pullCrystals(dt);
+  }
+
+  override onTriggerEnter(other: Entity): void {
+    const crystal = other.getComponent(XpCrystal);
+    if (!crystal) return;
+    crystal.collect();
+    this.grantXp(1);
+  }
+
+  /** Each crystal in the magnet gets one pull in each step, from this one query. */
+  private pullCrystals(dt: number): void {
+    const { position } = this.transform2d;
+    // The query finds a sensor that touches the circle, so the circle leaves out its radius.
+    const magnet = { kind: 'circle', radius: MAGNET_RADIUS - CRYSTAL_RADIUS } as const;
+    const crystals = Physics2D.intersectShape(magnet, position, {
+      mask: ['pickup'],
+      includeSensors: true,
+    });
+    for (const crystal of crystals) {
+      crystal.getComponent(XpCrystal)?.pull(position, dt);
+    }
   }
 
   /**
@@ -145,7 +177,12 @@ export class PlayerController extends Component {
   private turn(move: Vector2): void {
     this.nearestDistance = 9999;
     this.nearestTarget = null;
-    for (const enemy of this.scene.findByTag('enemy')) {
+    const range = { kind: 'circle', radius: TARGET_RANGE } as const;
+    const enemies = Physics2D.intersectShape(range, this.transform2d.position, {
+      mask: ['enemy'],
+      includeSensors: true,
+    });
+    for (const enemy of enemies) {
       const d = this.transform2d.position.distanceTo(enemy.transform2d.position);
       if (d < this.nearestDistance) {
         this.nearestDistance = d;
@@ -153,7 +190,7 @@ export class PlayerController extends Component {
       }
     }
 
-    if (this.nearestTarget && this.nearestDistance < 15.0) {
+    if (this.nearestTarget && this.nearestDistance < TARGET_RANGE) {
       this.transform2d.rotation = this.nearestTarget.sub(this.transform2d.position).angle();
     } else if (move.lengthSquared() > 0.04) {
       this.transform2d.rotation = move.angle();
@@ -181,15 +218,25 @@ export class PlayerController extends Component {
       this.fireCooldown = Math.max(0.11, 0.24 - this.level * 0.015);
       const dir = Vector2.fromAngle(this.transform2d.rotation);
       const boltSpeed = 21.0;
+      // The physics pose can be up to one fixed step in front of the picture of the ship.
+      const from = Physics2D.interpolatedPosition(this.entity) ?? this.transform2d.position;
       this.scene.spawn({
         tag: 'projectile',
         transform2d: {
-          x: this.transform2d.x + dir.x * 0.85,
-          y: this.transform2d.y + dir.y * 0.85,
+          x: from.x + dir.x * 0.85,
+          y: from.y + dir.y * 0.85,
           rotation: this.transform2d.rotation,
-          scaleX: 0.44,
+          scaleX: BOLT_LENGTH,
           scaleY: 0.2,
           z: 0.7,
+        },
+        body: { kind: 'kinematic' },
+        collider2d: {
+          // The scale of the entity also scales the circle, by its larger side.
+          shape: { kind: 'circle', radius: BOLT_RADIUS / BOLT_LENGTH },
+          sensor: true,
+          layers: ['projectile'],
+          mask: ['enemy'],
         },
         sprite2d: { color: Color.NEON_GOLD, emissive: 4.5, shape: 'quad' },
         components: [

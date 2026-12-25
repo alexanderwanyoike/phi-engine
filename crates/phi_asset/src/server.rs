@@ -341,24 +341,9 @@ impl AssetServer {
     fn on_read(
         &mut self,
         path: &AssetPath,
-        result: Result<Vec<u8>, ReadError>,
+        mut result: Result<Vec<u8>, ReadError>,
         done: &mut BTreeMap<AssetPath, Result<LoadContext, AssetError>>,
     ) {
-        if matches!(self.pending.get(path), Some(Job::Reading(_))) {
-            let Some(Job::Reading(loader)) = self.pending.remove(path) else {
-                unreachable!()
-            };
-            match &result {
-                Ok(bytes) => {
-                    let bytes = bytes.clone();
-                    self.pending.insert(path.clone(), Job::Discovering);
-                    self.run(path.clone(), move |path| job::discover(loader, path, bytes));
-                }
-                Err(error) => {
-                    done.insert(path.clone(), Err(error.clone().at(path)));
-                }
-            }
-        }
         let dependents: Vec<_> = self
             .pending
             .iter()
@@ -367,6 +352,27 @@ impl AssetServer {
                 _ => None,
             })
             .collect();
+        if matches!(self.pending.get(path), Some(Job::Reading(_))) {
+            let Some(Job::Reading(loader)) = self.pending.remove(path) else {
+                unreachable!()
+            };
+            match &mut result {
+                Ok(bytes) => {
+                    // A music file can be megabytes, and in the browser each copy here makes the
+                    // wasm memory grow by the size of the file.
+                    let bytes = if dependents.is_empty() {
+                        std::mem::take(bytes)
+                    } else {
+                        bytes.clone()
+                    };
+                    self.pending.insert(path.clone(), Job::Discovering);
+                    self.run(path.clone(), move |path| job::discover(loader, path, bytes));
+                }
+                Err(error) => {
+                    done.insert(path.clone(), Err(error.clone().at(path)));
+                }
+            }
+        }
         for file in dependents {
             let Some(Job::Waiting(mut job)) = self.pending.remove(&file) else {
                 unreachable!()

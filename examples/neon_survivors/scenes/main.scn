@@ -21,7 +21,7 @@
       "collider2d": {
         "shape": { "circle": { "radius": 0.764706 } },
         "layers": ["player"],
-        "mask": ["world"]
+        "mask": ["world", "enemy", "pickup"]
       },
       "scripts": [
         {
