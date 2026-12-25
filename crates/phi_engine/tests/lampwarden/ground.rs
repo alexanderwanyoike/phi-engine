@@ -191,7 +191,7 @@ fn the_warden_stays_on_the_ground_while_it_pushes_against_each_kind_of_obstacle_
 #[test]
 fn a_gloom_stays_on_the_ground_while_it_hunts_the_warden_at_the_north_wall_for_60_seconds() {
     let mut game = game_with_glooms_and_no_loss();
-    place(&mut game, "Warden", -11.0, -6.0);
+    place(&mut game, "Warden", -11.0, -5.0);
     let margin = safe_margin(&game, "Gloom1");
     game.walk(-0.3, -1.0);
     game.run(SETTLE);
