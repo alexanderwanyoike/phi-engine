@@ -78,16 +78,23 @@ fn assert_near(found: (Vec3, Vec3), expected: (Vec3, Vec3)) {
     );
 }
 
+/// A cube has the same inertia around each axis. The spin of another box also changes its axis in
+/// the step, and that change is not part of the impulse.
 #[test]
-fn an_impulse_at_a_corner_moves_and_turns_a_box() {
-    let impulse = Vec3::new(3.0, 12.0, -6.0);
-    let corner = Vec3::new(0.5, 1.0, 1.5);
-    let turn = corner.cross(impulse) / INERTIA;
-    assert!(turn.abs().min_element() > 1.0);
+fn an_impulse_at_a_corner_moves_and_turns_a_cube() {
     let mut scene = Scene::new(Quat::IDENTITY, Vec3::ZERO);
+    let half_extents = Vec3::ONE;
+    let collider = scene.world.get_component_mut::<Collider3D>(scene.crate_id);
+    collider.unwrap().shape = ColliderShape3D::Box { half_extents };
+    let (mass, inertia) = (8.0, 8.0 * (4.0 + 4.0) / 12.0);
+
+    let impulse = Vec3::new(8.0, 32.0, -16.0);
+    let corner = Vec3::new(1.0, 1.0, -1.0);
+    let turn = corner.cross(impulse) / inertia;
+    assert!(turn.abs().min_element() > 1.0);
     assert_near(
         scene.push(impulse, Some(CENTRE + corner)),
-        (impulse / MASS, turn),
+        (impulse / mass, turn),
     );
 }
 
