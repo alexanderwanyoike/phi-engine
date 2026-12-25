@@ -54,6 +54,8 @@ mod floor_tests;
 #[cfg(test)]
 mod gravity_tests;
 #[cfg(test)]
+mod joined_dimension_tests;
+#[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
 mod margin_cast_tests;

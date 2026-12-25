@@ -1,0 +1,46 @@
+//! A script or a tool can put a 2D collider below a 3D body in a running game. The loader refuses
+//! this tree in a file, so physics tells it at run time.
+
+use phi_core::{Name, Transform2D, Transform3D, World};
+use phi_scene::{BodyKind, Collider2D};
+
+use super::scene::{add_body, spawn, spawn_part, weightless_world};
+use crate::PhysicsWorld2D;
+
+fn steps(physics: &mut PhysicsWorld2D, world: &mut World, count: usize) {
+    for _ in 0..count {
+        physics.step(world);
+    }
+}
+
+#[test]
+fn a_2d_collider_below_a_3d_body_warns_once_until_the_tree_is_correct_again() {
+    let mut world = weightless_world();
+    let cart = spawn(&mut world, Transform2D::default(), None);
+    world.insert_component(cart, Name("Cart".to_owned()));
+    add_body(&mut world, cart, BodyKind::Dynamic);
+    let group = spawn(&mut world, Transform2D::default(), Some(cart));
+    world.insert_component(group, Name("Group".to_owned()));
+    let flag = spawn_part(&mut world, Transform2D::default(), Some(group));
+    world.insert_component(flag, Name("Flag".to_owned()));
+    assert!(world.get_component::<Collider2D>(flag).is_some());
+    let mut physics = PhysicsWorld2D::default();
+
+    let log = phi_test_log::log_text_at(tracing::Level::WARN, || {
+        world.insert_component(cart, Transform3D::default());
+        steps(&mut physics, &mut world, 60);
+        world.remove_component::<Transform3D>(cart);
+        steps(&mut physics, &mut world, 5);
+        world.insert_component(cart, Transform3D::default());
+        steps(&mut physics, &mut world, 60);
+    });
+
+    let warning = format!(
+        "The 2D collider \"Cart/Group/Flag\" (entity {}) cannot join the 3D body \"Cart\" \
+         (entity {}) above it, so physics passes over that body. Give the collider its own \
+         body, or remove transform3d from the 3D body",
+        flag.to_u64(),
+        cart.to_u64()
+    );
+    assert_eq!(log.matches(&warning).count(), 2, "{log}");
+}
