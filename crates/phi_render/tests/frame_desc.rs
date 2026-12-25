@@ -156,7 +156,7 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         ..Transform2D::from_xy(-4.0, 3.0).with_scale(2.0, 3.0)
     };
     const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
-    let glow = Sprite2D::neon(CYAN, 3.0, Shape2D::Circle);
+    let glow = Sprite2D::new(CYAN, 3.0, Shape2D::Circle);
     let plain = Sprite2D {
         shape: Shape2D::Diamond,
         ..Default::default()

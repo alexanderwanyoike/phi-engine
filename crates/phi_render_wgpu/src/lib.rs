@@ -111,7 +111,7 @@ mod tests {
         let e = world.spawn();
         world.insert_component(e, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
         const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
-        world.insert_component(e, Sprite2D::neon(CYAN, 3.2, Shape2D::Circle));
+        world.insert_component(e, Sprite2D::new(CYAN, 3.2, Shape2D::Circle));
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer

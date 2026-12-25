@@ -134,7 +134,7 @@ impl Sprite2D {
         self.validate_fields(matches!(self.image, Some(TextureLink::Render(_))))
     }
 
-    pub fn neon(color: Color, emissive: f32, shape: Shape2D) -> Self {
+    pub fn new(color: Color, emissive: f32, shape: Shape2D) -> Self {
         Self {
             color,
             emissive,

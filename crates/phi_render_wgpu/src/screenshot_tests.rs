@@ -342,7 +342,7 @@ fn sprite_frame(camera: Camera2D) -> FrameDesc {
     ] {
         let sprite = world.spawn();
         world.insert_component(sprite, Transform2D::from_xy(x, y).with_scale(1.15, 1.15));
-        world.insert_component(sprite, Sprite2D::neon(color, 2.0, shape));
+        world.insert_component(sprite, Sprite2D::new(color, 2.0, shape));
     }
     FrameDesc::extract(&world)
 }
