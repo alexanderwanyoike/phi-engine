@@ -10,11 +10,11 @@ use phi_scene::{
 };
 
 use super::HeadlessRenderer;
+use crate::gpu::HeadlessGpu;
+use phi_scene::Tonemap;
 
 const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
 const MAGENTA: Color = Color::rgb(1.0, 0.12, 0.68);
-use crate::gpu::HeadlessGpu;
-use phi_scene::Tonemap;
 
 #[path = "../tests/support/image_comparison.rs"]
 mod image_comparison;
