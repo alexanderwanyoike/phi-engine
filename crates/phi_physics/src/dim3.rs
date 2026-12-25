@@ -102,6 +102,9 @@ mod query_tests;
 #[path = "shared/release_scene.rs"]
 mod release_scene;
 #[cfg(test)]
+#[path = "shared/release_teleport_tests.rs"]
+mod release_teleport_tests;
+#[cfg(test)]
 #[path = "shared/release_tests.rs"]
 mod release_tests;
 #[cfg(test)]
