@@ -15,9 +15,13 @@ const DRAWN_QUAD: f32 = 0.82;
 /// How far the edge of the player can stop from the drawn face of a wall.
 const TOLERANCE: f32 = 0.05;
 
+const PROJECT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../templates/2d");
+
+/// The size of one frame of the sprite sheet of the player, in pixels.
+const FRAME_SIZE: [u32; 2] = [16, 24];
+
 fn start() -> App {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/2d");
-    let mut app = LoadedProject::load(project)
+    let mut app = LoadedProject::load(PROJECT)
         .unwrap()
         .build_app(true)
         .unwrap();
@@ -41,16 +45,27 @@ fn transform(app: &App, name: &str) -> Transform2D {
         .unwrap()
 }
 
-/// The half size of the rectangle collider of the player, in world units.
-fn player_half_size(app: &App) -> Vec2 {
-    let collider = app
-        .world
+fn player_collider(app: &App) -> Collider2D {
+    app.world
         .get_component::<Collider2D>(named(app, "Player"))
-        .unwrap();
-    let ColliderShape2D::Rectangle { half_extents } = collider.shape else {
+        .unwrap()
+        .clone()
+}
+
+/// The half extents of the rectangle collider of the player, in local units.
+fn player_half_extents(app: &App) -> Vec2 {
+    let ColliderShape2D::Rectangle { half_extents } = player_collider(app).shape else {
         panic!("the player collider is not a rectangle");
     };
-    half_extents * transform(app, "Player").scale
+    half_extents
+}
+
+/// The lowest and the highest corner of the player collider, in world units.
+fn player_box(app: &App, at: Vec2) -> (Vec2, Vec2) {
+    let scale = transform(app, "Player").scale;
+    let center = at + player_collider(app).offset * scale;
+    let half = player_half_extents(app) * scale;
+    (center - half, center + half)
 }
 
 /// The half size of the drawn wall, in world units.
@@ -92,7 +107,7 @@ fn assert_at_face(edge: f32, face: f32, wall: &str) {
 #[test]
 fn the_player_runs_into_the_top_right_walls_and_stops_at_their_faces() {
     let (app, stopped) = stop_at_walls([KeyCode::D, KeyCode::W]);
-    let edge = stopped + player_half_size(&app);
+    let (_, edge) = player_box(&app, stopped);
 
     let right = transform(&app, "WallRight").position.x - drawn_half_size(&app, "WallRight").x;
     let top = transform(&app, "WallTop").position.y - drawn_half_size(&app, "WallTop").y;
@@ -103,10 +118,47 @@ fn the_player_runs_into_the_top_right_walls_and_stops_at_their_faces() {
 #[test]
 fn the_player_runs_into_the_bottom_left_walls_and_stops_at_their_faces() {
     let (app, stopped) = stop_at_walls([KeyCode::A, KeyCode::S]);
-    let edge = stopped - player_half_size(&app);
+    let (edge, _) = player_box(&app, stopped);
 
     let left = transform(&app, "WallLeft").position.x + drawn_half_size(&app, "WallLeft").x;
     let bottom = transform(&app, "WallBottom").position.y + drawn_half_size(&app, "WallBottom").y;
     assert_at_face(edge.x, left, "WallLeft");
     assert_at_face(edge.y, bottom, "WallBottom");
+}
+
+#[test]
+fn the_player_collider_covers_the_robot_of_the_first_frame() {
+    let app = start();
+    let sheet = image::open(Path::new(PROJECT).join("assets/images/player.png"))
+        .unwrap()
+        .to_rgba8();
+    let (columns, rows): (Vec<u32>, Vec<u32>) = (0..FRAME_SIZE[0])
+        .flat_map(|x| (0..FRAME_SIZE[1]).map(move |y| (x, y)))
+        .filter(|&(x, y)| sheet.get_pixel(x, y)[3] > 0)
+        .unzip();
+    let pixel_box = |low: u32, high: u32, size: u32| {
+        // An image goes from -1 to 1, and the rows of an image go down.
+        let unit = 2.0 / size as f32;
+        (low as f32 * unit - 1.0, (high + 1) as f32 * unit - 1.0)
+    };
+    let (left, right) = pixel_box(
+        *columns.iter().min().unwrap(),
+        *columns.iter().max().unwrap(),
+        FRAME_SIZE[0],
+    );
+    let (top, bottom) = pixel_box(
+        *rows.iter().min().unwrap(),
+        *rows.iter().max().unwrap(),
+        FRAME_SIZE[1],
+    );
+    let robot_half = Vec2::new(right - left, bottom - top) / 2.0;
+    let robot_center = Vec2::new(left + right, -(top + bottom)) / 2.0;
+
+    let half = player_half_extents(&app);
+    let offset = player_collider(&app).offset;
+    assert!(
+        (half - robot_half).abs().max_element() < 1e-4
+            && (offset - robot_center).abs().max_element() < 1e-4,
+        "the collider has half extents {half} at {offset}, and the robot {robot_half} at {robot_center}"
+    );
 }
