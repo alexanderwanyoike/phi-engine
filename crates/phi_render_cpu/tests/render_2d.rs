@@ -14,7 +14,13 @@ fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
     });
     let entity = world.spawn();
     world.insert_component(entity, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
-    world.insert_component(entity, Sprite2D::new(CYAN, 3.2, Shape2D::Circle));
+    world.insert_component(
+        entity,
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(CYAN, 3.2, Shape2D::Circle)
+        },
+    );
     let mut frame = FrameDesc::extract(&world);
     let mut renderer = CpuRenderer::new(320, 180).expect("CPU renderer");
     assert_eq!(renderer.scene_dimensions(), (160, 90));
@@ -71,7 +77,13 @@ fn the_bloom_halo_falls_off_at_the_full_output_scale() {
     });
     let light = world.spawn();
     world.insert_component(light, Transform2D::from_xy(0.0, 0.0).with_scale(0.65, 0.65));
-    world.insert_component(light, Sprite2D::new(CYAN, 10.0, Shape2D::Circle));
+    world.insert_component(
+        light,
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(CYAN, 10.0, Shape2D::Circle)
+        },
+    );
     let frame = FrameDesc::extract(&world);
     let mut renderer = CpuRenderer::new(256, 256).expect("CPU renderer");
     renderer.render(&frame, None).expect("bloom frame");
@@ -132,7 +144,13 @@ fn a_half_height_below_the_limit_draws_as_the_limit_as_on_full_and_standard() {
         });
         let entity = world.spawn();
         world.insert_component(entity, Transform2D::from_xy(0.1, 0.0).with_scale(0.2, 0.2));
-        world.insert_component(entity, Sprite2D::new(CYAN, 1.0, Shape2D::Quad));
+        world.insert_component(
+            entity,
+            Sprite2D {
+                shape_half_size: 0.82,
+                ..Sprite2D::new(CYAN, 1.0, Shape2D::Quad)
+            },
+        );
         let mut renderer = CpuRenderer::new(64, 64).expect("CPU renderer");
         renderer
             .render(&FrameDesc::extract(&world), None)

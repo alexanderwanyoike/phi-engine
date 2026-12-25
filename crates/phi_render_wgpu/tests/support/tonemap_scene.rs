@@ -28,7 +28,13 @@ pub fn color_scene(tonemap: Tonemap, bloom_enabled: bool) -> FrameDesc {
     ] {
         let sprite = world.spawn();
         world.insert_component(sprite, Transform2D::from_xy(x, y).with_scale(2.4, 2.4));
-        world.insert_component(sprite, Sprite2D::new(color, energy, Shape2D::Quad));
+        world.insert_component(
+            sprite,
+            Sprite2D {
+                shape_half_size: 0.82,
+                ..Sprite2D::new(color, energy, Shape2D::Quad)
+            },
+        );
     }
     FrameDesc::extract(&world)
 }

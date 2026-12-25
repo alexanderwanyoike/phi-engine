@@ -142,13 +142,19 @@ fn sprite_frame(selection: phi_scene::ViewLayerSelection) -> FrameDesc {
     world.insert_component(red, Transform2D::from_xy(-1.2, 0.0).with_scale(1.0, 1.0));
     world.insert_component(
         red,
-        Sprite2D::new(Color::rgb(1.0, 0.0, 0.0), 2.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(1.0, 0.0, 0.0), 2.0, Shape2D::Quad)
+        },
     );
     let green = world.spawn();
     world.insert_component(green, Transform2D::from_xy(1.2, 0.0).with_scale(1.0, 1.0));
     world.insert_component(
         green,
-        Sprite2D::new(Color::rgb(0.0, 1.0, 0.0), 2.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(0.0, 1.0, 0.0), 2.0, Shape2D::Quad)
+        },
     );
     world.insert_component(green, portal);
     FrameDesc::extract(&world)
