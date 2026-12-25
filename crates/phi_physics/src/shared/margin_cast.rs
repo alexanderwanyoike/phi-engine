@@ -131,7 +131,7 @@ fn cast_pair(
             Stop::Exact if closing > MIN_CLOSING => {
                 let distance = |time: Real| distance_at(pos12, vel12, g1, g2, time);
                 // The cast of parry can hit an edge that the shape passes at a small distance.
-                if distance(hit.time_of_impact).is_none_or(|(gap, _)| gap > TOUCH_DISTANCE) {
+                if distance(hit.time_of_impact).is_some_and(|(gap, _)| gap > TOUCH_DISTANCE) {
                     return None;
                 }
                 let way = early..hit.time_of_impact;
