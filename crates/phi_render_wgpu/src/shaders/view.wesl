@@ -10,6 +10,7 @@ struct Scene3DUniform {
     fog_params: vec4<f32>,
     sky_light: vec4<f32>,
     view_size_time: vec4<f32>,
+    sky_turn: vec4<f32>,
 };
 
 @if(!shadow_depth)

@@ -8,6 +8,7 @@ pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
 pub(crate) const ANIMATOR_SCENE_VERSION: u32 = 23;
 const MOTION_MODE_SCENE_VERSION: u32 = 24;
 const SHADOW_CASTER_LAYERS_SCENE_VERSION: u32 = 24;
+const SKY_TURN_SCENE_VERSION: u32 = 24;
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub const SCENE_VERSION: u32 = 24;
@@ -22,6 +23,7 @@ const VERSION_1_ENVIRONMENT: Environment = Environment {
     ground_ambient: Color::rgb(0.09, 0.05, 0.14),
     sky_light_intensity: 0.0,
     sky_light_rotation: 0.0,
+    sky_turn: 0.0,
     fog_color: Color::rgba(0.06, 0.05, 0.14, 0.55),
     fog_density: 0.016,
 };
@@ -43,6 +45,16 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < u64::from(PHYSICS_SCENE_VERSION) {
         check_legacy_physics(scene)?;
+    }
+    if version < u64::from(SKY_TURN_SCENE_VERSION)
+        && scene
+            .get("environment")
+            .and_then(|environment| environment.get("sky_turn"))
+            .is_some_and(|turn| !turn.is_null())
+    {
+        return Err(format!(
+            "environment.sky_turn: sky_turn needs scene version {SKY_TURN_SCENE_VERSION}"
+        ));
     }
     if let Some(sun) = scene.get("directional_light") {
         check_shadow_caster_layers(sun, "directional_light", "scene", version)?;

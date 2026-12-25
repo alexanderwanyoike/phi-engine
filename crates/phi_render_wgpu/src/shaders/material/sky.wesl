@@ -4,7 +4,7 @@ import super::sky_hook::hook_sky;
 
 // One SkyView for each view and for each face of the sky light cube.
 struct SkyView {
-    // The inverse of the projection times the view rotation.
+    // The turn into the space of the sky times the inverse of the projection times the view rotation.
     inverse_view_projection: mat4x4<f32>,
     camera_position: vec4<f32>,
     face_direction: vec4<f32>,

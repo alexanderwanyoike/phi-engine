@@ -1,7 +1,9 @@
 use bytemuck::{Pod, Zeroable};
-use phi_core::Vec3;
+use phi_core::{Mat4, Quat, Vec3};
 use phi_render::{Camera2DDesc, Camera3DDesc, FrameDesc, SunDesc};
 use phi_scene::Environment;
+
+use crate::sky_turn::world_to_sky;
 
 /// The uniform of the sky template for one view or one face of the sky light cube.
 #[repr(C)]
@@ -48,7 +50,7 @@ impl SkyView {
             face_right: right.extend(0.0).to_array(),
             face_down: down.extend(0.0).to_array(),
             time_scale: [0.0, scale, 0.0, 0.0],
-            ..Self::sky(environment, sun)
+            ..Self::sky(environment, sun, world_to_sky(environment))
         }
     }
 
@@ -58,13 +60,14 @@ impl SkyView {
         // Only the rotation of the view, so a move of the camera does not change the ray.
         let mut rotation = projection.view;
         rotation.w_axis = phi_core::Vec4::W;
+        let to_sky = world_to_sky(&frame.environment);
         Self {
-            inverse_view_projection: (projection.projection * rotation)
-                .inverse()
-                .to_cols_array_2d(),
-            camera_position: camera.position.extend(1.0).to_array(),
+            inverse_view_projection: (Mat4::from_quat(to_sky)
+                * (projection.projection * rotation).inverse())
+            .to_cols_array_2d(),
+            camera_position: (to_sky * camera.position).extend(1.0).to_array(),
             time_scale: [frame.time, 1.0, 0.0, 0.0],
-            ..Self::sky(&frame.environment, &frame.sun)
+            ..Self::sky(&frame.environment, &frame.sun, to_sky)
         }
     }
 
@@ -76,13 +79,13 @@ impl SkyView {
             camera_position: [x, y, 0.0, 1.0],
             plane: [x, y, camera.half_height * aspect, camera.half_height],
             time_scale: [frame.time, 1.0, 1.0, 0.0],
-            ..Self::sky(&frame.environment, &frame.sun)
+            ..Self::sky(&frame.environment, &frame.sun, Quat::IDENTITY)
         }
     }
 
-    fn sky(environment: &Environment, sun: &SunDesc) -> Self {
+    fn sky(environment: &Environment, sun: &SunDesc, to_sky: Quat) -> Self {
         let colour = |color: phi_core::Color| [color.r, color.g, color.b, 0.0];
-        let to_sun = -sun.direction.normalize_or_zero();
+        let to_sun = to_sky * -sun.direction.normalize_or_zero();
         Self {
             zenith: colour(environment.sky_zenith),
             horizon: colour(environment.sky_horizon),
