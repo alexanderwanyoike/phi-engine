@@ -1,0 +1,20 @@
+{
+  "version": 24,
+  "root": {
+    "name": "Ghost",
+    "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 2.0 },
+    "sprite2d": {
+      "color": { "r": 0.75, "g": 0.55, "b": 1.0, "a": 0.6 },
+      "emissive": 1.2,
+      "shape": "circle",
+      "visible": true
+    },
+    "character_body": { "motion_mode": "floating" },
+    "collider2d": {
+      "shape": { "circle": { "radius": 0.82 } },
+      "layers": ["ghost"],
+      "mask": ["player"]
+    },
+    "scripts": [{ "component": "Ghost" }]
+  }
+}

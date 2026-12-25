@@ -1,0 +1,27 @@
+[project]
+name = "Add 2D physics"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1280
+height = 720
+
+# region physics
+[physics]
+gravity_2d = [0.0, 0.0]
+layers = ["world", "player", "props", "pickup", "ghost"]
+# endregion physics
+
+[input.actions]
+push = [{ device = "key", code = "Space" }, { device = "gamepad", code = "South" }]
+
+[input.axes.move_x]
+positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
+negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
+gamepad_axis = "LeftStickX"
+
+[input.axes.move_y]
+positive = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
+negative = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
+gamepad_axis = "LeftStickY"

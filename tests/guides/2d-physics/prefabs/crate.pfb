@@ -1,0 +1,18 @@
+{
+  "version": 24,
+  "root": {
+    "name": "Crate",
+    "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.2, 1.2], "z": 0.5 },
+    "sprite2d": {
+      "color": { "r": 0.62, "g": 0.4, "b": 0.18, "a": 1.0 },
+      "emissive": 0.6,
+      "shape": "quad",
+      "visible": true
+    },
+    "body": { "kind": "dynamic", "linear_damping": 3.0, "angular_damping": 3.0 },
+    "collider2d": {
+      "shape": { "rectangle": { "half_extents": [0.82, 0.82] } },
+      "layers": ["props"]
+    }
+  }
+}
