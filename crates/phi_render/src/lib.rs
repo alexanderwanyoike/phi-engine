@@ -72,7 +72,7 @@ mod with_frame;
 pub use bloom::{BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT};
 pub use camera_2d_desc::Camera2DDesc;
 pub use camera_3d_desc::{Camera3DDesc, CameraProjection};
-pub use debug_line_vertices::{debug_line_vertices, DebugLineVertex};
+pub use debug_line_vertices::{debug_line_vertices, DebugLineVertex, DEBUG_LINE_EDGE};
 pub use display_change::{DisplayChange, RevertReason};
 pub use display_confirm::Confirm;
 pub use display_control::DisplayControl;
