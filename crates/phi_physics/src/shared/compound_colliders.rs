@@ -34,7 +34,8 @@ impl ColliderPart<'_> {
 }
 
 /// Bodyless colliders use the first rigid body on their ancestor path, as in bevy_rapier
-/// (Apache 2.0). A collider on an explicit body always belongs to that body.
+/// (Apache 2.0). A collider on an explicit body always belongs to that body. The second value
+/// holds the colliders whose nearest body is in the other physics world.
 pub(crate) fn collect_parts<'a>(
     world: &World,
     inputs: &mut BTreeMap<u32, (Entity, BodyInput<'a>)>,

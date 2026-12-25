@@ -4,8 +4,7 @@ use phi_scene::{ancestors, Collider3D, PhysicsDimension};
 use super::dim;
 
 /// A collider without its own body, whose nearest body above it is in the other physics world.
-/// Physics passes over that body. The loader refuses this tree in a file, but a script or a tool
-/// can make it in a running game.
+/// Physics passes over that body. A script or a tool can make this tree in a running game.
 pub(crate) struct BlockedJoin {
     pub collider: Entity,
     pub body: Entity,
