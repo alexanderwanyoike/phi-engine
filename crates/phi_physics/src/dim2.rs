@@ -19,6 +19,8 @@ mod compound_colliders;
 mod dim;
 #[path = "shared/floating.rs"]
 mod floating;
+#[path = "shared/joined_dimension.rs"]
+mod joined_dimension;
 #[path = "shared/margin_cast.rs"]
 mod margin_cast;
 #[path = "shared/near_part.rs"]
@@ -50,6 +52,8 @@ mod compound_tests;
 mod floating_tests;
 #[cfg(test)]
 mod gravity_tests;
+#[cfg(test)]
+mod joined_dimension_tests;
 #[cfg(test)]
 mod kinematic_tests;
 #[cfg(test)]
