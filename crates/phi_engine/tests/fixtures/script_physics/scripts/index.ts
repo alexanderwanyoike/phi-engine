@@ -11,8 +11,9 @@ import { PhysicsValidationProbe } from "./PhysicsValidationProbe";
 
 import { ImpulseCancellationProbe } from "./ImpulseCancellationProbe";
 import { FrozenPhysicsProbe } from "./FrozenPhysicsProbe";
+import { ThrowProbe } from "./ThrowProbe";
 
-registerComponents({ ImpulseCancellationProbe, FrozenPhysicsProbe, PhysicsPoseProbe, ImpulseProbe, MassImpulseProbe, RejectedPhysicsSpawn, PhysicsValidationProbe });
+registerComponents({ ImpulseCancellationProbe, FrozenPhysicsProbe, PhysicsPoseProbe, ImpulseProbe, MassImpulseProbe, RejectedPhysicsSpawn, PhysicsValidationProbe, ThrowProbe });
 
 // A valid SDK spawn becomes an invalid raw command to exercise Rust's rejection acknowledgement.
 const engine = globalThis as typeof globalThis & { __phiStep?: (payload: string) => string };
