@@ -6,7 +6,7 @@ use rapier3d::parry::query::details::ShapeCastOptions;
 use rapier3d::parry::query::{QueryDispatcher, ShapeCastHit};
 use rapier3d::parry::shape::{Ball, Capsule, Cuboid, Cylinder, Shape};
 
-use super::margin_cast::margin_dispatcher;
+use super::margin_cast::{margin_dispatcher, Stop};
 
 const MARGIN: f32 = 0.01;
 const HALF_SIZE: f32 = 200.0;
@@ -37,7 +37,7 @@ fn cast(
         compute_impact_geometry_on_penetration: true,
     };
     let pose = Pose::from_parts(start + Vector::Y * 0.5, Rotation::IDENTITY);
-    margin_dispatcher(max_time)
+    margin_dispatcher(max_time, Stop::FromTouch)
         .cast_shapes(&pose, direction, &floor, shape, options)
         .unwrap()
 }
