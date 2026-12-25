@@ -481,7 +481,9 @@ The view shows the colliders of the 3D world and of the 2D world, with the same 
 
 Full and Standard draw both kinds over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures. Basic draws the same clip-space lines on the output picture, after it scales up the scene and before the interface. Its tiny-skia hairlines are one pixel wide with no anti-aliasing, as the line list of the GPU. Basic cuts each 3D line at the near and the far plane, as the GPU does, so a line that goes behind the camera keeps only its front part.
 
-The debug renderer uses Rapier's default collider style. It converts the [HSL colour](https://www.w3.org/TR/css-color-4/#hsl-to-rgb) to linear RGB for the frame.
+Rapier gives the shapes of the lines, and Phi gives their colours. `phi_physics` selects the colour from the kind of the collider (`ColliderKind`): static, dynamic, sleeping dynamic, kinematic, character or sensor. Rapier cannot select it, because it sees a character only as a kinematic body and has no sensor colour. A sensor has the sensor colour on all kinds of body, because it stops nothing. Only a dynamic body shows that it sleeps. The hues come from the [Okabe-Ito palette](https://jfly.uni-koeln.de/color/), made lighter so that each line has a relative luminance of at least 0.3. The colours are constants, not a setting. The [2D physics guide](../site/guide/2d-physics.md#see-the-colliders) gives the table of the colours.
+
+`debug_line_vertices` puts a black copy of each line one pixel down and to the right, before all the coloured lines. All edges come first, so that the edge of one collider cannot cover the line of a neighbour. The edge keeps a bright line easy to see on a light scene. The offset uses the size in pixels of the target that the lines are drawn on: the output target of Full and Standard, and the output picture of Basic.
 
 ## Renderer Crates
 
