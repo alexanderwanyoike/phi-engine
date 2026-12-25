@@ -13,7 +13,8 @@ use crate::physics::{check_prefab_bodies, validate_entity_layers, validate_physi
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
 use crate::scene_upgrade::{
-    check_prefab_fields, node_version_21_to_22, PHYSICS_SCENE_VERSION, SCENE_VERSION,
+    check_prefab_fields, node_version_21_to_22, node_version_23_to_24, PHYSICS_SCENE_VERSION,
+    SCENE_VERSION,
 };
 use crate::script_props::check_entity_props;
 use crate::{CollisionLayerNames, EntityNode, ModelInstanceNode, SceneNode, ScenePhysicsError};
@@ -82,7 +83,9 @@ impl<'de> Deserialize<'de> for PrefabDocument {
 /// Brings the root of a prefab file of `version` to the current version. Gives `true` if it
 /// changed the root.
 pub(crate) fn upgrade_prefab_root(version: u32, root: &mut Value) -> bool {
-    version < 22 && node_version_21_to_22(root)
+    let cameras = version < 22 && node_version_21_to_22(root);
+    let shapes = version < 24 && node_version_23_to_24(root);
+    cameras || shapes
 }
 
 fn read_node(raw: &RawValue, value: &Value, path: &str) -> Result<SceneNode, String> {

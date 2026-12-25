@@ -9,6 +9,9 @@ pub(crate) const ANIMATOR_SCENE_VERSION: u32 = 23;
 const MOTION_MODE_SCENE_VERSION: u32 = 24;
 const SHADOW_CASTER_LAYERS_SCENE_VERSION: u32 = 24;
 const SKY_TURN_SCENE_VERSION: u32 = 24;
+const SHAPE_HALF_SIZE_SCENE_VERSION: u32 = 24;
+/// The half size that each shape sprite drew at before the files had `shape_half_size`.
+const OLD_SHAPE_HALF_SIZE: f32 = 0.82;
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub const SCENE_VERSION: u32 = 24;
@@ -133,7 +136,7 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
         scene.insert("version".to_owned(), Value::from(23_u32));
     }
     if version < 24 {
-        scene.insert("version".to_owned(), Value::from(24_u32));
+        version_23_to_24(scene);
     }
     Ok(())
 }
@@ -175,6 +178,46 @@ fn clear_color_to_clear(camera: &mut Map<String, Value>) -> bool {
     };
     camera.insert("clear".to_owned(), serde_json::json!({ "color": color }));
     true
+}
+
+/// Version 24 gives each shape sprite the half size that it drew at before.
+fn version_23_to_24(scene: &mut Map<String, Value>) {
+    if let Some(Value::Array(entities)) = scene.get_mut("entities") {
+        for entity in entities {
+            node_version_23_to_24(entity);
+        }
+    }
+    scene.insert("version".to_owned(), Value::from(24_u32));
+}
+
+/// Writes the old half size into each shape sprite in the node tree, and into each prefab
+/// placement that removes the image of its sprite. Returns whether a node changed.
+pub(crate) fn node_version_23_to_24(node: &mut Value) -> bool {
+    let Some(node) = node.as_object_mut() else {
+        return false;
+    };
+    let mut changed = false;
+    if let Some(Value::Object(sprite)) = node.get_mut("sprite2d") {
+        if sprite.get("image").is_none_or(Value::is_null) {
+            sprite.insert("shape_half_size".to_owned(), OLD_SHAPE_HALF_SIZE.into());
+            changed = true;
+        }
+    }
+    if let Some(Value::Object(sprite)) = node
+        .get_mut("props")
+        .and_then(|props| props.get_mut("Sprite2D"))
+    {
+        if sprite.get("image").is_some_and(Value::is_null) {
+            sprite.insert("shape_half_size".to_owned(), OLD_SHAPE_HALF_SIZE.into());
+            changed = true;
+        }
+    }
+    if let Some(Value::Array(children)) = node.get_mut("children") {
+        for child in children {
+            changed |= node_version_23_to_24(child);
+        }
+    }
+    changed
 }
 
 /// Refuses each field of a prefab that is newer than `version`.
@@ -220,6 +263,24 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
         }
     }
     let props = node.get("props");
+    if version < u64::from(SHAPE_HALF_SIZE_SCENE_VERSION) {
+        for (field, sprite) in [
+            ("sprite2d", node.get("sprite2d")),
+            (
+                "props.Sprite2D",
+                props.and_then(|props| props.get("Sprite2D")),
+            ),
+        ] {
+            if sprite
+                .and_then(|sprite| sprite.get("shape_half_size"))
+                .is_some_and(|value| !value.is_null())
+            {
+                return Err(format!(
+                    "{path}.{field}.shape_half_size: shape_half_size needs {file} version {SHAPE_HALF_SIZE_SCENE_VERSION}"
+                ));
+            }
+        }
+    }
     for (field, light) in [
         ("point_light", node.get("point_light")),
         ("spot_light", node.get("spot_light")),

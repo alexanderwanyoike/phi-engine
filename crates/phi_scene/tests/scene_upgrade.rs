@@ -495,7 +495,7 @@ fn export_writes_the_main_2d_background_of_a_version_21_scene_in_clear() {
 }
 
 /// The half size that each shape sprite drew at before `shape_half_size`.
-const OLD_SHAPE_HALF_SIZE: f64 = 0.82;
+const OLD_SHAPE_HALF_SIZE: f32 = 0.82;
 
 #[test]
 fn the_shape_sprites_of_a_version_23_scene_keep_their_size_and_its_image_sprite_does_not_change() {
@@ -511,7 +511,11 @@ fn the_shape_sprites_of_a_version_23_scene_keep_their_size_and_its_image_sprite_
     assert_eq!((images.len(), shapes.len()), (1, 122));
     assert!(images[0].get("shape_half_size").is_none(), "{}", images[0]);
     for sprite in shapes {
-        assert_eq!(sprite["shape_half_size"], OLD_SHAPE_HALF_SIZE, "{sprite}");
+        assert_eq!(
+            sprite["shape_half_size"],
+            f64::from(OLD_SHAPE_HALF_SIZE),
+            "{sprite}"
+        );
     }
 }
 
@@ -532,7 +536,7 @@ fn the_shape_sprites_of_a_version_23_prefab_keep_their_size() {
     assert!(prefab["root"]["sprite2d"].get("shape_half_size").is_none());
     assert_eq!(
         prefab["root"]["children"][0]["sprite2d"]["shape_half_size"],
-        OLD_SHAPE_HALF_SIZE
+        f64::from(OLD_SHAPE_HALF_SIZE)
     );
 }
 
@@ -549,7 +553,7 @@ fn a_version_23_prefab_placement_that_removes_the_image_keeps_the_old_shape_size
     let scene = serde_json::to_value(&scene).unwrap();
     assert_eq!(
         scene["entities"][0]["props"]["Sprite2D"]["shape_half_size"],
-        OLD_SHAPE_HALF_SIZE
+        f64::from(OLD_SHAPE_HALF_SIZE)
     );
     assert!(scene["entities"][1]["props"]["Sprite2D"]
         .get("shape_half_size")
