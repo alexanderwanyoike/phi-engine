@@ -14,6 +14,7 @@ export class PlatformPlayer extends Component {
 
   public coins = 0;
 
+  // #region side-view
   override onFixedUpdate(dt: number): void {
     const body = this.get(CharacterBody2D);
     if (!body) return;
@@ -23,6 +24,7 @@ export class PlatformPlayer extends Component {
     body.velocity = new Vector2(Input.axis('move_x') * this.speed, vertical);
     body.moveAndSlide();
   }
+  // #endregion side-view
 
   override onTriggerEnter(other: Entity): void {
     if (other.tag !== 'coin') return;

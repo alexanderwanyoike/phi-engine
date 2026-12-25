@@ -1,0 +1,15 @@
+{
+  "version": 24,
+  "root": {
+    "name": "Wall",
+    "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [0.5, 0.5], "z": 0.0 },
+    "sprite2d": {
+      "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
+      "emissive": 1.0,
+      "shape": "quad",
+      "visible": true
+    },
+    "body": { "kind": "static" },
+    "collider2d": { "shape": { "rectangle": { "half_extents": [0.82, 0.82] } } }
+  }
+}

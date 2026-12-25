@@ -107,7 +107,7 @@ You can read all the project files as text and compare their changes in Git. You
 
 - 2D sprites and shapes, and 3D shapes and glTF models
 - Materials with maps, lights, shadows and skies
-- Particles, animation and 3D physics
+- Particles, animation, and 2D and 3D physics
 - Bloom, exposure and colour controls
 - Keyboard, mouse and gamepad controls
 - Gamepad vibration
@@ -123,7 +123,6 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## What is not built yet
 
-- 2D physics
 - Multiplayer
 - A visual editor
 

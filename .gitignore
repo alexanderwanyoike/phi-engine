@@ -4,6 +4,7 @@
 *.png
 !assets/**/*.png
 !examples/*/assets/**/*.png
+!tests/guides/*/assets/**/*.png
 node_modules/
 dist/
 .DS_Store
