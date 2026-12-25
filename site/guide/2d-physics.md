@@ -156,7 +156,9 @@ A query, such as the ray of the push, has its own `mask`. Without a mask, a quer
 
 Add `debug_view = true` under `[physics]` in `phi.toml`. Phi then draws a line around each collider, over the sprites:
 
-![The guide project with the debug view: a line around the walls, the player, the crate, the coin and the ghost](/guide/2d-physics-debug.webp)
+![A part of the guide project with the debug view: a line around the player, the coin and the ghost](/guide/2d-physics-debug.webp)
+
+The lines use the colours of Rapier, the physics library of Phi. A dynamic body that rests is asleep, and its line is almost black. So the line of the crate is clear only while the crate moves.
 
 Use the debug view to make a collider fit its sprite. An agent can turn on the debug view in a running game with the `physics_set_settings` tool and `{"debug_view": true}`, and then capture a frame. `phi.toml` does not change. The [agent tools](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/MCP_SPEC.md) give the details.
 
