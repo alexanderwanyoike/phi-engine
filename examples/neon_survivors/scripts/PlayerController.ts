@@ -20,7 +20,7 @@ const DASH_COOLDOWN = 1.1;
 /** The size of the sensor of a bolt, in world units. */
 const BOLT_RADIUS = 0.35;
 
-const BOLT_LENGTH = 0.44;
+const BOLT_LENGTH = 0.3608;
 
 /** The player turns to the nearest enemy nearer than this. */
 const TARGET_RANGE = 15.0;
@@ -228,7 +228,7 @@ export class PlayerController extends Component {
           y: from.y + dir.y * 0.85,
           rotation: this.transform2d.rotation,
           scaleX: BOLT_LENGTH,
-          scaleY: 0.2,
+          scaleY: 0.164,
           z: 0.7,
         },
         body: { kind: 'kinematic' },
@@ -239,7 +239,7 @@ export class PlayerController extends Component {
           layers: ['projectile'],
           mask: ['enemy'],
         },
-        sprite2d: { color: NeonGold, emissive: 4.5, shape: 'quad', shapeHalfSize: 0.82 },
+        sprite2d: { color: NeonGold, emissive: 4.5, shape: 'quad' },
         components: [
           {
             type: Projectile,
