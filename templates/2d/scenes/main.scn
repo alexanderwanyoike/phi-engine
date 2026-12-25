@@ -19,7 +19,57 @@
         "region": { "x": 0, "y": 0, "width": 16, "height": 24 },
         "filter": "pixelated"
       },
+      "character_body": { "motion_mode": "floating" },
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.8, 0.85] } } },
       "scripts": [{ "component": "PlayerController", "props": { "speed": 8.0 } }]
+    },
+    {
+      "name": "WallLeft",
+      "transform2d": { "position": [-18.5, 0.0], "rotation": 0.0, "scale": [1.0, 22.0], "z": 0.0 },
+      "sprite2d": {
+        "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
+        "emissive": 1.0,
+        "shape": "quad",
+        "visible": true
+      },
+      "body": { "kind": "static" },
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
+    },
+    {
+      "name": "WallRight",
+      "transform2d": { "position": [18.5, 0.0], "rotation": 0.0, "scale": [1.0, 22.0], "z": 0.0 },
+      "sprite2d": {
+        "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
+        "emissive": 1.0,
+        "shape": "quad",
+        "visible": true
+      },
+      "body": { "kind": "static" },
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
+    },
+    {
+      "name": "WallTop",
+      "transform2d": { "position": [0.0, 10.5], "rotation": 0.0, "scale": [38.0, 1.0], "z": 0.0 },
+      "sprite2d": {
+        "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
+        "emissive": 1.0,
+        "shape": "quad",
+        "visible": true
+      },
+      "body": { "kind": "static" },
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
+    },
+    {
+      "name": "WallBottom",
+      "transform2d": { "position": [0.0, -10.5], "rotation": 0.0, "scale": [38.0, 1.0], "z": 0.0 },
+      "sprite2d": {
+        "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
+        "emissive": 1.0,
+        "shape": "quad",
+        "visible": true
+      },
+      "body": { "kind": "static" },
+      "collider2d": { "shape": { "rectangle": { "half_extents": [0.5, 0.5] } } }
     },
     {
       "name": "ArenaGridLine",
