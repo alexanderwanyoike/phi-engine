@@ -74,3 +74,16 @@ fn finite_turn<E: serde::de::Error>(turn: f32) -> Result<f32, E> {
         Err(E::custom("sky_turn must be a finite number of radians"))
     }
 }
+
+/// Writes the lighting values of a live state, such as `engine.state`. A live state always has
+/// `sky_turn`, so an agent can tell a turn of 0 from a field that is not there.
+pub fn serialize_live_lighting<S: serde::Serializer>(
+    lighting: &Environment,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let mut value = serde_json::to_value(lighting).map_err(serde::ser::Error::custom)?;
+    if let Some(fields) = value.as_object_mut() {
+        fields.insert("sky_turn".to_owned(), lighting.sky_turn.into());
+    }
+    value.serialize(serializer)
+}

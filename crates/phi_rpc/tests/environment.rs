@@ -196,6 +196,7 @@ fn the_state_of_the_engine_has_the_environment() {
     let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
 
     let mut expected = serde_json::to_value(Environment::default()).unwrap();
+    expected["sky_turn"] = json!(0.0);
     expected["sky"] = json!("gradient");
     expected["sky_light_file"] = json!(null);
     expected["sky_state"] = json!(null);

@@ -6,7 +6,7 @@ use serde::Serialize;
 /// The `environment` of `engine.state`.
 #[derive(Serialize)]
 pub(crate) struct EnvironmentState {
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "phi_scene::serialize_live_lighting")]
     lighting: Environment,
     /// `None` when the live sky has no file form, and `sky_state` gives the error.
     sky: Option<SkyFile>,
