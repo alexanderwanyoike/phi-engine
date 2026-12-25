@@ -9,7 +9,7 @@ width = 1280
 height = 720
 
 [physics]
-# A top-down game has no gravity. Without this line, 2D bodies fall down.
+# A top-down game has no gravity. Without this line, dynamic 2D bodies fall down.
 gravity_2d = [0.0, 0.0]
 
 [post_process]
