@@ -49,3 +49,33 @@ fn a_floating_character_keeps_its_way_along_a_large_polygon() {
         }
     }
 }
+
+#[test]
+fn the_floor_is_the_nearest_of_two_faces_with_a_small_angle() {
+    const RIDGE: f32 = 0.5;
+    for shape in shapes() {
+        for angle in [0.2_f32, 1.0].map(f32::to_radians) {
+            let mut ride = Ride::with_no_platform();
+            let points = vec![
+                Vec2::new(-5.0, -RIDGE),
+                Vec2::new(5.0, -RIDGE),
+                Vec2::new(5.0, RIDGE - 5.0 * angle.tan()),
+                Vec2::new(0.0, RIDGE),
+                Vec2::new(-5.0, RIDGE),
+            ];
+            polygon(&mut ride, Vec2::ZERO, 0.0, points);
+            let mut rider = ride.rider(&shape, Gravity::Always, -2.0);
+            rider.walk = Some(SPEED);
+            for _ in 0..80 {
+                ride.move_rider(&mut rider);
+                let x = rider.movement.position.x;
+                let face = Vec2::Y.rotate(Vec2::from_angle(if x < 0.0 { 0.0 } else { -angle }));
+                let normal = rider.movement.floor_normal.unwrap();
+                assert!(
+                    x.abs() < 0.6 || normal.abs_diff_eq(face, 1.0e-6),
+                    "{shape:?} at {x} has the floor {normal} and not {face}"
+                );
+            }
+        }
+    }
+}

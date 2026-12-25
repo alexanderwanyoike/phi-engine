@@ -118,6 +118,8 @@ mod step_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod turned_wall_tests;
+#[cfg(test)]
 mod turning_tests;
 #[cfg(test)]
 mod valley_tests;
