@@ -1,7 +1,10 @@
 //! An impulse at a point pushes a body as an impulse at its centre does, and also turns it.
 
 use phi_core::{Entity, Transform2D, Vec2, World};
-use phi_scene::{apply_scene_command, Body, BodyKind, Collider2D, ColliderShape2D, SceneCommand};
+use phi_scene::{
+    apply_scene_command, set_parent, Body, BodyKind, Collider2D, ColliderShape2D, KeepTransform,
+    SceneCommand,
+};
 
 use crate::{PhysicsSettings, PhysicsWorld2D, QueryOptions2D, RayQuery2D};
 
@@ -140,4 +143,24 @@ fn the_point_of_a_ray_hit_is_a_point_for_an_impulse() {
         scene.push(impulse, Some(hit.point)),
         (impulse / MASS, -0.75 * impulse.x / INERTIA),
     );
+}
+
+/// The point is in the world, and not in the space of the parent.
+#[test]
+fn a_parent_does_not_change_the_result() {
+    let impulse = Vec2::new(1.0, 4.0);
+    let corner = CENTRE + Vec2::new(0.5, 1.0);
+    let expected = Scene::new(0.0, Vec2::ZERO).push(impulse, Some(corner));
+
+    let mut scene = Scene::new(0.0, Vec2::ZERO);
+    let parent = scene.world.spawn();
+    let transform = Transform2D {
+        position: Vec2::new(10.0, 4.0),
+        rotation: std::f32::consts::FRAC_PI_2,
+        ..Default::default()
+    };
+    scene.world.insert_component(parent, transform);
+    let keep = KeepTransform::World;
+    set_parent(&mut scene.world, scene.crate_id, Some(parent), keep).unwrap();
+    assert_near(scene.push(impulse, Some(corner)), expected);
 }
