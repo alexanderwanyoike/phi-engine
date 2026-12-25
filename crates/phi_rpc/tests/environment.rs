@@ -420,3 +420,30 @@ fn the_state_of_the_engine_gives_the_shader_and_param_errors_of_the_sky() {
         );
     }
 }
+
+#[test]
+fn the_environment_method_turns_the_sky_and_the_state_gives_the_turn() {
+    let (mut app, mut rpc) = game();
+
+    rpc.dispatch(&mut app, "render.environment", json!({ "sky_turn": 1.5 }))
+        .unwrap();
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    assert_eq!(state["environment"]["sky_turn"], 1.5);
+}
+
+#[test]
+fn the_environment_method_refuses_a_turn_that_is_not_a_finite_number() {
+    let (mut app, mut rpc) = game();
+
+    let error = rpc
+        .dispatch(&mut app, "render.environment", json!({ "sky_turn": 1e39 }))
+        .unwrap_err();
+
+    assert!(
+        error.contains("sky_turn must be a finite number of radians"),
+        "{error}"
+    );
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+    assert!(state["environment"].get("sky_turn").is_none(), "{state}");
+}

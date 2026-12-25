@@ -524,6 +524,7 @@ mod tests {
                 "sky_light_file",
                 "sky_light_intensity",
                 "sky_light_rotation",
+                "sky_turn",
                 "sky_zenith"
             ]
         );

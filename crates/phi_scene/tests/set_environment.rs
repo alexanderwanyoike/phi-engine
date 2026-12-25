@@ -174,3 +174,31 @@ fn a_loaded_mesh_material_as_the_sky_gives_expected_sky_and_keeps_the_environmen
         Sky::default()
     );
 }
+
+fn patch(value: serde_json::Value) -> Result<EnvironmentPatch, String> {
+    serde_json::from_value(value).map_err(|error| error.to_string())
+}
+
+#[test]
+fn a_patch_turns_the_sky_and_a_patch_with_no_turn_keeps_it() {
+    let mut world = World::new();
+
+    set_environment(
+        &mut world,
+        patch(serde_json::json!({ "sky_turn": 1.5 })).unwrap(),
+    );
+    let result = set_environment(&mut world, EnvironmentPatch::default());
+
+    assert_eq!(result.sky_turn, 1.5);
+}
+
+#[test]
+fn a_patch_with_a_turn_that_is_not_a_finite_number_is_an_error() {
+    // JSON has no infinity, but a number past the range of an f32 reads as one.
+    let error = patch(serde_json::json!({ "sky_turn": 1e39 })).unwrap_err();
+
+    assert!(
+        error.contains("sky_turn must be a finite number of radians"),
+        "{error}"
+    );
+}
