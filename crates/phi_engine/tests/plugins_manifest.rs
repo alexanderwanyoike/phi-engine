@@ -28,7 +28,8 @@ fn a_project_with_the_ragdoll_switch_has_the_ragdoll_plugin_after_the_animation(
     let plugins = plugins("[plugins]\nragdoll = true\n");
     let position = |name: &str| plugins.iter().position(|plugin| *plugin == name);
     let ragdoll = position("phi_ragdoll").expect("the app has the ragdoll plugin");
-    assert!(position("phi_animation") < Some(ragdoll), "{plugins:?}");
+    let animation = position("phi_animation").expect("the app has the animation plugin");
+    assert!(animation < ragdoll, "{plugins:?}");
 }
 
 #[test]
@@ -45,9 +46,8 @@ fn a_project_without_the_switch_has_no_ragdoll_plugin() {
 #[test]
 fn an_unknown_plugin_name_gives_the_file_and_the_line() {
     let error = load("[plugins]\nragdol = true\n").unwrap_err().to_string();
-    assert!(error.starts_with("phi.toml line 4: "), "{error}");
-    assert!(
-        error.contains("ragdol") && error.contains("ragdoll"),
-        "{error}"
+    assert_eq!(
+        error,
+        "phi.toml line 4: plugins: unknown name \"ragdol\". It has ragdoll. Did you mean ragdoll?"
     );
 }
