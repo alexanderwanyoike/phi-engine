@@ -373,7 +373,7 @@ pub enum SceneError {
     InvalidVignette(f64),
     #[error("a 3D rotation must be finite and not zero")]
     InvalidRotation,
-    #[error("sky_turn must be a finite number of radians. It got {0}.")]
+    #[error("sky_turn must be a finite number of radians, such as 1.5. It got {0}.")]
     InvalidSkyTurn(f32),
     #[error(transparent)]
     Hierarchy(#[from] crate::HierarchyError),
