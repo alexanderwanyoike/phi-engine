@@ -198,3 +198,21 @@ fn each_gloom_is_a_character_with_a_round_shape_from_the_ground() {
         assert_shape(&mut game, gloom, center, Vec2::splat(0.45), true, foot, top);
     }
 }
+
+/// The ground is one box with no seam, so a character does not find an edge on it.
+#[test]
+fn the_ground_is_one_box_with_the_size_of_its_mesh() {
+    let mut game = Game::start_without_glooms();
+    let ground = game.entity("Ground");
+    let world = &game.app.world;
+    let (scale, _, center) = world
+        .get_component::<GlobalTransform3D>(ground)
+        .unwrap()
+        .0
+        .to_scale_rotation_translation();
+    let collider = world.get_component::<Collider3D>(ground).unwrap();
+    assert_eq!(collider.layers, ["ground"]);
+    assert_eq!(collider.mask, None);
+    let half = Vec2::new(scale.x, scale.z) / 2.0;
+    assert_shape(&mut game, ground, center, half, false, -1.0, 0.0);
+}
