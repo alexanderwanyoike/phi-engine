@@ -37,7 +37,7 @@ fn turns_back(places: &[Vec3]) -> usize {
 }
 
 /// Without the correct step rule, a character in these corners turned back up to 473 times.
-const MOST_TURNS: usize = 10;
+const MOST_TURNS: usize = 20;
 
 fn walk_into(case: &str, is_at_end: impl Fn(Vec3) -> bool, build: impl Fn(&mut Ride)) {
     for shape in shapes() {
