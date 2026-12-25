@@ -9,6 +9,9 @@ pub struct DebugLineVertex {
     pub color: Color,
 }
 
+/// The colour of the dark edge that keeps a bright line easy to see on a light scene.
+pub const DEBUG_LINE_EDGE: Color = Color::BLACK;
+
 /// The two ends of each debug line of the frame in clip space, for a target of `size` pixels.
 /// The 3D lines use the main 3D camera, then the 2D lines use the main 2D camera with the half
 /// height that the 2D view draws.
