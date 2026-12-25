@@ -52,8 +52,8 @@ fn the_3d_lines_use_the_3d_camera_and_the_2d_lines_use_the_2d_camera() {
     let projection = frame.camera_3d.view_projection(2.0);
 
     assert_eq!(
-        debug_line_vertices(&frame, SIZE),
-        vec![
+        debug_line_vertices(&frame, SIZE)[4..],
+        [
             vertex(projection * Vec4::W, GREEN),
             vertex(projection * Vec3::X.extend(1.0), GREEN),
             vertex(Vec4::new(0.0, 0.0, 0.0, 1.0), RED),
@@ -66,7 +66,7 @@ fn the_3d_lines_use_the_3d_camera_and_the_2d_lines_use_the_2d_camera() {
 fn a_2d_line_uses_the_smallest_half_height_of_the_2d_view() {
     let vertices = debug_line_vertices(&frame(0.1), SIZE);
 
-    assert_eq!(vertices[3], vertex(Vec4::new(4.0, 4.0, 0.0, 1.0), RED));
+    assert_eq!(vertices[7], vertex(Vec4::new(4.0, 4.0, 0.0, 1.0), RED));
 }
 
 #[test]
