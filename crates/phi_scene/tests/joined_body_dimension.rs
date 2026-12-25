@@ -236,3 +236,31 @@ fn a_3d_collider_that_does_not_join_the_2d_body_still_loads() {
         assert_eq!(load_scene(entities), Ok(()), "{name}");
     }
 }
+
+#[test]
+fn a_group_with_a_3d_transform_does_not_hide_the_2d_body() {
+    let group = json!({ "transform3d": transform_3d(), "children": [peg()] });
+    let error = load_scene(json!([board(json!([group]))])).unwrap_err();
+    assert!(
+        error.starts_with("entities[0].children[0].children[0].collider3d: "),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_transform_of_a_placement_can_make_a_2d_root_body_that_a_3d_collider_cannot_join() {
+    let mut root = board(json!([peg()]));
+    root.as_object_mut().unwrap().remove("transform3d");
+    let place = |transform3d: Value| json!([{ "prefab": PREFAB, "transform3d": transform3d }]);
+
+    assert_eq!(load(place(json!({})), root.clone()), Ok(()));
+    let error = load(place(json!({ "position": [1, 0, 0] })), root).unwrap_err();
+    assert!(
+        error.starts_with(
+            "prefab prefabs/cart.pfb has invalid physics: root.children[0].collider3d: the 3D \
+             collider of \"Peg\" cannot join the 2D body \"Board\" (root of the prefab at \
+             entities[0])."
+        ),
+        "{error}"
+    );
+}

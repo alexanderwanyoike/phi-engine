@@ -163,3 +163,33 @@ fn a_3d_collider_is_refused_below_a_2d_body() {
     assert_eq!(error, expected);
     assert!(world.get_component::<Collider3D>(peg).is_none());
 }
+
+#[test]
+fn a_body_change_is_refused_when_a_3d_collider_below_it_would_join_a_2d_body() {
+    let mut world = World::new();
+    let board = cart(&mut world);
+    world.insert_component(board, Name("Board".to_owned()));
+    world.insert_component(board, Body::default());
+    world.insert_component(board, Collider2D::default());
+    let wheel = world.spawn();
+    world.insert_component(wheel, Name("Wheel".to_owned()));
+    world.insert_component(wheel, Transform3D::default());
+    world.insert_component(wheel, Body::default());
+    set_parent(&mut world, wheel, Some(board), KeepTransform::Local).unwrap();
+    let peg = world.spawn();
+    world.insert_component(peg, Name("Peg".to_owned()));
+    world.insert_component(peg, Transform3D::default());
+    world.insert_component(peg, Collider3D::default());
+    set_parent(&mut world, peg, Some(wheel), KeepTransform::Local).unwrap();
+
+    let error = set_body(&mut world, wheel, None).unwrap_err().to_string();
+
+    let expected = format!(
+        "entity {}.collider3d: the 3D collider of \"Peg\" cannot join the 2D body \"Board\" \
+         (entity {}). Give the collider its own body, or move it below a 3D body",
+        peg.to_u64(),
+        board.to_u64()
+    );
+    assert_eq!(error, expected);
+    assert!(world.get_component::<Body>(wheel).is_some());
+}
