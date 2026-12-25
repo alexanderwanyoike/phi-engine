@@ -44,6 +44,8 @@ pub(super) struct Ride {
     pub(super) world: World,
     pub(super) physics: PhysicsWorld,
     pub(super) platform: Entity,
+    /// The time of one move. A step of the physics keeps the default time.
+    pub(super) dt: f32,
 }
 
 impl Ride {
@@ -65,6 +67,7 @@ impl Ride {
             world,
             physics: PhysicsWorld::default(),
             platform: Entity::from_u64(0),
+            dt: FIXED_DT,
         }
     }
 
@@ -130,7 +133,7 @@ impl Ride {
         let falls = rider.gravity == Gravity::Always
             || (rider.gravity == Gravity::InAir && !rider.is_on_floor());
         if falls {
-            rider.velocity.y -= GRAVITY * FIXED_DT;
+            rider.velocity.y -= GRAVITY * self.dt;
         }
         if let Some(walk) = rider.walk {
             rider.velocity.x = walk;
@@ -144,7 +147,7 @@ impl Ride {
                 rotation: transform.rotation,
                 velocity: rider.velocity,
                 settings: rider.settings,
-                fixed_dt: FIXED_DT,
+                fixed_dt: self.dt,
             })
             .unwrap();
         rider.velocity = rider.movement.velocity;
