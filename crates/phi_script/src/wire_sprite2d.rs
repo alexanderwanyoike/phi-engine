@@ -27,6 +27,12 @@ pub struct WireSprite2D {
     pub region: Option<WireImageRegion>,
     #[serde(default)]
     pub filter: ImageFilter,
+    #[serde(rename = "shapeHalfSize", default = "default_shape_half_size")]
+    pub shape_half_size: f32,
+}
+
+fn default_shape_half_size() -> f32 {
+    SpriteFile::default().shape_half_size
 }
 
 impl WireSprite2D {
@@ -43,6 +49,7 @@ impl WireSprite2D {
             image: file.image.map(WireTextureLink::from_file),
             region: file.region.map(WireImageRegion::Valid),
             filter: file.filter,
+            shape_half_size: file.shape_half_size,
         }
     }
 
@@ -68,7 +75,7 @@ impl WireSprite2D {
             image,
             region,
             filter: self.filter,
-            ..SpriteFile::default()
+            shape_half_size: self.shape_half_size,
         })
     }
 }

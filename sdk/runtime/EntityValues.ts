@@ -224,6 +224,7 @@ export class EntityValues {
       this.read(region.height);
     }
     this.read(s.filter);
+    this.read(s.shapeHalfSize);
   }
 
   /** Accept the pose without accepting scale changes that the script has not sent. */
