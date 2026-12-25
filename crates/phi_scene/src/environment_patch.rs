@@ -14,6 +14,8 @@ pub struct EnvironmentPatch {
     pub ground_ambient: Option<Color>,
     pub sky_light_intensity: Option<f32>,
     pub sky_light_rotation: Option<f32>,
+    /// `SetEnvironment` refuses a turn that is not finite.
+    pub sky_turn: Option<f32>,
     pub fog_color: Option<Color>,
     /// A negative density gives no fog.
     pub fog_density: Option<f32>,
@@ -49,6 +51,9 @@ impl EnvironmentPatch {
         }
         if let Some(rotation) = self.sky_light_rotation {
             environment.sky_light_rotation = rotation;
+        }
+        if let Some(turn) = self.sky_turn {
+            environment.sky_turn = turn;
         }
         if let Some(density) = self.fog_density {
             environment.fog_density = density.max(0.0);

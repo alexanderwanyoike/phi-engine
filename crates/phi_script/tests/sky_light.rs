@@ -27,4 +27,5 @@ fn a_script_changes_sky_light_through_the_environment_command() {
     let environment = app.world.get_resource::<Environment>().unwrap();
     assert_eq!(environment.sky_light_intensity, 1.25);
     assert_eq!(environment.sky_light_rotation, 0.75);
+    assert_eq!(environment.sky_turn, 0.5);
 }

@@ -373,6 +373,8 @@ pub enum SceneError {
     InvalidVignette(f64),
     #[error("a 3D rotation must be finite and not zero")]
     InvalidRotation,
+    #[error("sky_turn must be a finite number of radians, such as 1.5. It got {0}.")]
+    InvalidSkyTurn(f32),
     #[error(transparent)]
     Hierarchy(#[from] crate::HierarchyError),
     #[error(transparent)]
@@ -742,6 +744,9 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::PostProcessUpdated(pp))
         }
         SceneCommand::SetEnvironment(patch) => {
+            if let Some(turn) = patch.sky_turn.filter(|turn| !turn.is_finite()) {
+                return Err(SceneError::InvalidSkyTurn(turn));
+            }
             // Both parts resolve before either changes the world, so an error changes nothing.
             let light_file = patch
                 .sky_light_file
