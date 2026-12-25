@@ -188,6 +188,16 @@ fn rpc_request(
                 .map_err(|_| InvalidArguments)?;
             ("render.environment", json!({ "fog_density": density }))
         }
+        "sky-turn" => {
+            let turn: f32 = arg
+                .ok_or(InvalidArguments)?
+                .parse()
+                .map_err(|_| InvalidArguments)?;
+            if !turn.is_finite() {
+                return Err(InvalidArguments);
+            }
+            ("render.environment", json!({ "sky_turn": turn }))
+        }
         "vsync" => {
             let vsync = on_off(arg.ok_or(InvalidArguments)?)?;
             ("render.set_display", json!({ "vsync": vsync }))
@@ -239,6 +249,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "bloom",
     "saturation",
     "fog",
+    "sky-turn",
     "sky",
     "sky-light",
     "mesh-material",
