@@ -58,7 +58,12 @@ fn scene(sprite: Value) -> SceneDocument {
 fn an_image_path_round_trips_through_a_typed_sprite_handle() {
     let node = sprite(PATH, 1, "quad");
     let scene = scene(node.clone());
-    let paths = scene.asset_paths(&PrefabLibrary::default()).unwrap();
+    let paths = scene
+        .asset_paths(
+            &PrefabLibrary::default(),
+            &phi_scene::CollisionLayerNames::default(),
+        )
+        .unwrap();
     assert_eq!(
         paths.into_iter().collect::<Vec<_>>(),
         [AssetPath::new(PATH).unwrap()]
@@ -134,7 +139,9 @@ fn a_prefab_image_override_is_included_in_the_hold_and_resolved() {
         "entities": [{ "prefab": "prefabs/sprite.pfb", "props": {"Sprite2D": {"image": OTHER}} }]
     }))
     .unwrap();
-    let paths = scene.asset_paths(&library).unwrap();
+    let paths = scene
+        .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+        .unwrap();
     assert!(paths.contains(&AssetPath::new(PATH).unwrap()));
     assert!(paths.contains(&AssetPath::new(OTHER).unwrap()));
     let mut app = app();
@@ -307,7 +314,10 @@ fn scene_and_prefab_sprites_round_trip_named_render_textures_without_asset_paths
         ]
     }))
     .unwrap();
-    assert!(doc.asset_paths(&library).unwrap().is_empty());
+    assert!(doc
+        .asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+        .unwrap()
+        .is_empty());
     let mut world = phi_core::World::new();
     world.insert_resource(library);
     world.insert_resource(render_textures());
@@ -363,7 +373,8 @@ fn a_prefab_render_texture_sprite_can_override_its_image_with_a_file() {
         "version":19,"entities":[{"prefab":"prefabs/screen.pfb","props":{"Sprite2D":{"image":OTHER}}}]
     })).unwrap();
     assert_eq!(
-        doc.asset_paths(&library).unwrap(),
+        doc.asset_paths(&library, &phi_scene::CollisionLayerNames::default())
+            .unwrap(),
         [AssetPath::new(OTHER).unwrap()].into()
     );
     let mut app = app();
