@@ -6,8 +6,6 @@ import { Component } from 'phi-engine/scene';
 export class Ghost extends Component {
   public speed = 4.0;
 
-  public touches = 0;
-
   private start = new Vector2();
 
   override onStart(): void {
@@ -24,7 +22,6 @@ export class Ghost extends Component {
     body.moveAndSlide();
 
     if (body.getSlideCollisionCount() > 0) {
-      this.touches += 1;
       this.transform2d.position = this.start;
     }
   }
