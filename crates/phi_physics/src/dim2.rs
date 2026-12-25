@@ -100,6 +100,9 @@ mod stair_move_tests;
 #[path = "shared/stair_scene.rs"]
 mod stair_scene;
 #[cfg(test)]
+#[path = "shared/stair_speed_tests.rs"]
+mod stair_speed_tests;
+#[cfg(test)]
 mod step_tests;
 #[cfg(test)]
 mod turning_tests;

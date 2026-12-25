@@ -51,6 +51,13 @@ fn a_step_below_a_low_ceiling_is_a_wall() {
 }
 
 #[test]
+fn a_step_above_the_step_limit_is_a_wall() {
+    assert_is_a_wall("a high step", |ride, _| {
+        stairs(ride, 1, 0.35);
+    });
+}
+
+#[test]
 fn a_ledge_with_no_place_for_the_character_is_a_wall() {
     assert_is_a_wall("a narrow ledge", |ride, shape| {
         stairs(ride, 1, 0.2);
