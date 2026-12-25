@@ -9,7 +9,11 @@ pub struct DebugLineVertex {
     pub color: Color,
 }
 
+/// The colour of the dark edge that keeps a bright line easy to see on a light scene.
+pub const DEBUG_LINE_EDGE: Color = Color::BLACK;
+
 /// The two ends of each debug line of the frame in clip space, for a target of `size` pixels.
+/// A dark edge one pixel down and to the right comes before the lines.
 /// The 3D lines use the main 3D camera, then the 2D lines use the main 2D camera with the half
 /// height that the 2D view draws.
 pub fn debug_line_vertices(frame: &FrameDesc, size: (u32, u32)) -> Vec<DebugLineVertex> {
@@ -32,5 +36,18 @@ pub fn debug_line_vertices(frame: &FrameDesc, size: (u32, u32)) -> Vec<DebugLine
             color: line.color,
         })
     });
-    lines_3d.chain(lines_2d).collect()
+    let coloured: Vec<_> = lines_3d.chain(lines_2d).collect();
+    // A pixel in clip space is a pixel in normalized device coordinates multiplied by w.
+    let pixel = Vec4::new(
+        2.0 / size.0.max(1) as f32,
+        -2.0 / size.1.max(1) as f32,
+        0.0,
+        0.0,
+    );
+    // All edges come first, so that the edge of one line cannot cover the line of a neighbour.
+    let edges = coloured.iter().map(|vertex| DebugLineVertex {
+        position: vertex.position + pixel * vertex.position.w,
+        color: DEBUG_LINE_EDGE,
+    });
+    edges.chain(coloured.iter().copied()).collect()
 }

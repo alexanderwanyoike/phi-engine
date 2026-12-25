@@ -55,6 +55,7 @@ In `onFixedUpdate()`, it sets the velocity of the character body and calls `move
 
 - Call `moveAndSlide()` in `onFixedUpdate()`. Physics moves in fixed steps, so the character moves the same distance at each frame rate.
 - `moveAndSlide()` moves the character by its velocity for one fixed step. When the character touches a collider, it stops at the collider and slides along it.
+- In the floating mode, `moveAndSlide()` does not change `velocity` after a hit. This player sets its velocity again at each step, so this is not a problem. A script that keeps its speed from step to step must stop that speed itself. Read the hits with `getSlideCollisionCount()` and `getSlideCollision(index)`, and remove the part of the speed into the normal of each hit.
 - `Input.vector()` gives a vector with a length of at most 1, so the player does not move faster on a diagonal.
 
 In `onUpdate()`, the camera follows the position that the player has on the screen:
@@ -167,9 +168,22 @@ A query, such as the ray of the push, has its own `mask`. Without a mask, a quer
 
 Add `debug_view = true` under `[physics]` in `phi.toml`. Phi then draws a line around each collider, over the sprites:
 
-![A part of the guide project with the debug view: a line around the player, the coin and the ghost](/guide/2d-physics-debug.webp)
+![A part of the guide project with the debug view: a line around the player, the crate, the coin and the ghost](/guide/2d-physics-debug.webp)
 
-The lines use the colours of Rapier, the physics library of Phi. A body that stays still for a short time goes to sleep, and its line is then almost black. So the lines of the resting crate and of the standing player are dark.
+The colour of a line tells you what the collider does:
+
+| Colour    | Collider                                                       |
+| --------- | -------------------------------------------------------------- |
+| Orange    | A static body, or a collider with no body on it or on a parent |
+| Sky blue  | A dynamic body that is awake                                   |
+| Grey blue | A dynamic body that sleeps                                     |
+| Yellow    | A kinematic body                                               |
+| Green     | A character body                                               |
+| Pink      | A sensor, on all kinds of body                                 |
+
+A dynamic body that stays still for a short time goes to sleep. Physics then does not move it until something wakes it, for example a touch or an impulse. So the resting crate has a grey blue line. A static, kinematic or character body keeps its colour when it stands still. Each line has a thin dark edge below it and to its right, so that you can also see the line on a light scene. The colours are the same on all three render levels.
+
+A line shows the collider at the last fixed step of physics. The sprite of a moving body shows a position between the last two steps, so that it moves smoothly. So the line of a fast body can be a little in front of its sprite. This does not show a wrong collider.
 
 Use the debug view to make a collider fit its sprite. An agent can turn on the debug view in a running game with the `physics_set_settings` tool and `{"debug_view": true}`, and then capture a frame. `phi.toml` does not change. The [agent tools](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/MCP_SPEC.md) give the details.
 
