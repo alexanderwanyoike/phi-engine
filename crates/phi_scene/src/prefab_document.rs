@@ -207,7 +207,7 @@ impl PrefabDocument {
             }
             validate_physics_entity(entity, path)
         })?;
-        check_prefab_bodies(self, None, None)
+        check_prefab_bodies(self, None, &crate::physics::BodiesAbove::default())
     }
 
     fn visit_entities<E>(
