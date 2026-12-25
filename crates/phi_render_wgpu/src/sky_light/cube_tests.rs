@@ -35,7 +35,7 @@ fn each_specular_mip_has_its_perceptual_roughness() {
 }
 
 #[test]
-fn sky_maps_update_for_colors_but_not_for_intensity_rotation_or_unchanged_frames() {
+fn sky_maps_update_for_colors_but_not_for_intensity_rotation_turn_or_unchanged_frames() {
     use super::SkyLight;
     use crate::{engine_shaders::EngineShaders, gpu, RenderCaps};
     use phi_render::RenderLevel;
@@ -67,6 +67,8 @@ fn sky_maps_update_for_colors_but_not_for_intensity_rotation_or_unchanged_frames
         assert_eq!(update(&environment), 1);
         environment.sky_light_rotation = 1.0;
         environment.sky_light_intensity = 0.6;
+        assert_eq!(update(&environment), 1);
+        environment.sky_turn = 1.0;
         assert_eq!(update(&environment), 1);
         environment.fog_density = 0.2;
         assert_eq!(update(&environment), 1);
@@ -149,6 +151,24 @@ mod game_sky {
             Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::WHITE, 1.0, 0.2)),
         );
         world
+    }
+
+    #[test]
+    fn game_sky_cubes_draw_again_when_the_sky_turns() {
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let world = world(&MemoryReader::default());
+            let mut renderer = HeadlessRenderer::new_with_level(16, 16, Some(level)).unwrap();
+            let mut draw = |turn: f32| {
+                let mut frame = FrameDesc::extract(&world);
+                frame.environment.sky_turn = turn;
+                renderer.render_to_rgba8(&frame, None).unwrap();
+                renderer.sky_light_generations()
+            };
+
+            assert_eq!(draw(0.0), 1, "{level:?}: first frame");
+            assert_eq!(draw(0.5), 2, "{level:?}: turn");
+            assert_eq!(draw(0.5), 2, "{level:?}: same turn");
+        }
     }
 
     #[test]

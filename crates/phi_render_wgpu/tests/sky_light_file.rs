@@ -1,7 +1,7 @@
 //! Tests that a sky light file lights the meshes in place of the drawn sky light cubes.
 #![cfg(not(target_arch = "wasm32"))]
 
-use std::time::Duration;
+use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{Color, Transform3D, Vec3, World};
@@ -30,6 +30,10 @@ const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 /// A white sphere of `roughness` in front of the camera, lit only by the sky light file with
 /// `faces` in each level of both cubes.
 fn sphere_world(faces: FaceColors, roughness: f32) -> World {
+    sphere_world_of(faces, 0.0, roughness)
+}
+
+fn sphere_world_of(faces: FaceColors, metal: f32, roughness: f32) -> World {
     let reader = MemoryReader::default();
     reader
         .insert(DIFFUSE, Ktx2::cube(4, &[faces]).bytes())
@@ -83,7 +87,7 @@ fn sphere_world(faces: FaceColors, roughness: f32) -> World {
         sphere,
         Mesh3D::new(
             MeshShape3D::Sphere,
-            Material3D::pbr(Color::WHITE, 0.0, roughness),
+            Material3D::pbr(Color::WHITE, metal, roughness),
         ),
     );
     world
@@ -136,6 +140,69 @@ fn the_faces_of_a_file_cube_point_as_in_bevy_with_z_turned_for_the_left_handed_c
         assert!(
             top_green > 150 && top_green > top_red.saturating_add(60),
             "{level:?}: the top of the sphere is {top_red}, {top_green}, {top_blue}"
+        );
+    }
+}
+
+/// The -Z face of a cube file shows the sky at world +Z, the side of the sphere that faces the
+/// camera. A turn of a quarter moves that sky to world +X, the right of the view.
+const FRONT_RED: FaceColors = [BLACK, BLACK, BLACK, BLACK, BLACK, RED];
+
+fn turned(mut world: World, turn: f32, tilt: f32) -> World {
+    let environment = world.get_resource_mut::<Environment>().unwrap();
+    environment.sky_turn = turn;
+    environment.sky_light_rotation = tilt;
+    world
+}
+
+#[test]
+fn a_turn_of_a_quarter_moves_the_light_of_a_file_from_the_front_to_the_right() {
+    let world = turned(sphere_world(FRONT_RED, 1.0), FRAC_PI_2, 0.0);
+    for level in LEVELS {
+        let pixels = render(level, &world);
+        let [right, ..] = pixel(&pixels, WIDTH / 2 + 11, HEIGHT / 2);
+        let [left, ..] = pixel(&pixels, WIDTH / 2 - 11, HEIGHT / 2);
+
+        assert!(
+            right > left.saturating_add(60),
+            "{level:?}: the sphere is {right} red on the right and {left} red on the left"
+        );
+    }
+}
+
+#[test]
+fn a_smooth_metal_sphere_reflects_the_turned_file() {
+    let world = turned(sphere_world_of(FRONT_RED, 1.0, 0.0), FRAC_PI_2, 0.0);
+    for level in LEVELS {
+        let pixels = render(level, &world);
+        // Here the reflection is about 20 degrees from world +X or -X.
+        let [right, ..] = pixel(&pixels, WIDTH / 2 + 8, HEIGHT / 2);
+        let [left, ..] = pixel(&pixels, WIDTH / 2 - 8, HEIGHT / 2);
+
+        assert!(
+            right > left.saturating_add(60),
+            "{level:?}: the sphere reflects {right} red on the right and {left} red on the left"
+        );
+    }
+}
+
+#[test]
+fn the_sky_turns_about_its_own_vertical_axis_before_the_tilt() {
+    // With a quarter turn and then a quarter tilt, the sky at +X comes to world +Y. The other
+    // order and the turn alone give world -Z, and the tilt alone gives world +X.
+    let world = turned(
+        sphere_world([RED, BLACK, BLACK, BLACK, BLACK, BLACK], 1.0),
+        FRAC_PI_2,
+        FRAC_PI_2,
+    );
+    for level in LEVELS {
+        let pixels = render(level, &world);
+        let [top, ..] = pixel(&pixels, WIDTH / 2, HEIGHT / 2 - 12);
+        let [right, ..] = pixel(&pixels, WIDTH / 2 + 11, HEIGHT / 2);
+
+        assert!(
+            top > right.saturating_add(60),
+            "{level:?}: the sphere is {top} red at the top and {right} red on the right"
         );
     }
 }
