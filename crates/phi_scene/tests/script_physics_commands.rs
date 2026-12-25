@@ -44,6 +44,7 @@ fn queued_physics_commands_report_rejections() {
         .push(SceneCommand::ApplyImpulse {
             id: entity.to_u64(),
             impulse: Vec3::ONE,
+            at: None,
         });
     app.add_system(Stage::Update, move |world| {
         assert!(matches!(world.read_events::<SceneError>(), [SceneError::ImpulseBody(id)] if *id == entity.to_u64()));
@@ -67,7 +68,7 @@ fn a_3d_collider_with_only_a_2d_transform_gets_no_impulse() {
         },
     );
     assert!(matches!(
-        apply_scene_command(&mut world, SceneCommand::ApplyImpulse { id, impulse: Vec3::ONE }),
+        apply_scene_command(&mut world, SceneCommand::ApplyImpulse { id, impulse: Vec3::ONE, at: None }),
         Err(SceneError::ImpulseBody(found)) if found == id
     ));
     assert!(!has_root_body_3d(&world, entity));
@@ -81,7 +82,7 @@ fn impulses_require_finite_values_and_dynamic_bodies() {
     world.insert_component(entity, Transform3D::default());
     world.insert_component(entity, Body::default());
     assert!(matches!(
-        apply_scene_command(&mut world, SceneCommand::ApplyImpulse { id, impulse: Vec3::ONE }),
+        apply_scene_command(&mut world, SceneCommand::ApplyImpulse { id, impulse: Vec3::ONE, at: None }),
         Err(SceneError::ImpulseBody(found)) if found == id
     ));
     world.insert_component(
@@ -92,7 +93,7 @@ fn impulses_require_finite_values_and_dynamic_bodies() {
         },
     );
     assert!(matches!(
-        apply_scene_command(&mut world, SceneCommand::ApplyImpulse { id, impulse: Vec3::splat(f32::INFINITY) }),
+        apply_scene_command(&mut world, SceneCommand::ApplyImpulse { id, impulse: Vec3::splat(f32::INFINITY), at: None }),
         Err(SceneError::ImpulseValue(found)) if found == id
     ));
     assert!(world.get_resource::<BodyImpulses3D>().is_none());
@@ -101,6 +102,7 @@ fn impulses_require_finite_values_and_dynamic_bodies() {
         SceneCommand::ApplyImpulse {
             id,
             impulse: Vec3::ONE,
+            at: None,
         },
     )
     .unwrap();
@@ -140,6 +142,7 @@ fn an_impulse_rejects_a_dynamic_body_below_a_singular_parent() {
         SceneCommand::ApplyImpulse {
             id: child.to_u64(),
             impulse: Vec3::X,
+            at: None,
         },
     );
     assert!(

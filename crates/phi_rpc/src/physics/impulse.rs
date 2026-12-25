@@ -14,16 +14,30 @@ use crate::RpcErrorObject;
 struct ImpulseArgs {
     id: u64,
     impulse: Vec<f32>,
+    at: Option<Vec<f32>>,
 }
 
 impl ImpulseArgs {
-    fn numbers<const N: usize>(&self) -> Result<[f32; N], RpcErrorObject> {
-        <[f32; N]>::try_from(self.impulse.as_slice()).map_err(|_| {
+    fn impulse<const N: usize>(&self) -> Result<[f32; N], RpcErrorObject> {
+        self.vector("impulse", &self.impulse)
+    }
+
+    fn at<const N: usize>(&self) -> Result<Option<[f32; N]>, RpcErrorObject> {
+        let at = self.at.as_ref();
+        at.map(|numbers| self.vector("at", numbers)).transpose()
+    }
+
+    fn vector<const N: usize>(
+        &self,
+        field: &str,
+        numbers: &[f32],
+    ) -> Result<[f32; N], RpcErrorObject> {
+        numbers.try_into().map_err(|_| {
             RpcErrorObject::invalid_params(format!(
-                "{APPLY_IMPULSE} needs impulse with {N} numbers, because entity {} is in {N}D \
+                "{APPLY_IMPULSE} needs {field} with {N} numbers, because entity {} is in {N}D \
                  physics. It got {}.",
                 self.id,
-                self.impulse.len()
+                numbers.len()
             ))
         })
     }
@@ -39,11 +53,13 @@ pub(crate) fn apply_impulse(world: &mut World, params: Value) -> Result<Value, R
     let command = match physics_dimension(world, entity) {
         Some(PhysicsDimension::Two) => SceneCommand::ApplyImpulse2D {
             id,
-            impulse: Vec2::from_array(args.numbers()?),
+            impulse: Vec2::from_array(args.impulse()?),
+            at: args.at()?.map(Vec2::from_array),
         },
         Some(PhysicsDimension::Three) => SceneCommand::ApplyImpulse {
             id,
-            impulse: Vec3::from_array(args.numbers()?),
+            impulse: Vec3::from_array(args.impulse()?),
+            at: args.at()?.map(Vec3::from_array),
         },
         None => {
             return Err(RpcErrorObject::server_error(format!(
@@ -52,7 +68,9 @@ pub(crate) fn apply_impulse(world: &mut World, params: Value) -> Result<Value, R
         }
     };
     let result = apply_scene_command(world, command).map_err(|error| match error {
-        SceneError::ImpulseValue(_) => RpcErrorObject::invalid_params(error),
+        SceneError::ImpulseValue(_) | SceneError::ImpulsePoint(_) => {
+            RpcErrorObject::invalid_params(error)
+        }
         _ => RpcErrorObject::server_error(error),
     })?;
     serde_json::to_value(result).map_err(RpcErrorObject::server_error)

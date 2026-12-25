@@ -46,6 +46,7 @@ fn velocity_after_an_impulse(
     world.insert_resource(BodyImpulses2D(vec![BodyImpulse2D {
         entity,
         impulse: Vec2::X,
+        at: None,
     }]));
     physics.step(world);
     physics.body(entity).unwrap().linvel().x - before

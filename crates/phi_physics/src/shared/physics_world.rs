@@ -177,7 +177,15 @@ impl PhysicsWorld {
                 if rigid_body.is_dynamic() {
                     // Rapier defers mass changes until its step. An impulse needs the new mass now.
                     rigid_body.recompute_mass_properties_from_colliders(&self.rapier.colliders);
-                    rigid_body.apply_impulse(rapier_math::vector(command.impulse), true);
+                    let impulse = rapier_math::vector(command.impulse);
+                    match command.at {
+                        Some(at) => rigid_body.apply_impulse_at_point(
+                            impulse,
+                            rapier_math::vector(at),
+                            true,
+                        ),
+                        None => rigid_body.apply_impulse(impulse, true),
+                    }
                 }
             }
         }

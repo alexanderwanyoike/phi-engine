@@ -11,7 +11,7 @@ pub(crate) fn request(
     args: &[Word],
 ) -> Result<(&'static str, Value), RpcRequestError> {
     Ok(match (command, args) {
-        ("apply-impulse", [Word::Value(id), Word::Flag("--impulse"), options @ ..]) => {
+        ("apply-impulse", [Word::Value(id), options @ ..]) => {
             ("physics.apply_impulse", impulse(id, options)?)
         }
         ("set-body", [Word::Value(id), Word::Value(body)]) => (
@@ -36,10 +36,28 @@ pub(crate) fn request(
 }
 
 fn impulse(id: &str, options: &[Word]) -> Result<Value, RpcRequestError> {
-    let [Word::Value(impulse) | Word::Attached(impulse)] = options else {
+    let mut params = json!({ "id": entity_id(id)? });
+    let mut options = Words::new(options);
+    while let Some(option) = options.next() {
+        let value = options.value().ok_or(RpcRequestError::InvalidArguments)?;
+        let (field, value) = match option {
+            Word::Flag("--impulse") => ("impulse", vector("--impulse", value)?),
+            Word::Flag("--at") => ("at", vector("--at", value)?),
+            _ => return Err(RpcRequestError::InvalidArguments),
+        };
+        set_once(&mut params, field, value)?;
+    }
+    if params.get("impulse").is_none() {
         return Err(RpcRequestError::InvalidArguments);
-    };
-    Ok(json!({ "id": entity_id(id)?, "impulse": numbers(impulse, finite_number)? }))
+    }
+    Ok(params)
+}
+
+fn vector(flag: &'static str, text: &str) -> Result<Value, RpcRequestError> {
+    numbers(text, finite_number).map_err(|_| RpcRequestError::Vector {
+        flag,
+        value: text.to_owned(),
+    })
 }
 
 fn settings(args: &[Word]) -> Result<Value, RpcRequestError> {

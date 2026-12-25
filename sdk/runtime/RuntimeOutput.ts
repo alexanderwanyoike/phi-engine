@@ -40,8 +40,13 @@ export class RuntimeOutput implements EngineOutputBus {
   pendingCommands: OutCommand[] = [];
 
   pendingImpulses: (
-    | { op: 'apply_impulse'; id: number; impulse: [number, number, number] }
-    | { op: 'apply_impulse_2d'; id: number; impulse: [number, number] }
+    | {
+        op: 'apply_impulse';
+        id: number;
+        impulse: [number, number, number];
+        at?: [number, number, number];
+      }
+    | { op: 'apply_impulse_2d'; id: number; impulse: [number, number]; at?: [number, number] }
   )[] = [];
 
   readonly interpolation2d: InterpolationHistory<Vector2, [number, number]>;
@@ -277,7 +282,7 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingInterpolationResets.add(id);
   }
 
-  applyImpulse(id: number, impulse: [number, number, number]): void {
+  applyImpulse(id: number, impulse: [number, number, number], at?: [number, number, number]): void {
     const entity = this.world.sync.entities.get(id);
     if (!entity || (!entity.hasTransform3d && !entity[engineData].collider3d)) {
       throw new RangeError(
@@ -285,11 +290,11 @@ export class RuntimeOutput implements EngineOutputBus {
           `It got entity ${id} with no 3D transform or collider.`,
       );
     }
-    this.pendingImpulses.push({ op: 'apply_impulse', id, impulse });
+    this.pendingImpulses.push({ op: 'apply_impulse', id, impulse, at });
   }
 
-  applyImpulse2d(id: number, impulse: [number, number]): void {
-    this.pendingImpulses.push({ op: 'apply_impulse_2d', id, impulse });
+  applyImpulse2d(id: number, impulse: [number, number], at?: [number, number]): void {
+    this.pendingImpulses.push({ op: 'apply_impulse_2d', id, impulse, at });
   }
 
   changeScene(path: string): void {
