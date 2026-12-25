@@ -12,7 +12,7 @@ pub enum RpcRequestError {
     #[error("invalid RPC command or argument: {0}")]
     ArgumentJson(phi_json::JsonError),
     #[error(
-        "{flag} needs finite numbers with commas between them, such as {flag} 1,2,0. It got \"{value}\"."
+        "{flag} needs finite numbers with commas between them, such as {flag} 1,2 in 2D or {flag} 1,2,0 in 3D. It got \"{value}\"."
     )]
     Vector { flag: &'static str, value: String },
     #[error(transparent)]
