@@ -1,5 +1,5 @@
 use phi_core::{Entity, Name, World};
-use phi_scene::{ancestors, PhysicsDimension};
+use phi_scene::{ancestors, Collider3D, PhysicsDimension};
 
 use super::dim;
 
@@ -14,6 +14,12 @@ pub(crate) struct BlockedJoin {
 impl BlockedJoin {
     pub(crate) fn warning(&self, world: &World) -> String {
         let (this, other, advice) = match dim::DIMENSION {
+            // Without its transform3d, a body with a collider3d is in no physics world.
+            PhysicsDimension::Two if world.get_component::<Collider3D>(self.body).is_some() => (
+                "2D",
+                "3D",
+                "remove transform3d from the 3D body and change its collider3d to a collider2d",
+            ),
             PhysicsDimension::Two => ("2D", "3D", "remove transform3d from the 3D body"),
             PhysicsDimension::Three => ("3D", "2D", "move it below a 3D body"),
         };
