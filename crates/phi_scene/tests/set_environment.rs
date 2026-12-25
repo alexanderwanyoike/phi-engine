@@ -217,7 +217,7 @@ fn a_command_with_a_turn_that_is_not_a_finite_number_is_an_error_and_changes_not
 
     assert_eq!(
         error.to_string(),
-        "sky_turn must be a finite number of radians. It got NaN."
+        "sky_turn must be a finite number of radians, such as 1.5. It got NaN."
     );
     assert_eq!(world.get_resource::<Environment>(), None);
 }
