@@ -40,6 +40,7 @@ pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
 pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
+pub(crate) use dimension::DimensionParts;
 pub use dimension::{physics_dimension, PhysicsDimension};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;

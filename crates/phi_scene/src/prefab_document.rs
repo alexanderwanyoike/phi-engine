@@ -10,7 +10,8 @@ use serde_json::{
 };
 
 use crate::physics::{
-    check_prefab_bodies, validate_entity_layers, validate_physics_entity, BodiesAbove,
+    check_prefab_bodies, validate_entity_layers, validate_joint_fields, validate_physics_entity,
+    BodiesAbove, DimensionParts, NodeParts,
 };
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
@@ -210,7 +211,13 @@ impl PrefabDocument {
                     }
                 }
             }
-            validate_physics_entity(entity, path)
+            validate_physics_entity(entity, path)?;
+            let parts = NodeParts::new(entity);
+            if path == "root" && parts.has_body() && parts.dimension().is_none() {
+                // A placement can give the transform, so it checks the joint.
+                return Ok(());
+            }
+            validate_joint_fields(&parts, path)
         })?;
         // A joint can join a body above the placement, so only a placement can check its body above.
         check_prefab_bodies(

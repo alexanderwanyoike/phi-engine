@@ -5,7 +5,7 @@ use crate::{
     Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames, EntityNode, SceneError,
 };
 
-use super::{validate_entity_layers, validate_physics_entity};
+use super::{validate_entity_layers, validate_joint_fields, validate_physics_entity, NodeParts};
 
 /// The physics components that a command adds or changes. Missing fields keep their old value.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -40,6 +40,7 @@ impl PhysicsFields {
             node.character_body = Some(character);
         }
         validate_physics_entity(&node, "entities[0]")
+            .and_then(|()| validate_joint_fields(&NodeParts::new(&node), "entities[0]"))
             .map_err(|error| error.at_entity(entity.to_u64()))?;
         world
             .get_resource::<CollisionLayerNames>()
