@@ -9,22 +9,22 @@
     {
       "prefab": "prefabs/wall.pfb",
       "name": "WallLeft",
-      "transform2d": { "position": [-18.41, 0.0], "scale": [0.5, 13.195] }
+      "transform2d": { "position": [-18.4, 0.0], "scale": [0.4, 10.8] }
     },
     {
       "prefab": "prefabs/wall.pfb",
       "name": "WallRight",
-      "transform2d": { "position": [18.41, 0.0], "scale": [0.5, 13.195] }
+      "transform2d": { "position": [18.4, 0.0], "scale": [0.4, 10.8] }
     },
     {
       "prefab": "prefabs/wall.pfb",
       "name": "WallTop",
-      "transform2d": { "position": [0.0, 10.41], "scale": [22.951, 0.5] }
+      "transform2d": { "position": [0.0, 10.4], "scale": [18.8, 0.4] }
     },
     {
       "prefab": "prefabs/wall.pfb",
       "name": "WallBottom",
-      "transform2d": { "position": [0.0, -10.41], "scale": [22.951, 0.5] }
+      "transform2d": { "position": [0.0, -10.4], "scale": [18.8, 0.4] }
     },
     { "prefab": "prefabs/player.pfb" },
     { "prefab": "prefabs/crate.pfb", "transform2d": { "position": [6.0, 0.0] } },

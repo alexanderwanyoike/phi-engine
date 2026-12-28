@@ -3,14 +3,11 @@
 use std::path::Path;
 
 use phi_core::{App, Entity, Name, Transform2D, Vec2};
-use phi_engine::scene::{Collider2D, ColliderShape2D};
+use phi_engine::scene::{Collider2D, ColliderShape2D, Sprite2D};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadBackend, InputState, KeyCode};
 
 const FRAME: f32 = 1.0 / 60.0;
-
-/// A quad sprite without an image is drawn from -0.82 to 0.82 at a scale of 1.
-const DRAWN_QUAD: f32 = 0.82;
 
 /// How far the edge of the player can stop from the drawn face of a wall.
 const TOLERANCE: f32 = 0.05;
@@ -70,7 +67,11 @@ fn player_box(app: &App, at: Vec2) -> (Vec2, Vec2) {
 
 /// The half size of the drawn wall, in world units.
 fn drawn_half_size(app: &App, wall: &str) -> Vec2 {
-    transform(app, wall).scale * DRAWN_QUAD
+    let sprite = app
+        .world
+        .get_component::<Sprite2D>(named(app, wall))
+        .unwrap();
+    transform(app, wall).scale * sprite.shape_half_size
 }
 
 fn seconds(app: &mut App, seconds: f32) {
