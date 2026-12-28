@@ -155,7 +155,7 @@ impl JointFile {
     fn check_axis(&self, dimension: PhysicsDimension) -> Result<(), JointFieldError> {
         if let Some(axis) = &self.axis {
             check_vector("axis", axis, dimension)?;
-            return if axis.iter().all(|&number| number == 0.0) {
+            return if vector(axis).try_normalize().is_none() {
                 Err(error("axis", "the axis must not be zero"))
             } else {
                 Ok(())
