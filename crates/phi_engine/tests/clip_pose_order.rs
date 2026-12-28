@@ -186,7 +186,7 @@ fn number(report: &Value, key: &str) -> f32 {
 }
 
 #[test]
-fn a_trigger_callback_sees_the_bone_and_the_clock_of_the_same_step() {
+fn a_trigger_callback_sees_the_bone_its_mount_and_the_clock_of_the_same_step() {
     let mut app = start(Setup {
         fighter: vec![script("Puncher", json!({}))],
         gate: far_gate(vec![script("PoseProbe", json!({}))]),
@@ -203,6 +203,10 @@ fn a_trigger_callback_sees_the_bone_and_the_clock_of_the_same_step() {
     );
     assert!(
         (number(&enters[0], "time") * 60.0 - step).abs() < 1e-3,
+        "{enters:?}"
+    );
+    assert!(
+        (number(&enters[0], "mount") * 60.0 - step).abs() < 1e-3,
         "{enters:?}"
     );
 }
@@ -246,6 +250,17 @@ fn the_marker_of_a_clip_that_on_trigger_enter_replaces_still_arrives() {
     step(&mut app, 1);
 
     assert_eq!(fighter_state(&app).clip.as_deref(), Some("Idle"));
+    assert_eq!(reports_with(&app, "contact"), vec![json!({ "contact": 1 })]);
+}
+
+#[test]
+fn the_marker_of_a_layer_that_on_trigger_enter_stops_still_arrives() {
+    let mut app = start(Setup {
+        gate: near_gate(vec![script("LayerPuncher", json!({}))]),
+        ..Setup::default()
+    });
+    step(&mut app, 1);
+
     assert_eq!(reports_with(&app, "contact"), vec![json!({ "contact": 1 })]);
 }
 
