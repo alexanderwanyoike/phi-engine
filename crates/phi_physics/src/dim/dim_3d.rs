@@ -19,7 +19,7 @@ pub(crate) mod rapier_math;
 mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
-pub(crate) use joint_data::{locked_frame, own_frame, rapier_joint, rest_pose, slide_unit};
+pub(crate) use joint_data::{joined_pose, locked_frame, own_frame, rapier_joint, slide_unit};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
 pub(crate) use phi_scene::{

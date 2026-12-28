@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use phi_core::{Entity, World};
 use phi_scene::{
-    ancestors, joined_body, physics_dimension, Joint, JointKind, JointPose, JointRest,
+    ancestors, joined_body, joint_pose_now, physics_dimension, Joint, JointKind, JointPose,
+    JointRest,
 };
 
 use super::body::PhysicsBody;
@@ -69,12 +70,10 @@ fn has_same_axis(new: &JointKind, old: &JointKind) -> bool {
 }
 
 impl Joints {
-    /// `new_bodies` are the bodies that this step made.
     pub(crate) fn sync(
         &mut self,
         world: &World,
         bodies: &BTreeMap<u32, PhysicsBody>,
-        new_bodies: &BTreeSet<u32>,
         rapier: &mut RapierWorld,
     ) {
         let sources = self.sources(world, bodies, rapier);
@@ -95,7 +94,8 @@ impl Joints {
             match self.made.get_mut(&index) {
                 Some(made) => made.update_limits(source, rapier),
                 None => {
-                    if let Some(made) = MadeJoint::new(world, source, new_bodies, rapier) {
+                    let is_placed = bodies[&index].is_placed;
+                    if let Some(made) = MadeJoint::new(world, source, is_placed, rapier) {
                         self.made.insert(index, made);
                     }
                 }
@@ -179,21 +179,19 @@ impl MadeJoint {
     fn new(
         world: &World,
         source: JointSource,
-        new_bodies: &BTreeSet<u32>,
+        is_placed: bool,
         rapier: &mut RapierWorld,
     ) -> Option<Self> {
         let stretch = body_stretch(world, source.entity);
         let own_frame = dim::own_frame(&source.joint, stretch);
-        let rest = dim::rest_pose(source.rest, body_stretch(world, source.other))?;
-        let [other, own] = source.bodies.map(|body| &rapier.bodies[body]);
-        // A new body has its place below the target of a kinematic body in this step. An older
-        // body still has its place below the pose before the step.
-        let other_pose = if new_bodies.contains(&source.entity.index) && other.is_kinematic() {
-            other.next_position()
+        let other_stretch = body_stretch(world, source.other);
+        let rest = dim::joined_pose(source.rest, other_stretch)?;
+        let now = if is_placed {
+            dim::joined_pose(joint_pose_now(world, source.entity)?, other_stretch)?
         } else {
-            other.position()
+            let [other, own] = source.bodies.map(|body| rapier.bodies[body].position());
+            other.inverse() * *own
         };
-        let now = other_pose.inverse() * *own.position();
         let frames = [
             dim::locked_frame(&source.joint.kind, rest * own_frame, now * own_frame),
             own_frame,

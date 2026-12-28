@@ -31,8 +31,8 @@ pub(crate) fn slide_unit(joint: &Joint, stretch: BodyStretch) -> f32 {
     }
 }
 
-/// The rest pose of a body in the space of the other body, which has no scale.
-pub(crate) fn rest_pose(pose: JointPose, other: BodyStretch) -> Option<Pose> {
+/// The pose of a joined body in the space of the other body, which has no scale.
+pub(crate) fn joined_pose(pose: JointPose, other: BodyStretch) -> Option<Pose> {
     match pose {
         JointPose::In2D { .. } => None,
         JointPose::In3D { position, rotation } => Some(Pose::from_parts(

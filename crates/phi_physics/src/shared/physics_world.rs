@@ -1,4 +1,4 @@
-use std::collections::{btree_map::Entry, BTreeMap, BTreeSet, HashSet};
+use std::collections::{btree_map::Entry, BTreeMap, HashSet};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
@@ -24,8 +24,6 @@ use crate::PhysicsSettings;
 pub struct PhysicsWorld {
     pub(super) rapier: RapierWorld,
     pub(super) bodies: BTreeMap<u32, PhysicsBody>,
-    /// The bodies that the last sync made.
-    new_bodies: BTreeSet<u32>,
     joints: Joints,
     scene_revision: SceneRevision,
     triggers: TriggerCollector,
@@ -120,7 +118,6 @@ impl PhysicsWorld {
         });
 
         let teleports = Teleports::read(world);
-        self.new_bodies.clear();
         // Rapier determinism needs the same insertion order on each target.
         for (entity, input) in inputs.into_values() {
             let parts = parts.remove(&entity.index).unwrap_or_default();
@@ -139,7 +136,6 @@ impl PhysicsWorld {
                 }
                 Entry::Vacant(entry) => {
                     self.query_bvh = None;
-                    self.new_bodies.insert(entity.index);
                     entry.insert(PhysicsBody::insert(
                         entity,
                         &input,
@@ -172,8 +168,10 @@ impl PhysicsWorld {
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
         update_joint_rests(world);
-        self.joints
-            .sync(world, &self.bodies, &self.new_bodies, &mut self.rapier);
+        self.joints.sync(world, &self.bodies, &mut self.rapier);
+        for body in self.bodies.values_mut() {
+            body.is_placed = false;
+        }
         let teleports = world
             .query::<PhysicsTeleport>()
             .into_iter()
