@@ -10,6 +10,22 @@ pub(crate) struct BodyStretch {
     signs: Vec3,
 }
 
+impl BodyStretch {
+    /// A point of the entity in the space of its body.
+    pub(crate) fn point(self, point: Vec3) -> Vec3 {
+        self.affine.0.transform_point3(point)
+    }
+
+    /// A direction of the entity in the space of its body, with the length after the stretch.
+    pub(crate) fn direction(self, direction: Vec3) -> Vec3 {
+        self.affine.0.transform_vector3(direction)
+    }
+
+    pub(crate) fn signs(self) -> Vec3 {
+        self.signs
+    }
+}
+
 /// Express a body's affine stretch in the body's unscaled rotation frame. The root rotation
 /// and every translation cancel. For a local rotation R and scale S, the stretch advances as
 /// M R^-1 M D R S, where M is the mirror matrix of the signs. If D stretches each axis by the

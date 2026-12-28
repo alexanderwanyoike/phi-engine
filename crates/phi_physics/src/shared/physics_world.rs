@@ -1,8 +1,9 @@
-use std::collections::{btree_map::Entry, BTreeMap, HashSet};
+use std::collections::{btree_map::Entry, BTreeMap, BTreeSet, HashSet};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    ancestors, Body, CharacterBody, CollisionLayerNames, PhysicsEvents, SceneRevision,
+    ancestors, update_joint_rests, Body, CharacterBody, CollisionLayerNames, PhysicsEvents,
+    SceneRevision,
 };
 
 use super::body::{BodyInput, KinematicSync, PhysicsBody};
@@ -13,6 +14,7 @@ use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld, Vect,
 };
+use super::joints::Joints;
 use super::refused_mix::RefusedMix;
 use super::teleports::Teleports;
 use super::trigger_collector::TriggerCollector;
@@ -22,6 +24,9 @@ use crate::PhysicsSettings;
 pub struct PhysicsWorld {
     pub(super) rapier: RapierWorld,
     pub(super) bodies: BTreeMap<u32, PhysicsBody>,
+    /// The bodies that the last sync made.
+    new_bodies: BTreeSet<u32>,
+    joints: Joints,
     scene_revision: SceneRevision,
     triggers: TriggerCollector,
     query_bvh: Option<Bvh>,
@@ -115,6 +120,7 @@ impl PhysicsWorld {
         });
 
         let teleports = Teleports::read(world);
+        self.new_bodies.clear();
         // Rapier determinism needs the same insertion order on each target.
         for (entity, input) in inputs.into_values() {
             let parts = parts.remove(&entity.index).unwrap_or_default();
@@ -133,6 +139,7 @@ impl PhysicsWorld {
                 }
                 Entry::Vacant(entry) => {
                     self.query_bvh = None;
+                    self.new_bodies.insert(entity.index);
                     entry.insert(PhysicsBody::insert(
                         entity,
                         &input,
@@ -164,6 +171,9 @@ impl PhysicsWorld {
     /// Adds its events to `PhysicsEvents`. Only `prepare_step` removes the events of the last step.
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
+        update_joint_rests(world);
+        self.joints
+            .sync(world, &self.bodies, &self.new_bodies, &mut self.rapier);
         let teleports = world
             .query::<PhysicsTeleport>()
             .into_iter()
@@ -289,6 +299,7 @@ impl PhysicsWorld {
             self.scene_revision = revision;
             self.rapier = RapierWorld::default();
             self.bodies.clear();
+            self.joints = Joints::default();
             self.triggers = TriggerCollector::default();
             self.query_bvh = None;
         }
