@@ -18,6 +18,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
+| `phi_ragdoll` | `phi_core` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -392,6 +393,17 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 * `phi_cli` uses the default features, so the desktop CLI has all the live tools.
 * The web crate, `phi_web`, uses `phi_engine` with `default-features = false`.
 * The `web` CI job checks the Full, Standard and Basic dependency trees separately with `scripts/check-web-dependencies.sh`. No build includes live tools. Each GPU build has only its own back end. Basic has no GPU code. Then it builds the web crates for `wasm32-unknown-unknown`, runs Clippy on them, and runs the browser tests (`yarn test:web`).
+
+## Opt-in Plugins
+
+Most games need no ragdolls, so a game turns the plugin on in the `[plugins]` table of `phi.toml`:
+
+```toml
+[plugins]
+ragdoll = true
+```
+
+The default of each key is `false`. An unknown key stops the load with the line, as for each other table. The project loader adds `RagdollPlugin` of `phi_ragdoll` after `AnimationPlugin` only if `ragdoll` is `true`. Without it, the app has none of the systems of the crate. The `phi` binary and the web engine contain the crate in both cases. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
 
 ## Projects in Memory
 
