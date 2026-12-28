@@ -75,6 +75,35 @@ fn a_placement_with_no_body_above_the_joint_is_refused() {
 }
 
 #[test]
+fn an_error_names_the_joint_inside_the_prefab() {
+    let root = json!({ "transform3d": transform(), "children": [panel()] });
+    let error = load(json!([{ "prefab": PREFAB }]), root).err().unwrap();
+    assert_eq!(
+        error,
+        "prefab prefabs/panel.pfb has invalid physics: root.children[0].joint: a joint needs a \
+         body on an entity above it"
+    );
+}
+
+#[test]
+fn a_root_with_a_joint_can_get_its_transform_from_the_placement() {
+    let root = json!({ "body": {}, "joint": { "kind": "fixed" } });
+    let placement = json!({ "prefab": PREFAB, "transform3d": { "position": [1, 0, 0] } });
+    let (world, _) = load(json!([drone(json!([placement]))]), root.clone()).unwrap();
+    let joint = &exported(&world)[0]["children"][0]["joint"];
+    assert_eq!(joint, &json!({ "kind": "fixed" }));
+
+    let error = load(json!([drone(json!([{ "prefab": PREFAB }]))]), root)
+        .err()
+        .unwrap();
+    assert_eq!(
+        error,
+        "prefab prefabs/panel.pfb has invalid physics: root.joint: a joint needs a body in 2D or \
+         3D physics. Give the entity a transform2d or a transform3d"
+    );
+}
+
+#[test]
 fn a_spawn_checks_the_bodies_above_the_joint() {
     let (mut world, entities) = load(json!([drone(json!([]))]), panel()).unwrap();
     let count = world.entities().len();
