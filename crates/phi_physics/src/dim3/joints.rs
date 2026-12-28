@@ -113,10 +113,14 @@ impl Joints {
         let was_loose = std::mem::take(&mut self.loose);
         let mut sources = BTreeMap::new();
         for (entity, joint) in world.query::<Joint>() {
-            if !joint.enabled || physics_dimension(world, entity) != Some(dim::DIMENSION) {
+            let has_body = has_body(world, entity);
+            // Without a body and a collider, only the transform tells the dimension.
+            let is_here = physics_dimension(world, entity) == Some(dim::DIMENSION)
+                || (!has_body && world.get_component::<Transform>(entity).is_some());
+            if !joint.enabled || !is_here {
                 continue;
             }
-            let other = joined_body(world, entity).filter(|_| has_body(world, entity));
+            let other = joined_body(world, entity).filter(|_| has_body);
             let Some(other) = other else {
                 if !was_loose.contains(&entity) {
                     tracing::warn!("{}", loose_joint_warning(world, entity));
