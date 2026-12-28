@@ -3,7 +3,7 @@ use phi_core::{Entity, Transform2D, Transform3D, World};
 use super::dimension::has_body;
 use super::{physics_dimension, Joint, JointFile, JointRest, PhysicsDimension};
 use crate::ancestors;
-use crate::world_transform::{transform_below_2d, transform_below_3d};
+use crate::world_transform::{pose_below_2d, pose_below_3d};
 
 /// The `joint` field of a live entity. It has the rest pose only if the entity is not in it.
 pub(crate) fn live_joint_file(world: &World, entity: Entity) -> Option<JointFile> {
@@ -34,15 +34,11 @@ fn joint_pose(world: &World, entity: Entity) -> Option<JointRest> {
     let body = joined_body(world, entity, dimension)?;
     Some(match dimension {
         PhysicsDimension::Two => {
-            let Transform2D {
-                position, rotation, ..
-            } = transform_below_2d(world, entity, body)?;
+            let (position, rotation) = pose_below_2d(world, entity, body)?;
             JointRest::In2D { position, rotation }
         }
         PhysicsDimension::Three => {
-            let Transform3D {
-                position, rotation, ..
-            } = transform_below_3d(world, entity, body)?;
+            let (position, rotation) = pose_below_3d(world, entity, body)?;
             JointRest::In3D { position, rotation }
         }
     })

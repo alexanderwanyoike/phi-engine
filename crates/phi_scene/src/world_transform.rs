@@ -10,11 +10,13 @@ mod global_transform_2d;
 mod global_transform_3d;
 mod local_transform;
 mod mirror;
+mod pose_below;
 mod world_position;
 
 pub use global_transform_2d::{GlobalTransform2D, SingularParentTransform2D};
 pub use global_transform_3d::{GlobalTransform3D, SingularParentTransform3D};
 pub use mirror::{mirrored_angle, mirrored_rotation};
+pub(crate) use pose_below::{pose_below_2d, pose_below_3d};
 pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosition};
 
 use local_transform::LocalTransform;
@@ -208,48 +210,6 @@ fn propagate<L: LocalTransform>(world: &mut World, fraction: f32) {
             }));
         }
     }
-}
-
-/// The transform of `entity` in the space of `ancestor`, as if the entity were its direct child.
-/// `None` if a scale between them is zero. The path must have a transform on each entity.
-pub(crate) fn transform_below_3d(
-    world: &World,
-    entity: Entity,
-    ancestor: Entity,
-) -> Option<Transform3D> {
-    transform_below(world, entity, ancestor)
-}
-
-/// The 2D form of `transform_below_3d`.
-pub(crate) fn transform_below_2d(
-    world: &World,
-    entity: Entity,
-    ancestor: Entity,
-) -> Option<Transform2D> {
-    transform_below(world, entity, ancestor)
-}
-
-fn transform_below<L: LocalTransform>(
-    world: &World,
-    entity: Entity,
-    ancestor: Entity,
-) -> Option<L> {
-    let local = *world.get_component::<L>(entity)?;
-    let mut signs = local.scale_signs();
-    let mut path = vec![local];
-    for between in ancestors(world, entity).take_while(|&above| above != ancestor) {
-        let local = *world.get_component::<L>(between)?;
-        signs = signs * local.scale_signs();
-        path.push(local);
-    }
-    if path.len() == 1 {
-        // The matrix form can change the last bits.
-        return Some(local);
-    }
-    let mut path = path.into_iter().rev();
-    let top = path.next().map(L::Global::from)?;
-    let relative = path.fold(top, |parent, local| local.under(&parent));
-    L::local_for(&relative, None, signs)
 }
 
 fn world_transform_now<L: LocalTransform>(world: &World, entity: Entity) -> Option<L::Global> {
