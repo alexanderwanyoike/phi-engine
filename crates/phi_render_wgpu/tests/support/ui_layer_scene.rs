@@ -55,8 +55,13 @@ pub fn app(elements: Vec<(Option<u32>, ElementProps)>) -> App {
     let sprite = app.world.spawn();
     app.world
         .insert_component(sprite, Transform2D::from_xy(4.0, -2.0).with_scale(0.6, 0.6));
-    app.world
-        .insert_component(sprite, Sprite2D::new(Color::WHITE, 2.0, Shape2D::Quad));
+    app.world.insert_component(
+        sprite,
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::WHITE, 2.0, Shape2D::Quad)
+        },
+    );
     let tree = app
         .world
         .get_resource_mut::<UiTree>()

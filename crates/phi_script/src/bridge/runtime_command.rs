@@ -59,11 +59,15 @@ pub enum RuntimeCommand {
     ApplyImpulse {
         id: i64,
         impulse: [f32; 3],
+        #[serde(default)]
+        at: Option<[f32; 3]>,
     },
     #[serde(rename = "apply_impulse_2d")]
     ApplyImpulse2D {
         id: i64,
         impulse: [f32; 2],
+        #[serde(default)]
+        at: Option<[f32; 2]>,
     },
     Despawn {
         id: i64,

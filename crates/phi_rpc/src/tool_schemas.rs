@@ -46,7 +46,8 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "scale_y": { "type": "number" },
                     "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "emissive": { "type": "number" },
-                    "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] }
+                    "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
+                    "shape_half_size": { "type": "number", "exclusiveMinimum": 0, "description": "The half size of the shape at a scale of 1. The default is 1." }
                 }
             }
         },
@@ -143,6 +144,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "emissive": { "type": "number" },
                     "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
+                    "shape_half_size": { "type": "number", "exclusiveMinimum": 0, "description": "The half size of the shape at a scale of 1." },
                     "visible": { "type": "boolean" },
                     "material": material_patch_schema()
                 }

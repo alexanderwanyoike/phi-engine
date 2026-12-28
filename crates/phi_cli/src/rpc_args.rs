@@ -117,7 +117,7 @@ fn rpc_flags(cmd: &str) -> Flags {
             switches: &["--include-sensors"],
         },
         "apply-impulse" => Flags {
-            values: &["--impulse"],
+            values: &["--impulse", "--at"],
             switches: &[],
         },
         "set-physics" => Flags {

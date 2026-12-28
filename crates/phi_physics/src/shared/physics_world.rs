@@ -13,6 +13,7 @@ use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld, Vect,
 };
+use super::refused_mix::RefusedMix;
 use super::trigger_collector::TriggerCollector;
 use crate::PhysicsSettings;
 
@@ -28,6 +29,8 @@ pub struct PhysicsWorld {
     singular: HashSet<Entity>,
     /// The colliders that could not join their body in the last sync, so that each logs once.
     blocked: HashSet<Entity>,
+    /// The entities with a refused mix of 2D and 3D in the last sync, so that each logs once.
+    refused: HashSet<Entity>,
     /// The gravity of the last step, or `None` before the first step.
     last_gravity: Option<Vect>,
     #[cfg(test)]
@@ -80,6 +83,15 @@ impl PhysicsWorld {
                 }
             })
             .collect();
+        let was_refused = std::mem::take(&mut self.refused);
+        for (entity, _) in world.query::<Collider>() {
+            if let Some(mix) = RefusedMix::of(world, entity) {
+                if !was_refused.contains(&entity) {
+                    tracing::warn!("{}", mix.warning(world, entity));
+                }
+                self.refused.insert(entity);
+            }
+        }
         let (mut parts, blocked) = collect_parts(world, &mut inputs);
         let was_blocked = std::mem::take(&mut self.blocked);
         for join in blocked {
@@ -165,7 +177,15 @@ impl PhysicsWorld {
                 if rigid_body.is_dynamic() {
                     // Rapier defers mass changes until its step. An impulse needs the new mass now.
                     rigid_body.recompute_mass_properties_from_colliders(&self.rapier.colliders);
-                    rigid_body.apply_impulse(rapier_math::vector(command.impulse), true);
+                    let impulse = rapier_math::vector(command.impulse);
+                    match command.at {
+                        Some(at) => rigid_body.apply_impulse_at_point(
+                            impulse,
+                            rapier_math::vector(at),
+                            true,
+                        ),
+                        None => rigid_body.apply_impulse(impulse, true),
+                    }
                 }
             }
         }

@@ -369,13 +369,19 @@ pub fn sprite_sparks() -> FrameDesc {
     );
     scene.app.world.insert_component(
         square,
-        Sprite2D::new(Color::rgb(0.04, 0.05, 0.08), 1.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(0.04, 0.05, 0.08), 1.0, Shape2D::Quad)
+        },
     );
     scene.effect(behind, Transform2D::from_xy(-1.6, 0.0));
     let front = scene.effect(front, Transform2D::from_xy(1.2, 0.0).with_z(2.0));
     scene.app.world.insert_component(
         front,
-        Sprite2D::new(Color::rgb(0.05, 0.04, 0.08), 1.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(0.05, 0.04, 0.08), 1.0, Shape2D::Quad)
+        },
     );
     scene.effect(layers, Transform2D::from_xy(3.6, 1.8));
     scene.frame(NEW_OVER_OLD_STEPS)
@@ -668,7 +674,10 @@ pub fn soft_floor_puffs_with_sprite() -> FrameDesc {
     );
     scene.app.world.insert_component(
         sprite,
-        Sprite2D::new(Color::rgb(0.1, 0.9, 1.0), 1.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(0.1, 0.9, 1.0), 1.0, Shape2D::Quad)
+        },
     );
     scene.frame(1)
 }

@@ -239,7 +239,7 @@ export class PlayerController extends Component {
           layers: ['projectile'],
           mask: ['enemy'],
         },
-        sprite2d: { color: NeonGold, emissive: 4.5, shape: 'quad' },
+        sprite2d: { color: NeonGold, emissive: 4.5, shape: 'quad', shapeHalfSize: 0.82 },
         components: [
           {
             type: Projectile,

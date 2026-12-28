@@ -53,7 +53,12 @@ fn ready_app() -> App {
 fn the_scene_load_waits_for_both_cubes_of_the_sky_light_file() {
     let scene = scene(json!({ "sky_light_file": light_file() }));
     assert_eq!(
-        scene.asset_paths(&PrefabLibrary::default()).unwrap(),
+        scene
+            .asset_paths(
+                &PrefabLibrary::default(),
+                &phi_scene::CollisionLayerNames::default()
+            )
+            .unwrap(),
         [DIFFUSE, SPECULAR]
             .into_iter()
             .map(|path| AssetPath::new(path).unwrap())

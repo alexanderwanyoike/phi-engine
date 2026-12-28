@@ -12,8 +12,15 @@ pub(crate) fn apply_impulse_2d(
     world: &mut World,
     id: u64,
     impulse: Vec2,
+    at: Option<Vec2>,
 ) -> Result<(), SceneError> {
-    let entity = live_target(world, id, impulse.is_finite())?;
+    let entity = live_target(world, id)?;
+    if !impulse.is_finite() {
+        return Err(SceneError::ImpulseValue(id));
+    }
+    if at.is_some_and(|at| !at.is_finite()) {
+        return Err(SceneError::ImpulsePoint(id));
+    }
     if !is_dynamic(world, entity, PhysicsDimension::Two) {
         return Err(SceneError::ImpulseBody2D(id));
     }
@@ -22,7 +29,11 @@ pub(crate) fn apply_impulse_2d(
         parent: error.parent.to_u64(),
     })?;
     let impulses = world.resource_or_default::<BodyImpulses2D>();
-    impulses.0.push(BodyImpulse2D { entity, impulse });
+    impulses.0.push(BodyImpulse2D {
+        entity,
+        impulse,
+        at,
+    });
     Ok(())
 }
 
@@ -30,8 +41,15 @@ pub(crate) fn apply_impulse_3d(
     world: &mut World,
     id: u64,
     impulse: Vec3,
+    at: Option<Vec3>,
 ) -> Result<(), SceneError> {
-    let entity = live_target(world, id, impulse.is_finite())?;
+    let entity = live_target(world, id)?;
+    if !impulse.is_finite() {
+        return Err(SceneError::ImpulseValue(id));
+    }
+    if at.is_some_and(|at| !at.is_finite()) {
+        return Err(SceneError::ImpulsePoint(id));
+    }
     if !is_dynamic(world, entity, PhysicsDimension::Three) {
         return Err(SceneError::ImpulseBody(id));
     }
@@ -40,19 +58,21 @@ pub(crate) fn apply_impulse_3d(
         parent: error.parent.to_u64(),
     })?;
     let impulses = world.resource_or_default::<BodyImpulses3D>();
-    impulses.0.push(BodyImpulse3D { entity, impulse });
+    impulses.0.push(BodyImpulse3D {
+        entity,
+        impulse,
+        at,
+    });
     Ok(())
 }
 
-fn live_target(world: &World, id: u64, is_finite: bool) -> Result<Entity, SceneError> {
+fn live_target(world: &World, id: u64) -> Result<Entity, SceneError> {
     let entity = Entity::from_u64(id);
-    if !world.is_alive(entity) {
-        return Err(SceneError::EntityNotFound(id));
+    if world.is_alive(entity) {
+        Ok(entity)
+    } else {
+        Err(SceneError::EntityNotFound(id))
     }
-    if !is_finite {
-        return Err(SceneError::ImpulseValue(id));
-    }
-    Ok(entity)
 }
 
 fn is_dynamic(world: &World, entity: Entity, dimension: PhysicsDimension) -> bool {

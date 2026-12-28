@@ -36,6 +36,8 @@ mod physics_world;
 mod push_out;
 #[path = "shared/ray_query.rs"]
 mod ray_query;
+#[path = "shared/refused_mix.rs"]
+mod refused_mix;
 #[path = "shared/shape_query.rs"]
 mod shape_query;
 #[path = "shared/trigger_collector.rs"]
@@ -60,6 +62,8 @@ mod floating_tests;
 mod floor_tests;
 #[cfg(test)]
 mod gravity_tests;
+#[cfg(test)]
+mod impulse_point_tests;
 #[cfg(test)]
 mod joined_dimension_tests;
 #[cfg(test)]

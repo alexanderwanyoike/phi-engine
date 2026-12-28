@@ -1,6 +1,7 @@
 import { registerComponents } from "phi-engine/scene";
 import { PhysicsPoseProbe } from "./PhysicsPoseProbe";
 
+import { ImpulseAtPoint } from "./ImpulseAtPoint";
 import { ImpulseProbe } from "./ImpulseProbe";
 
 import { MassImpulseProbe } from "./MassImpulseProbe";
@@ -12,7 +13,7 @@ import { PhysicsValidationProbe } from "./PhysicsValidationProbe";
 import { ImpulseCancellationProbe } from "./ImpulseCancellationProbe";
 import { FrozenPhysicsProbe } from "./FrozenPhysicsProbe";
 
-registerComponents({ ImpulseCancellationProbe, FrozenPhysicsProbe, PhysicsPoseProbe, ImpulseProbe, MassImpulseProbe, RejectedPhysicsSpawn, PhysicsValidationProbe });
+registerComponents({ ImpulseCancellationProbe, FrozenPhysicsProbe, PhysicsPoseProbe, ImpulseAtPoint, ImpulseProbe, MassImpulseProbe, RejectedPhysicsSpawn, PhysicsValidationProbe });
 
 // A valid SDK spawn becomes an invalid raw command to exercise Rust's rejection acknowledgement.
 const engine = globalThis as typeof globalThis & { __phiStep?: (payload: string) => string };

@@ -43,7 +43,8 @@
         },
         "emissive": 1.0,
         "shape": "quad",
-        "visible": true
+        "visible": true,
+        "shape_half_size": 0.82
       }
     },
     {
@@ -63,7 +64,8 @@
         },
         "emissive": 1.0,
         "shape": "quad",
-        "visible": true
+        "visible": true,
+        "shape_half_size": 0.82
       }
     },
     {
@@ -83,7 +85,8 @@
         },
         "emissive": 1.0,
         "shape": "quad",
-        "visible": true
+        "visible": true,
+        "shape_half_size": 0.82
       }
     },
     {
@@ -103,7 +106,8 @@
         },
         "emissive": 1.0,
         "shape": "quad",
-        "visible": true
+        "visible": true,
+        "shape_half_size": 0.82
       }
     },
     {

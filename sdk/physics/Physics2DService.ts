@@ -35,6 +35,10 @@ export interface Physics2DService {
    */
   resetPhysicsInterpolation(entity: Entity): void;
 
-  /** Applies an impulse on the next fixed step, unless the body is gone or no longer dynamic. */
-  applyImpulse(entity: Entity, impulse: Vector2): void;
+  /**
+   * Applies an impulse on the next fixed step, unless the body is gone or no longer dynamic.
+   * `at` is a point in the world, such as the point of a ray hit. A point away from the centre of
+   * mass also turns the body. Without it, the impulse acts at the centre of mass.
+   */
+  applyImpulse(entity: Entity, impulse: Vector2, at?: Vector2): void;
 }
