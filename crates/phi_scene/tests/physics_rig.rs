@@ -5,10 +5,12 @@ mod glb;
 
 use std::collections::BTreeMap;
 
+use phi_asset::ProjectPath;
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, World};
 use phi_scene::{
-    export_scene, load_scene_into_world, spawn_prefab, CollisionLayerNames, GltfLoader, Model,
+    descendants, export_scene, load_scene_into_world, spawn_model, spawn_prefab,
+    CollisionLayerNames, GltfLoader, MarkerFile, Model, ModelInstanceNode, PhysicsRig,
     PrefabDocument, PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, SceneDocument,
 };
 use serde_json::{json, Value};
@@ -274,6 +276,15 @@ fn a_rig_needs_known_layers() {
         )
     );
     let mut lava = rig(json!([part("Hips")]));
+    lava["layers"] = json!(["lava"]);
+    assert_eq!(
+        prefab_error(lava),
+        format!(
+            "prefab {PREFAB}: root.children[0].physics_rig.layers[0]: unknown collision layer \
+             \"lava\""
+        )
+    );
+    let mut lava = rig(json!([part("Hips")]));
     lava["mask"] = json!(["world", "lava"]);
     assert_eq!(
         prefab_error(lava),
@@ -303,7 +314,10 @@ fn an_unknown_field_of_a_part_names_the_known_fields() {
     typo["masss"] = json!(2);
     let error = prefab_error(rig(json!([typo])));
     assert!(
-        error.contains("unknown field `masss`, expected one of"),
+        error.starts_with(
+            "root.children[0].physics_rig.parts[0].masss: unknown field `masss`, expected one of \
+             `bone`, `shape`, `offset`, `mass`, `joint` at line 1"
+        ),
         "{error}"
     );
 }
@@ -370,4 +384,83 @@ fn a_rig_with_the_default_damping_exports_the_default_values() {
     assert_eq!(rig["linear_damping"], json!(0.4));
     assert_eq!(rig["angular_damping"], json!(1.7));
     assert_eq!(rig["parts"][0]["offset"], Value::Null);
+}
+
+#[test]
+fn the_model_root_keeps_the_rig_with_the_file_and_the_path_of_its_placement() {
+    let mut world = world(true);
+    let roots = load_scene_into_world(&mut world, &scene(rig(json!([part("Hips")])))).unwrap();
+    let source = world
+        .get_component::<PhysicsRig>(roots[0])
+        .unwrap()
+        .source
+        .clone()
+        .unwrap();
+    assert_eq!(source.file, MarkerFile::Scene);
+    assert_eq!(source.node, "entities[0]");
+
+    let root = try_spawn(&mut world, prefab(rig(json!([part("Hips")])))).unwrap();
+    let body = descendants(&world, root)
+        .into_iter()
+        .find(|&entity| world.get_component::<PhysicsRig>(entity).is_some())
+        .expect("the model root has the rig");
+    let source = world
+        .get_component::<PhysicsRig>(body)
+        .unwrap()
+        .source
+        .clone()
+        .unwrap();
+    assert_eq!(
+        source.file,
+        MarkerFile::Prefab(ProjectPath::new(PREFAB).unwrap())
+    );
+    assert_eq!(source.node, "root.children[0]");
+}
+
+#[test]
+fn an_exported_rig_loads_again_and_a_prefab_instance_exports_its_rig() {
+    let mut world = world(true);
+    load_scene_into_world(
+        &mut world,
+        &scene(rig(json!([part("Hips"), jointed("Chest")]))),
+    )
+    .unwrap();
+    let first = exported(&world);
+    let again: SceneDocument = serde_json::from_value(first.clone()).unwrap();
+    load_scene_into_world(&mut world, &again).unwrap();
+    assert_eq!(exported(&world), first);
+
+    let rig = rig(json!([part("Hips")]));
+    let prefab: PrefabDocument = serde_json::from_value(prefab(rig.clone())).unwrap();
+    world.insert_resource(
+        PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap(),
+    );
+    let scene: SceneDocument =
+        serde_json::from_value(json!({ "version": VERSION, "entities": [{ "prefab": PREFAB }] }))
+            .unwrap();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let exported = exported(&world);
+    let mut expected = rig;
+    expected["linear_damping"] = json!(0.4);
+    expected["angular_damping"] = json!(1.7);
+    expected["parts"][0]["mass"] = json!(2.0);
+    assert_eq!(
+        exported["entities"][0]["children"][0]["physics_rig"],
+        expected
+    );
+}
+
+#[test]
+fn spawn_model_checks_the_rig_of_the_model() {
+    let mut world = world(true);
+    let instance: ModelInstanceNode = serde_json::from_value(
+        json!({ "model": MODEL, "physics_rig": rig(json!([part("Hipz")])) }),
+    )
+    .unwrap();
+    let error = spawn_model(&mut world, &instance, None).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("model.physics_rig.parts[0].bone: {MODEL} has no bone Hipz. Did you mean Hips?")
+    );
+    assert!(world.entities().is_empty());
 }

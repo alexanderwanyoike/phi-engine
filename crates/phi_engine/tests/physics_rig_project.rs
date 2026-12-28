@@ -63,12 +63,10 @@ fn a_scene_with_rig_parts_does_not_load_without_the_ragdoll_plugin() {
     let error = build("", json!([rigged_model()]))
         .err()
         .expect("the load fails");
-    assert!(
-        error.contains(
-            "entities[0].physics_rig: ragdolls are off. Set ragdoll = true in [plugins] of \
-             phi.toml."
-        ),
-        "{error}"
+    assert_eq!(
+        error,
+        "failed to load entry scene: invalid scene physics in scenes/main.scn: \
+         entities[0].physics_rig: ragdolls are off. Set ragdoll = true in [plugins] of phi.toml."
     );
     build("[plugins]\nragdoll = true\n", json!([rigged_model()])).unwrap();
 }
@@ -76,7 +74,7 @@ fn a_scene_with_rig_parts_does_not_load_without_the_ragdoll_plugin() {
 #[test]
 fn a_script_spawns_a_prefab_with_a_rig_only_with_the_ragdoll_plugin() {
     let mut app = build("[plugins]\nragdoll = true\n", spawner()).unwrap();
-    app.step_frames(2, 1.0 / 60.0);
+    app.step_frames(10, 1.0 / 60.0);
     assert_eq!(script_error(&app), None);
     assert!(app
         .world
@@ -85,7 +83,7 @@ fn a_script_spawns_a_prefab_with_a_rig_only_with_the_ragdoll_plugin() {
         .any(|(_, name)| name.0 == "Body"));
 
     let mut app = build("", spawner()).unwrap();
-    app.step_frames(2, 1.0 / 60.0);
+    app.step_frames(10, 1.0 / 60.0);
     let error = script_error(&app).expect("the spawn fails");
     assert!(error.contains("physics_rig: ragdolls are off."), "{error}");
 }
