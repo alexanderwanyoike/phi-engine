@@ -110,6 +110,7 @@ mod present;
 mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
+mod rig_check;
 mod scene_document;
 mod scene_file;
 mod scene_json;
@@ -260,7 +261,8 @@ pub use physics::{
     CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, Joint,
     JointFile, JointKind, JointKindName, JointPose, JointRest, MotionMode, PhysicsDimension,
     PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled,
-    PhysicsTeleport2D, PhysicsTeleport3D, RagdollsEnabled, ScenePhysicsError,
+    PhysicsRig, PhysicsRigFile, PhysicsTeleport2D, PhysicsTeleport3D, RagdollsEnabled, RigPartFile,
+    ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};
 pub use play_animation_args::PlayAnimationArgs;

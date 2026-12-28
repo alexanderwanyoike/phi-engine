@@ -26,6 +26,8 @@ mod live_joint_file;
 mod live_model;
 mod nearest_bodies;
 mod node_parts;
+mod physics_rig;
+mod physics_rig_file;
 mod ragdolls_enabled;
 mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
@@ -65,6 +67,9 @@ pub(crate) use live_joined_bodies::{check_live_joined_bodies, live_bodies_above_
 pub(crate) use live_joint_file::{live_joint_file, set_joint_rests};
 pub(crate) use live_model::check_live_model;
 pub(crate) use node_parts::NodeParts;
+pub use physics_rig::PhysicsRig;
+pub(crate) use physics_rig_file::RIG_FIELD;
+pub use physics_rig_file::{PhysicsRigFile, RigPartFile};
 pub use ragdolls_enabled::RagdollsEnabled;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
