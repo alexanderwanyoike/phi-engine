@@ -14,6 +14,7 @@ use super::dim::{
     PhysicsTeleport, RapierWorld, Vect,
 };
 use super::refused_mix::RefusedMix;
+use super::teleports::Teleports;
 use super::trigger_collector::TriggerCollector;
 use crate::PhysicsSettings;
 
@@ -113,15 +114,20 @@ impl PhysicsWorld {
             }
         });
 
+        let teleports = Teleports::read(world);
         // Rapier determinism needs the same insertion order on each target.
         for (entity, input) in inputs.into_values() {
             let parts = parts.remove(&entity.index).unwrap_or_default();
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
-                    if entry
-                        .get_mut()
-                        .sync(&input, &parts, &mut self.rapier, layers, motion)
-                    {
+                    if entry.get_mut().sync(
+                        &input,
+                        &parts,
+                        &mut self.rapier,
+                        layers,
+                        motion,
+                        &teleports,
+                    ) {
                         self.query_bvh = None;
                     }
                 }
