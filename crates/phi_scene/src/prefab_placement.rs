@@ -9,8 +9,9 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::physics::{
-    check_prefab_bodies, validate_entity_layers, validate_physics_dimensions,
-    validate_physics_entity, BodiesAbove, NodeParts,
+    check_prefab_bodies, live_bodies_above_children, set_joint_rests, validate_entity_layers,
+    validate_joint_fields, validate_physics_dimensions, validate_physics_entity, BodiesAbove,
+    NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
@@ -133,7 +134,25 @@ impl PreparedPrefab {
         path: &str,
         above: &BodiesAbove,
     ) -> Result<(), PrefabPlacementError> {
-        check_prefab_bodies(&self.prefab, Some((instance, path)), above).map_err(|source| {
+        self.check_bodies(instance, path, above, BodiesAbove::check)
+    }
+
+    fn has_joint(&self) -> bool {
+        self.prefab.nodes().iter().any(|node| {
+            node.node
+                .as_entity()
+                .is_some_and(|entity| entity.joint.is_some())
+        })
+    }
+
+    fn check_bodies(
+        &self,
+        instance: &PrefabInstanceNode,
+        path: &str,
+        above: &BodiesAbove,
+        check: impl Fn(&BodiesAbove, &NodeParts<'_>, &str) -> Result<(), ScenePhysicsError>,
+    ) -> Result<(), PrefabPlacementError> {
+        check_prefab_bodies(&self.prefab, Some((instance, path)), above, check).map_err(|source| {
             PrefabPlacementError::Physics {
                 path: self.path.as_str().to_owned(),
                 source: Box::new(source),
@@ -240,6 +259,11 @@ pub fn spawn_prefab(
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
     let mut prepared = prepare_prefab(library, instance, layers)?;
+    if prepared.has_joint() {
+        // A collider that cannot join its body is only a warning of the physics in a running game.
+        let above = live_bodies_above_children(world, parent);
+        prepared.check_bodies(instance, "the spawn", &above, BodiesAbove::check_joint)?;
+    }
     prepared.validate_texture_cameras(
         world
             .get_resource::<crate::RenderTextures>()
@@ -258,7 +282,10 @@ pub fn spawn_prefab(
     let models = PreparedModels::new(world, prepared.model_instances())?;
     prepared.check_animators(world)?;
     prepared.prepare_attachments(&models)?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])
+    let spawned =
+        spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models);
+    set_joint_rests(world, &spawned);
+    Ok(spawned[0])
 }
 
 pub(crate) fn prepare_prefab(
@@ -333,8 +360,9 @@ pub(crate) fn prepare_prefab(
         Some(Box::new(effective))
     };
     if let Some(effective) = overridden_root.as_deref().or(root) {
-        validate_physics_dimensions(&NodeParts::placed(effective, instance), "root")
-            .map_err(physics_error)?;
+        let parts = NodeParts::placed(effective, instance);
+        validate_physics_dimensions(&parts, "root").map_err(physics_error)?;
+        validate_joint_fields(&parts, "root").map_err(physics_error)?;
     }
     Ok(PreparedPrefab {
         path,

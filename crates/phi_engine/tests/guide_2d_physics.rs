@@ -15,9 +15,6 @@ const FRAME: f32 = 1.0 / 60.0;
 
 const PROJECT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/guides/2d-physics");
 
-/// A quad sprite without an image is drawn from -0.82 to 0.82 at a scale of 1.
-const DRAWN_QUAD: f32 = 0.82;
-
 const TOLERANCE: f32 = 0.05;
 
 const PLAYER_IMAGE: &str = "assets/images/player.png";
@@ -30,6 +27,14 @@ fn start() -> App {
     // A real gamepad on the test machine must not move the player.
     app.world.remove_resource::<GamepadBackend>();
     app
+}
+
+/// The half size of the drawn shape of an entity at a scale of 1.
+fn shape_half_size(app: &App, entity: Entity) -> f32 {
+    app.world
+        .get_component::<Sprite2D>(entity)
+        .unwrap()
+        .shape_half_size
 }
 
 fn find(app: &App, name: &str) -> Option<Entity> {
@@ -108,7 +113,7 @@ fn the_player_walks_to_a_wall_and_stops_at_its_drawn_face() {
     let edge = position(&app, "Player").x + (collider.offset.x - half_extents.x) * scale.x;
     let wall = find(&app, "WallLeft").unwrap();
     let wall_transform = app.world.get_component::<Transform2D>(wall).unwrap();
-    let face = wall_transform.position.x + wall_transform.scale.x * DRAWN_QUAD;
+    let face = wall_transform.position.x + wall_transform.scale.x * shape_half_size(&app, wall);
     assert!(
         (edge - face).abs() < TOLERANCE,
         "the edge of the player is at {edge}, and the face of the wall is at {face}"
@@ -227,8 +232,8 @@ fn with_a_downward_gravity_the_crate_falls_to_the_floor() {
 
     // The damping of the crate also slows its fall.
     let rest = rest_position(&mut app, "Crate", 5.0);
-    let bottom = rest.y - crate_scale.y * DRAWN_QUAD;
-    let face = floor_transform.position.y + floor_transform.scale.y * DRAWN_QUAD;
+    let bottom = rest.y - crate_scale.y * shape_half_size(&app, crate_entity);
+    let face = floor_transform.position.y + floor_transform.scale.y * shape_half_size(&app, floor);
     assert!(
         (bottom - face).abs() < TOLERANCE,
         "the crate stopped with its bottom at {bottom}, and the floor is at {face}"

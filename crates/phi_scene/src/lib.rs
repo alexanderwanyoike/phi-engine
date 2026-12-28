@@ -257,9 +257,10 @@ pub use physics::{
     physics_dimension, Body, BodyImpulse2D, BodyImpulse3D, BodyImpulses2D, BodyImpulses3D,
     BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D, BodyPoses3D, CharacterBody,
     CharacterSettingsError, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
-    CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D,
-    MotionMode, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
-    PhysicsInterpolationEnabled, PhysicsTeleport2D, PhysicsTeleport3D, ScenePhysicsError,
+    CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, Joint,
+    JointFile, JointKind, JointKindName, JointPose, JointRest, MotionMode, PhysicsDimension,
+    PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled,
+    PhysicsTeleport2D, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};
 pub use play_animation_args::PlayAnimationArgs;
@@ -314,10 +315,10 @@ pub use view_layer_names::{view_layer_names, ViewLayerNames, ViewLayerNamesError
 pub use view_layer_selection::{LayerMask, ViewLayerSelection};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_2d, invertible_parent_transform_3d,
-    propagate_transforms, render_local_transform_3d, render_world_transform_2d,
-    render_world_transform_3d, set_world_position_2d, set_world_position_3d, world_transform_2d,
-    world_transform_3d, GlobalTransform2D, GlobalTransform3D, SingularParentTransform2D,
-    SingularParentTransform3D, WorldPosition,
+    mirrored_angle, mirrored_rotation, propagate_transforms, render_local_transform_3d,
+    render_world_transform_2d, render_world_transform_3d, set_world_position_2d,
+    set_world_position_3d, world_transform_2d, world_transform_3d, GlobalTransform2D,
+    GlobalTransform3D, SingularParentTransform2D, SingularParentTransform3D, WorldPosition,
 };
 
 pub use components_command::{ComponentFile, SetComponentsArgs};

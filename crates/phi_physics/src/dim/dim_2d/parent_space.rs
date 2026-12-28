@@ -1,6 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 use phi_scene::{
-    ancestors, invertible_parent_transform_2d, GlobalTransform2D, SingularParentTransform2D,
+    ancestors, invertible_parent_transform_2d, mirrored_angle, GlobalTransform2D,
+    SingularParentTransform2D,
 };
 
 /// The immediate parent space used by physics. It comes from the current entity tree,
@@ -67,12 +68,6 @@ impl ParentSpace {
 pub(crate) fn signed_scale(global: GlobalTransform2D, signs: Vec2) -> Vec2 {
     let matrix = global.affine.matrix2;
     Vec2::new(matrix.x_axis.length(), matrix.y_axis.length()) * signs
-}
-
-/// A mirror on one axis turns an angle below it to the other side. Mirrors on both axes are a half
-/// turn, which keeps the side. The function is its own inverse.
-pub(crate) fn mirrored_angle(signs: Vec2, angle: f32) -> f32 {
-    signs.x * signs.y * angle
 }
 
 /// A zero of either sign is no mirror. `Vec2::signum` gives -1 for a negative zero.

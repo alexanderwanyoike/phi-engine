@@ -35,7 +35,7 @@ export class XpCrystal extends Component {
   override onUpdate(_dt: number): void {
     const sprite = this.entity.findChild(CRYSTAL_SPRITE);
     if (!sprite) return;
-    const pulse = 0.31 + 0.07 * Math.sin(Time.elapsed * 6.0 + this.phase);
+    const pulse = 0.254 + 0.057 * Math.sin(Time.elapsed * 6.0 + this.phase);
     sprite.transform2d.setScale(pulse);
     sprite.transform2d.rotation = Time.elapsed * 2.4 + this.phase;
   }

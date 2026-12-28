@@ -189,7 +189,7 @@ The RPC crate owns the schemas that validate the native methods and describe the
 The scene loader does not use `SceneCommand` for each change, and the scripts spawn and remove their entities directly:
 
 * `load_scene_into_world` checks the scene physics and replaces the scene in the `World`. Scene version 8 adds prefab placements. Version 13 adds sprite image paths, pixel regions and sampling filters. File paths resolve to image handles before a scene replaces the current world. Each root and child is a `SceneNode` that holds an entity, a prefab placement or a model placement. The loader links them with `set_parent` and sends `SceneLoaded` after all entities load. `SceneDocument` upgrades older scene files. An unknown field in any part of a scene file, such as the environment, a light, a transform, a script or a material, is an error that gives its path, so the engine does not ignore a misspelt or removed value. See [Scene File Versions](RENDERING.md#scene-file-versions).
-* The loader checks all prefab paths and root properties before it removes the old scene. Placement overrides can change the fields of an existing Body, Collider2D, Collider3D or CharacterBody on the root. The loader checks the resulting physics fields and layer names before placement. It then places the prefab entities in depth-first order and marks each instance root with `PrefabInstance`.
+* The loader checks all prefab paths and root properties before it removes the old scene. Placement overrides can change the fields of an existing Body, Collider2D, Collider3D, CharacterBody or Joint on the root. The loader checks the resulting physics fields and layer names before placement. It then places the prefab entities in depth-first order and marks each instance root with `PrefabInstance`.
 * The bridge of `phi_script` spawns and removes the entities of the scripts in the `World`. Each change to the data of a script entity goes through `SceneCommand`. A spawn or a sync sends one `SceneCommand::SetComponents`. It has the name, the tag, the transforms, the sprite, the mesh, the lights and the views. The command resolves all of them before it changes the entity. So one refused component changes none. The mesh keeps the game material file of the entity. Physics, parents, main cameras and post-process use their own commands.
 * Since script protocol 29, the wire sends sprite image paths, regions and filters in entity data, spawn and sync commands. Each step supplies the decoded image dimensions in `image_sizes`. The SDK uses these dimensions to check new regions.
 * Script protocol 30 adds `play_animation`, the animator state (with its model path) in entity data, and a catalog of available clips. The bridge refreshes the catalog when the asset server revision changes. The catalog keeps the last good clips during a reload and after a failed reload. Live target path IDs travel with each animator when the targets change. Spawned prefabs give their model roots the same idle animator data and target IDs in the script mirror.
@@ -240,6 +240,35 @@ Here, a body is a `body` or a `character_body`. `scene.spawn` gives each collide
 A `collider2d` without its own body belongs to the nearest body above it in its chain of 2D transforms. It cannot join a 3D body. So the loader refuses a prefab or a scene in which this nearest body is 3D, for example because it has both transforms. The check of a scene sees the prefabs as the scene places them, because a placement can add a transform to the root. The error names the child and the body, and for a prefab also the file. `SceneCommand::SetBody`, `SetCharacterBody`, `SetCollider2D` and `SetCollider3D` check the bodies above the entity and the colliders below it with the same rule. A script, or a new parent, can still make this mix at run time, and `scene.export` then writes a file that the loader refuses. At run time, physics passes over the 3D body, so the child joins the next 2D body above it. Without such a body, the child is a static collider of its own. At run time, physics also logs one warning for each such collider. The warning gives the path of names to the collider, the body, and the same advice as the loader error. It does not come again in the next steps. It comes again only after the tree was correct in between. The same rule is true for a `collider3d` without its own body. It belongs to the nearest body above it in its chain of 3D transforms, and it cannot join a 2D body there, because a 2D body can have both transforms. The loader, the commands and the physics warning use this rule in the same way. Their advice is to give the collider its own body, or to move it below a 3D body.
 
 The loader checks each collider's layer list and mask against `CollisionLayerNames`. `CollisionLayerNames::new` and the project loader reject invalid names with the same rules. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
+
+### Joints
+
+The `joint` field joins the body of its entity to the nearest body above it, in 2D or 3D. The other body can be a `body` or a `character_body`. The search goes up the chain of transforms, as for a collider without its own body. `phi_physics` does not use this field yet, so a joint holds no body today.
+
+```json
+{
+  "name": "Panel",
+  "transform3d": { "position": [0.6, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+  "body": { "kind": "dynamic" },
+  "joint": { "kind": "hinge", "anchor": [-0.3, 0, 0], "axis": [0, 0, 1], "limits_degrees": [-80, 10] }
+}
+```
+
+| Field | Kinds | Value |
+| --- | --- | --- |
+| `kind` | All | `fixed`, `hinge`, `ball` (only 3D) or `slider` |
+| `enabled` | All | `false` for a broken joint. The default is `true`. |
+| `anchor` | All | The joint point in the space of the entity: 3 numbers in 3D, 2 numbers in 2D. The default is the origin. |
+| `axis` | 3D hinge, ball, slider | A direction in the space of the entity. Its length has no effect. A 3D hinge and a slider need it. A ball has `[0, 1, 0]` as the default. |
+| `limits_degrees` | Hinge | The smaller and the larger angle, from -180 to 180 |
+| `limits` | Slider | The smaller and the larger distance |
+| `swing_degrees` | Ball | The largest angle between the two axes, from 1 to 180 |
+| `twist_degrees` | Ball | The smaller and the larger angle around the axis, from -180 to 180 |
+| `rest` | All | The pose with each angle and distance at 0: `position` and `rotation` in the form of the transform of the entity, in the space of the other body |
+
+A joint without a limit moves freely. Without `rest`, the pose of the entity when it loads or spawns is the rest pose. `scene.export` writes `rest` only when the entity is not in this pose. So a door that is half open in the export keeps the zero of its limits. The rest pose does not count below another body, so an export after such a change has no `rest`. The world has the field as the components `Joint` and `JointRest` of `phi_scene`.
+
+The loader, the spawn of a prefab and the commands check the joint and the two bodies. An error gives the path of the field, such as `entities[0].children[0].joint.limits_degrees`. A prefab can have a joint with its other body above the placement. So the check of a prefab file does not ask for the other body, but each placement and each spawn does. `SceneCommand::SetBody`, `SetCharacterBody`, `SetCollider2D` and `SetCollider3D` refuse a change that takes a body away from a joint. A script or a new parent can still take the other body away in a running game. The joint then has no effect, and `scene.export` writes a file that the loader refuses.
 
 ## Fixed-Step Physics (`phi_physics`)
 

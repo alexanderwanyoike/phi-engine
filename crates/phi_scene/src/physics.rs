@@ -17,8 +17,14 @@ mod interpolated_body;
 mod interpolated_pose_2d;
 mod interpolated_pose_3d;
 mod interpolation_enabled;
+mod joint;
+mod joint_file;
+mod joint_pose;
+mod joint_rest;
 mod live_joined_bodies;
+mod live_joint_file;
 mod live_model;
+mod nearest_bodies;
 mod node_parts;
 mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
@@ -35,6 +41,7 @@ pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
 pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
+pub(crate) use dimension::DimensionParts;
 pub use dimension::{physics_dimension, PhysicsDimension};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
@@ -49,11 +56,17 @@ pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};
 pub(crate) use interpolated_pose_3d::reset_interpolation_3d;
 pub use interpolated_pose_3d::{InterpolatedPose3D, PhysicsTeleport3D};
 pub use interpolation_enabled::PhysicsInterpolationEnabled;
-pub(crate) use live_joined_bodies::check_live_joined_bodies;
+pub use joint::{Joint, JointKind};
+pub use joint_file::{JointFile, JointKindName};
+pub use joint_pose::JointPose;
+pub use joint_rest::JointRest;
+pub(crate) use live_joined_bodies::{check_live_joined_bodies, live_bodies_above_children};
+pub(crate) use live_joint_file::{live_joint_file, set_joint_rests};
 pub(crate) use live_model::check_live_model;
 pub(crate) use node_parts::NodeParts;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
     validate_attachment_body, validate_collision_layers, validate_entity_layers,
-    validate_physics_dimensions, validate_physics_entity, validate_physics_fields,
+    validate_joint_fields, validate_physics_dimensions, validate_physics_entity,
+    validate_physics_fields,
 };
