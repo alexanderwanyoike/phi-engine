@@ -42,6 +42,11 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
                     "type": "array",
                     "items": { "type": "number" },
                     "description": "The mass times the change of the velocity. Give 2 numbers for a 2D body and 3 numbers for a 3D body."
+                },
+                "at": {
+                    "type": "array",
+                    "items": { "type": "number" },
+                    "description": "The point in the world where the impulse acts, such as the point of physics_ray_cast. Give 2 numbers for a 2D body and 3 numbers for a 3D body. A point away from the centre of mass also turns the body. Without it, the impulse acts at the centre of mass."
                 }
             }))
         }),

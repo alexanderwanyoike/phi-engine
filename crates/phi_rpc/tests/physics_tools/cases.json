@@ -238,6 +238,20 @@
     "answer": {"kind": "updated", "id": 4294967297}
   },
   {
+    "scene": "falling-2d.scn",
+    "method": "physics.apply_impulse",
+    "params": {"id": 4294967297, "impulse": [0.0, 5.0], "at": [0.5, 1.0]},
+    "cli": ["apply-impulse", "4294967297", "--impulse", "0,5", "--at", "0.5,1"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "falling-3d.scn",
+    "method": "physics.apply_impulse",
+    "params": {"id": 4294967297, "impulse": [0.0, 5.0, 0.0], "at": [-0.5, 1.0, 0.0]},
+    "cli": ["apply-impulse", "4294967297", "--at", "-0.5,1,0", "--impulse", "0,5,0"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
     "scene": "scene-2d.scn",
     "method": "physics.settings",
     "params": {},

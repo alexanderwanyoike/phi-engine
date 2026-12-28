@@ -5,6 +5,8 @@ use phi_core::{Entity, Vec2};
 pub struct BodyImpulse2D {
     pub entity: Entity,
     pub impulse: Vec2,
+    /// A point in the world, or `None` for the centre of mass.
+    pub at: Option<Vec2>,
 }
 
 /// Commands can arrive in Update. The queue keeps them until the next fixed step.

@@ -51,8 +51,8 @@ export interface EngineOutputBus {
     velocity: Vector,
     settings: Required<CharacterBodyOptions>,
   ): CharacterMovement<Vector>;
-  applyImpulse(id: number, impulse: [number, number, number]): void;
-  applyImpulse2d(id: number, impulse: [number, number]): void;
+  applyImpulse(id: number, impulse: [number, number, number], at?: [number, number, number]): void;
+  applyImpulse2d(id: number, impulse: [number, number], at?: [number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void;
   setCamera3D(
     pos: [number, number, number],

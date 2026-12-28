@@ -131,6 +131,22 @@ fn a_script_impulse_moves_a_2d_body_by_its_mass() {
 }
 
 #[test]
+fn an_impulse_at_the_point_of_a_ray_hit_also_turns_a_2d_body() {
+    let mut app = build_app(Some("ImpulseAtPoint"));
+    app.step_frames(1, DT);
+    let pose = read(&app, "Crate");
+    assert!(
+        (pose.position.x - 3.0 * DT).abs() < 1e-4,
+        "{}",
+        pose.position
+    );
+    // The crate is 1 unit wide and has a mass of 1, so its inertia is 1/6. The spin is
+    // -0.25 * 3 / (1/6) = -4.5 radians each second.
+    let turned = pose.rotation - 0.4;
+    assert!((turned + 4.5 * DT).abs() < 1e-4, "{turned}");
+}
+
+#[test]
 fn an_impulse_has_no_effect_on_a_2d_body_that_the_same_phase_stops_or_removes() {
     let mut app = build_app(Some("CancelledImpulses"));
     app.step_frames(3, DT);

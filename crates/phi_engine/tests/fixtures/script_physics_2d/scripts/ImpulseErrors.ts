@@ -40,6 +40,14 @@ export class ImpulseErrors extends Component {
       () => Physics2D.applyImpulse(flat, new Vector2(1, NaN)),
       'Physics2D.applyImpulse needs a finite Vector2, such as new Vector2(0, 1). It got (1, NaN).',
     );
+    expectError(
+      () => Physics2D.applyImpulse(flat, new Vector2(1, 0), new Vector2(NaN, 2)),
+      'Physics2D.applyImpulse needs a finite point, such as hit.point. It got (NaN, 2).',
+    );
+    expectError(
+      () => Physics.applyImpulse(deep, new Vector3(1, 0, 0), new Vector3(0, 1e39, 0)),
+      'Physics.applyImpulse needs a finite point, such as hit.point. It got (0, 1e+39, 0).',
+    );
     flat.destroy();
     expectError(
       () => Physics2D.applyImpulse(flat, new Vector2(1, 0)),

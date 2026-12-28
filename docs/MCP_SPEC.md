@@ -31,7 +31,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `physics_set_body` | Adds, changes or removes the body of an entity (RPC method `physics.set_body`, `SceneCommand::SetBody`). Give `id` and `body`, with fields of `body` in a scene file. `null` removes the body. |
 | `physics_set_collider` | Adds, changes or removes the 2D or the 3D collider of an entity (RPC method `physics.set_collider`, `SceneCommand::SetCollider2D` or `SetCollider3D`). Give `id`, `dimension` (`2d` or `3d`) and `collider`, with fields of `collider2d` or `collider3d` in a scene file. `null` removes the collider. |
 | `physics_set_character_body` | Adds, changes or removes the character body of an entity (RPC method `physics.set_character_body`, `SceneCommand::SetCharacterBody`). Give `id` and `character_body`, with fields of `character_body` in a scene file. `null` removes the character body. |
-| `physics_apply_impulse` | Pushes a dynamic body with an impulse (RPC method `physics.apply_impulse`, `SceneCommand::ApplyImpulse2D` or `ApplyImpulse`). Give `id` and `impulse`, with 2 numbers for a 2D body and 3 numbers for a 3D body. The body moves at the next fixed step. |
+| `physics_apply_impulse` | Pushes a dynamic body with an impulse (RPC method `physics.apply_impulse`, `SceneCommand::ApplyImpulse2D` or `ApplyImpulse`). Give `id` and `impulse`, with 2 numbers for a 2D body and 3 numbers for a 3D body. `at` is an optional point in the world with the same count of numbers. The body moves at the next fixed step. |
 | `physics_settings` | Reads the physics settings of the running game (RPC method `physics.settings`, `phi_physics::PhysicsSettings`). Gives `gravity`, `gravity_2d`, `interpolation`, `debug_view` and `layers`. |
 | `physics_set_settings` | Changes the physics settings of the running game (RPC method `physics.set_settings`). Give one or more of `gravity`, `gravity_2d`, `interpolation` and `debug_view`. `phi.toml` does not change. Gives all fields of `physics_settings`. |
 | `audio_state` | Reads the audio mix (RPC method `audio.state`). Takes no parameters. Gives `output` (`device`, `waiting_for_press` in a browser before the first press, or `none` with no device), `volume` (the master volume), `buses` and `sounds`. Each bus of `[audio.buses]` of `phi.toml` gives `name`, `volume`, `muted` and `fade` (`{ "to", "seconds_left" }`, or `null`). Each sound that waits, plays or stops with a fade gives `id`, `path`, `bus` (`null` for no bus), `volume`, `output_volume`, `state` (`waiting`, `playing` or `stopping`), `loop` and `seconds` of play on the frame clock. `output_volume` is the volume after the bus, the mute and the master volume, so a sound at 0.8 on a bus at 0.5 gives 0.4. |
@@ -374,7 +374,7 @@ phi rpc set-character-body 12 '{"max_step_height":0.5}'
 An agent can push a body and change the physics while the game runs, for example to look at the colliders. The game needs no scripts.
 
 1. Call `physics_set_settings` with `{"debug_view":true}`. Then `render_capture_viewport` shows the lines of the 2D and the 3D colliders. The colour of a line gives the kind of the collider. The [2D physics guide](../site/guide/2d-physics.md#see-the-colliders) gives the table.
-2. Call `physics_apply_impulse` with `{"id":12,"impulse":[0,5]}`. The answer is `{ "kind": "updated", "id": 12 }`. It tells that the game took the impulse. The body moves at the next fixed step.
+2. Call `physics_apply_impulse` with `{"id":12,"impulse":[0,5]}`. The answer is `{ "kind": "updated", "id": 12 }`. It tells that the game took the impulse. The body moves at the next fixed step. To push the body at a point, and so also turn it, add `at` with a point in the world, such as `{"id":12,"impulse":[0,5],"at":[0.5,1]}`. The `point` of `physics_ray_cast` works directly. If the hit is a collider part, use the `id` of the entity with the body. Without `at`, the impulse acts at the centre of mass.
 3. Call `physics_set_settings` with `{"gravity_2d":[0,-20]}`. The answer has all settings after the change:
 
 ```json
@@ -397,7 +397,8 @@ These are the input schemas of `physics_apply_impulse` and `physics_set_settings
   "required": ["id", "impulse"],
   "properties": {
     "id": { "type": "integer" },
-    "impulse": { "type": "array", "items": { "type": "number" } }
+    "impulse": { "type": "array", "items": { "type": "number" } },
+    "at": { "type": "array", "items": { "type": "number" } }
   },
   "additionalProperties": false
 }
@@ -418,7 +419,7 @@ These are the input schemas of `physics_apply_impulse` and `physics_set_settings
 ```
 
 - In a paused game, an impulse waits. It acts one time, at the first fixed step after the pause.
-- The dimension comes from the physics components of the entity. A wrong count of numbers gives `-32602`, such as `physics.apply_impulse needs impulse with 2 numbers, because entity 12 is in 2D physics. It got 3.`
+- The dimension comes from the physics components of the entity. A wrong count of numbers gives `-32602`, such as `physics.apply_impulse needs impulse with 2 numbers, because entity 12 is in 2D physics. It got 3.` The rule for `at` is the same.
 - An entity that does not live or that has no dynamic body gives `-32000` with the ID.
 - `physics_set_settings` checks all values first, so a wrong value changes nothing. With no field, it gives `-32602` with the names of the four fields.
 - A new gravity applies from the next fixed step. `interpolation` and `debug_view` change no physics step.
@@ -432,6 +433,7 @@ phi rpc physics
 phi rpc set-physics --debug-view on --gravity-2d 0,-20
 phi rpc set-physics --gravity 0,-9.81,0 --interpolation off
 phi rpc apply-impulse 12 --impulse 0,5
+phi rpc apply-impulse 12 --impulse 0,5 --at 0.5,1
 ```
 
 ## Check the vibration

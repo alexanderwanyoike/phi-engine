@@ -218,17 +218,19 @@ pub fn apply_runtime_commands(
                 ),
                 None => errors.push(CommandError::UnknownInterpolationBody(id)),
             },
-            RuntimeCommand::ApplyImpulse { id, impulse } => errors.extend(
+            RuntimeCommand::ApplyImpulse { id, impulse, at } => errors.extend(
                 apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse {
                     id,
                     impulse: Vec3::from_array(impulse),
+                    at: at.map(Vec3::from_array),
                 })
                 .err(),
             ),
-            RuntimeCommand::ApplyImpulse2D { id, impulse } => errors.extend(
+            RuntimeCommand::ApplyImpulse2D { id, impulse, at } => errors.extend(
                 apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse2D {
                     id,
                     impulse: Vec2::from_array(impulse),
+                    at: at.map(Vec2::from_array),
                 })
                 .err(),
             ),

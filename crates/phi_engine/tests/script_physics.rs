@@ -148,6 +148,22 @@ fn a_script_impulse_in_update_moves_a_crate_on_the_next_fixed_step() {
 }
 
 #[test]
+fn an_impulse_at_the_point_of_a_ray_hit_also_turns_a_crate() {
+    let mut app = build_app_with_script(Some("ImpulseAtPoint"), false);
+    app.step_frames(1, DT);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+    let pose = transform(&app, "Crate");
+    let moved = pose.position.x - 2.0;
+    assert!((moved - 3.0 * DT).abs() < 1e-4, "{moved}");
+    // The crate is 1 unit wide and has a mass of 1, so its inertia is 1/6. The spin is
+    // -0.25 * 3 / (1/6) = -4.5 radians each second around z.
+    let expected = Quat::from_rotation_z(-4.5 * DT);
+    let rotation = pose.rotation;
+    assert!(rotation.abs_diff_eq(expected, 1e-4), "{rotation}");
+}
+
+#[test]
 fn first_fixed_colour_edit_keeps_the_exact_initial_quaternion() {
     let mut scripted = build_app(true);
     let mut control = build_app(false);

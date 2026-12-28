@@ -63,6 +63,8 @@ mod floor_tests;
 #[cfg(test)]
 mod gravity_tests;
 #[cfg(test)]
+mod impulse_point_tests;
+#[cfg(test)]
 mod joined_dimension_tests;
 #[cfg(test)]
 mod layer_tests;
