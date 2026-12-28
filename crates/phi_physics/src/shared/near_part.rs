@@ -15,7 +15,7 @@ const BOUNDS_TOLERANCE: Real = 0.001;
 /// The limit of Rapier for an overlap that its character controller corrects.
 const OVERLAP_TOLERANCE: Real = 1.0e-5;
 /// The distance at which conservative advancement stops with a hit.
-const TOUCH_DISTANCE: Real = 1.0e-5;
+const ADVANCE_TOLERANCE: Real = 1.0e-5;
 /// A contact with a face needs one step, and a contact with a round side converges fast.
 const ADVANCE_STEPS: usize = 32;
 
@@ -82,7 +82,7 @@ pub(super) fn advance(
         if approach <= MIN_CLOSING {
             return Ok(None);
         }
-        if gap <= TOUCH_DISTANCE {
+        if gap <= ADVANCE_TOLERANCE {
             return Ok(Some(ShapeCastHit {
                 time_of_impact: time,
                 witness1: contact.point1,
@@ -94,7 +94,7 @@ pub(super) fn advance(
                 subshape2: 0,
             }));
         }
-        time += (gap - TOUCH_DISTANCE * 0.5) / approach;
+        time += (gap - ADVANCE_TOLERANCE * 0.5) / approach;
         if time > max_time {
             return Ok(None);
         }
