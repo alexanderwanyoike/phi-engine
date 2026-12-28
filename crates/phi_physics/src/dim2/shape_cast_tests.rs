@@ -388,3 +388,19 @@ fn casts_at_45_degrees_that_end_before_a_large_floor_hit_nothing() {
         }
     }
 }
+
+#[test]
+fn a_cast_up_or_along_from_a_very_small_gap_above_a_floor_hits_nothing() {
+    for half_size in [1.0, 200.0] {
+        let mut scene = Scene::floor(half_size, 0.0);
+        for shape in shapes() {
+            for place in places() {
+                let from = scene.above(&shape, place, 5.0e-6);
+                for direction in [Vec2::X, Vec2::NEG_X, Vec2::Y] {
+                    let hit = scene.cast(&shape, from, direction, 0.4);
+                    assert!(hit.is_none(), "{shape:?} along {direction}: {hit:?}");
+                }
+            }
+        }
+    }
+}
