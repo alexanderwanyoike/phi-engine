@@ -272,19 +272,28 @@ pub fn validate_collider_shape_3d(
     path: &str,
     shape: &ColliderShape3D,
 ) -> Result<(), ScenePhysicsError> {
+    validate_shape_3d(path, "collider3d.shape", shape)
+}
+
+/// Checks a 3D shape at the field `field` of the entity at `path`.
+pub(crate) fn validate_shape_3d(
+    path: &str,
+    field: &str,
+    shape: &ColliderShape3D,
+) -> Result<(), ScenePhysicsError> {
     match shape {
         ColliderShape3D::Box { half_extents } => {
-            check_extents(path, "collider3d.shape.box", half_extents.to_array())
+            check_extents(path, &format!("{field}.box"), half_extents.to_array())
         }
         ColliderShape3D::Sphere { radius } => {
-            check_size(path, "collider3d.shape.sphere.radius", *radius)
+            check_size(path, format_args!("{field}.sphere.radius"), *radius)
         }
         ColliderShape3D::Capsule { radius, height } => {
-            check_capsule(path, "collider3d.shape.capsule", *radius, *height)
+            check_capsule(path, &format!("{field}.capsule"), *radius, *height)
         }
         ColliderShape3D::Cylinder { radius, height } => {
-            check_size(path, "collider3d.shape.cylinder.radius", *radius)?;
-            check_size(path, "collider3d.shape.cylinder.height", *height)
+            check_size(path, format_args!("{field}.cylinder.radius"), *radius)?;
+            check_size(path, format_args!("{field}.cylinder.height"), *height)
         }
     }
 }
