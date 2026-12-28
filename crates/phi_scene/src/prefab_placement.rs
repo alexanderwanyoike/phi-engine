@@ -9,7 +9,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::physics::{
-    check_prefab_bodies, live_bodies_above_children, update_joint_rests, validate_entity_layers,
+    check_prefab_bodies, live_bodies_above_children, set_joint_rests, validate_entity_layers,
     validate_joint_fields, validate_physics_dimensions, validate_physics_entity, BodiesAbove,
     NodeParts,
 };
@@ -284,7 +284,7 @@ pub fn spawn_prefab(
     prepared.prepare_attachments(&models)?;
     let spawned =
         spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models);
-    update_joint_rests(world);
+    set_joint_rests(world, &spawned);
     Ok(spawned[0])
 }
 
