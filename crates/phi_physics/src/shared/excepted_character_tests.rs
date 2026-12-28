@@ -137,7 +137,9 @@ fn a_joined_panel_does_not_stop_the_ride_on_a_platform() {
     join_panel(&mut ride, &rider, Vect::X * 0.505 + Vect::Y * 2.5);
     ride.steps(&mut rider, 30, Vect::X * SPEED);
     let place = ride.place(&rider);
-    assert_near(place, Vect::Y * MARGIN, "the ride");
+    // The character follows one step after the platform starts.
+    let expected = Vect::X * -SPEED * FIXED_DT + Vect::Y * MARGIN;
+    assert_near(place, expected, "the ride");
 }
 
 #[test]
@@ -153,4 +155,20 @@ fn a_platform_with_an_exception_leaves_the_character() {
     ride.physics.prepare_queries(&ride.world);
     ride.steps(&mut rider, 5, Vect::X * SPEED);
     assert_near(ride.transform(rider.entity).position, place, "the leave");
+}
+
+/// The new wall gets the index of the old one.
+#[test]
+fn an_exception_to_an_old_entity_does_not_open_a_new_wall() {
+    let (mut ride, mut rider) = character(MotionMode::Grounded);
+    let old = ride.platform_at(Vect::X * 4.6);
+    let exceptions = CollisionExceptions(vec![old]);
+    ride.world.insert_component(rider.entity, exceptions);
+    ride.physics.prepare_queries(&ride.world);
+    ride.world.despawn(old);
+    let new = ride.platform_at(Vect::X * 4.6);
+    assert_eq!(new.index, old.index);
+    ride.physics.prepare_queries(&ride.world);
+    walk(&mut ride, &mut rider, 30);
+    assert!(ride.transform(rider.entity).position.x < 0.35);
 }

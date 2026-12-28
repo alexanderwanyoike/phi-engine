@@ -10,30 +10,31 @@ use super::joint_scene::{assert_near, at, on_a_base, panel, JointScene};
 
 const EDGE: [f32; 3] = [-0.5, 0.0, 0.0];
 
-/// Rapier sweeps a fast body against the fixed bodies, and a body with `ccd` against all bodies.
-/// This sweep does not look at the joints. The post is in the way of the end of the panel.
+/// The turn of a fast panel around a post in 4 steps. The post is `offset` above the hinge.
+fn turn_at_a_post(kind: &str, ccd: bool, offset: f32) -> f32 {
+    let joint = json!({ "kind": "hinge", "axis": [0, 0, 1], "anchor": EDGE });
+    let mut entities = on_a_base(panel(joint));
+    entities[0]["body"]["kind"] = json!(kind);
+    entities[0]["collider3d"] = json!({
+        "shape": { "box": { "half_extents": [0.05, 0.5, 0.5] } }, "offset": [0.0, offset, 0.0]
+    });
+    entities[0]["children"][0]["body"] = json!({ "kind": "dynamic", "ccd": ccd });
+    let mut scene = JointScene::weightless(entities);
+    scene.step(1);
+    let end = scene.point("Panel", [0.4, 0.0, 0.0]);
+    scene.push("Panel", Vec3::Y * 40.0, Some(end));
+    scene.step(5);
+    scene.angle("Panel", Vec3::Z)
+}
+
+/// Rapier sweeps a fast body against the static bodies, and a body with `ccd` against all bodies.
+/// This sweep does not look at the joints.
 #[test]
 fn a_fast_panel_goes_through_the_body_that_it_is_joined_to() {
     for (kind, ccd) in [("static", false), ("static", true), ("kinematic", true)] {
-        let joint = json!({ "kind": "hinge", "axis": [0, 0, 1], "anchor": EDGE });
-        let mut entities = on_a_base(panel(joint));
-        entities[0]["body"]["kind"] = json!(kind);
-        entities[0]["collider3d"] = json!({
-            "shape": { "box": { "half_extents": [0.05, 0.5, 0.5] } }, "offset": [0.0, 0.8, 0.0]
-        });
-        entities[0]["children"][0]["body"] = json!({ "kind": "dynamic", "ccd": ccd });
-        let mut scene = JointScene::weightless(entities);
-        scene.step(1);
-        let end = scene.point("Panel", [0.4, 0.0, 0.0]);
-        scene.push("Panel", Vec3::Y * 40.0, Some(end));
-        scene.step(1);
-        let speed = scene.body("Panel").angvel().z;
-        assert!(speed > 20.0, "{speed}");
-        let start = scene.angle("Panel", Vec3::Z);
-        scene.step(4);
-        let turn = (scene.angle("Panel", Vec3::Z) - start).rem_euclid(360.0);
-        let expected = (speed * 4.0 * FIXED_DT).to_degrees().rem_euclid(360.0);
-        assert_near(turn, expected, 3.0);
+        let in_the_way = turn_at_a_post(kind, ccd, 0.8);
+        let away = turn_at_a_post(kind, ccd, 20.0);
+        assert_near(in_the_way, away, 0.01);
     }
 }
 

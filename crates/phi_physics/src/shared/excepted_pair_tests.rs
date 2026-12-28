@@ -10,7 +10,8 @@ use super::platform_scene::Ride;
 use super::ray_query::{QueryOptions, RayQuery};
 use super::shape_query::{ShapeCastQuery, ShapeOverlapQuery};
 
-/// Two dynamic boxes that overlap by half of their width, in a world with no gravity.
+/// Two dynamic boxes that overlap by half of their width, in a world with no gravity. Their damping
+/// lets them come to rest.
 struct Pair {
     ride: Ride,
     boxes: [Entity; 2],
@@ -59,6 +60,8 @@ fn dynamic_box(ride: &mut Ride, position: Vect) -> Entity {
     let entity = ride.wall(position, 0.5, 0.5);
     let dynamic = Body {
         kind: BodyKind::Dynamic,
+        linear_damping: 4.0,
+        angular_damping: 4.0,
         ..Default::default()
     };
     ride.world.insert_component(entity, dynamic);
