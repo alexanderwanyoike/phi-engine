@@ -320,7 +320,8 @@ fn a_long_cast_at_a_flat_angle_gives_the_exact_distance_to_a_thick_box() {
     }
 }
 
-/// The 3D case of a sphere at 45 degrees, where the cast of parry stopped without a hit.
+/// The 3D case of a sphere at 45 degrees, where the cast of parry stopped without a hit. The cast
+/// of parry in 2D does not stop there, so these tests keep the two dimensions the same.
 struct FortyFive {
     scene: Scene,
     shape: ColliderShape2D,
