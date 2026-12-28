@@ -137,6 +137,14 @@ impl PreparedPrefab {
         self.check_bodies(instance, path, above, BodiesAbove::check)
     }
 
+    fn has_joint(&self) -> bool {
+        self.prefab.nodes().iter().any(|node| {
+            node.node
+                .as_entity()
+                .is_some_and(|entity| entity.joint.is_some())
+        })
+    }
+
     fn check_bodies(
         &self,
         instance: &PrefabInstanceNode,
@@ -251,9 +259,11 @@ pub fn spawn_prefab(
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
     let mut prepared = prepare_prefab(library, instance, layers)?;
-    // A collider that cannot join its body is only a warning of the physics in a running game.
-    let above = live_bodies_above_children(world, parent)?;
-    prepared.check_bodies(instance, "the spawn", &above, BodiesAbove::check_joint)?;
+    if prepared.has_joint() {
+        // A collider that cannot join its body is only a warning of the physics in a running game.
+        let above = live_bodies_above_children(world, parent)?;
+        prepared.check_bodies(instance, "the spawn", &above, BodiesAbove::check_joint)?;
+    }
     prepared.validate_texture_cameras(
         world
             .get_resource::<crate::RenderTextures>()
