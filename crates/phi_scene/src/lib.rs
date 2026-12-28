@@ -260,7 +260,7 @@ pub use physics::{
     CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, Joint,
     JointFile, JointKind, JointKindName, JointPose, JointRest, MotionMode, PhysicsDimension,
     PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled,
-    PhysicsTeleport2D, PhysicsTeleport3D, ScenePhysicsError,
+    PhysicsTeleport2D, PhysicsTeleport3D, RagdollsEnabled, ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};
 pub use play_animation_args::PlayAnimationArgs;
