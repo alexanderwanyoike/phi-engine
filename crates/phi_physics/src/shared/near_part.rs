@@ -9,6 +9,7 @@ use super::dim::rapier::parry::query::{
     ShapeCastStatus, ShapeDistance, ShapeIntersection, Unsupported,
 };
 use super::dim::rapier::pipeline::QueryPipeline;
+use super::margin_cast::MIN_CLOSING;
 
 const BOUNDS_TOLERANCE: Real = 0.001;
 /// The limit of Rapier for an overlap that its character controller corrects.
@@ -48,12 +49,16 @@ pub(super) fn cast_shape(
     .cast_shape(pose, direction, shape, options)
 }
 
-/// The cast of parry can stop with no hit when `g2` is very near a large face. The float error of
-/// its simplex then turns its search direction, and the support point is a far corner of the face
-/// that gives no progress, until the limit of 100 steps. Conservative advancement with the contact
-/// query does not stop there: the distance of two convex shapes in a translation is a convex
-/// function of the time, so a step of the distance over the speed of approach does not go past the
-/// first contact, and a shape that does not approach does not touch later.
+/// The cast of parry can stop with no hit when `g2` is very near a face of the part. The float error
+/// of its simplex then turns its search direction, and the support point is a far corner of the
+/// face that gives no progress, until the limit of 100 steps. Conservative advancement with the
+/// contact query does not stop there: the distance of two convex shapes in a translation is a
+/// convex function of the time, so a step of the distance over the speed of approach does not go
+/// past the first contact, and a shape that does not approach does not touch later.
+///
+/// Each step stops a little before the contact, because the contact query of parry is not precise
+/// at a distance of 0. Of a capsule, it uses the segment and subtracts the radius, because the
+/// query is also not precise for a round side that nearly touches a face.
 pub(super) fn advance(
     pos12: &Pose,
     vel12: Vector,
@@ -61,18 +66,27 @@ pub(super) fn advance(
     g2: &dyn Shape,
     max_time: Real,
 ) -> Result<Option<ShapeCastHit>, Unsupported> {
+    let (core, radius): (&dyn Shape, Real) = match g2.as_capsule() {
+        Some(capsule) => (&capsule.segment, capsule.radius),
+        None => (g2, 0.0),
+    };
     let mut time = 0.0;
     for _ in 0..ADVANCE_STEPS {
         let mut at = *pos12;
         at.translation += vel12 * time;
-        let Some(contact) = DefaultQueryDispatcher.contact(&at, g1, g2, Real::MAX)? else {
+        let Some(contact) = DefaultQueryDispatcher.contact(&at, g1, core, Real::MAX)? else {
             return Ok(None);
         };
-        if contact.dist <= TOUCH_DISTANCE {
+        let gap = contact.dist - radius;
+        let approach = -contact.normal1.dot(vel12);
+        if approach <= MIN_CLOSING {
+            return Ok(None);
+        }
+        if gap <= TOUCH_DISTANCE {
             return Ok(Some(ShapeCastHit {
                 time_of_impact: time,
                 witness1: contact.point1,
-                witness2: contact.point2,
+                witness2: contact.point2 + contact.normal2 * radius,
                 normal1: contact.normal1,
                 normal2: contact.normal2,
                 status: ShapeCastStatus::Converged,
@@ -80,11 +94,7 @@ pub(super) fn advance(
                 subshape2: 0,
             }));
         }
-        let approach = -contact.normal1.dot(vel12);
-        if approach <= 0.0 {
-            return Ok(None);
-        }
-        time += contact.dist / approach;
+        time += (gap - TOUCH_DISTANCE * 0.5) / approach;
         if time > max_time {
             return Ok(None);
         }
