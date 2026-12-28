@@ -264,17 +264,13 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
         }
     }
     let props = node.get("props");
-    if version < u64::from(JOINT_SCENE_VERSION) {
-        for (field, joint) in [
-            ("joint", node.get("joint")),
-            ("props.Joint", props.and_then(|props| props.get("Joint"))),
-        ] {
-            if joint.is_some_and(|value| !value.is_null()) {
-                return Err(format!(
-                    "{path}.{field}: joint needs {file} version {JOINT_SCENE_VERSION}"
-                ));
-            }
-        }
+    // The name `Joint` in `props` can also be a script component, so it is no version error.
+    if version < u64::from(JOINT_SCENE_VERSION)
+        && node.get("joint").is_some_and(|value| !value.is_null())
+    {
+        return Err(format!(
+            "{path}.joint: joint needs {file} version {JOINT_SCENE_VERSION}"
+        ));
     }
     if version < u64::from(SHAPE_HALF_SIZE_SCENE_VERSION) {
         for (field, sprite) in [
