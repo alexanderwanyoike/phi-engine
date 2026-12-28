@@ -54,7 +54,7 @@ pub(super) fn cast_shape(
 /// query does not stop there: the distance of two convex shapes in a translation is a convex
 /// function of the time, so a step of the distance over the speed of approach does not go past the
 /// first contact, and a shape that does not approach does not touch later.
-fn advance(
+pub(super) fn advance(
     pos12: &Pose,
     vel12: Vector,
     g1: &dyn Shape,
