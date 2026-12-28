@@ -37,7 +37,10 @@ impl ScenePhysicsError {
 }
 
 pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
-    visit_scene_entities(entities, "entities", validate_physics_entity)?;
+    visit_scene_entities(entities, "entities", |entity, path| {
+        validate_physics_entity(entity, path)?;
+        validate_joint_fields(&NodeParts::new(entity), path)
+    })?;
     visit_with_body_above(entities, |node, path, above| match node.as_entity() {
         Some(entity) => above.check(&NodeParts::new(entity), path),
         None => Ok(()),
@@ -169,6 +172,29 @@ pub(crate) fn validate_physics_dimensions(
         ));
     }
     Ok(())
+}
+
+/// Checks the joint of an entity without the body above it.
+pub(crate) fn validate_joint_fields(
+    node: &NodeParts<'_>,
+    path: &str,
+) -> Result<(), ScenePhysicsError> {
+    let Some(joint) = &node.entity.joint else {
+        return Ok(());
+    };
+    let refuse = |message| Err(ScenePhysicsError::new(path, "joint", message));
+    if !node.has_body() {
+        return refuse("a joint needs a body on the same entity");
+    }
+    let Some(dimension) = node.dimension() else {
+        return refuse(
+            "a joint needs a body in 2D or 3D physics. Give the entity a transform2d or a \
+             transform3d",
+        );
+    };
+    joint.check(dimension).map_err(|error| {
+        ScenePhysicsError::new(path, format!("joint.{}", error.field), error.message)
+    })
 }
 
 fn check_nonnegative_fields(

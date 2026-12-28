@@ -9,10 +9,14 @@
 mod global_transform_2d;
 mod global_transform_3d;
 mod local_transform;
+mod mirror;
+mod pose_below;
 mod world_position;
 
 pub use global_transform_2d::{GlobalTransform2D, SingularParentTransform2D};
 pub use global_transform_3d::{GlobalTransform3D, SingularParentTransform3D};
+pub use mirror::{mirrored_angle, mirrored_rotation};
+pub(crate) use pose_below::{pose_below_2d, pose_below_3d};
 pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosition};
 
 use local_transform::LocalTransform;

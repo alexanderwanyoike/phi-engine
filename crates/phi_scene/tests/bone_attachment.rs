@@ -523,3 +523,37 @@ fn export_refuses_a_mount_when_its_bone_is_detached_from_the_model() {
 
 #[path = "bone_attachment/mount_lifecycle.rs"]
 mod mount_lifecycle;
+
+/// The mount moves below its bone at the end of the load. The rest pose must have the bone in it.
+#[test]
+fn a_joint_below_a_bone_mount_starts_in_its_rest_pose() {
+    let mut mount = attachment_node("Mount", "Body", "Tip");
+    mount["children"] = json!([{
+        "transform3d": {"position": [0, 0.5, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+        "body": {"kind": "dynamic"},
+        "joint": {"kind": "ball"}
+    }]);
+    let character = json!({
+        "transform3d": {"position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+        "body": {"kind": "kinematic"},
+        "children": [mount, model_node("Body")]
+    });
+    let assert_at_rest = |world: &World| {
+        let file = serde_json::to_value(phi_scene::export_scene(world).unwrap()).unwrap();
+        let nodes = file["entities"][0]["children"].as_array().unwrap();
+        let mount = nodes.iter().find(|node| node["name"] == "Mount").unwrap();
+        assert_eq!(mount["children"][0]["joint"], json!({"kind": "ball"}));
+    };
+
+    let scene = json!({"version": 24, "entities": [character.clone()]});
+    let mut world = model_world();
+    phi_scene::load_scene_into_world(&mut world, &serde_json::from_value(scene).unwrap()).unwrap();
+    assert_at_rest(&world);
+
+    let prefab = serde_json::from_value(json!({"version": 24, "root": character})).unwrap();
+    let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap();
+    let instance = serde_json::from_value(json!({"prefab": PREFAB})).unwrap();
+    let mut world = model_world();
+    spawn_prefab(&mut world, &library, &instance, None).unwrap();
+    assert_at_rest(&world);
+}

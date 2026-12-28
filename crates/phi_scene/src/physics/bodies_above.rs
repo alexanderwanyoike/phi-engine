@@ -1,107 +1,149 @@
 use std::rc::Rc;
 
-use super::dimension::{DimensionParts, PhysicsDimension};
+use phi_core::Name;
+
+use super::dimension::{DimensionParts, LiveEntity, PhysicsDimension};
+use super::nearest_bodies::NearestBodies;
 use super::node_parts::NodeParts;
 use super::ScenePhysicsError;
 use crate::{PrefabDocument, PrefabInstanceNode, SceneNode};
 
-/// The bodies above a node that a collider without its own body wants to join, when the physics
-/// of the collider cannot join them.
+/// The bodies above a node that a collider without its own body wants to join.
 #[derive(Clone, Default)]
-pub(crate) struct BodiesAbove {
-    /// The 3D body that is the nearest body above in the chain of 2D transforms.
-    for_2d: Option<Rc<Body3D>>,
-    /// The 2D body that is the nearest body above in the chain of 3D transforms.
-    for_3d: Option<Rc<Body2D>>,
-}
+pub(crate) struct BodiesAbove(NearestBodies<Rc<BodyAbove>>);
 
-/// A 3D body that a 2D collider without its own body wants to join.
-struct Body3D {
+struct BodyAbove {
+    dimension: Option<PhysicsDimension>,
     name: Option<String>,
     place: String,
-    transform_source: &'static str,
-    has_collider: bool,
-}
-
-/// A 2D body with a 3D transform, that a 3D collider without its own body wants to join.
-struct Body2D {
-    name: Option<String>,
-    place: String,
+    transform_3d_source: &'static str,
+    has_collider_3d: bool,
 }
 
 impl BodiesAbove {
-    /// The bodies above the children of `node`. The physics uses the same chain when it looks for
-    /// the body of a collider.
     pub(crate) fn of_children(&self, node: &NodeParts<'_>, place: impl Fn() -> String) -> Self {
-        Self {
-            for_2d: body_3d_for_children(node, &place, self.for_2d.as_ref()),
-            for_3d: body_2d_for_children(node, &place, self.for_3d.as_ref()),
-        }
+        Self(self.0.of_children(node, || {
+            Rc::new(BodyAbove {
+                dimension: node.dimension(),
+                name: node.entity.name.clone(),
+                place: place(),
+                transform_3d_source: node.transform_3d_source(),
+                has_collider_3d: node.has_collider_3d(),
+            })
+        }))
     }
 
-    /// Without a body above, a node cannot stop a collider below it.
-    pub(crate) fn is_empty(&self) -> bool {
-        self.for_2d.is_none() && self.for_3d.is_none()
+    /// The bodies above the children of the live entity `node`. It reads only the physics parts,
+    /// because an entity made in Rust code can have no file form.
+    pub(super) fn of_live_children(&self, node: &LiveEntity<'_>, place: String) -> Self {
+        Self(self.0.of_children(node, || {
+            Rc::new(BodyAbove {
+                dimension: node.dimension(),
+                name: node
+                    .world
+                    .get_component::<Name>(node.entity)
+                    .map(|name| name.0.clone()),
+                place,
+                transform_3d_source: "the 3D body",
+                has_collider_3d: node.has_collider_3d(),
+            })
+        }))
+    }
+
+    /// If a collider below can be in the wrong physics world for the body that it wants to join.
+    pub(crate) fn can_refuse_a_collider(&self) -> bool {
+        self.body_of_other_dimension(PhysicsDimension::Two)
+            .or(self.body_of_other_dimension(PhysicsDimension::Three))
+            .is_some()
     }
 
     /// # Errors
     /// Refuses a collider that wants to join a body of the other physics world.
-    pub(crate) fn check(&self, node: &NodeParts<'_>, path: &str) -> Result<(), ScenePhysicsError> {
+    pub(crate) fn check_collider(
+        &self,
+        node: &NodeParts<'_>,
+        path: &str,
+    ) -> Result<(), ScenePhysicsError> {
         if node.has_body() {
             return Ok(());
         }
-        match (&self.for_2d, &self.for_3d) {
-            (Some(body), _) if node.has_collider_2d() => Err(body.refusal(node, path)),
-            (_, Some(body)) if node.has_collider_3d() => Err(body.refusal(node, path)),
+        if node.has_collider_2d() {
+            if let Some(body) = self.body_of_other_dimension(PhysicsDimension::Two) {
+                return Err(body.refusal_of_2d_collider(node, path));
+            }
+        }
+        if node.has_collider_3d() {
+            if let Some(body) = self.body_of_other_dimension(PhysicsDimension::Three) {
+                return Err(body.refusal_of_3d_collider(node, path));
+            }
+        }
+        Ok(())
+    }
+
+    /// # Errors
+    /// Refuses the joint of a node without a body of the same physics world above it.
+    pub(crate) fn check_joint(
+        &self,
+        node: &NodeParts<'_>,
+        path: &str,
+    ) -> Result<(), ScenePhysicsError> {
+        match (&node.entity.joint, node.dimension()) {
+            (Some(_), Some(dimension)) => self.check_joint_of(dimension, path),
             _ => Ok(()),
         }
     }
+
+    /// # Errors
+    /// Refuses a joint of a body in `dimension` without a body of the same physics world above it.
+    pub(super) fn check_joint_of(
+        &self,
+        dimension: PhysicsDimension,
+        path: &str,
+    ) -> Result<(), ScenePhysicsError> {
+        let above = self.0.in_chain(dimension).map(|body| body.dimension);
+        check_joined_dimension(dimension, above)
+            .map_err(|message| ScenePhysicsError::new(path, "joint", message))
+    }
+
+    /// Checks the collider and the joint of an entity.
+    pub(crate) fn check(&self, node: &NodeParts<'_>, path: &str) -> Result<(), ScenePhysicsError> {
+        self.check_collider(node, path)?;
+        self.check_joint(node, path)
+    }
+
+    /// The nearest body in the chain of `dimension`, if it is in the other physics world.
+    fn body_of_other_dimension(&self, dimension: PhysicsDimension) -> Option<&BodyAbove> {
+        self.0
+            .in_chain(dimension)
+            .map(Rc::as_ref)
+            .filter(|body| body.dimension.is_some_and(|found| found != dimension))
+    }
 }
 
-fn body_3d_for_children(
-    node: &NodeParts<'_>,
-    place: impl Fn() -> String,
-    above: Option<&Rc<Body3D>>,
-) -> Option<Rc<Body3D>> {
-    if !node.has_transform_2d() {
-        return None;
+/// Checks the two bodies of a joint. `above` holds the dimension of the nearest body above, if there
+/// is one.
+fn check_joined_dimension(
+    own: PhysicsDimension,
+    above: Option<Option<PhysicsDimension>>,
+) -> Result<(), &'static str> {
+    match (own, above) {
+        (_, None) => Err("a joint needs a body on an entity above it"),
+        (PhysicsDimension::Three, Some(Some(PhysicsDimension::Two))) => Err(
+            "the body above is in 2D physics and this body is in 3D physics. A joint needs two \
+             bodies of the same dimension",
+        ),
+        (PhysicsDimension::Two, Some(Some(PhysicsDimension::Three))) => Err(
+            "the body above is in 3D physics and this body is in 2D physics. A joint needs two \
+             bodies of the same dimension",
+        ),
+        _ => Ok(()),
     }
-    if !node.has_body() {
-        return above.cloned();
-    }
-    (node.dimension() == Some(PhysicsDimension::Three)).then(|| {
-        Rc::new(Body3D {
-            name: node.entity.name.clone(),
-            place: place(),
-            transform_source: node.transform_3d_source(),
-            has_collider: node.has_collider_3d(),
-        })
-    })
 }
 
-fn body_2d_for_children(
-    node: &NodeParts<'_>,
-    place: impl Fn() -> String,
-    above: Option<&Rc<Body2D>>,
-) -> Option<Rc<Body2D>> {
-    if !node.has_transform_3d() {
-        return None;
-    }
-    if !node.has_body() {
-        return above.cloned();
-    }
-    (node.dimension() == Some(PhysicsDimension::Two)).then(|| {
-        Rc::new(Body2D {
-            name: node.entity.name.clone(),
-            place: place(),
-        })
-    })
-}
-
-impl Body3D {
-    fn refusal(&self, node: &NodeParts<'_>, path: &str) -> ScenePhysicsError {
+impl BodyAbove {
+    fn refusal_of_2d_collider(&self, node: &NodeParts<'_>, path: &str) -> ScenePhysicsError {
         let collider = collider_name(node);
-        let change = if self.has_collider {
+        let change = if self.has_collider_3d {
             " and change its collider3d to a collider2d"
         } else {
             ""
@@ -114,14 +156,12 @@ impl Body3D {
                  own body, or remove transform3d from {}{change}",
                 quoted(&self.name),
                 self.place,
-                self.transform_source,
+                self.transform_3d_source,
             ),
         )
     }
-}
 
-impl Body2D {
-    fn refusal(&self, node: &NodeParts<'_>, path: &str) -> ScenePhysicsError {
+    fn refusal_of_3d_collider(&self, node: &NodeParts<'_>, path: &str) -> ScenePhysicsError {
         ScenePhysicsError::new(
             path,
             "collider3d",
@@ -177,12 +217,13 @@ pub(crate) fn visit_with_body_above<Error>(
     Ok(())
 }
 
-/// Checks a prefab file, or the prefab as a scene places it at the given path. `above` holds the
-/// bodies of the scene above the placement.
+/// Runs `check` on each entity of a prefab file, or of the prefab as a scene places it at the given
+/// path. `above` holds the bodies of the scene above the placement.
 pub(crate) fn check_prefab_bodies(
     prefab: &PrefabDocument,
     placement: Option<(&PrefabInstanceNode, &str)>,
     above: &BodiesAbove,
+    check: impl Fn(&BodiesAbove, &NodeParts<'_>, &str) -> Result<(), ScenePhysicsError>,
 ) -> Result<(), ScenePhysicsError> {
     let mut above_children: Vec<BodiesAbove> = Vec::new();
     for node in prefab.nodes() {
@@ -198,7 +239,7 @@ pub(crate) fn check_prefab_bodies(
             (None, Some((instance, _))) => NodeParts::placed(entity, instance),
             _ => NodeParts::new(entity),
         };
-        above.check(&parts, &node.path)?;
+        check(above, &parts, &node.path)?;
         let place = || match placement {
             Some((_, path)) => format!("{} of the prefab at {path}", node.path),
             None => node.path.clone(),
