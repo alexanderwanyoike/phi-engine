@@ -58,7 +58,7 @@ pub use joint::{Joint, JointKind};
 pub use joint_file::{JointFile, JointKindName};
 pub use joint_rest::JointRest;
 pub(crate) use live_joined_bodies::check_live_joined_bodies;
-pub(crate) use live_joint_file::live_joint_file;
+pub(crate) use live_joint_file::{live_joint_file, set_joint_rests};
 pub(crate) use live_model::check_live_model;
 pub(crate) use node_parts::NodeParts;
 pub use validation::ScenePhysicsError;

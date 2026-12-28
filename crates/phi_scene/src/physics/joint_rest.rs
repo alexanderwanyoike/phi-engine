@@ -17,6 +17,18 @@ pub enum JointRest {
 }
 
 impl JointRest {
+    /// The rest pose of a file that passed `check`, with a unit rotation as in a `transform3d`.
+    pub(crate) fn normalized(self) -> Self {
+        match self {
+            Self::In3D { position, rotation } if !rotation.is_normalized() => Self::In3D {
+                position,
+                rotation: normalized_rotation(rotation)
+                    .expect("the checked rotation is finite and not zero"),
+            },
+            rest => rest,
+        }
+    }
+
     pub(super) fn check(self, dimension: PhysicsDimension) -> Result<(), String> {
         let is_valid = match (self, dimension) {
             (Self::In2D { position, rotation }, PhysicsDimension::Two) => {

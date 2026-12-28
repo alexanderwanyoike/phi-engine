@@ -345,6 +345,9 @@ impl EntityNode {
         }
         if let Some(joint) = &self.joint {
             world.insert_component(entity, joint.to_joint());
+            if let Some(rest) = joint.rest {
+                world.insert_component(entity, rest.normalized());
+            }
         }
         if let Some(particles) = &self.particles {
             let mut particles = particles.to_component(meshes.effect(&particles.effect), images);

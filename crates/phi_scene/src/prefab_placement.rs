@@ -9,7 +9,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::physics::{
-    check_prefab_bodies, validate_entity_layers, validate_physics_dimensions,
+    check_prefab_bodies, set_joint_rests, validate_entity_layers, validate_physics_dimensions,
     validate_physics_entity, BodiesAbove, NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
@@ -258,7 +258,10 @@ pub fn spawn_prefab(
     let models = PreparedModels::new(world, prepared.model_instances())?;
     prepared.check_animators(world)?;
     prepared.prepare_attachments(&models)?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])
+    let spawned =
+        spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models);
+    set_joint_rests(world, &spawned);
+    Ok(spawned[0])
 }
 
 pub(crate) fn prepare_prefab(
