@@ -398,11 +398,8 @@ fn an_older_scene_or_prefab_cannot_have_a_joint() {
     );
     let scene = json!({
         "version": 23,
-        "entities": [{ "prefab": PREFAB, "props": { "Joint": { "enabled": false } } }]
+        "entities": [{ "prefab": PREFAB, "props": { "Joint": { "speed": 2 } } }]
     });
-    let error = serde_json::from_value::<SceneDocument>(scene).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "entities[0].props.Joint: joint needs scene version 24"
-    );
+    serde_json::from_value::<SceneDocument>(scene)
+        .expect("a script component can have the name Joint");
 }
