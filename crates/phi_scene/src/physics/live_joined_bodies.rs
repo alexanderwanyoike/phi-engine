@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 
-use super::dimension::{has_body, DimensionParts};
-use super::{physics_dimension, BodiesAbove, NodeParts};
+use super::dimension::{has_body, DimensionParts, LiveEntity};
+use super::{physics_dimension, BodiesAbove, Joint, NodeParts};
 use crate::hierarchy::{live_children, live_parent};
 use crate::{ancestors, EntityNode, SceneError};
 
@@ -14,7 +14,7 @@ pub(crate) fn check_live_joined_bodies(
     changed: &EntityNode,
 ) -> Result<(), SceneError> {
     let parent = live_parent(world, entity);
-    let above = live_bodies_above_children(world, parent)?;
+    let above = live_bodies_above_children(world, parent);
     let parts = NodeParts::new(changed);
     above.check_collider(&parts, &place(entity))?;
     check_changed_joints(world, entity, &parts, &above)?;
@@ -52,12 +52,16 @@ fn check_changed_joints(
     let mut pending = vec![(entity, above.of_children(changed, || place(entity)))];
     while let Some((parent, above)) = pending.pop() {
         for child in live_children(world, parent) {
-            let node = EntityNode::from_entity(world, child)?;
-            let parts = NodeParts::new(&node);
-            if parts.has_body() {
-                above.check_joint(&parts, &place(child))?;
-            } else {
-                pending.push((child, above.of_children(&parts, || place(child))));
+            let live = LiveEntity {
+                world,
+                entity: child,
+            };
+            if !live.has_body() {
+                pending.push((child, above.of_live_children(&live, place(child))));
+            } else if world.get_component::<Joint>(child).is_some() {
+                if let Some(dimension) = live.dimension() {
+                    above.check_joint_of(dimension, &place(child))?;
+                }
             }
         }
     }
@@ -65,21 +69,17 @@ fn check_changed_joints(
 }
 
 /// The bodies above the children of `parent`, or above a root.
-pub(crate) fn live_bodies_above_children(
-    world: &World,
-    parent: Option<Entity>,
-) -> Result<BodiesAbove, SceneError> {
+pub(crate) fn live_bodies_above_children(world: &World, parent: Option<Entity>) -> BodiesAbove {
     let Some(parent) = parent else {
-        return Ok(BodiesAbove::default());
+        return BodiesAbove::default();
     };
     let mut path: Vec<_> = std::iter::once(parent)
         .chain(ancestors(world, parent))
         .collect();
     path.reverse();
     path.into_iter()
-        .try_fold(BodiesAbove::default(), |above, entity| {
-            let node = EntityNode::from_entity(world, entity)?;
-            Ok(above.of_children(&NodeParts::new(&node), || place(entity)))
+        .fold(BodiesAbove::default(), |above, entity| {
+            above.of_live_children(&LiveEntity { world, entity }, place(entity))
         })
 }
 

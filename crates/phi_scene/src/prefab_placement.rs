@@ -261,7 +261,7 @@ pub fn spawn_prefab(
     let mut prepared = prepare_prefab(library, instance, layers)?;
     if prepared.has_joint() {
         // A collider that cannot join its body is only a warning of the physics in a running game.
-        let above = live_bodies_above_children(world, parent)?;
+        let above = live_bodies_above_children(world, parent);
         prepared.check_bodies(instance, "the spawn", &above, BodiesAbove::check_joint)?;
     }
     prepared.validate_texture_cameras(

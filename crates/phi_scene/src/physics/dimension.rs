@@ -39,9 +39,9 @@ pub(crate) trait DimensionParts {
     }
 }
 
-struct LiveEntity<'a> {
-    world: &'a World,
-    entity: Entity,
+pub(super) struct LiveEntity<'a> {
+    pub world: &'a World,
+    pub entity: Entity,
 }
 
 impl LiveEntity<'_> {

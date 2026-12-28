@@ -1,6 +1,8 @@
 use std::rc::Rc;
 
-use super::dimension::{DimensionParts, PhysicsDimension};
+use phi_core::Name;
+
+use super::dimension::{DimensionParts, LiveEntity, PhysicsDimension};
 use super::nearest_bodies::NearestBodies;
 use super::node_parts::NodeParts;
 use super::ScenePhysicsError;
@@ -26,6 +28,23 @@ impl BodiesAbove {
                 name: node.entity.name.clone(),
                 place: place(),
                 transform_3d_source: node.transform_3d_source(),
+                has_collider_3d: node.has_collider_3d(),
+            })
+        }))
+    }
+
+    /// The bodies above the children of the live entity `node`. It reads only the physics parts,
+    /// because an entity made in Rust code can have no file form.
+    pub(super) fn of_live_children(&self, node: &LiveEntity<'_>, place: String) -> Self {
+        Self(self.0.of_children(node, || {
+            Rc::new(BodyAbove {
+                dimension: node.dimension(),
+                name: node
+                    .world
+                    .get_component::<Name>(node.entity)
+                    .map(|name| name.0.clone()),
+                place,
+                transform_3d_source: "the 3D body",
                 has_collider_3d: node.has_collider_3d(),
             })
         }))
@@ -62,15 +81,25 @@ impl BodiesAbove {
     }
 
     /// # Errors
-    /// Refuses a joint without a body of the same physics world above it.
+    /// Refuses the joint of a node without a body of the same physics world above it.
     pub(crate) fn check_joint(
         &self,
         node: &NodeParts<'_>,
         path: &str,
     ) -> Result<(), ScenePhysicsError> {
-        let (Some(_), Some(dimension)) = (&node.entity.joint, node.dimension()) else {
-            return Ok(());
-        };
+        match (&node.entity.joint, node.dimension()) {
+            (Some(_), Some(dimension)) => self.check_joint_of(dimension, path),
+            _ => Ok(()),
+        }
+    }
+
+    /// # Errors
+    /// Refuses a joint of a body in `dimension` without a body of the same physics world above it.
+    pub(super) fn check_joint_of(
+        &self,
+        dimension: PhysicsDimension,
+        path: &str,
+    ) -> Result<(), ScenePhysicsError> {
         let above = self.0.in_chain(dimension).map(|body| body.dimension);
         check_joined_dimension(dimension, above)
             .map_err(|message| ScenePhysicsError::new(path, "joint", message))
@@ -93,7 +122,7 @@ impl BodiesAbove {
 
 /// Checks the two bodies of a joint. `above` holds the dimension of the nearest body above, if there
 /// is one.
-pub(super) fn check_joined_dimension(
+fn check_joined_dimension(
     own: PhysicsDimension,
     above: Option<Option<PhysicsDimension>>,
 ) -> Result<(), &'static str> {
