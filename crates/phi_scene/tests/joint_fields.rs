@@ -101,6 +101,16 @@ fn a_joint_needs_a_body_on_its_entity() {
 }
 
 #[test]
+fn a_joint_needs_a_body_in_a_physics_world() {
+    let entity = json!({ "body": {}, "joint": { "kind": "fixed" } });
+    assert_refused(
+        json!([drone(json!([entity]))]),
+        "entities[0].children[0].joint: a joint needs a body in 2D or 3D physics. Give the entity \
+         a transform2d or a transform3d",
+    );
+}
+
+#[test]
 fn a_joint_needs_a_body_above_it() {
     let expected = "entities[0].joint: a joint needs a body on an entity above it";
     assert_refused(json!([panel_3d(hinge())]), expected);
@@ -205,6 +215,16 @@ fn a_3d_hinge_and_a_slider_need_an_axis_that_is_not_zero() {
             ".axis: the axis must not be zero",
         );
     }
+}
+
+/// The square of such a length is 0 in an `f32`, so the axis has no direction.
+#[test]
+fn an_axis_that_is_too_short_for_a_direction_counts_as_zero() {
+    assert_joint_refused(
+        true,
+        json!({ "kind": "hinge", "axis": [1e-30, 0, 0] }),
+        ".axis: the axis must not be zero",
+    );
 }
 
 #[test]
