@@ -105,6 +105,81 @@ fn a_limit_counts_from_the_rest_pose() {
     }
 }
 
+#[test]
+fn a_ball_counts_its_swing_and_its_twist_from_the_rest_pose() {
+    let rest = json!({ "position": [0.5, 0, 0], "rotation": Quat::IDENTITY });
+    let mut arm = panel(json!({
+        "kind": "ball", "axis": [1, 0, 0], "anchor": EDGE, "rest": rest,
+        "swing_degrees": 45, "twist_degrees": [-30, 20]
+    }));
+    // The arm starts with a swing of -30 degrees.
+    let start = Quat::from_rotation_z(-30_f32.to_radians());
+    arm["transform3d"] = placed((start * Vec3::X * 0.5).to_array(), start, [1.0; 3]);
+    let mut scene = JointScene::new(on_a_base(arm.clone()));
+    scene.step(600);
+    let along = scene.local("Panel").rotation * Vec3::X;
+    assert_near(along.y.asin().to_degrees(), -45.0, 0.5);
+
+    // The arm starts with a twist of 15 degrees and goes on to 20.
+    arm["transform3d"] = placed(EDGE.map(|x| -x), Quat::from_rotation_x(0.26), [1.0; 3]);
+    let mut scene = JointScene::weightless(on_a_base(arm));
+    for _ in 0..240 {
+        let up = scene.local("Panel").rotation * Vec3::Y * 0.02;
+        let side = scene.local("Panel").rotation * Vec3::Z * 0.1;
+        let centre = scene.local("Panel").position;
+        scene.push("Panel", -up, Some(centre + side));
+        scene.push("Panel", up, Some(centre - side));
+        scene.step(1);
+    }
+    assert_near(scene.angle("Panel", Vec3::X), 20.0, 2.0);
+}
+
+#[test]
+fn a_slider_counts_from_the_rest_pose() {
+    let mut lift = panel(json!({
+        "kind": "slider", "axis": [0, 1, 0], "limits": [-0.5, 0.5],
+        "rest": { "position": [0.5, 0, 0], "rotation": Quat::IDENTITY }
+    }));
+    lift["transform3d"] = at([0.5, 0.3, 0.0]);
+    let mut scene = JointScene::new(on_a_base(lift));
+    scene.step(600);
+    assert_place(scene.point("Panel", [0.0; 3]), [0.5, -0.5, 0.0], 0.01);
+}
+
+/// The rest pose has a turn too, so it must also go through the mirror.
+#[test]
+fn a_turned_rest_pose_is_correct_below_a_mirrored_parent() {
+    let turned = Quat::from_rotation_x(0.4) * Quat::from_rotation_y(0.3);
+    let mut door = panel(json!({
+        "kind": "hinge", "axis": [0, 0, 1], "anchor": EDGE, "limits_degrees": [-20, 10]
+    }));
+    door["transform3d"] = placed([0.5, 0.0, 0.0], turned, [1.0; 3]);
+    let mut angles = [1.0, -1.0].map(|mirror| {
+        let mut entities = on_a_base(door.clone());
+        entities[0]["transform3d"]["scale"] = json!([mirror, 1, 1]);
+        let mut scene = JointScene::new(entities);
+        scene.step(600);
+        let turn = turned.inverse() * scene.local("Panel").rotation;
+        assert_near(turn.xyz().truncate().length(), 0.0, 0.01);
+        (2.0 * turn.z.atan2(turn.w)).to_degrees()
+    });
+    angles.iter_mut().for_each(|angle| *angle = angle.round());
+    assert_eq!(angles, [-20.0, -20.0]);
+}
+
+/// The joint point of a character is in its body too.
+#[test]
+fn a_character_can_be_the_other_body() {
+    let mut entities = on_a_base(panel(json!({
+        "kind": "hinge", "axis": [0, 0, 1], "anchor": EDGE, "limits_degrees": [-60, 10]
+    })));
+    entities[0].as_object_mut().unwrap().remove("body");
+    entities[0]["character_body"] = json!({});
+    let mut scene = JointScene::new(entities);
+    scene.step(600);
+    assert_near(scene.angle("Panel", Vec3::Z), -60.0, 0.5);
+}
+
 /// The limits are in the space of the entity, so they are the same below a parent with a scale or
 /// a mirror. A mirror on x puts the panel on the left side, where it also falls down.
 #[test]

@@ -199,7 +199,10 @@ fn a_joint_with_no_body_above_warns_once_and_works_again_later() {
 
 #[test]
 fn a_joint_without_its_own_body_warns_once() {
-    let mut scene = JointScene::new(on_a_base(panel(hinge())));
+    let mut entities = on_a_base(panel(hinge()));
+    let panel = entities[0]["children"][0].as_object_mut().unwrap();
+    panel.remove("collider3d");
+    let mut scene = JointScene::new(entities);
     let entity = scene.id("Panel");
     scene.world.remove_component::<Body>(entity).unwrap();
     let log = phi_test_log::log_text_at(tracing::Level::WARN, || scene.step(30));

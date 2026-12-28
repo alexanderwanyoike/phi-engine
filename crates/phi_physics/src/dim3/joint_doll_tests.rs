@@ -46,6 +46,19 @@ fn an_impulse_on_one_arm_turns_the_torso_and_keeps_the_momentum() {
     assert!(turns[0] < -0.1 && turns[1] > 0.1, "{turns:?}");
 }
 
+#[test]
+fn the_same_fall_gives_the_same_bits() {
+    let fall = || {
+        let doll = Doll::new();
+        let mut scene = JointScene::new(json!([floor(), doll.node()]));
+        scene.push("Spine", Vec3::new(30.0, 0.0, -60.0), None);
+        scene.step(120);
+        let places = doll.names().map(|name| *scene.body(name).position());
+        places.collect::<Vec<_>>()
+    };
+    assert_eq!(fall(), fall());
+}
+
 fn block(position: [f32; 3], half_extents: [f32; 3]) -> Value {
     json!({
         "transform3d": at(position),
