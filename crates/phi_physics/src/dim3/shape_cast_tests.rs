@@ -409,3 +409,15 @@ fn short_casts_at_45_degrees_from_2000_places_hit_a_large_floor() {
         misses.len()
     );
 }
+
+#[test]
+fn casts_at_45_degrees_that_end_before_a_large_floor_hit_nothing() {
+    let mut case = FortyFive::new();
+    for longest in [case.way - 0.002, case.way * 0.5] {
+        for index in 0..2000 {
+            let x = index as f32 * 0.1 - 100.0;
+            let hit = case.cast(x, longest);
+            assert!(hit.is_none(), "x {x}, longest {longest}: {hit:?}");
+        }
+    }
+}
