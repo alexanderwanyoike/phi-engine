@@ -56,6 +56,12 @@ mod collider_colour_tests;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+#[path = "shared/excepted_character_tests.rs"]
+mod excepted_character_tests;
+#[cfg(test)]
+#[path = "shared/excepted_pair_tests.rs"]
+mod excepted_pair_tests;
+#[cfg(test)]
 #[path = "shared/flat_wall_tests.rs"]
 mod flat_wall_tests;
 #[cfg(test)]
