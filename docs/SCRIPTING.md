@@ -11,7 +11,7 @@ Each new or changed name of the public script API follows the [script API style 
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
 | `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
-| `FixedLast` | After the animation of a fixed step that passed animation markers | `Animator.onMarker(name, callback)` callbacks | Footsteps, hits, sounds at a clip time |
+| `FixedLast` | After the physics step of a fixed step whose clips passed animation markers | `Animator.onMarker(name, callback)` callbacks | Footsteps, hits, sounds at a clip time |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
 | Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
@@ -113,7 +113,7 @@ export class ModelRoomBuilder extends Component {
 
 Use `entity.worldTransform2d` or `entity.worldTransform3d` for a read-only position, rotation and scale. The 2D result also gives `z`. The 3D rotation is a `Quaternion`.
 
-Rust calculates a child's world transform at the start of fixed update and update. If a script moves a parent in that phase, the next phase shows the child's new world transform. A root shows its current local transform immediately.
+Rust calculates a child's world transform at the start of each script phase. If a script moves a parent in that phase, the next phase shows the child's new world transform. A root shows its current local transform immediately.
 
 `setWorldPosition2d(position)` and `setWorldPosition3d(position)` ask Rust to move the entity. Rust applies the move after the local changes from that phase. The new local and world positions are available in the next fixed update or update. Each method and getter throws an error with the entity name when it has no transform of that kind.
 
@@ -2136,6 +2136,8 @@ export class Pickup extends Component {
 ```
 
 The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. A new size or another edit of a collider gives no event when the sensor still detects the other entity after it. A fast dynamic body that crosses a thin static sensor in one step gives an enter and then an exit. If the sensor moves, the fast body needs `ccd` for this. Phi skips an entity that is destroyed before its callback. When a script destroys an entity, or the parent of an entity, no entity gets an exit or a later event for it, also when the destroy waits for the end of the step. Unity does the same. A step with no trigger events calls no physics script phase.
+
+Phi poses the clips of a fixed step after `onFixedUpdate()` and before the physics step. So a trigger hook sees the bones and the clip clocks of its step, and a collider on a bone attachment is at the bone pose of the step. A kinematic body below a bone attachment moves with its speed, so it pushes bodies. A `play()` in a trigger hook starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive. A clip pose replaces a write to a bone that the clip moves. A write in `onFixedUpdate()` therefore has no effect, and a write in a trigger hook stays until the clip pose of the next step. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
 
 ### Ray Queries
 
