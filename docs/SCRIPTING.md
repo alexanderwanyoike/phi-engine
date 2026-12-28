@@ -113,7 +113,7 @@ export class ModelRoomBuilder extends Component {
 
 Use `entity.worldTransform2d` or `entity.worldTransform3d` for a read-only position, rotation and scale. The 2D result also gives `z`. The 3D rotation is a `Quaternion`.
 
-Rust calculates a child's world transform at the start of fixed update and update. If a script moves a parent in that phase, the next phase shows the child's new world transform. A root shows its current local transform immediately.
+Rust calculates a child's world transform at the start of each script phase. If a script moves a parent in that phase, the next phase shows the child's new world transform. A root shows its current local transform immediately.
 
 `setWorldPosition2d(position)` and `setWorldPosition3d(position)` ask Rust to move the entity. Rust applies the move after the local changes from that phase. The new local and world positions are available in the next fixed update or update. Each method and getter throws an error with the entity name when it has no transform of that kind.
 
