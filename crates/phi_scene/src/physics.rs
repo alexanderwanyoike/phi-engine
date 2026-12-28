@@ -68,7 +68,7 @@ pub(crate) use live_joint_file::{live_joint_file, set_joint_rests};
 pub(crate) use live_model::check_live_model;
 pub(crate) use node_parts::NodeParts;
 pub use physics_rig::PhysicsRig;
-pub(crate) use physics_rig_file::RIG_FIELD;
+pub(crate) use physics_rig_file::{rig_field, RIG_FIELD};
 pub use physics_rig_file::{PhysicsRigFile, RigPartFile};
 pub use ragdolls_enabled::RagdollsEnabled;
 pub use validation::ScenePhysicsError;

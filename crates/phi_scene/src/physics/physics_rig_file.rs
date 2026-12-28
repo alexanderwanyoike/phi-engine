@@ -47,12 +47,17 @@ fn is_origin(offset: &Vec3) -> bool {
     *offset == Vec3::ZERO
 }
 
+/// The JSON path of a field of the rig, from the model placement.
+pub(crate) fn rig_field(rest: impl std::fmt::Display) -> String {
+    format!("{RIG_FIELD}.{rest}")
+}
+
 fn error(
     path: &str,
     field: impl std::fmt::Display,
     message: impl Into<String>,
 ) -> ScenePhysicsError {
-    ScenePhysicsError::new(path, format_args!("{RIG_FIELD}.{field}"), message)
+    ScenePhysicsError::new(path, rig_field(field), message)
 }
 
 impl PhysicsRigFile {
@@ -69,8 +74,8 @@ impl PhysicsRigFile {
                 "needs one or more collision layers, such as [\"enemy_parts\"]",
             ));
         }
-        check_layers(path, &format!("{RIG_FIELD}.layers"), &self.layers, layers)?;
-        check_layers(path, &format!("{RIG_FIELD}.mask"), &self.mask, layers)?;
+        check_layers(path, &rig_field("layers"), &self.layers, layers)?;
+        check_layers(path, &rig_field("mask"), &self.mask, layers)?;
         for (field, damping) in [
             ("linear_damping", self.linear_damping),
             ("angular_damping", self.angular_damping),
@@ -99,7 +104,7 @@ impl RigPartFile {
                 format!("needs a mass above 0 in kilograms. It got {}", self.mass),
             ));
         }
-        validate_shape_3d(path, &format!("{RIG_FIELD}.{part}.shape"), &self.shape)?;
+        validate_shape_3d(path, &rig_field(format_args!("{part}.shape")), &self.shape)?;
         if !self.offset.is_finite() {
             return Err(error(
                 path,

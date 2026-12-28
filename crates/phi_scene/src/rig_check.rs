@@ -4,7 +4,7 @@ use phi_core::World;
 use phi_names::nearest_name;
 
 use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacementNode};
-use crate::physics::RIG_FIELD;
+use crate::physics::{rig_field, RIG_FIELD};
 use crate::prepared_models::PreparedModel;
 use crate::{CollisionLayerNames, ModelInstanceNode, RagdollsEnabled, ScenePhysicsError};
 
@@ -33,8 +33,9 @@ pub(crate) fn check_rig(
     rig.check_fields(path, layers)?;
     let nodes = model_placement_nodes(prepared, instance, None);
     let mut parts = HashMap::new();
+    let mut bones = Vec::with_capacity(rig.parts.len());
     for (index, part) in rig.parts.iter().enumerate() {
-        let field = format!("{RIG_FIELD}.parts[{index}].bone");
+        let field = rig_field(format_args!("parts[{index}].bone"));
         let Some(bone) = first_bone(&nodes, &part.bone) else {
             let message = format!(
                 "{} has no bone {}.{}",
@@ -50,12 +51,12 @@ pub(crate) fn check_rig(
             let message = format!("{} already has the part parts[{other}]", part.bone);
             return Err(ScenePhysicsError::new(path, field, message));
         }
+        bones.push(bone);
     }
-    for (index, part) in rig.parts.iter().enumerate() {
+    for (index, (part, &bone)) in rig.parts.iter().zip(&bones).enumerate() {
         if part.joint.is_none() {
             continue;
         }
-        let bone = first_bone(&nodes, &part.bone).expect("each bone of the rig exists");
         let mut above = nodes[bone].parent_index;
         while let Some(node) = above.filter(|node| !parts.contains_key(node)) {
             above = nodes[node].parent_index;
@@ -63,7 +64,7 @@ pub(crate) fn check_rig(
         if above.is_none() {
             return Err(ScenePhysicsError::new(
                 path,
-                format_args!("{RIG_FIELD}.parts[{index}].joint"),
+                rig_field(format_args!("parts[{index}].joint")),
                 format!("{} has no part above it, so it has no joint", part.bone),
             ));
         }
