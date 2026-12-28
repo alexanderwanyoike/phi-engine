@@ -2,7 +2,8 @@
 
 use phi_core::{Quat, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, SceneCommand, SceneDocument,
+    apply_scene_command, export_scene, load_scene_into_world, set_parent, Body, BodyKind,
+    KeepTransform, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -145,4 +146,18 @@ fn a_command_cannot_take_a_body_from_a_joint() {
         );
     }
     assert_eq!(exported(&world), before);
+}
+
+/// A game can take the body above away. The joint then does nothing, and the door stays editable.
+#[test]
+fn a_door_without_its_frame_still_accepts_commands() {
+    let (mut world, entities) = load(&doorway());
+    set_parent(&mut world, entities[2], None, KeepTransform::World).unwrap();
+    let body = Some(Body {
+        kind: BodyKind::Kinematic,
+        ..Body::default()
+    });
+    let id = entities[2].to_u64();
+    apply_scene_command(&mut world, SceneCommand::SetBody { id, body }).unwrap();
+    assert_eq!(exported(&world)[1]["body"]["kind"], "kinematic");
 }
