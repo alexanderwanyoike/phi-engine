@@ -9,7 +9,9 @@ use serde_json::{
     Value,
 };
 
-use crate::physics::{check_prefab_bodies, validate_entity_layers, validate_physics_entity};
+use crate::physics::{
+    check_prefab_bodies, validate_entity_layers, validate_physics_entity, BodiesAbove,
+};
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
 use crate::scene_upgrade::{
@@ -210,7 +212,13 @@ impl PrefabDocument {
             }
             validate_physics_entity(entity, path)
         })?;
-        check_prefab_bodies(self, None, &crate::physics::BodiesAbove::default())
+        // A joint can join a body above the placement, so only a placement can check its body above.
+        check_prefab_bodies(
+            self,
+            None,
+            &BodiesAbove::default(),
+            BodiesAbove::check_collider,
+        )
     }
 
     fn visit_entities<E>(

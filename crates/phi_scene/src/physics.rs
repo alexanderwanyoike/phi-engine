@@ -57,12 +57,13 @@ pub use interpolation_enabled::PhysicsInterpolationEnabled;
 pub use joint::{Joint, JointKind};
 pub use joint_file::{JointFile, JointKindName};
 pub use joint_rest::JointRest;
-pub(crate) use live_joined_bodies::check_live_joined_bodies;
+pub(crate) use live_joined_bodies::{check_live_joined_bodies, live_bodies_above_children};
 pub(crate) use live_joint_file::{live_joint_file, set_joint_rests};
 pub(crate) use live_model::check_live_model;
 pub(crate) use node_parts::NodeParts;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
     validate_attachment_body, validate_collision_layers, validate_entity_layers,
-    validate_physics_dimensions, validate_physics_entity, validate_physics_fields,
+    validate_joint_fields, validate_physics_dimensions, validate_physics_entity,
+    validate_physics_fields,
 };

@@ -76,6 +76,12 @@ impl BodiesAbove {
             .map_err(|message| ScenePhysicsError::new(path, "joint", message))
     }
 
+    /// Checks the collider and the joint of an entity.
+    pub(crate) fn check(&self, node: &NodeParts<'_>, path: &str) -> Result<(), ScenePhysicsError> {
+        self.check_collider(node, path)?;
+        self.check_joint(node, path)
+    }
+
     /// The nearest body in the chain of `dimension`, if it is in the other physics world.
     fn body_of_other_dimension(&self, dimension: PhysicsDimension) -> Option<&BodyAbove> {
         self.0
@@ -182,12 +188,13 @@ pub(crate) fn visit_with_body_above<Error>(
     Ok(())
 }
 
-/// Checks a prefab file, or the prefab as a scene places it at the given path. `above` holds the
-/// bodies of the scene above the placement.
+/// Runs `check` on each entity of a prefab file, or of the prefab as a scene places it at the given
+/// path. `above` holds the bodies of the scene above the placement.
 pub(crate) fn check_prefab_bodies(
     prefab: &PrefabDocument,
     placement: Option<(&PrefabInstanceNode, &str)>,
     above: &BodiesAbove,
+    check: impl Fn(&BodiesAbove, &NodeParts<'_>, &str) -> Result<(), ScenePhysicsError>,
 ) -> Result<(), ScenePhysicsError> {
     let mut above_children: Vec<BodiesAbove> = Vec::new();
     for node in prefab.nodes() {
@@ -203,7 +210,7 @@ pub(crate) fn check_prefab_bodies(
             (None, Some((instance, _))) => NodeParts::placed(entity, instance),
             _ => NodeParts::new(entity),
         };
-        above.check_collider(&parts, &node.path)?;
+        check(above, &parts, &node.path)?;
         let place = || match placement {
             Some((_, path)) => format!("{} of the prefab at {path}", node.path),
             None => node.path.clone(),

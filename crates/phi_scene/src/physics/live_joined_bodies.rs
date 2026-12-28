@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 
 use super::{BodiesAbove, NodeParts};
-use crate::hierarchy::live_children;
+use crate::hierarchy::{live_children, live_parent};
 use crate::{ancestors, EntityNode, SceneError};
 
 /// Checks a change of `entity` against the bodies above it and the colliders below it, as the
@@ -11,12 +11,8 @@ pub(crate) fn check_live_joined_bodies(
     entity: Entity,
     changed: &EntityNode,
 ) -> Result<(), SceneError> {
-    let mut above = BodiesAbove::default();
-    let parents: Vec<_> = ancestors(world, entity).collect();
-    for &parent in parents.iter().rev() {
-        let node = EntityNode::from_entity(world, parent)?;
-        above = above.of_children(&NodeParts::new(&node), || place(parent));
-    }
+    let parent = live_parent(world, entity);
+    let above = live_bodies_above_children(world, parent)?;
     let parts = NodeParts::new(changed);
     above.check_collider(&parts, &place(entity))?;
     let mut pending = vec![(entity, above.of_children(&parts, || place(entity)))];
@@ -32,6 +28,25 @@ pub(crate) fn check_live_joined_bodies(
         }
     }
     Ok(())
+}
+
+/// The bodies above the children of `parent`, or above a root.
+pub(crate) fn live_bodies_above_children(
+    world: &World,
+    parent: Option<Entity>,
+) -> Result<BodiesAbove, SceneError> {
+    let Some(parent) = parent else {
+        return Ok(BodiesAbove::default());
+    };
+    let mut path: Vec<_> = std::iter::once(parent)
+        .chain(ancestors(world, parent))
+        .collect();
+    path.reverse();
+    path.into_iter()
+        .try_fold(BodiesAbove::default(), |above, entity| {
+            let node = EntityNode::from_entity(world, entity)?;
+            Ok(above.of_children(&NodeParts::new(&node), || place(entity)))
+        })
 }
 
 fn place(entity: Entity) -> String {
