@@ -58,7 +58,8 @@ pub(super) fn cast_shape(
 ///
 /// Each step stops a little before the contact, because the contact query of parry is not precise
 /// at a distance of 0. Of a capsule, it uses the segment and subtracts the radius, because the
-/// query is also not precise for a round side that nearly touches a face.
+/// query is also not precise for a round side that nearly touches a face. The round side of a
+/// cylinder keeps an error of about 1% of the distance, so its hit can be late by about 2e-4.
 pub(super) fn advance(
     pos12: &Pose,
     vel12: Vector,
