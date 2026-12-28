@@ -9,6 +9,7 @@ mod body_pose_3d;
 mod character_body;
 mod collider2d;
 mod collider3d;
+mod collision_exceptions;
 mod collision_layer_names;
 mod dimension;
 mod events;
@@ -40,6 +41,7 @@ pub use character_body::{CharacterBody, CharacterSettingsError, MotionMode};
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
+pub use collision_exceptions::CollisionExceptions;
 pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
 pub(crate) use dimension::DimensionParts;
 pub use dimension::{physics_dimension, PhysicsDimension};
