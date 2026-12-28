@@ -25,6 +25,14 @@ pub(crate) struct ModelPlacementSkin {
     pub binding: Arc<Skin>,
 }
 
+/// The index of the bone with this name: the first imported node with the name in depth-first
+/// order. A glTF file can give two nodes one name.
+pub(crate) fn first_bone(nodes: &[ModelPlacementNode], name: &str) -> Option<usize> {
+    nodes
+        .iter()
+        .position(|node| node.source_node && node.name.as_deref() == Some(name))
+}
+
 pub(crate) fn model_placement_nodes(
     prepared: &PreparedModel,
     instance: &ModelInstanceNode,
