@@ -69,6 +69,16 @@ mod impulse_point_tests;
 #[cfg(test)]
 mod joined_dimension_tests;
 #[cfg(test)]
+mod joint_change_tests;
+#[cfg(test)]
+mod joint_doll;
+#[cfg(test)]
+mod joint_doll_tests;
+#[cfg(test)]
+mod joint_kind_tests;
+#[cfg(test)]
+mod joint_scene;
+#[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
 mod margin_cast_tests;
