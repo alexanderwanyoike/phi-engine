@@ -343,3 +343,69 @@ fn a_long_cast_at_a_flat_angle_gives_the_exact_distance_to_a_thick_box() {
         }
     }
 }
+
+/// A sphere that falls at 45 degrees toward a large floor, at the height where the cast of parry
+/// to the near part of the floor stopped without a hit.
+struct FortyFive {
+    scene: Scene,
+    shape: ColliderShape3D,
+    from: Vec3,
+    direction: Vec3,
+    way: f32,
+}
+
+impl FortyFive {
+    fn new() -> Self {
+        let from = Vec3::new(
+            f32::from_bits(0xc2b9_d734),
+            f32::from_bits(0x3f97_6b2b),
+            f32::from_bits(0xc2c1_15ba),
+        );
+        Self {
+            scene: Scene::new(Vec3::new(1000.0, 0.5, 1000.0), Quat::IDENTITY),
+            shape: ColliderShape3D::Sphere { radius: 0.5 },
+            from,
+            direction: Vec3::new(
+                f32::from_bits(0x3f35_04f3),
+                f32::from_bits(0xbf35_04f3),
+                0.0,
+            ),
+            way: (from.y - 1.0) * std::f32::consts::SQRT_2,
+        }
+    }
+
+    fn cast(&mut self, x: f32, longest: f32) -> Option<RayHit3D> {
+        let from = self.from.with_x(x);
+        self.scene.cast(&self.shape, from, self.direction, longest)
+    }
+}
+
+#[test]
+fn a_short_cast_at_45_degrees_hits_a_large_floor_near_its_end() {
+    let mut case = FortyFive::new();
+    let hit = case.cast(case.from.x, 0.268_741_64);
+    assert!(
+        hit.as_ref()
+            .is_some_and(|hit| (hit.distance - 0.2587).abs() < 0.001),
+        "{hit:?}"
+    );
+}
+
+#[test]
+fn short_casts_at_45_degrees_from_2000_places_hit_a_large_floor() {
+    let mut case = FortyFive::new();
+    let longest = case.way + 0.01;
+    let misses: Vec<f32> = (0..2000)
+        .map(|index| index as f32 * 0.1 - 100.0)
+        .filter(|&x| {
+            !case
+                .cast(x, longest)
+                .is_some_and(|hit| (hit.distance - case.way).abs() < 0.001)
+        })
+        .collect();
+    assert!(
+        misses.is_empty(),
+        "{} misses, at x {misses:?}",
+        misses.len()
+    );
+}
