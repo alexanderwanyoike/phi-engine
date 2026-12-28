@@ -162,20 +162,19 @@ impl Joints {
     }
 
     fn set_solver_iterations(&mut self, rapier: &mut RapierWorld) {
-        let joined: HashSet<_> = self
-            .made
-            .values()
-            .flat_map(|made| made.source.bodies)
-            .collect();
-        for &body in self.precise.difference(&joined) {
+        let was_precise = std::mem::take(&mut self.precise);
+        for made in self.made.values() {
+            for body in made.source.bodies {
+                if self.precise.insert(body) && !was_precise.contains(&body) {
+                    rapier.bodies[body].set_additional_solver_iterations(MORE_SOLVER_ITERATIONS);
+                }
+            }
+        }
+        for &body in was_precise.difference(&self.precise) {
             if let Some(body) = rapier.bodies.get_mut(body) {
                 body.set_additional_solver_iterations(0);
             }
         }
-        for &body in joined.difference(&self.precise) {
-            rapier.bodies[body].set_additional_solver_iterations(MORE_SOLVER_ITERATIONS);
-        }
-        self.precise = joined;
     }
 }
 
