@@ -1,7 +1,7 @@
 use phi_core::{Entity, Transform2D, Transform3D, World};
 
 use super::dimension::has_body;
-use super::{physics_dimension, Joint, JointFile, JointRest, PhysicsDimension};
+use super::{physics_dimension, Joint, JointFile, JointPose, JointRest, PhysicsDimension};
 use crate::ancestors;
 use crate::world_transform::{pose_below_2d, pose_below_3d};
 
@@ -9,39 +9,50 @@ use crate::world_transform::{pose_below_2d, pose_below_3d};
 pub(crate) fn live_joint_file(world: &World, entity: Entity) -> Option<JointFile> {
     let joint = world.get_component::<Joint>(entity)?;
     let dimension = physics_dimension(world, entity).unwrap_or(PhysicsDimension::Three);
-    let rest = world
-        .get_component::<JointRest>(entity)
-        .copied()
-        .filter(|&rest| joint_pose(world, entity) != Some(rest));
-    Some(joint.to_file(dimension, rest))
+    Some(joint.to_file(dimension, moved_from_rest(world, entity)))
 }
 
-/// Makes the pose of each new joint its rest pose, if its file gave none. A bone mount gets its
-/// parent last, so call this when the new tree is complete.
+/// The rest pose, if the entity still joins the same body and is not in this pose.
+fn moved_from_rest(world: &World, entity: Entity) -> Option<JointPose> {
+    let rest = world.get_component::<JointRest>(entity)?;
+    let (body, pose) = joined_pose(world, entity)?;
+    (rest.body == Some(body) && rest.pose.dimension() == pose.dimension() && rest.pose != pose)
+        .then_some(rest.pose)
+}
+
+/// Completes the rest pose of each new joint. A joint without a pose from its file rests in its
+/// pose now. A bone mount gets its parent last, so call this when the new tree is complete.
 pub(crate) fn set_joint_rests(world: &mut World, entities: &[Entity]) {
     for &entity in entities {
-        let is_new = world.get_component::<Joint>(entity).is_some()
-            && world.get_component::<JointRest>(entity).is_none();
-        if let Some(pose) = is_new.then(|| joint_pose(world, entity)).flatten() {
-            world.insert_component(entity, pose);
+        if world.get_component::<Joint>(entity).is_none() {
+            continue;
+        }
+        let from_file = world.get_component::<JointRest>(entity).copied();
+        if let Some((body, pose)) = joined_pose(world, entity) {
+            let rest = JointRest {
+                pose: from_file.map_or(pose, |rest| rest.pose),
+                body: Some(body),
+            };
+            world.insert_component(entity, rest);
         }
     }
 }
 
-/// The pose of the entity below the other body of its joint now.
-fn joint_pose(world: &World, entity: Entity) -> Option<JointRest> {
+/// The other body of the joint, and the pose of the entity in its space now.
+fn joined_pose(world: &World, entity: Entity) -> Option<(Entity, JointPose)> {
     let dimension = physics_dimension(world, entity)?;
     let body = joined_body(world, entity, dimension)?;
-    Some(match dimension {
+    let pose = match dimension {
         PhysicsDimension::Two => {
             let (position, rotation) = pose_below_2d(world, entity, body)?;
-            JointRest::In2D { position, rotation }
+            JointPose::In2D { position, rotation }
         }
         PhysicsDimension::Three => {
             let (position, rotation) = pose_below_3d(world, entity, body)?;
-            JointRest::In3D { position, rotation }
+            JointPose::In3D { position, rotation }
         }
-    })
+    };
+    Some((body, pose))
 }
 
 /// The nearest body above in the chain of transforms, if it is in the same physics world.

@@ -2,7 +2,7 @@ use phi_core::Vec3;
 use serde::{Deserialize, Serialize};
 
 use super::joint::{DEFAULT_BALL_AXIS, HINGE_AXIS_2D};
-use super::{Joint, JointKind, JointRest, PhysicsDimension};
+use super::{Joint, JointKind, JointPose, PhysicsDimension};
 
 /// The `joint` field of an entity in a scene or prefab file. The lists keep each count of numbers,
 /// so that an error can tell which count is correct in 2D or 3D.
@@ -27,7 +27,7 @@ pub struct JointFile {
     /// The pose where each free angle and distance is 0. The export writes it for a joint that is
     /// not in this pose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rest: Option<JointRest>,
+    pub rest: Option<JointPose>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -10,9 +10,9 @@ use crate::physics::live_joint_file;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
-    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, JointFile, MeshFile,
-    MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile, RenderTextures,
-    SceneError, SceneNode, SpotLight, SpotLightFile, SpriteFile, TextureCamera2D,
+    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, JointFile, JointRest,
+    MeshFile, MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile,
+    RenderTextures, SceneError, SceneNode, SpotLight, SpotLightFile, SpriteFile, TextureCamera2D,
     TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile, ViewLayer,
 };
 
@@ -345,8 +345,9 @@ impl EntityNode {
         }
         if let Some(joint) = &self.joint {
             world.insert_component(entity, joint.to_joint());
-            if let Some(rest) = joint.rest {
-                world.insert_component(entity, rest.normalized());
+            if let Some(pose) = joint.rest {
+                let pose = pose.normalized();
+                world.insert_component(entity, JointRest { pose, body: None });
             }
         }
         if let Some(particles) = &self.particles {
