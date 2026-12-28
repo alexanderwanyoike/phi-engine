@@ -11,7 +11,7 @@ export class OrbitalShield extends Component {
     const position = Physics2D.interpolatedPosition(target) ?? target.transform2d.position;
     this.transform2d.x = position.x;
     this.transform2d.y = position.y;
-    const pulse = 1.25 + 0.1 * Math.sin(Time.elapsed * 5.0);
+    const pulse = 1.025 + 0.082 * Math.sin(Time.elapsed * 5.0);
     this.transform2d.setScale(pulse);
     this.transform2d.rotation = Time.elapsed * 1.2;
   }
