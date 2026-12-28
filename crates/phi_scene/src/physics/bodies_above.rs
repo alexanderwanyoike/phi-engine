@@ -61,12 +61,47 @@ impl BodiesAbove {
         Ok(())
     }
 
+    /// # Errors
+    /// Refuses a joint without a body of the same physics world above it.
+    pub(crate) fn check_joint(
+        &self,
+        node: &NodeParts<'_>,
+        path: &str,
+    ) -> Result<(), ScenePhysicsError> {
+        let (Some(_), Some(dimension)) = (&node.entity.joint, node.dimension()) else {
+            return Ok(());
+        };
+        let above = self.0.in_chain(dimension).map(|body| body.dimension);
+        check_joined_dimension(dimension, above)
+            .map_err(|message| ScenePhysicsError::new(path, "joint", message))
+    }
+
     /// The nearest body in the chain of `dimension`, if it is in the other physics world.
     fn body_of_other_dimension(&self, dimension: PhysicsDimension) -> Option<&BodyAbove> {
         self.0
             .in_chain(dimension)
             .map(Rc::as_ref)
             .filter(|body| body.dimension.is_some_and(|found| found != dimension))
+    }
+}
+
+/// Checks the two bodies of a joint. `above` holds the dimension of the nearest body above, if there
+/// is one.
+pub(super) fn check_joined_dimension(
+    own: PhysicsDimension,
+    above: Option<Option<PhysicsDimension>>,
+) -> Result<(), &'static str> {
+    match (own, above) {
+        (_, None) => Err("a joint needs a body on an entity above it"),
+        (PhysicsDimension::Three, Some(Some(PhysicsDimension::Two))) => Err(
+            "the body above is in 2D physics and this body is in 3D physics. A joint needs two \
+             bodies of the same dimension",
+        ),
+        (PhysicsDimension::Two, Some(Some(PhysicsDimension::Three))) => Err(
+            "the body above is in 3D physics and this body is in 2D physics. A joint needs two \
+             bodies of the same dimension",
+        ),
+        _ => Ok(()),
     }
 }
 

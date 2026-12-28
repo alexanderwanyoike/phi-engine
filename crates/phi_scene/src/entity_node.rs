@@ -6,10 +6,11 @@ use crate::components::{
     Mesh3D, PointLight, PointLightFile, ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use crate::export_siblings::export_siblings;
+use crate::physics::live_joint_file;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
-    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
+    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, JointFile, MeshFile,
     MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile, RenderTextures,
     SceneError, SceneNode, SpotLight, SpotLightFile, SpriteFile, TextureCamera2D,
     TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile, ViewLayer,
@@ -63,6 +64,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub collider3d: Option<Collider3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub character_body: Option<CharacterBody>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint: Option<JointFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub particles: Option<ParticlesFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -148,6 +151,7 @@ impl<Child> EntityNode<Child> {
             collider2d: self.collider2d,
             collider3d: self.collider3d,
             character_body: self.character_body,
+            joint: self.joint,
             particles: self.particles,
             scripts: self.scripts,
             children,
@@ -218,6 +222,7 @@ impl EntityNode {
             collider2d: world.get_component::<Collider2D>(entity).cloned(),
             collider3d: world.get_component::<Collider3D>(entity).cloned(),
             character_body: world.get_component::<CharacterBody>(entity).copied(),
+            joint: live_joint_file(world, entity),
             particles: world
                 .get_component::<Particles>(entity)
                 .map(|particles| {
@@ -338,6 +343,9 @@ impl EntityNode {
         if let Some(character) = self.character_body {
             world.insert_component(entity, character);
         }
+        if let Some(joint) = &self.joint {
+            world.insert_component(entity, joint.to_joint());
+        }
         if let Some(particles) = &self.particles {
             let mut particles = particles.to_component(meshes.effect(&particles.effect), images);
             // The seed comes at the spawn, so the time when an effect loads cannot change it.
@@ -371,6 +379,7 @@ impl Default for EntityNode {
             collider2d: None,
             collider3d: None,
             character_body: None,
+            joint: None,
             particles: None,
             scripts: Vec::new(),
             children: Vec::new(),

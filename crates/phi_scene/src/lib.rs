@@ -257,9 +257,10 @@ pub use physics::{
     physics_dimension, Body, BodyImpulse2D, BodyImpulse3D, BodyImpulses2D, BodyImpulses3D,
     BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D, BodyPoses3D, CharacterBody,
     CharacterSettingsError, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
-    CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D,
-    MotionMode, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
-    PhysicsInterpolationEnabled, PhysicsTeleport2D, PhysicsTeleport3D, ScenePhysicsError,
+    CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, Joint,
+    JointFile, JointKind, JointKindName, JointRest, MotionMode, PhysicsDimension, PhysicsEvent,
+    PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport2D,
+    PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};
 pub use play_animation_args::PlayAnimationArgs;

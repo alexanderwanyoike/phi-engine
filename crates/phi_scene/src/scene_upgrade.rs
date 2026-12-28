@@ -10,6 +10,7 @@ const MOTION_MODE_SCENE_VERSION: u32 = 24;
 const SHADOW_CASTER_LAYERS_SCENE_VERSION: u32 = 24;
 const SKY_TURN_SCENE_VERSION: u32 = 24;
 const SHAPE_HALF_SIZE_SCENE_VERSION: u32 = 24;
+const JOINT_SCENE_VERSION: u32 = 24;
 /// The half size that each shape sprite drew at before the files had `shape_half_size`.
 const OLD_SHAPE_HALF_SIZE: f64 = 0.82;
 
@@ -263,6 +264,18 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
         }
     }
     let props = node.get("props");
+    if version < u64::from(JOINT_SCENE_VERSION) {
+        for (field, joint) in [
+            ("joint", node.get("joint")),
+            ("props.Joint", props.and_then(|props| props.get("Joint"))),
+        ] {
+            if joint.is_some_and(|value| !value.is_null()) {
+                return Err(format!(
+                    "{path}.{field}: joint needs {file} version {JOINT_SCENE_VERSION}"
+                ));
+            }
+        }
+    }
     if version < u64::from(SHAPE_HALF_SIZE_SCENE_VERSION) {
         for (field, sprite) in [
             ("sprite2d", node.get("sprite2d")),
