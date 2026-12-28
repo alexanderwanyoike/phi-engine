@@ -79,6 +79,8 @@ mod joint_doll_tests;
 #[cfg(test)]
 mod joint_kind_tests;
 #[cfg(test)]
+mod joint_motion_tests;
+#[cfg(test)]
 mod joint_scene;
 #[cfg(test)]
 mod layer_tests;
