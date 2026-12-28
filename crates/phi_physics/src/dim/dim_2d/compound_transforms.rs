@@ -1,7 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
-use phi_scene::{ancestors, GlobalTransform2D};
+use phi_scene::{ancestors, mirrored_angle, GlobalTransform2D};
 
-use super::parent_space::{mirrored_angle, scale_signs, signed_scale};
+use super::parent_space::{scale_signs, signed_scale};
 
 /// The affine stretch of a body in the frame of its rotation, and the signs of its axes.
 #[derive(Clone, Copy)]

@@ -2,7 +2,7 @@ use phi_core::{Entity, World};
 
 use crate::physics::{
     check_live_joined_bodies, check_live_model, remove_unused_poses, validate_entity_layers,
-    validate_physics_entity,
+    validate_joint_fields, validate_physics_entity, NodeParts,
 };
 use crate::{CollisionLayerNames, EntityNode, SceneCommandResult, SceneError};
 
@@ -22,7 +22,9 @@ pub(crate) fn set_component<T: Clone + 'static>(
     }
     let mut node = EntityNode::from_entity(world, entity)?;
     patch_node(&mut node, component.clone());
-    validate_physics_entity(&node, "entities[0]").map_err(|error| error.at_entity(id))?;
+    validate_physics_entity(&node, "entities[0]")
+        .and_then(|()| validate_joint_fields(&NodeParts::new(&node), "entities[0]"))
+        .map_err(|error| error.at_entity(id))?;
     world
         .get_resource::<CollisionLayerNames>()
         .map_or_else(

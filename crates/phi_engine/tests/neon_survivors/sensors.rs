@@ -111,10 +111,10 @@ fn hold_swarmers(app: &mut App, count: usize, spot: Option<Vec2>) -> Vec<Entity>
 /// Spawns a bolt that stands still at `at`, as the player spawns its bolts.
 fn spawn_bolt(app: &mut App, at: Vec2) -> Entity {
     let mut transform = Transform2D::from_xy(at.x, at.y);
-    transform.scale = Vec2::new(0.44, 0.2);
+    transform.scale = Vec2::new(0.3608, 0.164);
     let collider = Collider2D {
         shape: ColliderShape2D::Circle {
-            radius: 0.35 / 0.44,
+            radius: 0.35 / 0.3608,
         },
         sensor: true,
         layers: vec!["projectile".to_owned()],

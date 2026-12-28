@@ -21,7 +21,7 @@ export class WaveSpawner extends Component {
 
   private spawnEnemy(angle: number, dist: number, kind: 'swarmer' | 'tank'): void {
     const isTank = kind === 'tank';
-    const scale = isTank ? 0.92 : 0.58;
+    const scale = isTank ? 0.754 : 0.476;
     const radius = isTank ? 0.95 : 0.62;
     this.scene.spawn({
       name: isTank ? 'NeonTank' : 'NeonSwarmer',
@@ -45,7 +45,6 @@ export class WaveSpawner extends Component {
         color: isTank ? NeonOrange : NeonMagenta,
         emissive: isTank ? 2.8 : 3.1,
         shape: isTank ? 'quad' : 'diamond',
-        shapeHalfSize: 0.82,
       },
       components: [
         {
