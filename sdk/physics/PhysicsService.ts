@@ -19,6 +19,7 @@ export interface PhysicsService {
   /**
    * Sets both interpolation poses to the current position and rotation. Call it after a teleport,
    * or the picture goes from the old place to the new place in one fixed step.
+   * The kinematic bodies below the entity teleport with it, so they get no velocity from the jump.
    */
   resetPhysicsInterpolation(entity: Entity): void;
   /** Gives the first hit of the moving shape, or null. */
