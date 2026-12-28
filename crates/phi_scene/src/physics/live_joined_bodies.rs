@@ -18,16 +18,16 @@ pub(crate) fn check_live_joined_bodies(
         above = above.of_children(&NodeParts::new(&node), || place(parent));
     }
     let parts = NodeParts::new(changed);
-    above.check(&parts, &place(entity))?;
+    above.check_collider(&parts, &place(entity))?;
     let mut pending = vec![(entity, above.of_children(&parts, || place(entity)))];
     while let Some((parent, above)) = pending.pop() {
-        if above.is_empty() {
+        if !above.can_refuse_a_collider() {
             continue;
         }
         for child in live_children(world, parent) {
             let node = EntityNode::from_entity(world, child)?;
             let parts = NodeParts::new(&node);
-            above.check(&parts, &place(child))?;
+            above.check_collider(&parts, &place(child))?;
             pending.push((child, above.of_children(&parts, || place(child))));
         }
     }

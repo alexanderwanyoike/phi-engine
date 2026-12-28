@@ -19,6 +19,7 @@ mod interpolated_pose_3d;
 mod interpolation_enabled;
 mod live_joined_bodies;
 mod live_model;
+mod nearest_bodies;
 mod node_parts;
 mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};

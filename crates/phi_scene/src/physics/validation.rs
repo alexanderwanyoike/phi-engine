@@ -39,7 +39,7 @@ impl ScenePhysicsError {
 pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
     visit_scene_entities(entities, "entities", validate_physics_entity)?;
     visit_with_body_above(entities, |node, path, above| match node.as_entity() {
-        Some(entity) => above.check(&NodeParts::new(entity), path),
+        Some(entity) => above.check_collider(&NodeParts::new(entity), path),
         None => Ok(()),
     })
 }

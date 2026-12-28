@@ -17,6 +17,13 @@ pub(crate) trait DimensionParts {
     fn has_transform_3d(&self) -> bool;
     fn has_body(&self) -> bool;
 
+    fn has_transform(&self, dimension: PhysicsDimension) -> bool {
+        match dimension {
+            PhysicsDimension::Two => self.has_transform_2d(),
+            PhysicsDimension::Three => self.has_transform_3d(),
+        }
+    }
+
     // Physics calls this for each body in each step, so it reads a transform only when it needs it.
     fn dimension(&self) -> Option<PhysicsDimension> {
         match (self.has_collider_2d(), self.has_collider_3d()) {
