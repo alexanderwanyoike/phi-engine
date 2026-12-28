@@ -122,6 +122,7 @@ phi-engine/
 │   ├── phi_audio/        # Plays WAV and Ogg Vorbis files with kira. Works headless with no audio device
 │   ├── phi_animation/    # glTF clip playback, crossfades and layers
 │   ├── phi_physics/      # 2D and 3D physics with Rapier
+│   ├── phi_ragdoll/      # Ragdolls on the bones of a model, an opt-in plugin
 │   ├── phi_ui/           # Game interface: layout, text, focus and HUD
 │   ├── phi_render/       # Backend-independent frame description and renderer interface
 │   ├── phi_render_wgpu/  # GPU rendering, shaders, bloom, grading and interface drawing
