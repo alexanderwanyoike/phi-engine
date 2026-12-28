@@ -1,6 +1,7 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 use phi_scene::{
-    ancestors, invertible_parent_transform_3d, GlobalTransform3D, SingularParentTransform3D,
+    ancestors, invertible_parent_transform_3d, mirrored_rotation, GlobalTransform3D,
+    SingularParentTransform3D,
 };
 
 /// The immediate parent space used by physics. It comes from the current entity tree,
@@ -72,13 +73,6 @@ pub(crate) fn signed_scale(global: GlobalTransform3D, signs: Vec3) -> Vec3 {
         matrix.z_axis.length(),
     );
     lengths * signs
-}
-
-/// A rotation `R` below a mirror `M` is the rotation `M R M` above it, because `M` is its own
-/// inverse. So the function is also its own inverse. Signs of plus one keep each bit.
-pub(crate) fn mirrored_rotation(signs: Vec3, rotation: Quat) -> Quat {
-    let axis = rotation.xyz() * signs * signs.element_product();
-    Quat::from_xyzw(axis.x, axis.y, axis.z, rotation.w)
 }
 
 /// A zero of either sign is no mirror. `Vec3::signum` gives -1 for a negative zero.
