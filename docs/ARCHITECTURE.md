@@ -257,16 +257,16 @@ The `joint` field joins the body of its entity to the nearest body above it, in 
 | `kind` | All | `fixed`, `hinge`, `ball` (only 3D) or `slider` |
 | `enabled` | All | `false` for a broken joint. The default is `true`. |
 | `anchor` | All | The joint point in the space of the entity: 3 numbers in 3D, 2 numbers in 2D. The default is the origin. |
-| `axis` | 3D hinge, ball, slider | A direction in the space of the entity, with any length above 0. A 3D hinge and a slider need it. A ball has `[0, 1, 0]` as the default. |
+| `axis` | 3D hinge, ball, slider | A direction in the space of the entity. Its length has no effect. A 3D hinge and a slider need it. A ball has `[0, 1, 0]` as the default. |
 | `limits_degrees` | Hinge | The smaller and the larger angle, from -180 to 180 |
 | `limits` | Slider | The smaller and the larger distance |
 | `swing_degrees` | Ball | The largest angle between the two axes, from 1 to 180 |
 | `twist_degrees` | Ball | The smaller and the larger angle around the axis, from -180 to 180 |
 | `rest` | All | The pose with each angle and distance at 0: `position` and `rotation` in the form of the transform of the entity, in the space of the other body |
 
-A joint without a limit moves freely. Without `rest`, the pose of the entity when it loads or spawns is the rest pose. `scene.export` writes `rest` only when the entity is not in this pose. So a door that is half open in the export keeps the zero of its limits. The world has the field as the components `Joint` and `JointRest` of `phi_scene`.
+A joint without a limit moves freely. Without `rest`, the pose of the entity when it loads or spawns is the rest pose. `scene.export` writes `rest` only when the entity is not in this pose. So a door that is half open in the export keeps the zero of its limits. The rest pose does not count below another body, so an export after such a change has no `rest`. The world has the field as the components `Joint` and `JointRest` of `phi_scene`.
 
-The loader, the spawn of a prefab and the commands check the joint and the two bodies. An error gives the path of the field, such as `entities[0].children[0].joint.limits_degrees`. A prefab can have a joint with its other body above the placement. So the check of a prefab file does not ask for the other body, but each placement and each spawn does. The commands for the body and the colliders refuse a change that takes a body away from a joint. A new parent can still take the other body away in a running game. The joint then has no effect, and `scene.export` writes a file that the loader refuses.
+The loader, the spawn of a prefab and the commands check the joint and the two bodies. An error gives the path of the field, such as `entities[0].children[0].joint.limits_degrees`. A prefab can have a joint with its other body above the placement. So the check of a prefab file does not ask for the other body, but each placement and each spawn does. `SceneCommand::SetBody`, `SetCharacterBody`, `SetCollider2D` and `SetCollider3D` refuse a change that takes a body away from a joint. A script or a new parent can still take the other body away in a running game. The joint then has no effect, and `scene.export` writes a file that the loader refuses.
 
 ## Fixed-Step Physics (`phi_physics`)
 

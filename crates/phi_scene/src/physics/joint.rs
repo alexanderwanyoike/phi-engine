@@ -14,8 +14,8 @@ pub struct Joint {
     pub kind: JointKind,
 }
 
-/// The motion that a joint lets free. An axis is a direction in the space of the entity, with any
-/// length above 0. No limit means that the motion has no end.
+/// The motion that a joint lets free. An axis is a direction in the space of the entity. Its
+/// length has no effect. No limit means that the motion has no end.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum JointKind {
     Fixed,
