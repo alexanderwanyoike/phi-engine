@@ -79,7 +79,7 @@ A sprite and a collider can have different sizes at the same scale. A collider t
 | A circle with no image | a radius of `shape_half_size`           | A circle with a radius of `shape_half_size`        |
 
 - `shape_half_size` is 1 when the sprite does not give it. No sprite of this project gives it.
-- The scale of the entity multiplies the sprite and the collider. The wall prefab has a scale of 0.41, so its drawn half size and its collider half size are both 0.41.
+- The scale of the entity multiplies the sprite and the collider. The wall prefab has a scale of 0.4, so its drawn half size and its collider half size are both 0.4.
 - A collider without a shape is a rectangle with half extents of 1. It fits a sprite with an image and a quad with the default `shape_half_size` of 1, so the walls and the crate use it.
 - A quad with no image has round corners. Its rectangle collider has square corners.
 

@@ -2,7 +2,7 @@
   "version": 24,
   "root": {
     "name": "Wall",
-    "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [0.41, 0.41], "z": 0.0 },
+    "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [0.4, 0.4], "z": 0.0 },
     "sprite2d": {
       "color": { "r": 0.08, "g": 0.36, "b": 0.68, "a": 1.0 },
       "emissive": 1.0,
