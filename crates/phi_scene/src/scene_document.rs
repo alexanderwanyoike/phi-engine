@@ -15,7 +15,7 @@ use phi_json::error_at;
 use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{
-    set_joint_rests, validate_collision_layers, validate_physics_fields, visit_with_body_above,
+    update_joint_rests, validate_collision_layers, validate_physics_fields, visit_with_body_above,
 };
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_attachments::PreparedAttachments;
@@ -529,7 +529,7 @@ fn load_prepared_scene(
         }
     }
     let spawned = attachments.attach(world, &starts, spawned, None);
-    set_joint_rests(world, &spawned);
+    update_joint_rests(world);
     let root_order = spawned
         .iter()
         .copied()
