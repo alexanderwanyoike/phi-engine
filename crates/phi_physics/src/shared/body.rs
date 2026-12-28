@@ -6,9 +6,10 @@ use super::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle,
 use super::dim::rapier::geometry::ColliderHandle;
 use super::dim::rapier::math::Vector;
 use super::dim::{
-    self, rapier_math, BodyPose, Collider, ParentSpace, PhysicsTeleport, RapierWorld, Rot,
-    SingularParentTransform, Transform, Vect,
+    self, rapier_math, BodyPose, Collider, ParentSpace, RapierWorld, Rot, SingularParentTransform,
+    Transform, Vect,
 };
+use super::teleports::Teleports;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KinematicSync {
@@ -23,7 +24,6 @@ pub(crate) struct BodyInput<'a> {
     local: Transform,
     parent: Option<ParentSpace>,
     pub collider: Option<&'a Collider>,
-    pub teleport: bool,
     pub is_character: bool,
 }
 
@@ -60,7 +60,6 @@ impl<'a> BodyInput<'a> {
             parent,
             settings,
             collider,
-            teleport: world.get_component::<PhysicsTeleport>(entity).is_some(),
             is_character,
         }))
     }
@@ -80,6 +79,11 @@ pub(crate) struct PhysicsBody {
     /// Rapier keeps the velocity of a kinematic body after an edit of its pose, until the next
     /// step.
     has_old_velocity: bool,
+    /// The body changed from kinematic to dynamic after the last physics step. Rapier keeps its
+    /// velocity through the change.
+    is_released: bool,
+    /// The body teleported after the last physics step.
+    is_teleported: bool,
     inherited_target: Option<Transform>,
     colliders: ColliderBindings,
 }
@@ -120,6 +124,8 @@ impl PhysicsBody {
             character_target: None,
             carrier: None,
             has_old_velocity: false,
+            is_released: false,
+            is_teleported: false,
             inherited_target: None,
             settings: input.settings,
             colliders,
@@ -133,16 +139,30 @@ impl PhysicsBody {
         rapier: &mut RapierWorld,
         layers: &CollisionLayerNames,
         motion: KinematicSync,
+        teleports: &Teleports<'_>,
     ) -> bool {
         let rigid_body = &mut rapier.bodies[self.handle];
         let changed_kind = self.settings.kind != input.settings.kind;
         if changed_kind {
+            self.is_released = self.settings.kind == BodyKind::Kinematic
+                && input.settings.kind == BodyKind::Dynamic;
             rigid_body.set_body_type(body_type(input.settings.kind), true);
         }
         if self.settings != input.settings {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
+        // A character does not go with its parent. A body that leaves its parent in the phase of the
+        // teleport was below it, so the old parent counts too.
+        self.is_teleported |= if input.is_character {
+            teleports.has(self.entity)
+        } else {
+            teleports.reach(self.entity)
+                || self
+                    .parent
+                    .is_some_and(|parent| teleports.reach(parent.entity))
+        };
+        let teleport = self.is_teleported;
         let same_parent =
             self.parent.map(|parent| parent.entity) == input.parent.map(|parent| parent.entity);
         let same_role = !changed_kind && self.is_character == input.is_character;
@@ -162,10 +182,14 @@ impl PhysicsBody {
             self.carrier = None;
         }
         let character_target = self.character_target.take();
-        if same_role
-            && same_parent
-            && (input.settings.kind == BodyKind::Dynamic || input.is_character)
-        {
+        let keeps_world_pose = if self.is_released {
+            // Before the fixed step, a released body goes with its parent. In the step, its own
+            // velocity moves it, so the motion of the parent must not move it too.
+            motion == KinematicSync::Move && !teleport
+        } else {
+            same_role && (input.settings.kind == BodyKind::Dynamic || input.is_character)
+        };
+        if same_parent && keeps_world_pose {
             // A parent edit is not an edit of a dynamic or character body's world pose.
             target.position = character_target
                 .filter(|goal| goal.local_position == input.local.position)
@@ -192,6 +216,7 @@ impl PhysicsBody {
             self.has_old_velocity = false;
         }
         let pose_changed = changed_kind
+            || (self.is_released && teleport)
             || self.world_pose.position != target.position
             || self.world_pose.rotation != target.rotation;
         if pose_changed {
@@ -199,13 +224,19 @@ impl PhysicsBody {
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
                 && (motion == KinematicSync::Move || inherited_motion)
-                && !input.teleport
+                && !teleport
             {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
                 rigid_body.set_position(pose, true);
-                rigid_body.set_linvel(Vector::ZERO, true);
-                rigid_body.set_angvel(dim::zero_angular_velocity(), true);
+                let keeps_velocity = self.is_released && !teleport;
+                if !keeps_velocity {
+                    rigid_body.set_linvel(Vector::ZERO, true);
+                }
+                // The lock of Rapier stops only a new turn, and not the one that the body has.
+                if !keeps_velocity || input.settings.lock_rotation {
+                    rigid_body.set_angvel(dim::zero_angular_velocity(), true);
+                }
                 self.has_old_velocity = motion == KinematicSync::Teleport;
             }
         }
@@ -213,6 +244,10 @@ impl PhysicsBody {
         self.local = input.local;
         self.parent = input.parent;
         self.is_character = input.is_character;
+        if motion == KinematicSync::Move {
+            self.is_released = false;
+            self.is_teleported = false;
+        }
 
         // An inherited kinematic target can wait through a query phase before Rapier applies it.
         let pending_move = motion == KinematicSync::Move

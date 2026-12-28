@@ -39,6 +39,8 @@ mod ray_query;
 mod refused_mix;
 #[path = "shared/shape_query.rs"]
 mod shape_query;
+#[path = "shared/teleports.rs"]
+mod teleports;
 #[path = "shared/trigger_collector.rs"]
 mod trigger_collector;
 
@@ -103,6 +105,15 @@ mod polygon_tests;
 mod polygon_wall_tests;
 #[cfg(test)]
 mod push_path_tests;
+#[cfg(test)]
+#[path = "shared/release_scene.rs"]
+mod release_scene;
+#[cfg(test)]
+#[path = "shared/release_teleport_tests.rs"]
+mod release_teleport_tests;
+#[cfg(test)]
+#[path = "shared/release_tests.rs"]
+mod release_tests;
 #[cfg(test)]
 mod same_shape_tests;
 #[cfg(test)]

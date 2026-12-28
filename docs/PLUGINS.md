@@ -31,7 +31,7 @@ A plugin adds each system to a `Stage`. The systems of one stage run in the orde
 
 ## Engine Plugins
 
-There are no plugin bundles. The project loader (`LoadedProject::build_app`) adds these plugins in this order: `AssetPlugin`, `InputPlugin`, `UiPlugin`, `ScenePlugin`, `AudioPlugin`, `Physics3DPlugin`, `Physics2DPlugin`, `ScriptPlugin`, `AnimationPlugin`, `ParticlesPlugin` and `RenderPlugin`. RPC and MCP are not plugins. `phi_net` has `NetServerPlugin`, but the project loader does not add it.
+There are no plugin bundles. The project loader (`LoadedProject::build_app`) adds these plugins in this order: `AssetPlugin`, `InputPlugin`, `UiPlugin`, `ScenePlugin`, `AudioPlugin`, `Physics3DPlugin`, `Physics2DPlugin`, `ScriptPlugin`, `AnimationPlugin`, `RagdollPlugin` (only with `ragdoll = true` in `[plugins]` of `phi.toml`), `ParticlesPlugin` and `RenderPlugin`. RPC and MCP are not plugins. `phi_net` has `NetServerPlugin`, but the project loader does not add it.
 
 * **`AssetPlugin`**: The shared store for project assets. The project loader adds it before input. It applies completed loads and updates the loading pause in `PreUpdate`.
 * **`InputPlugin`**: The keyboard, mouse and gamepad state, and the actions and axes of the `[input]` map in `phi.toml`.
@@ -42,6 +42,7 @@ There are no plugin bundles. The project loader (`LoadedProject::build_app`) add
 * **`Physics2DPlugin`**: The same for 2D bodies, with `gravity_2d` from `[physics]`. Scripts query it with `Physics2D` and move 2D characters with `CharacterBody2D.moveAndSlide()`. All render levels draw its collider lines with `debug_view`. See [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics).
 * **`ScriptPlugin`**: Runs the TypeScript components of the game in each script phase. See [SCRIPTING.md](SCRIPTING.md).
 * **`AnimationPlugin`**: Advances clip clocks and writes the simulation bone transforms in `FixedPostUpdate`. Samples separate render poses in `Update` when interpolation is on. The project loader adds it after scripts and before rendering on the desktop and in the browser.
+* **`RagdollPlugin`**: Ragdolls on the bones of a model. Most games need no ragdolls, so the project loader adds it only if `phi.toml` has `ragdoll = true` in `[plugins]`. It comes after `AnimationPlugin`, because ADR 0025 moves the clip pose to the end of `FixedUpdate`, and the systems of the plugin there must see the clip pose of the same step. It has no systems yet. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
 * **`ParticlesPlugin`**: Simulates the particles of each entity with a `particles` component in `PostUpdate`, after the world transforms and before the extract step. It writes `ParticlesState` and the `ParticleDraws` that the renderers draw. See [PARTICLES.md](PARTICLES.md).
 * **`RenderPlugin`**: The extract step of `phi_render`, which writes the `FrameDesc` that the windowed and the headless renderers draw. It also gives the world an empty `MaterialStates` resource for the renderer to update. The project loader (`LoadedProject::build_app`) adds it after all the other plugins. Register `PostUpdate` systems that write local transforms before `ScenePlugin` so that propagation includes their changes. See [Frame description](RENDERING.md#frame-description).
 

@@ -18,6 +18,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
+| `phi_ragdoll` | `phi_core` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -271,7 +272,7 @@ Each moving root 3D body has an `InterpolatedPose3D` component with its last two
 The same call slot runs Rapier's kinematic character controller during a fixed script phase. The request gives the current local script position and rotation, world velocity and character settings. Steps and ground snap use the current settings in engine units. The scene and movement request share one settings type and validation. Rust uses the parent snapshot to move and collide in world space. The controller casts the collider without changing the snapshot. Each cast goes through `cast_with_margin`, which keeps the safe margin along the normal of the surface (see [ADR 0013](adr/0013-rapier-physics.md)). A character with `motion_mode` floating does not use the controller for its move. The controller only pushes it out of an overlap, with no step and no snap. Then `crates/phi_physics/src/shared/floating.rs` moves it with the rules of Godot's `_move_and_slide_floating`: each hit is a wall, the velocity does not change, and one move has up to 4 slides in 2D and 6 in 3D. Both moves return the new local position, world velocity and typed world-space slide collisions. The runtime applies the result to its entity before the script continues. The normal entity sync sends the position to the world.
 
 
-A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
+A direct edit to a body sets its pose and clears its velocity. A body that changes from kinematic to dynamic is the exception. It keeps the velocity of its last step, also after an edit of its pose before the next step. A change that the sync before `onFixedUpdate` sees gives it the world pose of its transform. In the sync of the step, it keeps its last world pose if its parent and its local pose are the same, because its velocity has the motion of the parent. `PhysicsTeleport3D` and `PhysicsTeleport2D` of an entity also count for the kinematic bodies below it, and for each body below it that became dynamic or left its parent after the last step. These bodies get the new pose and no velocity. The teleport does not count for a character body below the entity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
 A scene load clears the 2D and 3D body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml
@@ -392,6 +393,17 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 * `phi_cli` uses the default features, so the desktop CLI has all the live tools.
 * The web crate, `phi_web`, uses `phi_engine` with `default-features = false`.
 * The `web` CI job checks the Full, Standard and Basic dependency trees separately with `scripts/check-web-dependencies.sh`. No build includes live tools. Each GPU build has only its own back end. Basic has no GPU code. Then it builds the web crates for `wasm32-unknown-unknown`, runs Clippy on them, and runs the browser tests (`yarn test:web`).
+
+## Opt-in Plugins
+
+Most games need no ragdolls, so a game turns the plugin on in the `[plugins]` table of `phi.toml`:
+
+```toml
+[plugins]
+ragdoll = true
+```
+
+The default of each key is `false`. An unknown key stops the load with the line, as for each other table. The project loader adds `RagdollPlugin` of `phi_ragdoll` after `AnimationPlugin` only if `ragdoll` is `true`. Without it, the app has none of the systems of the crate. The `phi` binary and the web engine contain the crate in both cases. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
 
 ## Projects in Memory
 
