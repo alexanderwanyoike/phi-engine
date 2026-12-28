@@ -2,7 +2,8 @@
 
 use phi_core::{Quat, Vec3};
 use phi_scene::{
-    export_scene, set_parent, Body, BodyKind, Joint, JointKind, JointRest, KeepTransform,
+    export_scene, load_scene_into_world, set_parent, Body, BodyKind, Joint, JointKind, JointRest,
+    KeepTransform,
 };
 use serde_json::{json, Value};
 
@@ -66,8 +67,8 @@ fn a_new_scale_moves_the_anchor_with_the_edge_of_the_panel() {
         scene.local(name).scale = Vec3::splat(2.0);
         scene.step(1);
         let edge = scene.point("Panel", EDGE);
-        scene.push("Panel", Vec3::Y * 40.0, None);
-        scene.step(40);
+        scene.push("Panel", Vec3::Y * 80.0, None);
+        scene.step(15);
         assert!(scene.angle("Panel", Vec3::Z) > -50.0, "{name}");
         assert_place(scene.point("Panel", EDGE), edge.to_array(), 0.01);
     }
@@ -197,6 +198,20 @@ fn a_joint_with_no_body_above_warns_once_and_works_again_later() {
 }
 
 #[test]
+fn a_joint_without_its_own_body_warns_once() {
+    let mut scene = JointScene::new(on_a_base(panel(hinge())));
+    let entity = scene.id("Panel");
+    scene.world.remove_component::<Body>(entity).unwrap();
+    let log = phi_test_log::log_text_at(tracing::Level::WARN, || scene.step(30));
+    let warning = format!(
+        "The joint of \"Base/Panel\" (entity {}) has no effect, because the entity has no body",
+        entity.to_u64()
+    );
+    assert_eq!(log.matches(&warning).count(), 1, "{log}");
+    assert!(scene.rapier_joints().is_empty());
+}
+
+#[test]
 fn a_joint_from_code_takes_its_pose_as_the_rest_pose() {
     let mut scene = JointScene::new(on_a_base(panel(hinge())));
     let entity = scene.id("Panel");
@@ -208,6 +223,38 @@ fn a_joint_from_code_takes_its_pose_as_the_rest_pose() {
     let file = serde_json::to_value(export_scene(&scene.world).unwrap()).unwrap();
     let rest = &file["entities"][0]["children"][0]["joint"]["rest"];
     assert_eq!(rest["rotation"], json!(Quat::from_rotation_z(-0.5)));
+}
+
+#[test]
+fn a_joint_below_another_body_takes_a_new_rest_pose() {
+    let mut joint = hinge();
+    joint["limits_degrees"] = json!([-20, 10]);
+    let mut entities = on_a_base(panel(joint));
+    let mut other = entities[0].clone();
+    other["name"] = json!("Other");
+    other["children"] = json!([]);
+    entities.as_array_mut().unwrap().push(other);
+    let mut scene = JointScene::new(entities);
+    scene.step(600);
+    assert_near(scene.angle("Panel", Vec3::Z), -20.0, 0.5);
+
+    let [other, entity] = ["Other", "Panel"].map(|name| scene.id(name));
+    set_parent(&mut scene.world, entity, Some(other), KeepTransform::World).unwrap();
+    scene.step(600);
+    assert_near(scene.angle("Panel", Vec3::Z), -40.0, 1.0);
+}
+
+#[test]
+fn a_scene_that_loads_again_makes_its_joints_again() {
+    let mut scene = JointScene::new(on_a_base(panel(hinge())));
+    let file = export_scene(&scene.world).unwrap();
+    for _ in 0..3 {
+        scene.step(600);
+        assert_near(scene.angle("Panel", Vec3::Z), -60.0, 0.5);
+        assert_eq!(scene.rapier_joints().len(), 1);
+        assert_eq!(scene.body("Panel").additional_solver_iterations(), 4);
+        load_scene_into_world(&mut scene.world, &file).unwrap();
+    }
 }
 
 /// The panel appears between two steps, and the base moves on in the same frame.

@@ -32,7 +32,8 @@ fn a_hinge_with_no_limits_hangs_down() {
     let joint = json!({ "kind": "hinge", "axis": [0, 0, 1], "anchor": EDGE });
     let mut scene = JointScene::new(on_a_base(panel(joint)));
     scene.step(900);
-    assert_near(scene.angle("Panel", Vec3::Z), -90.0, 0.5);
+    // A body sleeps when its last swings are small.
+    assert_near(scene.angle("Panel", Vec3::Z), -90.0, 2.0);
 }
 
 #[test]
@@ -77,6 +78,11 @@ fn a_slider_falls_to_its_limit_and_does_not_turn() {
     scene.step(600);
     assert_place(scene.point("Panel", [0.0; 3]), [0.5, -0.75, 0.0], 0.01);
     assert_near(scene.angle("Panel", Vec3::Z), 0.0, 0.5);
+    for _ in 0..240 {
+        scene.push("Panel", Vec3::Y, None);
+        scene.step(1);
+    }
+    assert_place(scene.point("Panel", [0.0; 3]), [0.5, 0.25, 0.0], 0.01);
 }
 
 /// The rest pose gives the zero. The door of this file is 30 degrees open.
