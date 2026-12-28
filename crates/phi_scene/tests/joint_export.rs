@@ -1,9 +1,10 @@
 //! An exported scene keeps each joint and the zero of its limits.
 
+use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{Quat, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, set_parent, Body, BodyKind,
-    KeepTransform, SceneCommand, SceneDocument,
+    apply_scene_command, export_scene, load_scene_into_world, set_parent, Body, BodyKind, Image,
+    ImageLoader, KeepTransform, SceneCommand, SceneDocument, Sprite2D, TextureLink,
 };
 use serde_json::{json, Value};
 
@@ -127,6 +128,59 @@ fn a_2d_arm_that_swings_keeps_its_rest_pose() {
     assert_eq!(exported(&load(&swung).0), swung);
 }
 
+/// The physics turns each body with the rotations of its chain, so a scale does not bend the angle.
+#[test]
+fn the_rest_angle_below_a_scaled_group_is_the_angle_of_the_body() {
+    for scale in [[1.0, 3.0, 1.0], [0.0, 0.0, 0.0]] {
+        let mut file = doorway();
+        let tilt = Quat::from_rotation_z(0.4);
+        let group = &mut file[0]["children"][0];
+        group["transform3d"]["scale"] = json!(scale);
+        group["children"][0]["transform3d"]["rotation"] = json!(tilt);
+        let (mut world, entities) = load(&file);
+        let door = world.get_component_mut::<Transform3D>(entities[2]).unwrap();
+        door.rotation = Quat::IDENTITY;
+        let half_open = exported(&world);
+        let joint = joint_of_the_door(&half_open);
+        assert_eq!(joint["rest"]["rotation"], json!(tilt), "{scale:?}");
+    }
+}
+
+#[test]
+fn the_2d_rest_angle_below_a_group_follows_a_mirror_and_does_not_wrap() {
+    for (scale, angle) in [([1.0, 3.0], 3.5), ([-1.0, 1.0], -1.5)] {
+        let transform = |rotation: f32, scale: [f32; 2]| json!({ "position": [0.0, 0.0], "rotation": rotation, "scale": scale, "z": 0.0 });
+        let file = json!([{
+            "transform2d": transform(0.0, [1.0, 1.0]),
+            "body": {},
+            "children": [{
+                "transform2d": transform(1.0, scale),
+                "children": [{
+                    "transform2d": transform(2.5, [1.0, 1.0]),
+                    "body": {},
+                    "joint": { "kind": "hinge" }
+                }]
+            }]
+        }]);
+        let (mut world, entities) = load(&file);
+        let arm = world.get_component_mut::<Transform2D>(entities[2]).unwrap();
+        arm.rotation = 0.0;
+        let turned = exported(&world);
+        let joint = joint_of_the_door(&turned);
+        assert_eq!(joint["rest"]["rotation"], json!(angle), "{scale:?}");
+    }
+}
+
+/// The rest pose is in the space of the other body, so it has no meaning below a new one.
+#[test]
+fn a_joint_with_a_new_body_above_it_drops_its_old_rest_pose() {
+    let (mut world, entities) = load(&doorway());
+    let id = entities[1].to_u64();
+    let body = Some(Body::default());
+    apply_scene_command(&mut world, SceneCommand::SetBody { id, body }).unwrap();
+    assert_eq!(joint_of_the_door(&exported(&world)).get("rest"), None);
+}
+
 #[test]
 fn a_command_cannot_take_a_body_from_a_joint() {
     let (mut world, entities) = load(&doorway());
@@ -160,4 +214,25 @@ fn a_door_without_its_frame_still_accepts_commands() {
     let id = entities[2].to_u64();
     apply_scene_command(&mut world, SceneCommand::SetBody { id, body }).unwrap();
     assert_eq!(exported(&world)[1]["body"]["kind"], "kinematic");
+}
+
+/// Rust code can make a sprite with an image that no file names. Such an entity has no file form.
+#[test]
+fn a_body_command_does_not_need_a_file_form_of_the_entities_near_it() {
+    let (mut world, entities) = load(&doorway());
+    let mut server = AssetServer::new(MemoryReader::default());
+    server.add_loader(ImageLoader);
+    let image = server.load::<Image>("assets/other.png").unwrap();
+    let sprite = Sprite2D {
+        image: Some(TextureLink::Image(image)),
+        ..Sprite2D::default()
+    };
+    world.insert_component(entities[1], sprite);
+    let id = entities[0].to_u64();
+    let error = apply_scene_command(&mut world, SceneCommand::SetBody { id, body: None });
+    let door = entities[2].to_u64();
+    assert_eq!(
+        error.unwrap_err().to_string(),
+        format!("entity {door}.joint: a joint needs a body on an entity above it")
+    );
 }
