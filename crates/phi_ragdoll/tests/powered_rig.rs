@@ -102,9 +102,10 @@ fn a_hit_turns_the_struck_arm_most_and_the_model_stays_on_its_feet() {
         "the chest turns {chest} rad"
     );
     assert!(hips < chest, "the hips turn {hips} rad");
+    let plain = setup.run(Vec::new(), end);
     for step in hit_step..=end {
         let height = after(&app, step).bones["Hips"].world.position.y;
-        let held = after(&unhit, step).bones["Hips"].world.position.y;
+        let held = after(&plain, step).bones["Hips"].world.position.y;
         assert!(
             (height - held).abs() < 0.03,
             "step {step}: the hips are at {height} m"
