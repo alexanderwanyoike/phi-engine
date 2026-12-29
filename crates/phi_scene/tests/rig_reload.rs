@@ -163,3 +163,37 @@ fn a_prefab_with_no_live_model_checks_its_rigs_before_the_library_takes_them() {
     let model = spawn(&mut world);
     assert_eq!(parts(&world, model), 2);
 }
+
+#[test]
+fn a_prefab_with_two_models_changes_only_the_model_of_the_new_rig() {
+    let mut world = world(true);
+    let two_models = |spare: Value| -> PrefabDocument {
+        serde_json::from_value(json!({
+            "version": 24,
+            "root": { "name": "Enemy", "children": [
+                { "name": "Lamp" },
+                { "name": "Body", "model": MODEL, "physics_rig": full_rig() },
+                { "name": "Spare", "model": MODEL, "physics_rig": spare }
+            ] }
+        }))
+        .unwrap()
+    };
+    let prefabs = BTreeMap::from([(PREFAB.to_owned(), two_models(full_rig()))]);
+    world.insert_resource(PrefabLibrary::new(prefabs).unwrap());
+    let enemy = {
+        let library = library(&mut world);
+        let instance: PrefabInstanceNode =
+            serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
+        spawn_prefab(&mut world, &library, &instance, None).unwrap()
+    };
+    let (body, spare) = (
+        child(&world, enemy, "Body").unwrap(),
+        child(&world, enemy, "Spare").unwrap(),
+    );
+    assert_eq!(
+        reload_prefab_rigs(&mut world, &path(), &two_models(new_rig())).ok(),
+        Some(1)
+    );
+    assert_eq!(parts(&world, body), 3);
+    assert_eq!(parts(&world, spare), 2);
+}
