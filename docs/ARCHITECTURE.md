@@ -290,7 +290,7 @@ Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): t
 
 ### Physics rigs
 
-A model placement in a scene or a prefab can have a `physics_rig` field. It gives bodies with joints on the bones of the model, for hit boxes and ragdolls. Phi reads, checks and exports the field today. No part has a body in the physics world yet. Each prefab has its own copy of its rig for now.
+A model placement in a scene or a prefab can have a `physics_rig` field. It gives bodies with joints on the bones of the model, for hit boxes and ragdolls. Today the parts are kinematic hit boxes that follow the clip. Each prefab has its own copy of its rig for now.
 
 ```json
 {
@@ -329,6 +329,17 @@ A model placement in a scene or a prefab can have a `physics_rig` field. It give
 A bone name selects the first node of the model with that name in depth-first order, as a bone attachment does. A heavy robot and a rag need different damping, so the damping values are fields.
 
 The load of a scene, the spawn of a prefab and `spawn_model` check the field with the loaded model, before an entity of the scene or the prefab exists. An error gives the path of the field, such as `prefab prefabs/enemies/harrow.pfb: root.children[0].physics_rig.parts[3].bone: assets/models/characters/harrow.glb has no bone LeftArn. Did you mean LeftArm?`. Two parts on one bone, a joint on a part with no part above it, a mass of 0, a wrong shape or joint, no layers and an unknown layer are errors too. A rig with parts needs `ragdoll = true` in `[plugins]` of `phi.toml`, because `RagdollPlugin` inserts the resource `RagdollsEnabled` that the checks read. The field needs scene version 24. The model root keeps the field and the file and JSON path of its placement in the component `PhysicsRig`, and `scene.export` writes it back.
+
+When Phi places the model, each bone with a part gets these components, before a script or a system sees the bone:
+
+* `Body` with `kind: kinematic` and the damping of the rig. The physics sync moves it to the pose of the bone, so it follows the clip in the same step.
+* `Collider3D` with the shape, the offset, the layers and the mask of the rig.
+* `Joint` if the part has one. Its rest is the pose of the model at the placement, and its other body is the nearest bone above with a part. Two kinematic parts get no Rapier joint, but the joint makes them a pair that never touches (see [Joints](#joints)).
+* `RigPart { model, mass }`, with the model root and the mass of the part.
+
+A part keeps its mass at each scale. The physics world gives the collider of a part the mass of `RigPart` in place of its density, so the inertia follows the mass and the scaled shape, also when the scale of the model changes in a running game. A collider on a bone with no body, such as a helmet, joins the body of the nearest part at or above its bone. It keeps its own density, so the body has the mass of the part and the mass of the helmet.
+
+A ray with the layer of the parts gives the bone entity. The expanded nodes of a prefab have the same components, so a script sees the parts in the phase of its `spawnPrefab()`. A script, RPC or MCP cannot change the physics of a part. A change gives `entity 12.body: entity 12 is the part LeftArm of a physics rig. Change the physics_rig field of its model.` A value with no change passes, because a script sends the values of a new prefab back. The density of a part has no effect, so a change of it is also an error. `scene.export` writes the model node with `physics_rig` and never the components of the parts.
 
 ## Fixed-Step Physics (`phi_physics`)
 
