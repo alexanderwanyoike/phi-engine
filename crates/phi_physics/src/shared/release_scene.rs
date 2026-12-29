@@ -22,7 +22,7 @@ pub(super) struct Throw {
 
 impl Throw {
     /// The object is 1 unit to the right of the hand and has gravity in no test. The hand has a
-    /// kinematic body, because only a root body can teleport.
+    /// kinematic body, because an entity without a moving body cannot teleport.
     pub(super) fn new() -> Self {
         let mut world = World::new();
         world.insert_resource(PhysicsSettings {

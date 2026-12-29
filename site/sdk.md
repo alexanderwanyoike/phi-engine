@@ -134,7 +134,7 @@ class GroundProbe extends Component {
 
 A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders. `Physics2D.intersectRay()` does the same for 2D colliders with `Vector2` values. Each service finds only the colliders of its own dimension.
 
-Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport. `Physics2D` has the same two calls for a 2D body. `interpolatedPosition` gives the current position if interpolation is off.
+Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport. It accepts a moving root body, a character below a parent and a dynamic body on an enabled joint. `Physics2D` has the same two calls for a 2D body. `interpolatedPosition` gives the current position if interpolation is off.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. A ray hit still gives the child collider entity.
 

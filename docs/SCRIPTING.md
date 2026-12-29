@@ -1996,9 +1996,35 @@ export class Hand extends Component {
 
 - **Move the hand in `onFixedUpdate()`.** Only the motion of a fixed step gives a velocity. A move in another hook is a teleport, and it gives no velocity.
 - **The start place.** With a new parent, the object starts at its current world position. If it keeps its parent and the parent moves in the same `onFixedUpdate()`, the object starts at its place before that move, and its own velocity then moves it.
-- **A teleport.** Call `resetPhysicsInterpolation()` for the entity that teleports, for example the character with the hand. It must be a root with a moving body. The kinematic bodies below it then get no velocity from the jump. A dynamic body on a chain of enabled joints to it goes with it, also with no velocity, so a drone keeps its panels. A body that becomes dynamic before the same physics step starts at the new place with no velocity, also if it leaves its parent. A body that was dynamic before stays where it is.
+- **A teleport.** Call `resetPhysicsInterpolation()` for the entity that teleports, for example the character with the hand ([Teleport a Body](#teleport-a-body)). The kinematic bodies below it then get no velocity from the jump. A dynamic body on a chain of enabled joints to it goes with it, also with no velocity, so a drone keeps its panels. A body that becomes dynamic before the same physics step starts at the new place with no velocity, also if it leaves its parent. A body that was dynamic before stays where it is.
 
 A body that changes from `static` to `dynamic` starts with no velocity. A body with `lockRotation` keeps its linear velocity and does not turn.
+
+### Teleport a Body
+
+A position edit in `onFixedUpdate()` is a motion. Physics gives the body the speed of the jump, and a crate that touches the body at its old place then flies away. Call `Physics.resetPhysicsInterpolation()` after the edit, or the call of `Physics2D`. Physics then treats the edit as a teleport, and the crate stays where it is.
+
+The call accepts these bodies. Each other entity gives an error:
+
+- A moving root body
+- A character below a parent
+- A dynamic body on an enabled [joint](#joints)
+
+A character does not go with its parent. To teleport a platform and the character on it, move the platform and reset both before the next physics step. The character then keeps its place below the platform and gets no velocity from the jump:
+
+```typescript
+import { Physics } from "phi-engine/physics";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Lift extends Component {
+  /** Call it from `onFixedUpdate()`. The passenger is a character below the lift. */
+  returnToStart(passenger: Entity): void {
+    this.transform3d.y = 0;
+    Physics.resetPhysicsInterpolation(this.entity);
+    Physics.resetPhysicsInterpolation(passenger);
+  }
+}
+```
 
 ### Joints
 
@@ -2275,7 +2301,7 @@ export class FollowCamera2D extends Component {
 }
 ```
 
-The position is `null` for an entity without a moving root body of the dimension of the service. A moving root body with a collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` or `Physics2D.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off. This also applies to the kinematic bodies below the entity ([Carry and Throw a Body](#carry-and-throw-a-body)). A reset for a body of the wrong dimension gives an error with the name of the correct service.
+The position is `null` for an entity without a moving root body of the dimension of the service. A moving root body with a collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` or `Physics2D.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off ([Teleport a Body](#teleport-a-body)). This also applies to the kinematic bodies below the entity ([Carry and Throw a Body](#carry-and-throw-a-body)). A reset for a body of the wrong dimension gives an error with the name of the correct service.
 
 Interpolation is on by default. Set `interpolation = false` in the `[physics]` section of `phi.toml` to turn it off. When off, the call and the renderer give the current world position. A script position edit in the current phase takes precedence. The render pose can be one fixed step behind the simulation when interpolation is on.
 
