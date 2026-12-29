@@ -41,7 +41,10 @@ pub(super) fn carry(
     margin: Real,
     mut hit_other: impl FnMut(ColliderHandle, &ShapeCastHit),
 ) -> Vector {
-    let is_other = |_: ColliderHandle, collider: &Collider| collider.parent() != Some(platform);
+    let can_touch = queries.filter.predicate;
+    let is_other = |handle: ColliderHandle, collider: &Collider| {
+        collider.parent() != Some(platform) && can_touch.is_none_or(|test| test(handle, collider))
+    };
     let mut others = *queries;
     others.filter.predicate = Some(&is_other);
     let mut translation = Vector::ZERO;
