@@ -5,10 +5,8 @@ use phi_scene::{ancestors, rest_transform, Collider3D, HangingPart, Joint, RigPa
 /// below the level.
 const HANGING_Y: f32 = -0.5;
 
-/// Marks each part of `model` whose chain hangs in the rest pose of the model. The weight turn of
-/// a drive holds a chain in its clip pose, and a swinging leg in its clip pose moves the weight of
-/// the body further than a sagging leg, so the hips and the spine lean more. A rule from the rest
-/// pose needs no bone names and never makes a target jump.
+/// Marks each part of `model` whose chain hangs in the rest pose of the model ("Physics rigs" in
+/// ARCHITECTURE.md gives the reason).
 pub(crate) fn mark_hanging_parts(world: &mut World, model: Entity) {
     let parts: Vec<(Entity, f32, Mat4, Vec3)> = world
         .query::<RigPart>()
