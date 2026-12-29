@@ -1,7 +1,7 @@
 use phi_core::{Entity, Mat4, Transform3D, World};
 use phi_scene::{ancestors, InterpolatedPose3D, PhysicsInterpolationEnabled};
 
-use crate::blend_back::{matrix, FirstBlendSteps};
+use crate::first_blend_steps::FirstBlendSteps;
 
 /// In the first blend step, the hips change from a world pose to a pose below their parent bone.
 /// A game often moves the character to the hips in this step, so the local pose jumps. The pose
@@ -25,7 +25,7 @@ pub(crate) fn smooth_first_blend_step(world: &mut World) {
             .next()
             .map_or(Mat4::IDENTITY, |parent| shown_before(world, parent));
         let (_, rotation, position) =
-            (parent.inverse() * matrix(shown)).to_scale_rotation_translation();
+            (parent.inverse() * shown.matrix()).to_scale_rotation_translation();
         history.previous_position = position;
         history.previous_rotation = rotation.normalize();
         world.insert_component(part, history);
@@ -44,7 +44,7 @@ fn shown_before(world: &World, entity: Entity) -> Mat4 {
         let pose = world
             .get_component::<InterpolatedPose3D>(node)
             .map_or(local, |history| history.transform(0.0, local.scale));
-        shown = matrix(pose) * shown;
+        shown = pose.matrix() * shown;
     }
     shown
 }

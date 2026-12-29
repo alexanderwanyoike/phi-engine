@@ -3,6 +3,8 @@
 
 mod blend_back;
 mod blend_picture;
+mod blend_space;
+mod first_blend_steps;
 mod limp_pose;
 mod ragdoll_plugin;
 mod rest_pairs;

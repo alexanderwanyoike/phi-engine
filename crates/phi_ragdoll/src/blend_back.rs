@@ -1,12 +1,9 @@
 use phi_core::{Entity, Mat4, Time, Transform3D, Vec3, World};
-use phi_scene::{ancestors, world_transform_3d, BlendBack, BlendFrom, ClipPose, RigPart};
+use phi_scene::{BlendBack, BlendFrom, ClipPose};
 
+use crate::blend_space::BlendSpace;
+use crate::first_blend_steps::FirstBlendSteps;
 use crate::limp_pose::LimpPose;
-
-/// The parts with no part above them that took their kept pose from physics in this fixed step,
-/// with that world pose. The picture of their first blend step needs it after the physics step.
-#[derive(Debug, Default)]
-pub(crate) struct FirstBlendSteps(pub Vec<(Entity, Transform3D)>);
 
 /// Writes the pose of each part that blends back to its clip: a mix of its kept pose and its clip
 /// pose, in the space of the part above. This space keeps the length of the limbs. At the end of
@@ -40,7 +37,7 @@ pub(crate) fn blend_back(world: &mut World) {
         }
         let (_, kept_rotation, kept_position) = kept.to_scale_rotation_translation();
         let (clip_scale, clip_rotation, clip_position) =
-            (step.chain * matrix(step.clip)).to_scale_rotation_translation();
+            (step.chain * step.clip.matrix()).to_scale_rotation_translation();
         let mixed = Mat4::from_scale_rotation_translation(
             clip_scale,
             kept_rotation.slerp(clip_rotation, step.weight),
@@ -95,18 +92,20 @@ impl BlendStep {
             1.0
         };
         let space = BlendSpace::of(world, part);
-        let mut shown = None;
-        let kept = (weight < 1.0).then(|| match blend.from {
-            BlendFrom::Kept(kept) => matrix(kept),
-            BlendFrom::Physics => match space.kept_from_physics(world, part) {
-                Some((kept, world_pose)) => {
-                    shown = space.above.is_none().then_some(world_pose);
-                    kept
-                }
-                None => space.chain * matrix(local),
-            },
-            BlendFrom::Now => space.chain * matrix(local),
-        });
+        let (kept, shown) = if weight >= 1.0 {
+            (None, None)
+        } else {
+            match blend.from {
+                BlendFrom::Kept(kept) => (Some(kept.matrix()), None),
+                BlendFrom::Physics => match space.kept_from_physics(world, part) {
+                    Some((kept, world_pose)) => {
+                        (Some(kept), space.above.is_none().then_some(world_pose))
+                    }
+                    None => (Some(space.chain * local.matrix()), None),
+                },
+                BlendFrom::Now => (Some(space.chain * local.matrix()), None),
+            }
+        };
         Some(Self {
             part,
             blend,
@@ -118,69 +117,6 @@ impl BlendStep {
             shown,
         })
     }
-}
-
-/// The space of the blend of a part: the part above it, or the parent bone if it has none.
-struct BlendSpace {
-    above: Option<Entity>,
-    /// The pose of the parent bone of the part in that space, from the bones between them.
-    chain: Mat4,
-}
-
-impl BlendSpace {
-    fn of(world: &World, part: Entity) -> Self {
-        let model = world.get_component::<RigPart>(part).map(|part| part.model);
-        let mut chain = Mat4::IDENTITY;
-        let mut above = None;
-        for bone in ancestors(world, part) {
-            if Some(bone) == model {
-                break;
-            }
-            if world
-                .get_component::<RigPart>(bone)
-                .is_some_and(|part| Some(part.model) == model)
-            {
-                above = Some(bone);
-                break;
-            }
-            let local = world
-                .get_component::<Transform3D>(bone)
-                .copied()
-                .unwrap_or_default();
-            chain = matrix(local) * chain;
-        }
-        match above {
-            Some(_) => Self { above, chain },
-            None => Self {
-                above,
-                chain: Mat4::IDENTITY,
-            },
-        }
-    }
-
-    /// The pose of the last physics step in this space, and in the world.
-    fn kept_from_physics(&self, world: &World, part: Entity) -> Option<(Mat4, Transform3D)> {
-        let LimpPose(pose) = *world.get_component::<LimpPose>(part)?;
-        let space = match self.above {
-            Some(above) => world
-                .get_component::<LimpPose>(above)
-                .map(|LimpPose(pose)| matrix(*pose))
-                .or_else(|| world_matrix(world, above))?,
-            None => match ancestors(world, part).next() {
-                Some(parent) => world_matrix(world, parent)?,
-                None => Mat4::IDENTITY,
-            },
-        };
-        Some((space.inverse() * matrix(pose), pose))
-    }
-}
-
-fn world_matrix(world: &World, entity: Entity) -> Option<Mat4> {
-    world_transform_3d(world, entity).map(|global| Mat4::from(global.0))
-}
-
-pub(crate) fn matrix(pose: Transform3D) -> Mat4 {
-    Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position)
 }
 
 fn transform(matrix: Mat4) -> Transform3D {

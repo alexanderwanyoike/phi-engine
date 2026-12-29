@@ -1,4 +1,4 @@
-use phi_core::{Transform3D, World};
+use phi_core::{Quat, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{world_transform_3d, ClipPose};
 
@@ -24,8 +24,8 @@ pub(crate) fn keep_limp_poses(world: &mut World) {
                 .0
                 .to_scale_rotation_translation();
             let pose = Transform3D {
-                position: phi_core::Vec3::new(position.x, position.y, position.z),
-                rotation: phi_core::Quat::from_xyzw(rotation.x, rotation.y, rotation.z, rotation.w),
+                position: Vec3::new(position.x, position.y, position.z),
+                rotation: Quat::from_xyzw(rotation.x, rotation.y, rotation.z, rotation.w),
                 scale,
             };
             Some((part, LimpPose(pose)))
