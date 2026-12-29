@@ -109,15 +109,21 @@ mod tests {
     fn a_quad_blends_each_pixel_once_also_where_the_view_cuts_it() {
         let inside = quad(Vec3::new(0.0, 0.0, -5.0), [Vec3::X * 2.0, Vec3::Y * 2.0]);
         let cut = quad(Vec3::new(0.3, -0.5, -1.0), [Vec3::X * 9.0, Vec3::Z * 9.0]);
-        for quad in [inside, cut] {
-            let pixels = draw(&quad);
+        for quad in [&inside, &cut] {
+            let pixels = draw(quad);
             assert!(pixels.contains(&Vec3::ONE), "the quad draws");
             assert!(pixels.iter().all(|pixel| pixel.max_element() <= 1.0));
+        }
+        // The two triangles share this diagonal, which goes through the pixel centres.
+        let pixels = draw(&inside);
+        for y in 12..20 {
+            let index = y * SIZE + (SIZE - 1 - y);
+            assert_eq!(pixels[index as usize], Vec3::ONE, "row {y}");
         }
     }
 
     #[test]
-    fn a_quad_from_its_side_or_with_a_bad_size_gives_no_bad_pixel() {
+    fn a_quad_from_its_side_or_with_a_bad_size_draws_nothing() {
         let ahead = Vec3::new(0.0, 0.0, -5.0);
         let bad = [
             quad(ahead, [Vec3::X, Vec3::Z]),
@@ -129,6 +135,20 @@ mod tests {
         ];
         for quad in &bad {
             assert!(draw(quad).iter().all(|&pixel| pixel == Vec3::ZERO));
+        }
+    }
+
+    #[test]
+    fn a_nearly_edge_on_or_a_huge_quad_gives_only_finite_pixels() {
+        let hard = [
+            quad(Vec3::new(0.0, -1e-3, -5.0), [Vec3::X, Vec3::Z * 4.99]),
+            quad(Vec3::new(0.0, -1.0, 0.0), [Vec3::X * 1e6, Vec3::Z * 1e6]),
+            quad(Vec3::new(0.0, -1.0, 0.0), [Vec3::X * 1e18, Vec3::Z * 1e18]),
+        ];
+        for quad in &hard {
+            let pixels = draw(quad);
+            assert!(pixels.iter().all(|pixel| pixel.is_finite()));
+            assert!(pixels.iter().all(|pixel| pixel.max_element() <= 1.0));
         }
     }
 }
