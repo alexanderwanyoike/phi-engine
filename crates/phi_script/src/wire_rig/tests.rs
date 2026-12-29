@@ -14,7 +14,13 @@ use phi_scene::{
 use serde_json::{json, Value};
 
 use super::{read_rig_updates, AcceptedRigs};
-use crate::bridge::serialize_world_entities;
+use crate::bridge::{
+    apply_runtime_commands, serialize_world_entities, CommandEffects, RuntimeCommand,
+};
+use crate::command_error::CommandError;
+use crate::script_sounds::ScriptSounds;
+use crate::script_ui::ScriptUi;
+use crate::transform_sync::TransformSync;
 
 const MODEL: &str = "assets/models/rig.glb";
 
@@ -101,5 +107,51 @@ fn a_rig_goes_to_the_scripts_once_and_again_after_a_change_or_a_failed_step() {
     assert_eq!(
         updates(&world, &ids, &accepted, false),
         rig(&world, &ids, "limp", "dynamic")
+    );
+}
+
+/// Applies one op of a script. Gives the rig id that the op names, and the error of the op.
+fn apply(world: &mut World, ids: &EntityHashMap<i64>, op: Value) -> (Option<i64>, Option<String>) {
+    let mut js_to_world = ids.iter().map(|(&entity, &id)| (id, entity)).collect();
+    let mut world_to_js = ids.clone();
+    let command: RuntimeCommand = serde_json::from_value(op).unwrap();
+    let rig_id = command.rig_id();
+    let errors = apply_runtime_commands(
+        world,
+        &mut js_to_world,
+        &mut world_to_js,
+        &mut Vec::new(),
+        CommandEffects {
+            ui: &mut ScriptUi::default(),
+            transforms: &mut TransformSync::default(),
+            sounds: &mut ScriptSounds::default(),
+        },
+        vec![command],
+    );
+    (rig_id, errors.first().map(CommandError::to_string))
+}
+
+fn state(world: &World, ids: &EntityHashMap<i64>) -> Value {
+    updates(world, ids, &AcceptedRigs::default(), false)[0]["rig"]["state"].clone()
+}
+
+#[test]
+fn the_ops_of_a_script_start_and_stop_a_ragdoll_and_name_their_rig() {
+    let (mut world, ids) = world();
+    let body = ids[&named(&world, "Body")];
+    let start = json!({ "op": "start_ragdoll", "id": body, "from": "Chest", "strength": 0.5 });
+    assert_eq!(apply(&mut world, &ids, start), (Some(body), None));
+    assert_eq!(state(&world, &ids), "powered");
+    let stop = json!({ "op": "stop_ragdoll", "id": body, "blend": 0.3 });
+    assert_eq!(apply(&mut world, &ids, stop), (Some(body), None));
+    assert_eq!(state(&world, &ids), "blending");
+    let refused = json!({ "op": "start_ragdoll", "id": body, "strength": 2 });
+    let (rig_id, error) = apply(&mut world, &ids, refused);
+    assert_eq!(rig_id, Some(body));
+    assert!(
+        error
+            .as_deref()
+            .is_some_and(|error| error.contains("It got 2.")),
+        "{error:?}"
     );
 }
