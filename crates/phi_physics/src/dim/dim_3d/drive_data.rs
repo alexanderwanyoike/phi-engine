@@ -121,3 +121,39 @@ pub(crate) fn carried(
         inertia: around_anchor.principal_inertia().max_element(),
     }
 }
+
+/// The turn of the target of a drive, in the axes of its part, that holds the weight of `parts`
+/// around the joint of the part at `own_frame`. Each part has its pose in the clip.
+pub(crate) fn weight_turn(
+    rapier: &RapierWorld,
+    parts: &[(RigidBodyHandle, Pose)],
+    own_frame: Pose,
+    carried: Carried,
+    frequency: f32,
+    gravity: Vec3,
+) -> Pose {
+    // The turn motors are a spring of stiffness I * w^2, so the weight turns the part by
+    // torque / (I * w^2) from its target. A target this far the other way holds the clip pose,
+    // as the lift holds the hips.
+    let Some(&(_, own)) = parts.first() else {
+        return Pose::IDENTITY;
+    };
+    let anchor = (own * own_frame).translation;
+    let torque: Vector = parts
+        .iter()
+        .map(|&(part, pose)| {
+            let body = &rapier.bodies[part];
+            let mprops = &body.mass_properties().local_mprops;
+            let centre = pose.rotation * mprops.local_com + pose.translation;
+            let weight = vector(gravity) * (mprops.mass() * body.gravity_scale());
+            (centre - anchor).cross(weight)
+        })
+        .sum();
+    let omega = TAU * frequency;
+    let turn = own.rotation.inverse() * torque / (carried.inertia * omega * omega);
+    if turn.is_finite() {
+        Pose::from_parts(Vector::ZERO, Rotation::from_scaled_axis(-turn))
+    } else {
+        Pose::IDENTITY
+    }
+}

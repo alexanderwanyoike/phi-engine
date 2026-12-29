@@ -1,5 +1,5 @@
 use phi_core::{Entity, Time, World};
-use phi_scene::{drive_pose, ClipPose, JointDrive3D, PoweredPart};
+use phi_scene::{drive_pose, ClipPose, HangingPart, JointDrive3D, PoweredPart};
 
 /// In the capture scene at full strength, the body leans at most 2 degrees with no hit, a hit of
 /// 30 Ns turns an arm 15 degrees, and the body is back within 1.5 degrees of its walk 0.35 s
@@ -50,5 +50,6 @@ fn drive_of(world: &World, part: Entity, powered: &PoweredPart) -> Option<JointD
         position,
         rotation,
         frequency: FULL_STRENGTH_HZ * powered.strength.sqrt(),
+        holds_weight: world.get_component::<HangingPart>(part).is_none(),
     })
 }

@@ -24,6 +24,7 @@ fn turned(degrees: f32) -> JointDrive3D {
         position: rotation * Vec3::new(0.5, 0.0, 0.0),
         rotation,
         frequency: 16.0,
+        holds_weight: false,
     }
 }
 
@@ -46,6 +47,7 @@ fn in_the_world(position: Vec3) -> JointDrive3D {
         position,
         rotation: Quat::IDENTITY,
         frequency: 16.0,
+        holds_weight: false,
     }
 }
 
@@ -75,6 +77,7 @@ fn soft(rotation: Quat) -> JointDrive3D {
         position: Vec3::new(0.0, 2.0, 0.0),
         rotation,
         frequency: 2.0,
+        holds_weight: false,
     }
 }
 
@@ -251,6 +254,7 @@ fn a_drive_past_the_twist_limit_of_a_ball_widens_the_limit() {
             position: Vec3::new(0.5, 0.0, 0.0),
             rotation,
             frequency: 16.0,
+            holds_weight: false,
         },
     );
     scene.step(120);
