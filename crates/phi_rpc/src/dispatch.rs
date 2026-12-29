@@ -235,6 +235,7 @@ impl RpcDispatcher {
                 crate::physics::set_character_body(&mut app.world, params)
             }
             "physics.set_collider" => crate::physics::set_collider(&mut app.world, params),
+            "physics.set_joint" => crate::physics::set_joint(&mut app.world, params),
             "physics.settings" => crate::physics::settings(&app.world),
             "physics.set_settings" => crate::physics::set_settings(&mut app.world, params),
             "input.vibration" => crate::vibration::state(&app.world),

@@ -296,7 +296,10 @@ fn a_script_sees_the_parts_in_the_phase_of_its_spawn_prefab() {
                 .collect();
             panic!("the script spawned no prefab: {names:?}")
         });
-    assert_eq!(report, json!({ "kind": "kinematic", "layers": ["parts"] }));
+    assert_eq!(
+        report,
+        json!({ "kind": "kinematic", "layers": ["parts"], "swing": 40 })
+    );
 }
 
 fn refusal(app: &App, bone: &str, field: &str) -> String {
@@ -308,42 +311,55 @@ fn refusal(app: &App, bone: &str, field: &str) -> String {
 }
 
 #[test]
-fn a_script_cannot_change_the_collider_of_a_part() {
-    let mut app = build(json!([
-        { "name": "Reader", "scripts": [{ "component": "PartReader", "props": { "change": true } }] }
-    ]));
-    app.step_frames(10, DT);
-    let error = script_error(&app).expect("the change is refused");
-    assert!(
-        error.contains(&refusal(&app, "Hips", "collider3d")),
-        "{error}"
-    );
+fn a_script_cannot_change_the_collider_or_the_joint_of_a_part() {
+    for (change, bone, field) in [
+        ("collider", "Hips", "collider3d"),
+        ("joint", "Chest", "joint"),
+    ] {
+        let props = json!({ "change": change });
+        let mut app = build(json!([
+            { "name": "Reader", "scripts": [{ "component": "PartReader", "props": props }] }
+        ]));
+        app.step_frames(10, DT);
+        let error = script_error(&app).expect("the change is refused");
+        assert!(error.contains(&refusal(&app, bone, field)), "{error}");
+    }
 }
 
 #[cfg(feature = "live_tools")]
 #[test]
-fn the_rpc_and_the_mcp_cannot_change_the_body_of_a_part() {
+fn the_rpc_and_the_mcp_cannot_change_the_body_or_the_joint_of_a_part() {
     let mut app = build(json!([enemy(1.0)]));
     step(&mut app, 1);
-    let id = named(&app, "Chest").to_u64();
-    let params = json!({ "id": id, "body": { "kind": "dynamic" } });
+    for (field, value) in [
+        ("body", json!({ "kind": "dynamic" })),
+        ("joint", json!({ "swing_degrees": 90 })),
+        ("joint", Value::Null),
+    ] {
+        refuses_the_change_of_the_chest(&mut app, field, &value);
+    }
+}
+
+#[cfg(feature = "live_tools")]
+fn refuses_the_change_of_the_chest(app: &mut App, field: &str, value: &Value) {
+    let params = json!({ "id": named(app, "Chest").to_u64(), (field): value });
     let folder = || ProjectFolder::new(Path::new(env!("CARGO_TARGET_TMPDIR")));
     let error = RpcDispatcher::new(64, 64, folder())
-        .dispatch(&mut app, "physics.set_body", params.clone())
+        .dispatch(app, &format!("physics.set_{field}"), params.clone())
         .unwrap_err();
-    assert!(error.contains(&refusal(&app, "Chest", "body")), "{error}");
+    assert!(error.contains(&refusal(app, "Chest", field)), "{error}");
 
     let message = json!({
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
-        "params": { "name": "physics_set_body", "arguments": params }
+        "params": { "name": format!("physics_set_{field}"), "arguments": params }
     });
     let reply = McpServer::new(64, 64, folder())
-        .handle_message(&mut app, message)
+        .handle_message(app, message)
         .unwrap();
     let text = reply["error"]["message"].as_str().unwrap_or_default();
-    assert!(text.contains(&refusal(&app, "Chest", "body")), "{text}");
+    assert!(text.contains(&refusal(app, "Chest", field)), "{text}");
 }
 
 /// The time of one fixed step with 10 models, with and without their rigs. Run it with

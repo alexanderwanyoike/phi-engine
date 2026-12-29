@@ -57,6 +57,7 @@ fn reporter<'a>(id: i64, name: &'a str, props: &'a Map<String, Value>) -> WireEn
             collider2d: None,
             collider3d: None,
             character_body: None,
+            joint: None,
         },
         scripts: vec![WireScriptAttachment {
             component: "Reporter",

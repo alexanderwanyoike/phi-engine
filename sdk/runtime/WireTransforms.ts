@@ -8,7 +8,7 @@ import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
 import { physicsRotation } from './internal';
 
-interface WireTransform2D {
+export interface WireTransform2D {
   x: number;
   y: number;
   rotation: number;
@@ -17,7 +17,7 @@ interface WireTransform2D {
   z: number;
 }
 
-interface WireTransform3D {
+export interface WireTransform3D {
   x: number;
   y: number;
   z: number;

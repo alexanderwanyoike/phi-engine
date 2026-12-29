@@ -9,6 +9,11 @@ import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
+import type { Joint2D } from '../physics/Joint2D';
+import { Joint3D } from '../physics/Joint3D';
+import type { JointLimits } from '../physics/JointOptions';
+import type { Vector2 } from '../math/Vector2';
+import { Vector3 } from '../math/Vector3';
 import type { MaterialTexture } from '../render/MaterialTexture';
 import type { Color } from '../math/Color';
 import type { Transform2D } from '../scene/Transform2D';
@@ -34,7 +39,8 @@ type SectionKey =
   | 'body'
   | 'collider2d'
   | 'collider3d'
-  | 'character_body';
+  | 'character_body'
+  | 'joint';
 
 /** A part of the entity data that Rust and the scripts compare on its own. */
 export type DataKey = 'transform2d' | 'transform3d' | SectionKey;
@@ -51,6 +57,7 @@ const sectionKeys: readonly SectionKey[] = [
   'collider2d',
   'collider3d',
   'character_body',
+  'joint',
 ];
 
 type Transform2DValues = Pick<Transform2D, 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'z'>;
@@ -388,6 +395,34 @@ export class EntityValues {
     this.read(character.minStepWidth);
   }
 
+  private readJoint(joint: Joint2D | Joint3D | null): void {
+    this.read(joint !== null);
+    if (!joint) return;
+    this.read(joint.kind);
+    this.read(joint.enabled);
+    this.readVector(joint.anchor);
+    this.readVector(joint.axis);
+    this.readLimits(joint.limitsDegrees);
+    this.readLimits(joint.limits);
+    if (joint instanceof Joint3D) {
+      this.read(joint.swingDegrees);
+      this.readLimits(joint.twistDegrees);
+    }
+  }
+
+  private readVector(vector: Readonly<Vector2 | Vector3> | null): void {
+    this.read(vector !== null);
+    if (!vector) return;
+    this.read(vector.x);
+    this.read(vector.y);
+    if (vector instanceof Vector3) this.read(vector.z);
+  }
+
+  private readLimits(limits: JointLimits | null): void {
+    this.read(limits?.[0] ?? null);
+    this.read(limits?.[1] ?? null);
+  }
+
   private readLayerSelection(layers: ViewLayerSelection): void {
     this.read(layers === 'all');
     if (layers !== 'all') {
@@ -487,6 +522,8 @@ export class EntityValues {
         return this.readCollider3D(data.collider3d);
       case 'character_body':
         return this.readCharacterBody(data.characterBody);
+      case 'joint':
+        return this.readJoint(data.joint);
     }
   }
 

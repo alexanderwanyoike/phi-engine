@@ -256,14 +256,15 @@ pub use phi_json::{parse as parse_json_file, JsonError as JsonFileError};
 pub use phi_names::nearest_name;
 pub use physics::{
     has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_2d, has_root_body_3d,
-    joined_body, joint_pose_now, physics_dimension, update_joint_rests, Body, BodyImpulse2D,
-    BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D,
-    BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D, ColliderShape2D,
-    ColliderShape3D, CollisionExceptions, CollisionLayerNames, CollisionLayerNamesError,
-    InterpolatedPose2D, InterpolatedPose3D, Joint, JointFile, JointKind, JointKindName, JointPose,
-    JointRest, MotionMode, NewRig, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
-    PhysicsFields, PhysicsInterpolationEnabled, PhysicsRig, PhysicsRigFile, PhysicsTeleport2D,
-    PhysicsTeleport3D, RagdollsEnabled, RigPart, RigPartFile, ScenePhysicsError,
+    joined_body, joint_fields, joint_pose_now, physics_dimension, update_joint_rests, Body,
+    BodyImpulse2D, BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D,
+    BodyPoses2D, BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D,
+    ColliderShape2D, ColliderShape3D, CollisionExceptions, CollisionLayerNames,
+    CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, Joint, JointFile, JointKind,
+    JointKindName, JointPose, JointRest, MotionMode, NewRig, PhysicsDimension, PhysicsEvent,
+    PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled, PhysicsRig,
+    PhysicsRigFile, PhysicsTeleport2D, PhysicsTeleport3D, RagdollsEnabled, RigPart, RigPartFile,
+    ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};
 pub use play_animation_args::PlayAnimationArgs;

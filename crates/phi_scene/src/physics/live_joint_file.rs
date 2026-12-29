@@ -7,9 +7,54 @@ use crate::world_transform::{pose_below_2d, pose_below_3d};
 
 /// The `joint` field of a live entity. It has the rest pose only if the entity is not in it.
 pub(crate) fn live_joint_file(world: &World, entity: Entity) -> Option<JointFile> {
+    let rest = moved_from_rest(world, entity);
+    joint_fields(world, entity).map(|joint| JointFile { rest, ..joint })
+}
+
+/// The `joint` field of a live entity without its rest pose, for a tool that changes the fields.
+pub fn joint_fields(world: &World, entity: Entity) -> Option<JointFile> {
     let joint = world.get_component::<Joint>(entity)?;
-    let dimension = physics_dimension(world, entity).unwrap_or(PhysicsDimension::Three);
-    Some(joint.to_file(dimension, moved_from_rest(world, entity)))
+    // Without a body, only the transforms tell the dimension.
+    let dimension = physics_dimension(world, entity).unwrap_or_else(|| {
+        let has_2d = world.get_component::<Transform2D>(entity).is_some();
+        let has_3d = world.get_component::<Transform3D>(entity).is_some();
+        if has_2d && !has_3d {
+            PhysicsDimension::Two
+        } else {
+            PhysicsDimension::Three
+        }
+    });
+    Some(joint.to_file(dimension))
+}
+
+/// `file` can be a file that nobody checked. A wrong value is a change.
+pub(crate) fn changes_joint(world: &World, entity: Entity, file: &JointFile) -> bool {
+    let present = world.get_component::<Joint>(entity);
+    let Some((joint, dimension)) = present.zip(physics_dimension(world, entity)) else {
+        return true;
+    };
+    if file.check(dimension).is_err() || file.to_joint() != *joint {
+        return true;
+    }
+    let rest = world
+        .get_component::<JointRest>(entity)
+        .map(|rest| rest.pose);
+    file.rest
+        .is_some_and(|pose| Some(pose.normalized()) != rest)
+}
+
+/// Gives a live entity the joint of a checked `file`. A new joint rests in the pose of this moment,
+/// and a changed joint keeps its rest pose, if the file gives no other.
+pub(crate) fn insert_joint(world: &mut World, entity: Entity, file: &JointFile) {
+    let is_new = world.get_component::<Joint>(entity).is_none();
+    world.insert_component(entity, file.to_joint());
+    if let Some(pose) = file.rest {
+        let pose = pose.normalized();
+        world.insert_component(entity, JointRest { pose, body: None });
+    } else if is_new {
+        world.remove_component::<JointRest>(entity);
+    }
+    set_joint_rests(world, &[entity]);
 }
 
 /// The rest pose, if the entity still joins the same body and is not in this pose.

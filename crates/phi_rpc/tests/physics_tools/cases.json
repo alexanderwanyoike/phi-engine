@@ -320,5 +320,19 @@
     "params": {"id": 4294967296, "character_body": null},
     "cli": ["set-character-body", "4294967296", "null"],
     "answer": {"kind": "updated", "id": 4294967296}
+  },
+  {
+    "scene": "drone-3d.scn",
+    "method": "physics.set_joint",
+    "params": {"id": 4294967297, "joint": {"kind": "hinge", "axis": [0, 0, 1]}},
+    "cli": ["set-joint", "4294967297", "{\"kind\": \"hinge\", \"axis\": [0, 0, 1]}"],
+    "answer": {"kind": "updated", "id": 4294967297}
+  },
+  {
+    "scene": "drone-2d.scn",
+    "method": "physics.set_joint",
+    "params": {"id": 4294967297, "joint": null},
+    "cli": ["set-joint", "4294967297", "null"],
+    "answer": {"kind": "updated", "id": 4294967297}
   }
 ]

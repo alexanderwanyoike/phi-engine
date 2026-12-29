@@ -6,7 +6,7 @@ use phi_scene::{
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::query_args::Dimension;
 use super::{arguments, with_changes, SET_BODY, SET_CHARACTER_BODY, SET_COLLIDER};
@@ -80,20 +80,28 @@ fn changed<T: Clone + Default + Serialize + DeserializeOwned + 'static>(
     field: &str,
     changes: Value,
 ) -> Result<Option<T>, RpcErrorObject> {
-    let changes = match changes {
-        Value::Null => return Ok(None),
-        Value::Object(changes) => changes,
-        _ => {
-            return Err(RpcErrorObject::invalid_params(format!(
-                "{method}: {field} must be an object or null"
-            )))
-        }
+    let Some(changes) = object_or_null(method, field, changes)? else {
+        return Ok(None);
     };
     let present = world.get_component::<T>(Entity::from_u64(id)).cloned();
     with_changes(method, &present.unwrap_or_default(), &changes).map(Some)
 }
 
-fn apply(world: &mut World, command: SceneCommand) -> Result<Value, RpcErrorObject> {
+pub(super) fn object_or_null(
+    method: &'static str,
+    field: &str,
+    value: Value,
+) -> Result<Option<Map<String, Value>>, RpcErrorObject> {
+    match value {
+        Value::Null => Ok(None),
+        Value::Object(fields) => Ok(Some(fields)),
+        _ => Err(RpcErrorObject::invalid_params(format!(
+            "{method}: {field} must be an object or null"
+        ))),
+    }
+}
+
+pub(super) fn apply(world: &mut World, command: SceneCommand) -> Result<Value, RpcErrorObject> {
     let result = apply_scene_command(world, command).map_err(|error| match error {
         SceneError::Physics(_) => RpcErrorObject::invalid_params(error),
         _ => RpcErrorObject::server_error(error),
