@@ -4,7 +4,8 @@ use phi_core::{Quat, Vec3};
 use serde_json::{json, Value};
 
 use super::joint_doll::Doll;
-use super::joint_scene::{at, placed, JointScene};
+use super::joint_panel::{at, placed};
+use super::joint_scene::JointScene;
 
 fn momentum(scene: &JointScene, doll: &Doll) -> Vec3 {
     doll.names()
