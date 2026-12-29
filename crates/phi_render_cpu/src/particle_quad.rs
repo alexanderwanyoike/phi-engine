@@ -22,7 +22,7 @@ pub(crate) struct QuadDraw<'a> {
     pub fog_color: Vec3,
 }
 
-/// One particle as a parallelogram in scene pixels, with the depth of its centre.
+/// One 2D particle or 3D billboard as a parallelogram in scene pixels. All of it has one depth.
 pub(crate) struct ParticleQuad {
     pub centre: Vec2,
     /// The screen offsets in scene pixels of the corners (1, 0) and (0, 1). The screen y goes

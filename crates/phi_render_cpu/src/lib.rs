@@ -31,6 +31,7 @@ mod ui_pass;
 mod ui_pixel;
 #[cfg(not(target_arch = "wasm32"))]
 mod windowed;
+mod world_quad;
 
 #[cfg(target_arch = "wasm32")]
 pub use canvas::CpuCanvasRenderer;
