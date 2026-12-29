@@ -210,7 +210,6 @@ fn apply_poses(world: &mut World, fraction: Option<f32>) -> BTreeMap<u64, PoseEr
         if batch.failures.contains_key(&animator.to_u64()) {
             continue;
         }
-        // Physics owns the transform and the smooth pose of a bone with a clip pose.
         let has_clip_pose = world.get_component::<ClipPose>(entity).is_some();
         match (fraction, has_clip_pose) {
             (Some(_), true) => {}
