@@ -14,6 +14,9 @@ use support::ragdoll_app::{
 const START: u32 = 20;
 const WALK: Vec3 = Vec3::new(0.0, 0.0, 1.5);
 
+/// A change of the table, its actions, and the last step of the check.
+type Row = (&'static str, Vec<(u32, Action)>, u32);
+
 struct Run {
     velocity: Vec3,
     clip: &'static str,
@@ -159,7 +162,7 @@ fn no_change_between_limp_and_powered_makes_a_part_snap() {
     let plain = setup.run(Vec::new(), end);
     let walk = largest_step(&plain, change..=end);
     let fade_steps = PoseOffset::FADE / DT;
-    let rows: Vec<(&str, Vec<(u32, Action)>, u32)> = vec![
+    let rows: Vec<Row> = vec![
         ("off to powered", vec![(change, start_powered(1.0))], end),
         (
             "powered to limp",
