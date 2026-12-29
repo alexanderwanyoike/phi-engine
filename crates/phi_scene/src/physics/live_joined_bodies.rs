@@ -34,8 +34,8 @@ pub(crate) fn check_live_joined_bodies(
 }
 
 /// Checks the joint of `entity` and the joints that join it, if the change adds a joint, adds or
-/// removes a body or gives it another dimension. Other changes stay legal for a joint that lost its other body in a
-/// running game.
+/// removes a body or gives it another dimension. Other changes stay legal for a joint that lost its
+/// other body in a running game.
 fn check_changed_joints(
     world: &World,
     entity: Entity,
