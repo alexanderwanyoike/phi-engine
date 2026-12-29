@@ -53,21 +53,25 @@ fn headless_renderers_capture_frames_on_several_threads() {
     }
 }
 
-/// Vulkan loaders before 1.4.345 can crash here without the lock in the Phi fork of `wgpu-hal`
-/// (`docs/RENDERING.md`, Vulkan Loader Lock). The crash is a race, so a pass is not a proof.
-#[test]
-fn devices_can_start_and_stop_while_other_threads_name_objects() {
+/// The adapter of the software driver, from a new instance that sends the names to the driver.
+///
+/// The Vulkan loader is the same for each driver. The NVIDIA driver can wait for ever in the test.
+fn software_adapter() -> Option<wgpu::Adapter> {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::VULKAN;
-    // Only this flag sends the names to the driver, and a release build does not set it.
     descriptor.flags |= wgpu::InstanceFlags::DEBUG;
-    let instance = wgpu::Instance::new(descriptor);
-    // The loader is the same for each driver. The NVIDIA driver can wait for ever in this test.
     let software = wgpu::RequestAdapterOptions {
         force_fallback_adapter: true,
         ..Default::default()
     };
-    let Ok(adapter) = pollster::block_on(instance.request_adapter(&software)) else {
+    pollster::block_on(wgpu::Instance::new(descriptor).request_adapter(&software)).ok()
+}
+
+/// Vulkan loaders before 1.4.345 can crash here without the lock in the Phi fork of `wgpu-hal`
+/// (`docs/RENDERING.md`, Vulkan Loader Lock). The crash is a race, so a pass is not a proof.
+#[test]
+fn instances_and_devices_can_start_and_stop_while_other_threads_name_objects() {
+    let Some(adapter) = software_adapter() else {
         eprintln!("skipped: this computer has no Vulkan software driver");
         return;
     };
@@ -77,6 +81,11 @@ fn devices_can_start_and_stop_while_other_threads_name_objects() {
     };
     let end = Instant::now() + Duration::from_secs(3);
     std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while Instant::now() < end {
+                software_adapter().expect("a GPU adapter");
+            }
+        });
         for _ in 0..4 {
             scope.spawn(|| {
                 while Instant::now() < end {
