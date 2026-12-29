@@ -4,9 +4,10 @@ use crate::prepared_models::PreparedModels;
 use crate::rig_check::check_rig;
 use crate::rig_placement::place_rig_parts;
 use crate::{
-    descendants, rig_part_bones, BlendBack, Body, ClipPose, Collider3D, CollisionExceptions,
-    InterpolatedPose3D, Joint, JointDrive3D, JointRest, ModelInstance, PhysicsRig, PhysicsRigFile,
-    PoweredPart, RagdollError, RagdollsEnabled, RigPart, SceneCommandResult, SceneError,
+    descendants, rig_part_bones, BlendBack, Body, BodyImpulses3D, ClipPose, Collider3D,
+    CollisionExceptions, InterpolatedPose3D, Joint, JointDrive3D, JointRest, ModelInstance,
+    PhysicsRig, PhysicsRigFile, PoweredPart, RagdollError, RagdollsEnabled, RigPart,
+    SceneCommandResult, SceneError,
 };
 
 /// Gives the model `id` the rig `file`, with the checks of a load. A new rig stops the ragdoll at
@@ -55,6 +56,11 @@ fn remove_parts(world: &mut World, model: Entity) {
         .into_iter()
         .map(|(part, _)| part)
         .collect();
+    if let Some(impulses) = world.get_resource_mut::<BodyImpulses3D>() {
+        impulses
+            .0
+            .retain(|impulse| !parts.contains(&impulse.entity));
+    }
     for part in parts {
         if let Some(&ClipPose(pose)) = world.get_component::<ClipPose>(part) {
             world.insert_component(part, pose);
