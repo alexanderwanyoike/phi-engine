@@ -5,6 +5,7 @@ use crate::audio_tool_schemas::audio_tool_definitions;
 use crate::display_tool_schemas::display_tool_definitions;
 use crate::particle_tool_schemas::particle_tool_definitions;
 use crate::physics_tool_schemas::physics_tool_definitions;
+use crate::ragdoll_tool_schemas::ragdoll_tool_definitions;
 use crate::save_tool_schemas::save_tool_definitions;
 use crate::settings_tool_schemas::settings_tool_definitions;
 use crate::vibration_tool_schemas::vibration_tool_definitions;
@@ -181,7 +182,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "prefab_export_json",
             "rpcMethod": "prefab.export",
-            "description": "Export a prefab file with the live animation markers of the model members of one of its instances. The other fields stay as they are in the file.",
+            "description": "Export a prefab file with the live animation markers and the changed physics rigs of the model members of one of its instances. The other fields stay as they are in the file.",
             "inputSchema": {
                 "type": "object",
                 "required": ["path", "id"],
@@ -373,6 +374,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
             .into_iter()
             .chain(particle_tool_definitions())
             .chain(physics_tool_definitions())
+            .chain(ragdoll_tool_definitions())
             .chain(audio_tool_definitions())
             .chain(save_tool_definitions())
             .chain(settings_tool_definitions())

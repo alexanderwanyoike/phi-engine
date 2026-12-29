@@ -197,3 +197,28 @@ fn a_prefab_with_two_models_changes_only_the_model_of_the_new_rig() {
     assert_eq!(parts(&world, body), 3);
     assert_eq!(parts(&world, spare), 2);
 }
+
+#[test]
+fn the_export_of_an_instance_writes_its_changed_rig_and_the_file_loads_again() {
+    let mut world = world(true);
+    let model = spawn(&mut world);
+    let enemy = phi_scene::ancestors(&world, model).last().unwrap();
+    let text = serde_json::to_string(&serde_json::to_value(prefab(full_rig())).unwrap()).unwrap();
+    let unchanged =
+        phi_scene::export_prefab_instance(&world, &path(), enemy, text.as_bytes()).unwrap();
+    assert_eq!(
+        unchanged["root"]["children"][1]["physics_rig"],
+        serde_json::to_value(prefab(full_rig())).unwrap()["root"]["children"][1]["physics_rig"],
+        "a rig with no change keeps the text of the file"
+    );
+    let command = json!({ "type": "set_physics_rig", "id": model.to_u64(), "rig": new_rig() });
+    phi_scene::apply_scene_command(&mut world, serde_json::from_value(command).unwrap()).unwrap();
+    let exported =
+        phi_scene::export_prefab_instance(&world, &path(), enemy, text.as_bytes()).unwrap();
+    let saved = phi_scene::parse_prefab_json(exported.to_string().as_bytes()).unwrap();
+    let mut world = ragdoll_fixture::world(true);
+    let prefabs = BTreeMap::from([(PREFAB.to_owned(), saved)]);
+    world.insert_resource(PrefabLibrary::new(prefabs).unwrap());
+    let model = spawn(&mut world);
+    assert_eq!(parts(&world, model), 2);
+}

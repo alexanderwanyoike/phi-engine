@@ -1,6 +1,6 @@
 use phi_engine::animation::{sample_rotation, SamplingError};
 use phi_engine::core::{Quat, Vec3};
-use phi_engine::scene::{AnimationClip, ModelNode};
+use phi_engine::scene::{swing_twist_degrees, AnimationClip, ModelNode};
 
 /// The room on each side of the angles of the clips.
 const MARGIN_DEGREES: f32 = 5.0;
@@ -67,12 +67,10 @@ impl JointAngles {
     }
 
     fn add(&mut self, turn: Quat) {
-        let turn = if turn.w < 0.0 { -turn } else { turn };
-        let axis = turn * Vec3::Y;
-        let swing = Vec3::Y.cross(axis).length().atan2(Vec3::Y.dot(axis));
-        self.swing = self.swing.max(swing.to_degrees());
-        let twist = (2.0 * turn.y.atan2(turn.w)).to_degrees();
+        let (swing, twist) = swing_twist_degrees(turn, Vec3::Y);
+        self.swing = self.swing.max(swing);
         self.twist = [self.twist[0].min(twist), self.twist[1].max(twist)];
+        let turn = if turn.w < 0.0 { -turn } else { turn };
         let turn = turn.to_scaled_axis().to_array();
         for (range, degrees) in self.axes.iter_mut().zip(turn.map(f32::to_degrees)) {
             *range = [range[0].min(degrees), range[1].max(degrees)];

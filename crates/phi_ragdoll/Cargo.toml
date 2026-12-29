@@ -9,6 +9,7 @@ license.workspace = true
 phi_core.workspace = true
 phi_physics.workspace = true
 phi_scene.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 gltf-json = { version = "1.4.1", features = ["names"] }

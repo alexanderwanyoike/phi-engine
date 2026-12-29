@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_scene::{export_instance_markers, prefab_instance, ProjectPath};
+use phi_scene::{export_prefab_instance, prefab_instance, ProjectPath};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -27,5 +27,5 @@ pub(crate) fn export(
     let json = project
         .read_prefab(&path)
         .map_err(RpcErrorObject::server_error)?;
-    export_instance_markers(world, &path, instance, &json).map_err(RpcErrorObject::server_error)
+    export_prefab_instance(world, &path, instance, &json).map_err(RpcErrorObject::server_error)
 }

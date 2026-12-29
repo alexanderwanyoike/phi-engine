@@ -79,6 +79,7 @@ mod model_path;
 mod model_placement;
 mod model_placement_node;
 mod model_report;
+mod part_angles;
 mod particle_action;
 mod particle_draws;
 mod particle_effect;
@@ -116,6 +117,7 @@ mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
 mod rig_check;
+mod rig_file_error;
 mod rig_placement;
 mod rig_reload;
 mod scene_document;
@@ -243,6 +245,7 @@ pub use model_report::{
     ModelBoneReport, ModelClipReport, ModelInterpolationReport, ModelMeshReport, ModelReport,
     ModelRootMotionReport, ModelSceneReport, ModelSkinReport,
 };
+pub use part_angles::{part_angles, swing_twist_degrees, PartAngleState, PartAngles};
 pub use particle_action::ParticleAction;
 pub use particle_draws::{
     ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace, ParticleQuadKind,
@@ -280,7 +283,7 @@ pub use playback::Playback;
 pub use playing_clip::PlayingClip;
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
-pub use prefab_export::{export_instance_markers, prefab_instance, PrefabExportError};
+pub use prefab_export::{export_prefab_instance, prefab_instance, PrefabExportError};
 pub use prefab_instance::PrefabInstance;
 pub use prefab_instance_node::PrefabInstanceNode;
 pub use prefab_library::{check_prefab_file, PrefabLibrary, PrefabLibraryError};
@@ -293,6 +296,7 @@ pub use ragdoll_state::{ragdoll_state, ragdoll_state_of_parts, rig_part_bones, R
 pub use render_pose_3d::RenderPose3D;
 pub use render_texture_size::{RenderTextureSize, RenderTextureSizeError};
 pub use render_textures::{RenderTextureId, RenderTextures, RenderTexturesError};
+pub use rig_file_error::{set_rig_file_error, RigFileErrors};
 pub use rig_reload::{reload_prefab_rigs, reload_scene_rigs};
 pub use scene_document::{
     export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
