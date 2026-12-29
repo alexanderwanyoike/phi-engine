@@ -2,7 +2,7 @@
 
 mod support;
 
-use phi_core::{App, Mat4, Transform3D, Vec3, World};
+use phi_core::{App, Mat4, Quat, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{BlendBack, Body, BodyKind, ClipPose, InterpolatedPose3D};
 use serde_json::json;
@@ -216,6 +216,66 @@ fn a_game_moves_the_character_to_the_hips_and_stops_in_one_step_in_any_order() {
         let (moved, limit) = (largest_move(&app, STOP), step_limit(&app));
         assert!(moved < limit, "a bone moves {moved} m at the stop");
         assert_smooth_picture(&app, STOP);
+    }
+}
+
+fn turns_the_hero(world: &mut World) {
+    let hero = named(world, "Hero");
+    let mut transform = *world.get_component::<Transform3D>(hero).unwrap();
+    transform.rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * transform.rotation;
+    world.insert_component(hero, transform);
+}
+
+/// How far each part is drawn at half of the step from the middle of the poses at its ends.
+fn arc_of_the_step(app: &App) -> f32 {
+    PARTS
+        .iter()
+        .map(|part| {
+            let entity = named(&app.world, part);
+            let (start, end) = (
+                drawn(&app.world, entity, 0.0),
+                drawn(&app.world, entity, 1.0),
+            );
+            drawn(&app.world, entity, 0.5).distance(start.lerp(end, 0.5))
+        })
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn the_picture_of_the_stop_step_goes_straight_when_the_character_turns_to_the_hips() {
+    // With a turn and no reset, the render mixes the local poses, so the parts go on an arc around
+    // the character for one step. A move to the hips is a teleport and needs the reset.
+    type Edit = fn(&mut World);
+    let stop_action = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND);
+    let cases: [(&str, Vec<Edit>); 3] = [
+        ("a move", vec![moves_the_hero_to_the_hips, stop_action]),
+        (
+            "a move, a turn and a reset",
+            vec![
+                moves_the_hero_to_the_hips,
+                turns_the_hero,
+                resets_the_hero,
+                stop_action,
+            ],
+        ),
+        (
+            "a stop, a move, a turn and a reset",
+            vec![
+                stop_action,
+                moves_the_hero_to_the_hips,
+                turns_the_hero,
+                resets_the_hero,
+            ],
+        ),
+    ];
+    for (case, edits) in cases {
+        let actions = edits
+            .into_iter()
+            .map(|edit| Box::new(edit) as Action)
+            .collect();
+        let app = fall_then(actions, STOP);
+        let arc = arc_of_the_step(&app);
+        assert!(arc < 5e-3, "with {case}, a part leaves the line by {arc} m");
     }
 }
 
