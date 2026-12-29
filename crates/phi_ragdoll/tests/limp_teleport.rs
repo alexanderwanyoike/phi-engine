@@ -5,10 +5,9 @@ mod support;
 
 use phi_core::{App, Transform3D, Vec3, World};
 use serde_json::json;
-use support::ragdoll_app::{
-    app, ball, command, floor, hero, named, offset, probes, start, start_ragdoll, Action, Script,
-    DT, PARTS,
-};
+use support::figure_scene::{ball, floor, hero, offset, PARTS};
+use support::probes::probes;
+use support::ragdoll_app::{app, command, named, start, start_ragdoll, Action, Script, DT};
 
 const START: u32 = 20;
 const STEPS: u32 = START + 10;

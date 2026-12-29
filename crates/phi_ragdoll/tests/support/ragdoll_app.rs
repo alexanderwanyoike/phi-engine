@@ -12,18 +12,16 @@ use phi_core::{App, Entity, Name, Stage, Transform3D, Vec3, World};
 use phi_physics::{CharacterMove3D, Physics3DPlugin, PhysicsSettings, PhysicsWorld3D};
 use phi_ragdoll::RagdollPlugin;
 use phi_scene::{
-    apply_scene_command, descendants, load_scene_into_world, world_transform_3d, CharacterBody,
-    CollisionLayerNames, GltfLoader, Model, RigPart, SceneCommand, SceneDocument,
+    apply_scene_command, load_scene_into_world, CharacterBody, CollisionLayerNames, GltfLoader,
+    Model, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
 use super::figure::figure;
+use super::figure_scene::MODEL;
+use super::probes::{snapshot, Probes};
 
 pub const DT: f32 = 1.0 / 60.0;
-const MODEL: &str = "assets/models/figure.glb";
-pub const PARTS: [&str; 4] = ["Hips", "Chest", "Arm", "Leg"];
-/// The bone between Hips and Chest that has no part. The clip turns it.
-pub const SPINE: &str = "Spine";
 
 /// One action of a script phase.
 pub type Action = Box<dyn Fn(&mut World)>;
@@ -46,131 +44,6 @@ impl Script {
             ..Self::default()
         }
     }
-}
-
-/// A bone at one moment of a fixed step.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Bone {
-    pub local: Transform3D,
-    pub world: Transform3D,
-}
-
-/// All bones of the model at one moment, and the Rapier centre of mass and velocity of each part.
-#[derive(Debug, Clone, Default)]
-pub struct Snapshot {
-    pub bones: BTreeMap<String, Bone>,
-    pub centres: BTreeMap<String, Vec3>,
-    pub linear: BTreeMap<String, Vec3>,
-    pub angular: BTreeMap<String, Vec3>,
-}
-
-/// The snapshots of each fixed step: after the script, after the clips and after the physics step.
-#[derive(Default)]
-pub struct Probes {
-    pub after_script: Vec<Snapshot>,
-    pub after_clip: Vec<Snapshot>,
-    pub after_step: Vec<Snapshot>,
-}
-
-pub fn transform(position: [f32; 3], scale: f32) -> Value {
-    json!({ "position": position, "rotation": [0, 0, 0, 1], "scale": [scale, scale, scale] })
-}
-
-/// The bone, the radius of the sphere, its centre in the space of the bone, and the mass of each
-/// part.
-const SPHERES: [(&str, f32, [f32; 3], f32); 4] = [
-    ("Hips", 0.12, [0.0, 0.0, 0.0], 4.0),
-    ("Chest", 0.12, [0.0, 0.1, 0.0], 3.0),
-    ("Arm", 0.05, [0.0, -0.25, 0.0], 1.0),
-    ("Leg", 0.07, [0.0, -0.4, 0.0], 1.5),
-];
-
-/// The radius, the centre in the space of the bone, and the mass of the sphere of a part.
-pub fn sphere(part: &str) -> (f32, Vec3, f32) {
-    let &(_, radius, offset, mass) = SPHERES.iter().find(|sphere| sphere.0 == part).unwrap();
-    (radius, Vec3::from_array(offset), mass)
-}
-
-/// The centre of the sphere of a part, in the space of its bone.
-pub fn offset(part: &str) -> Vec3 {
-    sphere(part).1
-}
-
-/// A ball joint of Chest.
-pub fn ball() -> Value {
-    json!({ "kind": "ball", "swing_degrees": 60 })
-}
-
-/// A hinge joint of Chest around the axis that the clip turns Spine on.
-pub fn hinge() -> Value {
-    json!({ "kind": "hinge", "axis": [1, 0, 0], "limits_degrees": [-60, 60] })
-}
-
-/// A rig with no damping, so only the velocity and gravity move a part in its first step.
-pub fn rig(chest_joint: Value) -> Value {
-    let joints = [
-        None,
-        Some(chest_joint),
-        Some(json!({ "kind": "ball", "swing_degrees": 90 })),
-        Some(json!({ "kind": "hinge", "axis": [1, 0, 0], "limits_degrees": [-90, 90] })),
-    ];
-    let parts: Vec<Value> = SPHERES
-        .iter()
-        .zip(joints)
-        .map(|(&(bone, radius, offset, mass), joint)| {
-            let mut part = json!({
-                "bone": bone,
-                "shape": { "sphere": { "radius": radius } },
-                "offset": offset,
-                "mass": mass
-            });
-            if let Some(joint) = joint {
-                part["joint"] = joint;
-            }
-            part
-        })
-        .collect();
-    json!({
-        "layers": ["parts"],
-        "mask": ["world"],
-        "linear_damping": 0,
-        "angular_damping": 0,
-        "parts": parts
-    })
-}
-
-/// The model `Body` with its rig.
-pub fn model(position: [f32; 3], scale: f32, chest_joint: Value) -> Value {
-    json!({
-        "name": "Body",
-        "model": MODEL,
-        "transform3d": transform(position, scale),
-        "physics_rig": rig(chest_joint)
-    })
-}
-
-/// The character `Hero`, a capsule from 1 below its entity to 1 above it, with the model at its
-/// foot.
-pub fn hero(position: [f32; 3], scale: f32, chest_joint: Value) -> Value {
-    json!({
-        "name": "Hero",
-        "transform3d": transform(position, 1.0),
-        "character_body": {},
-        "collider3d": {
-            "shape": { "capsule": { "radius": 0.3, "height": 2 } },
-            "layers": ["world"]
-        },
-        "children": [model([0.0, -1.0, 0.0], scale, chest_joint)]
-    })
-}
-
-pub fn floor() -> Value {
-    json!({
-        "name": "Floor",
-        "transform3d": transform([0.0, -0.5, 0.0], 1.0),
-        "body": { "kind": "static" },
-        "collider3d": { "shape": { "box": { "half_extents": [20, 0.5, 20] } }, "layers": ["world"] }
-    })
 }
 
 /// The app with the scene of `entities`, and the clip `clip` that loops on `Body` from `time`.
@@ -295,55 +168,4 @@ fn walk(world: &mut World, velocity: Vec3) {
     let mut moved = local;
     moved.position = movement.unwrap().position;
     world.insert_component(hero, moved);
-}
-
-fn snapshot(world: &World) -> Snapshot {
-    let model = named(world, "Body");
-    let mut snapshot = Snapshot::default();
-    let physics = world.get_resource::<PhysicsWorld3D>();
-    for entity in descendants(world, model) {
-        let Some(name) = world
-            .get_component::<Name>(entity)
-            .map(|name| name.0.clone())
-        else {
-            continue;
-        };
-        let local = *world.get_component::<Transform3D>(entity).unwrap();
-        let (scale, rotation, position) = world_transform_3d(world, entity)
-            .unwrap()
-            .0
-            .to_scale_rotation_translation();
-        let world_pose = Transform3D {
-            position,
-            rotation,
-            scale,
-        };
-        snapshot.bones.insert(
-            name.clone(),
-            Bone {
-                local,
-                world: world_pose,
-            },
-        );
-        if world.get_component::<RigPart>(entity).is_some() {
-            if let Some(body) = physics.and_then(|physics| physics.body(entity)) {
-                let (centre, linear, angular) =
-                    (body.center_of_mass(), body.linvel(), body.angvel());
-                snapshot
-                    .centres
-                    .insert(name.clone(), Vec3::new(centre.x, centre.y, centre.z));
-                snapshot
-                    .linear
-                    .insert(name.clone(), Vec3::new(linear.x, linear.y, linear.z));
-                snapshot
-                    .angular
-                    .insert(name, Vec3::new(angular.x, angular.y, angular.z));
-            }
-        }
-    }
-    snapshot
-}
-
-pub fn probes(app: &App) -> &Probes {
-    app.world.get_resource::<Probes>().unwrap()
 }

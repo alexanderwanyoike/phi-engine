@@ -5,9 +5,9 @@ mod support;
 
 use phi_core::{App, Quat, Transform3D, Vec3};
 use serde_json::Value;
-use support::ragdoll_app::{
-    app, ball, floor, hero, hinge, model, named, probes, start, start_ragdoll, Script, DT, PARTS,
-};
+use support::figure_scene::{ball, floor, hero, hinge, model, PARTS};
+use support::probes::probes;
+use support::ragdoll_app::{app, named, start, start_ragdoll, Script, DT};
 
 /// The step of the start, in the key span from 0.25 to 0.5 seconds of the clip.
 const START: u32 = 20;

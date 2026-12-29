@@ -4,7 +4,9 @@ mod support;
 
 use phi_core::Transform3D;
 use phi_scene::ClipPose;
-use support::ragdoll_app::{app, ball, model, named, probes, start, Script, DT, PARTS, SPINE};
+use support::figure_scene::{ball, model, PARTS, SPINE};
+use support::probes::probes;
+use support::ragdoll_app::{app, named, start, Script, DT};
 
 /// The step of the start, in the key span from 0.25 to 0.5 seconds of the clip.
 const START: u32 = 20;

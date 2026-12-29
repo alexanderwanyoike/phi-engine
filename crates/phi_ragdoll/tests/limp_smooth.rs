@@ -4,7 +4,9 @@
 mod support;
 
 use phi_scene::{InterpolatedPose3D, RenderPose3D};
-use support::ragdoll_app::{app, ball, model, named, probes, start, Script, DT, PARTS, SPINE};
+use support::figure_scene::{ball, model, PARTS, SPINE};
+use support::probes::probes;
+use support::ragdoll_app::{app, named, start, Script, DT};
 
 const START: u32 = 20;
 

@@ -5,9 +5,9 @@ mod support;
 
 use phi_core::{Transform3D, Vec3};
 use serde_json::json;
-use support::ragdoll_app::{
-    app, ball, hero, hinge, model, named, probes, sphere, start, Script, Snapshot, DT, PARTS,
-};
+use support::figure_scene::{ball, hero, hinge, model, sphere, PARTS};
+use support::probes::{probes, Snapshot};
+use support::ragdoll_app::{app, named, start, Script, DT};
 
 const START: u32 = 20;
 const STEPS_AFTER: usize = 5;

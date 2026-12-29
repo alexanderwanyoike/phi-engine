@@ -1,0 +1,87 @@
+//! The bones and the bodies of the model `Body` at three moments of each fixed step.
+
+// Each test binary uses only a part of these helpers.
+#![allow(dead_code)]
+
+use std::collections::BTreeMap;
+
+use phi_core::{App, Name, Transform3D, Vec3, World};
+use phi_physics::PhysicsWorld3D;
+use phi_scene::{descendants, world_transform_3d, RigPart};
+
+use super::ragdoll_app::named;
+
+/// A bone at one moment of a fixed step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bone {
+    pub local: Transform3D,
+    pub world: Transform3D,
+}
+
+/// All bones of the model at one moment, and the Rapier centre of mass and velocity of each part.
+#[derive(Debug, Clone, Default)]
+pub struct Snapshot {
+    pub bones: BTreeMap<String, Bone>,
+    pub centres: BTreeMap<String, Vec3>,
+    pub linear: BTreeMap<String, Vec3>,
+    pub angular: BTreeMap<String, Vec3>,
+}
+
+/// The snapshots of each fixed step: after the script, after the clips and after the physics step.
+#[derive(Default)]
+pub struct Probes {
+    pub after_script: Vec<Snapshot>,
+    pub after_clip: Vec<Snapshot>,
+    pub after_step: Vec<Snapshot>,
+}
+
+pub fn snapshot(world: &World) -> Snapshot {
+    let model = named(world, "Body");
+    let mut snapshot = Snapshot::default();
+    let physics = world.get_resource::<PhysicsWorld3D>();
+    for entity in descendants(world, model) {
+        let Some(name) = world
+            .get_component::<Name>(entity)
+            .map(|name| name.0.clone())
+        else {
+            continue;
+        };
+        let local = *world.get_component::<Transform3D>(entity).unwrap();
+        let (scale, rotation, position) = world_transform_3d(world, entity)
+            .unwrap()
+            .0
+            .to_scale_rotation_translation();
+        let world_pose = Transform3D {
+            position,
+            rotation,
+            scale,
+        };
+        snapshot.bones.insert(
+            name.clone(),
+            Bone {
+                local,
+                world: world_pose,
+            },
+        );
+        if world.get_component::<RigPart>(entity).is_some() {
+            if let Some(body) = physics.and_then(|physics| physics.body(entity)) {
+                let (centre, linear, angular) =
+                    (body.center_of_mass(), body.linvel(), body.angvel());
+                snapshot
+                    .centres
+                    .insert(name.clone(), Vec3::new(centre.x, centre.y, centre.z));
+                snapshot
+                    .linear
+                    .insert(name.clone(), Vec3::new(linear.x, linear.y, linear.z));
+                snapshot
+                    .angular
+                    .insert(name, Vec3::new(angular.x, angular.y, angular.z));
+            }
+        }
+    }
+    snapshot
+}
+
+pub fn probes(app: &App) -> &Probes {
+    app.world.get_resource::<Probes>().unwrap()
+}
