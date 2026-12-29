@@ -3,9 +3,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_core::{App, Entity, Name, Transform2D, Transform3D, Vec3};
+use phi_core::{App, Entity, Name, Transform2D, Transform3D, Vec3, World};
 use phi_engine::LoadedProject;
-use phi_scene::{apply_scene_command, joint_fields, JointKindName, SceneCommand};
+use phi_scene::{
+    apply_scene_command, export_scene, joint_fields, load_scene_into_world, JointKindName,
+    SceneCommand,
+};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -62,6 +65,11 @@ fn script_error(app: &App) -> Option<String> {
     runtime.first_error().map(ToString::to_string)
 }
 
+fn assert_the_export_loads(app: &App) {
+    let scene = export_scene(&app.world).unwrap();
+    load_scene_into_world(&mut World::new(), &scene).unwrap();
+}
+
 /// The place of the panel below the drone, and its angle in degrees.
 fn panel(app: &App, dimension: &str) -> (Vec3, f32) {
     let panel = find(app, "Panel").unwrap();
@@ -96,10 +104,12 @@ fn a_spawned_panel_hangs_swings_in_its_limits_and_falls_when_its_joint_breaks() 
         assert!((angle + 60.0).abs() < 2.0, "{dimension}: {angle}");
         let edge = Vec3::new(0.25, -0.433, 0.0);
         assert!(place.distance(edge) < 0.02, "{dimension}: {place}");
+        assert_the_export_loads(&app);
 
         app.step_frames(120, DT);
         let (place, _) = panel(&app, dimension);
         assert!(place.y < -3.0, "{dimension}: {place}");
+        assert_the_export_loads(&app);
         assert_eq!(script_error(&app), None, "{dimension}");
     }
 }
@@ -163,6 +173,29 @@ fn a_script_follows_the_joint_of_an_agent() {
 
     assert_eq!(seen(&mut app, Some(Value::Null)), [-1.0, -1.0, 0.0]);
     assert_eq!(seen(&mut app, Some(hinge(30.0))), [30.0, 1.0, 0.0]);
+}
+
+#[test]
+fn the_joint_class_follows_the_dimension_of_the_body() {
+    let mut app = game(
+        "JointClassReporter",
+        "3d",
+        json!({ "Part": { "kind": "fixed" } }),
+    );
+    let classes = |app: &mut App| {
+        app.step_frames(2, DT);
+        assert_eq!(script_error(app), None);
+        let director = find(app, "Director").unwrap();
+        let place = app.world.get_component::<Transform3D>(director).unwrap();
+        (place.position.x, place.position.y)
+    };
+    assert_eq!(classes(&mut app), (0.0, 1.0));
+    for name in ["Frame", "Part"] {
+        let entity = find(&app, name).unwrap();
+        app.world.remove_component::<Transform3D>(entity);
+        app.world.insert_component(entity, Transform2D::default());
+    }
+    assert_eq!(classes(&mut app), (1.0, 0.0));
 }
 
 #[test]

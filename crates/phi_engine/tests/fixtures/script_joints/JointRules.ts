@@ -28,6 +28,10 @@ export class JointRules extends Component {
     check(hinge.axis?.distanceTo(new Vector3(0, 0, 1)) === 0, 'axis of the hinge');
     check(hinge.limitsDegrees?.join() === '-80,10', 'limits of the hinge');
     check(hinge.limits === null && hinge.swingDegrees === null, 'other limits of the hinge');
+    check(
+      [hinge.anchor, hinge.axis, hinge.limitsDegrees].every(Object.isFrozen),
+      'a script can only replace the values, so each change is checked',
+    );
     const ball = this.joint('Ball');
     check(ball.kind === 'ball' && ball.enabled, 'kind and enabled of the ball');
     check(ball.axis?.distanceTo(new Vector3(0, 1, 0)) === 0, 'default axis of the ball');

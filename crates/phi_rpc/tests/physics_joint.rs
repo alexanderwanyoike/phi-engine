@@ -8,7 +8,9 @@ mod game;
 mod project;
 
 use agent::Agent;
+use phi_core::World;
 use phi_rpc::INVALID_PARAMS;
+use phi_scene::{load_scene_into_world, SceneDocument};
 use serde_json::{json, Value};
 
 const METHOD: &str = "physics.set_joint";
@@ -47,8 +49,11 @@ impl Game {
         panel.unwrap().clone()
     }
 
+    /// The joint in the exported file, which must load again.
     fn exported(&mut self) -> Value {
         let scene = self.agent.call("scene.export", json!({}));
+        let file: SceneDocument = serde_json::from_value(scene.clone()).unwrap();
+        load_scene_into_world(&mut World::new(), &file).expect("the loader takes the export");
         scene["entities"][0]["children"][0]["joint"].clone()
     }
 
@@ -131,6 +136,7 @@ fn a_panel_hangs_on_its_joint_and_falls_when_the_joint_breaks() {
         game.agent.app.step_frames(60, 1.0 / 60.0);
         let fallen = height(&mut game);
         assert!(fallen < -3.0, "{dimension}: {fallen}");
+        assert_eq!(game.exported()["enabled"], false);
     }
 }
 
