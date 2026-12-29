@@ -766,7 +766,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
-| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`, `Physics2D` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
+| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Joint2D`, `Joint3D`, `Physics`, `Physics2D` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
 | `phi-engine/settings` | `Settings`, `Display` and the types `SettingsSaveState`, `SettingsService`, `DisplayService`, `DisplayChange`, `DisplayMode`, `DisplayMonitor`, `DisplayPatch`, `DisplaySize`, `DisplayState`, `DisplaySupport` and `WindowMode` |
@@ -1966,7 +1966,7 @@ if (hit?.entity.get(Body3D)?.kind === "dynamic") {
 
 `Physics2D.applyImpulse()` takes a `Vector2` as the point. A point that is not finite gives an error at the call, such as `Physics.applyImpulse needs a finite point, such as hit.point. It got (NaN, 0, 0).` If the ray hits a collider part, `hit.entity` is the part. Give the entity with the body to `applyImpulse()`, with the same point. A body with `lockRotation` or with no collider does not turn.
 
-Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. Without a shape, a 2D collider is a rectangle with half extents of 1, which covers a sprite with an image. A 3D collider is a box with half extents of 0.5, which covers a cube. An impulse needs a dynamic body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
+Use `body`, `collider2d`, `collider3d`, `characterBody` and `joint` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. Without a shape, a 2D collider is a rectangle with half extents of 1, which covers a sprite with an image. A 3D collider is a box with half extents of 0.5, which covers a cube. An impulse needs a dynamic body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. All its parts move with that body, but a ray gives the entity of the collider part that it hits. A character uses its own collider for `moveAndSlide()`. Other attached parts still take part in Rapier collisions.
 
@@ -1999,6 +1999,61 @@ export class Hand extends Component {
 - **A teleport.** Call `resetPhysicsInterpolation()` for the entity that teleports, for example the character with the hand. It must be a root with a moving body. The kinematic bodies below it then get no velocity from the jump. A dynamic body on a chain of enabled joints to it goes with it, also with no velocity, so a drone keeps its panels. A body that becomes dynamic before the same physics step starts at the new place with no velocity, also if it leaves its parent. A body that was dynamic before stays where it is.
 
 A body that changes from `static` to `dynamic` starts with no velocity. A body with `lockRotation` keeps its linear velocity and does not turn.
+
+### Joints
+
+A joint holds the body of an entity to the nearest body above it. Give it in the blueprint of a new entity. This drone has a panel on a hinge at the left edge of the panel:
+
+```ts
+import { Vector3 } from "phi-engine/math";
+import { Joint3D } from "phi-engine/physics";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Drone extends Component {
+  private panel: Entity | null = null;
+
+  override onStart(): void {
+    this.panel = this.scene.spawn({
+      name: "Panel",
+      parent: this.entity, // The drone has a body.
+      transform3d: { x: 0.5 },
+      body: { kind: "dynamic" },
+      collider3d: { shape: { kind: "box", halfExtents: new Vector3(0.4, 0.05, 0.2) } },
+      joint: {
+        kind: "hinge",
+        anchor: new Vector3(-0.5, 0, 0),
+        axis: new Vector3(0, 0, 1),
+        limitsDegrees: [-80, 10],
+      },
+    });
+  }
+
+  dropPanel(): void {
+    const joint = this.panel?.get(Joint3D);
+    if (joint) joint.enabled = false;
+  }
+}
+```
+
+The anchor and the axis are in the space of the entity. The angles are in degrees, as in a scene file. An angle or a distance of 0 is the pose of the entity when it spawns.
+
+| `kind` | Free motion | Options |
+| :--- | :--- | :--- |
+| `"fixed"` | None | |
+| `"hinge"` | It turns around `axis`. | `axis`, `limitsDegrees` |
+| `"ball"` | It turns in each direction. | `axis` (the y axis if you do not give it), `swingDegrees`, `twistDegrees` |
+| `"slider"` | It moves along `axis`. | `axis`, `limits` |
+
+- **Dimension.** A 3D body has a `Joint3D`, and a 2D body has a `Joint2D` with `Vector2` values. 2D has no ball, and a 2D hinge has no axis.
+- **Changes.** `get(Joint3D)` gives the joint, or `null`. Set `enabled`, `anchor`, `axis` or a limit to change it. `null` in a limit means no limit. A field that the kind does not have is `null`. A change keeps the rest pose, so the limits keep their zero.
+- **Vectors.** `anchor` and `axis` are read-only values. To change one, make a new vector and set the field to it.
+- **Errors.** TypeScript refuses an option that the kind does not have. A setter checks its value at the call. A wrong value throws a `RangeError` and changes nothing, such as `Joint3D.swingDegrees: a hinge has no swing_degrees.`
+- **The kind.** `kind` is read-only. For another kind, spawn a new entity. An agent can change the kind with [`physics_set_joint`](MCP_SPEC.md#add-and-change-a-joint).
+- **A broken joint.** Set `enabled` to `false`. The body then falls or flies on with its velocity. With `true`, the joint holds the bodies again where they are.
+- **The two bodies.** The new entity needs a `body`, or `spawn()` throws an error. If no entity above it has a body, Rust refuses the entity at the end of the phase with an error.
+- **A physics rig.** The rig owns the joints of its parts. If a script changes one, the error names the `physics_rig` field of the model.
+
+[Joints](ARCHITECTURE.md#joints) in ARCHITECTURE.md tells how physics uses them.
 
 ### Character movement
 
