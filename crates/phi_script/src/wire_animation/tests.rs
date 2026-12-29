@@ -171,6 +171,7 @@ fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
         entity: EntityNode::default(),
         animator: Some(AnimatorState::idle(&path)),
         animator_targets: Vec::new(),
+        rig_parts: Vec::new(),
     };
     let prefab = serde_json::to_value(WirePrefabNode::from(&expanded)).unwrap();
     for value in [live, prefab] {
