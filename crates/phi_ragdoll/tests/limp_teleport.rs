@@ -189,3 +189,21 @@ fn assert_smooth_picture(app: &App) {
 fn the_picture_of_a_limp_rig_does_not_jump_with_a_teleport_of_the_character() {
     assert_smooth_picture(&limp_then(true, START + 5));
 }
+
+/// A script can move the character in `onUpdate()` and reset it in the next `onFixedUpdate()`,
+/// so the physics prepare syncs the move before the reset. The character does not walk.
+#[test]
+fn the_picture_of_a_limp_rig_does_not_jump_with_a_reset_after_the_move() {
+    let mut script = Script::default();
+    script.fixed.insert(START, vec![start()]);
+    script.update.insert(START + 4, vec![Box::new(move_hero)]);
+    script.fixed.insert(START + 5, vec![Box::new(reset_hero)]);
+    let mut app = app(
+        vec![floor(), hero([0.0, 1.01, 0.0], 1.0, ball())],
+        script,
+        "Walk",
+        0.0,
+    );
+    app.step_frames(START + 5, DT);
+    assert_smooth_picture(&app);
+}
