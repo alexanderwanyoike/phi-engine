@@ -18,6 +18,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_3d.rs"]
 mod dim;
+#[path = "shared/event_collector.rs"]
+mod event_collector;
 #[path = "shared/excepted_pairs.rs"]
 mod excepted_pairs;
 #[path = "shared/flat_face.rs"]
@@ -51,8 +53,6 @@ mod rest_overlap;
 mod shape_query;
 #[path = "shared/teleports.rs"]
 mod teleports;
-#[path = "shared/trigger_collector.rs"]
-mod trigger_collector;
 
 #[cfg(test)]
 mod advance_tests;
@@ -65,6 +65,15 @@ mod character_teleport_tests;
 mod collider_debug_tests;
 #[cfg(test)]
 mod compound_tests;
+#[cfg(test)]
+#[path = "shared/contact_change_tests.rs"]
+mod contact_change_tests;
+#[cfg(test)]
+#[path = "shared/contact_event_tests.rs"]
+mod contact_event_tests;
+#[cfg(test)]
+#[path = "shared/contact_scene.rs"]
+mod contact_scene;
 #[cfg(test)]
 mod dimension_tests;
 #[cfg(test)]

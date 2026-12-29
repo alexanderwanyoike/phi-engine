@@ -38,6 +38,16 @@ class Probe extends Component {
     this.transform2d.x += 100;
   }
 
+  override onContactEnter(): void {
+    expectCaller(this, 'onContactEnter');
+    this.transform2d.x += 1000;
+  }
+
+  override onContactExit(): void {
+    expectCaller(this, 'onContactExit');
+    this.transform2d.x += 10000;
+  }
+
   override onDestroy(): void {
     expectCaller(this, 'onDestroy');
   }

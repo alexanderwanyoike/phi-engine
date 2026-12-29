@@ -122,6 +122,15 @@ export abstract class Component {
   /** Called when this entity or the other entity leaves a sensor. */
   onTriggerExit?(other: Entity): void;
 
+  /**
+   * Called when this entity and the other entity start to touch, if one of them asks for it with
+   * `contactEvents`. One of the two bodies must be dynamic.
+   */
+  onContactEnter?(other: Entity): void;
+
+  /** Called when this entity and the other entity no longer touch. A destroyed entity gives no call. */
+  onContactExit?(other: Entity): void;
+
   /** Called when the entity is removed or the scene ends. */
   onDestroy?(): void;
 }

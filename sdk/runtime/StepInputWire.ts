@@ -53,7 +53,7 @@ export interface WireBodyPose3D {
 }
 
 export interface WirePhysicsEvent {
-  kind: 'trigger_enter' | 'trigger_exit';
+  kind: 'trigger_enter' | 'trigger_exit' | 'contact_enter' | 'contact_exit';
   first: number;
   second: number;
 }

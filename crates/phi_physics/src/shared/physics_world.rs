@@ -14,11 +14,11 @@ use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld, Vect,
 };
+use super::event_collector::EventCollector;
 use super::excepted_pairs::ExceptedPairs;
 use super::joints::Joints;
 use super::refused_mix::RefusedMix;
 use super::teleports::Teleports;
-use super::trigger_collector::TriggerCollector;
 use crate::PhysicsSettings;
 
 #[derive(Default)]
@@ -28,7 +28,7 @@ pub struct PhysicsWorld {
     joints: Joints,
     excepted_pairs: ExceptedPairs,
     scene_revision: SceneRevision,
-    triggers: TriggerCollector,
+    events: EventCollector,
     query_bvh: Option<Bvh>,
     query_layers: CollisionLayerNames,
     /// The bodies under a singular parent in the last sync, so that each logs once.
@@ -227,14 +227,14 @@ impl PhysicsWorld {
             world.remove_component::<InterpolatedPose>(entity);
         }
         let mut events = Vec::new();
-        if !self.bodies.is_empty() || self.triggers.has_known_colliders() {
+        if !self.bodies.is_empty() || self.events.has_known_colliders() {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
             self.set_gravity(dim::gravity(&settings));
             let parameters = &mut self.rapier.integration_parameters;
             parameters.dt = world.resource_or_default::<Time>().fixed_dt;
             parameters.normalized_max_corrective_velocity = dim::MAX_CORRECTION_SPEED;
             events = self
-                .triggers
+                .events
                 .step(&mut self.rapier, &self.excepted_pairs, world);
             // An independent child pose must use the parent's new pose, not the previous step.
             let mut order: Vec<_> = self
@@ -333,7 +333,7 @@ impl PhysicsWorld {
             self.bodies.clear();
             self.joints = Joints::default();
             self.excepted_pairs = ExceptedPairs::default();
-            self.triggers = TriggerCollector::default();
+            self.events = EventCollector::default();
             self.query_bvh = None;
         }
     }
