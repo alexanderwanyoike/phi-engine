@@ -3,22 +3,26 @@ use phi_core::{Entity, Transform3D, World};
 use crate::imported_model_node::ImportedModelNode;
 use crate::{
     ancestors, descendants, BlendBack, BlendFrom, Body, BodyImpulses3D, BodyKind, ClipPose,
-    InterpolatedPose3D, Joint, PhysicsRig, RagdollError, RagdollsEnabled, RigPart,
+    InterpolatedPose3D, Joint, ModelInstance, PhysicsRig, RagdollError, RagdollsEnabled, RigPart,
     SceneCommandResult, SceneError,
 };
 
-/// Makes each part of the rig of `id` dynamic. The pose of the bone stays, and becomes its clip
-/// pose. A limp part does not change, and a part that blends becomes limp again.
-pub(crate) fn start(world: &mut World, id: u64) -> Result<SceneCommandResult, SceneError> {
-    let (model, parts) = rig_parts(world, id)?;
+/// Makes each part of the rig of `id` dynamic, or the parts from the part on the bone `from`
+/// down. The pose of the bone stays, and becomes its clip pose. A limp part does not change, and a
+/// part that blends becomes limp again.
+pub(crate) fn start(
+    world: &mut World,
+    id: u64,
+    from: Option<&str>,
+) -> Result<SceneCommandResult, SceneError> {
+    let (model, mut parts) = rig_parts(world, id)?;
+    if let Some(bone) = from {
+        parts = parts_from(world, model, &parts, bone)?;
+    }
     if let Some(&part) = parts.iter().find(|&&part| {
         world.get_component::<Joint>(part).is_none() && has_part_above(world, part, model)
     }) {
-        let bone = world
-            .get_component::<ImportedModelNode>(part)
-            .and_then(|node| node.bone_name.clone())
-            .expect("the rig placed each part on a bone");
-        return Err(RagdollError::PartWithoutJoint(bone).into());
+        return Err(RagdollError::PartWithoutJoint(bone_name(world, part)).into());
     }
     for part in parts {
         if world.get_component::<ClipPose>(part).is_some() {
@@ -113,6 +117,52 @@ fn parts(world: &World, model: Entity) -> Vec<Entity> {
         .into_iter()
         .filter(|&entity| is_part_of(world, entity, model))
         .collect()
+}
+
+/// The part on `bone` and the parts below it.
+fn parts_from(
+    world: &World,
+    model: Entity,
+    parts: &[Entity],
+    bone: &str,
+) -> Result<Vec<Entity>, SceneError> {
+    let is_on_bone = |part: Entity| {
+        world
+            .get_component::<ImportedModelNode>(part)
+            .is_some_and(|node| node.bone_name.as_deref() == Some(bone))
+    };
+    let Some(&top) = parts.iter().find(|&&part| is_on_bone(part)) else {
+        let rig = world.get_component::<PhysicsRig>(model);
+        let parts = rig.map_or_else(Vec::new, |rig| {
+            rig.file
+                .parts
+                .iter()
+                .map(|part| part.bone.clone())
+                .collect()
+        });
+        let model = world.get_component::<ModelInstance>(model).map_or_else(
+            || format!("entity {}", model.to_u64()),
+            |instance| instance.path.to_string(),
+        );
+        return Err(RagdollError::NoPartOn {
+            model,
+            bone: bone.to_owned(),
+            parts,
+        }
+        .into());
+    };
+    Ok(parts
+        .iter()
+        .copied()
+        .filter(|&part| part == top || ancestors(world, part).any(|entity| entity == top))
+        .collect())
+}
+
+fn bone_name(world: &World, part: Entity) -> String {
+    world
+        .get_component::<ImportedModelNode>(part)
+        .and_then(|node| node.bone_name.clone())
+        .expect("the rig placed each part on a bone")
 }
 
 fn has_part_above(world: &World, part: Entity, model: Entity) -> bool {

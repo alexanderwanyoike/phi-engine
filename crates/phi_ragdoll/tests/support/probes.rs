@@ -109,3 +109,14 @@ pub fn drawn(world: &World, entity: Entity, fraction: f32) -> Vec3 {
     }
     matrix.w_axis.truncate()
 }
+
+/// The pose of `part` in the space of `above`, in the world of `snapshot`.
+pub fn relative(snapshot: &Snapshot, part: &str, above: &str) -> (Quat, Vec3) {
+    let world = |bone: &str| {
+        let pose = snapshot.bones[bone].world;
+        Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position)
+    };
+    let (_, rotation, position) =
+        (world(above).inverse() * world(part)).to_scale_rotation_translation();
+    (rotation, position)
+}

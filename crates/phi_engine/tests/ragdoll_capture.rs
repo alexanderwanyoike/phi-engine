@@ -317,3 +317,57 @@ fn a_limp_ragdoll_blends_back_to_its_walk_with_no_jump() {
         "the head gets back to {up_height} and not to {standing}"
     );
 }
+
+/// The pictures of the step before the start, 20 steps after it and one second after it, and the
+/// world positions of the leg blocks and the head then.
+struct FromRun {
+    pictures: [Vec<u8>; 3],
+    legs: [phi_core::Vec3; 2],
+    head: phi_core::Vec3,
+}
+
+fn run_from(start: bool) -> FromRun {
+    let mut app = build();
+    let id = named(&app, "Body").to_u64();
+    command(
+        &mut app,
+        json!({ "type": "play_animation", "id": id, "clip": "Walk", "loop": true }),
+    );
+    step(&mut app, WALK_STEPS);
+    let before = render(&mut app);
+    if start {
+        command(
+            &mut app,
+            json!({ "type": "start_ragdoll", "id": id, "from": "Spine" }),
+        );
+    }
+    step(&mut app, 20);
+    let falling = render(&mut app);
+    step(&mut app, 40);
+    let later = render(&mut app);
+    FromRun {
+        pictures: [before, falling, later],
+        legs: [
+            world_position(&app, "LegLeft"),
+            world_position(&app, "LegRight"),
+        ],
+        head: world_position(&app, "Head"),
+    }
+}
+
+#[test]
+fn a_start_from_the_spine_lets_the_upper_body_fall_while_the_legs_walk() {
+    let (limp, plain) = (run_from(true), run_from(false));
+    if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
+        let mut row = image::RgbaImage::new(WIDTH * 3, HEIGHT);
+        for (index, picture) in limp.pictures.iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("ragdoll-from.png")).unwrap();
+    }
+    assert_eq!(limp.legs, plain.legs, "the legs walk on the clip");
+    // The upper body slumps over the hips that walk on.
+    let apart = limp.head.distance(plain.head);
+    assert!(apart > 0.2, "the head stays {apart} m from its clip");
+}

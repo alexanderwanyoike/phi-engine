@@ -120,6 +120,17 @@ pub fn start() -> Action {
     Box::new(start_ragdoll)
 }
 
+/// An action that starts the parts of `Body` from the part on `bone` down.
+pub fn start_from(bone: &'static str) -> Action {
+    Box::new(move |world| {
+        let id = named(world, "Body").to_u64();
+        command(
+            world,
+            json!({ "type": "start_ragdoll", "id": id, "from": bone }),
+        );
+    })
+}
+
 pub fn stop_ragdoll(world: &mut World, blend: f32) {
     let id = named(world, "Body").to_u64();
     command(
