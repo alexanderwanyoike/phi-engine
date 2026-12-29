@@ -10,7 +10,11 @@ use crate::PhysicsSettings;
 
 /// The lines of the joints in the debug view, as pairs of ends.
 fn joint_lines(joint: Value) -> Vec<(Vec3, Vec3)> {
-    let mut scene = JointScene::weightless(on_a_base(panel(joint)));
+    lines_of(panel(joint))
+}
+
+fn lines_of(panel: Value) -> Vec<(Vec3, Vec3)> {
+    let mut scene = JointScene::weightless(on_a_base(panel));
     scene
         .world
         .get_resource_mut::<PhysicsSettings>()
@@ -68,4 +72,12 @@ fn a_fixed_joint_shows_no_axis() {
 fn a_broken_joint_shows_no_lines() {
     let lines = joint_lines(json!({ "kind": "hinge", "axis": [0, 0, 1], "enabled": false }));
     assert_lines(&lines, &[]);
+}
+
+/// Physics makes no joint between two bodies that it does not move.
+#[test]
+fn a_joint_between_two_kinematic_bodies_shows_no_lines() {
+    let mut kinematic = panel(json!({ "kind": "hinge", "axis": [0, 0, 1] }));
+    kinematic["body"] = json!({ "kind": "kinematic" });
+    assert_lines(&lines_of(kinematic), &[]);
 }
