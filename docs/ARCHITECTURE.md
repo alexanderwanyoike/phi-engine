@@ -356,12 +356,12 @@ phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --laye
 ```
 
 * The command finds the project folder from the prefab file and writes `physics_rig` onto the model node of the prefab. For a prefab with more than one model node, `--node Body` gives the node.
-* It never writes over a `physics_rig` that exists, and it never chooses a bone from a name. A wrong bone name gives the error of the load, with the nearest name.
+* It never writes over a `physics_rig` that exists, and it never chooses a bone from a name. A wrong bone name gives the same text as the error of the load, such as `assets/models/characters/harrow.glb has no bone LeftArn. Did you mean LeftArm?`.
 * Each part is a capsule along +Y. Its height is the length of the bone to its child that is farthest along +Y, its radius is a tenth of the height, and its offset is half the height along Y. This is the rule of the Godot command "Create Physical Skeleton". A bone with no child along +Y is an error, and a person adds its part by hand.
 * The mass is 1000 kg per cubic metre of the capsule, at the scale of the model node and of the bones in the rest pose.
 * Each part with a part above it gets a ball. The glTF loader of the engine reads the clips of the model. At each rotation key of each bone from the part above to the part, the command finds the angle between +Y of the bone and +Y of its rest pose, and the turn around +Y. `swing_degrees` and `twist_degrees` contain these angles of all clips with 5 degrees more on each side, so the bones between two parts count. A model with no clips gets `swing_degrees` 45 and `twist_degrees` [-30, 30].
 * It prints the range of the angles of each part around x, y and z of its bone. A part that turns around one axis only can be a hinge, but the command does not choose a hinge, because a wrong hinge is worse than a ball. Change the joint by hand.
-* It checks the new prefab with the checks of the loader before it writes the file. It writes all of the prefab again as JSON with an indent of two spaces.
+* Before it writes the file, it parses the new prefab as the loader does, and it checks the fields of the rig with `PhysicsRigFile::check_fields`, so an unknown layer is the error of the load. It finds each bone in the model itself, by the rules of the load. It writes all of the prefab again as JSON with an indent of two spaces, through a new file that it renames over the prefab.
 
 ## Fixed-Step Physics (`phi_physics`)
 
