@@ -292,6 +292,8 @@ Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): t
 
 ### Physics rigs
 
+[PHYSICS_RIGS.md](PHYSICS_RIGS.md) is the reference for game makers: the fields, the rules for a game and the tools. This section tells how the engine does it.
+
 A model placement in a scene or a prefab can have a `physics_rig` field. It gives bodies with joints on the bones of the model, for hit boxes and ragdolls. The parts are kinematic hit boxes that follow the clip, until `StartRagdoll` makes them a limp ragdoll. Each prefab has its own copy of its rig for now.
 
 ```json

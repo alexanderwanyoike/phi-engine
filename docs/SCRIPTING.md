@@ -2087,6 +2087,8 @@ The anchor and the axis are in the space of the entity. The angles are in degree
 
 ### Ragdolls
 
+[PHYSICS_RIGS.md](PHYSICS_RIGS.md) has the fields of a rig and the rules for a game.
+
 A model with a `physics_rig` has hit boxes on its bones (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). `PhysicsRig` of `phi-engine/physics` starts and stops its ragdoll. Make a key with `PhysicsRig.of(model)` and get the rig from the model entity with `entity.get(key)`. The call gives `null` if the entity has no rig, and an error if its model is another model, as `Animator.of()` does. This enemy is powered for a short time after a hit, and goes limp after a lethal hit:
 
 ```ts

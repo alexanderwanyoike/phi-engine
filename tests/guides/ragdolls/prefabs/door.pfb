@@ -1,0 +1,25 @@
+{
+  "version": 24,
+  "root": {
+    "name": "Door frame",
+    "transform3d": { "position": [0, 1, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+    "body": { "kind": "static" },
+    "children": [
+      {
+        "name": "Door",
+        "transform3d": { "position": [0.5, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+        "body": { "kind": "dynamic" },
+        "collider3d": {
+          "shape": { "box": { "half_extents": [0.5, 1, 0.05] } },
+          "layers": ["world"]
+        },
+        "joint": {
+          "kind": "hinge",
+          "anchor": [-0.5, 0, 0],
+          "axis": [0, 1, 0],
+          "limits_degrees": [-100, 100]
+        }
+      }
+    ]
+  }
+}

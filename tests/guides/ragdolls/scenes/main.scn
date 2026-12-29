@@ -1,0 +1,36 @@
+{
+  "version": 24,
+  "camera3d": {
+    "position": [6, 2, 3],
+    "target": [0, 1, 3],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 45,
+    "near": 0.1,
+    "far": 100
+  },
+  "directional_light": {
+    "direction": [-0.5, -1, -0.3],
+    "color": { "r": 1, "g": 1, "b": 1, "a": 1 },
+    "intensity": 2
+  },
+  "entities": [
+    {
+      "name": "Floor",
+      "transform3d": { "position": [0, -0.5, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "body": { "kind": "static" },
+      "collider3d": { "shape": { "box": { "half_extents": [20, 0.5, 20] } }, "layers": ["world"] }
+    },
+    { "prefab": "prefabs/enemy.pfb", "name": "Enemy" },
+    {
+      "name": "Gun",
+      "transform3d": { "position": [-3, 1.3, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "scripts": [{ "component": "Gun", "props": {} }]
+    },
+    {
+      "prefab": "prefabs/door.pfb",
+      "name": "Door frame",
+      "transform3d": { "position": [3, 1, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] }
+    },
+    { "prefab": "prefabs/door-2d.pfb", "name": "Door frame 2D" }
+  ]
+}
