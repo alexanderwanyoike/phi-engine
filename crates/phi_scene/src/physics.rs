@@ -7,6 +7,7 @@ mod body_impulse_2d;
 mod body_pose_2d;
 mod body_pose_3d;
 mod character_body;
+mod clip_pose;
 mod collider2d;
 mod collider3d;
 mod collision_exceptions;
@@ -43,6 +44,7 @@ pub use body_impulse_2d::{BodyImpulse2D, BodyImpulses2D};
 pub use body_pose_2d::{BodyPose2D, BodyPoses2D};
 pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
 pub use character_body::{CharacterBody, CharacterSettingsError, MotionMode};
+pub use clip_pose::ClipPose;
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 

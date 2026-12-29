@@ -2,7 +2,7 @@ use phi_core::{Entity, World};
 
 use super::dimension::{has_body, physics_dimension, PhysicsDimension};
 use crate::{
-    Body, BodyKind, CharacterBody, ChildOf, InterpolatedPose2D, InterpolatedPose3D, Joint,
+    Body, BodyKind, CharacterBody, ChildOf, ClipPose, InterpolatedPose2D, InterpolatedPose3D, Joint,
 };
 
 /// Root 2D physics bodies, including ones that scripts can change to a moving kind.
@@ -63,10 +63,12 @@ fn is_root(world: &World, entity: Entity) -> bool {
     world.get_component::<ChildOf>(entity).is_none()
 }
 
-/// A body that the physics moves on its own: a root body, or a dynamic body on an enabled joint.
-/// The pose history of a body with a parent is local, so the parent blends first.
+/// A body that the physics moves on its own: a root body, a limp part of a rig, or a dynamic body
+/// on an enabled joint. The pose history of a body with a parent is local, so the parent blends
+/// first.
 fn is_free(world: &World, entity: Entity) -> bool {
     is_root(world, entity)
+        || world.get_component::<ClipPose>(entity).is_some()
         || (world
             .get_component::<Body>(entity)
             .is_some_and(|body| body.kind == BodyKind::Dynamic)
@@ -77,6 +79,8 @@ fn is_free(world: &World, entity: Entity) -> bool {
 
 /// A character does not go with its parent, so it has its own motion also without a pose history.
 /// `InterpolationHistory.canReset()` of the SDK has the same rule, for an error at the script call.
+/// It does not know a limp part yet, so a script that resets a limp part after a start from RPC
+/// gets an error.
 fn has_own_motion(world: &World, entity: Entity) -> bool {
     is_free(world, entity) || world.get_component::<CharacterBody>(entity).is_some()
 }
@@ -159,5 +163,21 @@ mod tests {
         set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
         assert!(has_interpolated_body_3d(&world, child));
         assert!(!has_interpolated_body_2d(&world, child));
+    }
+
+    #[test]
+    fn a_limp_part_with_no_joint_has_a_pose_history_and_can_teleport() {
+        let mut world = World::new();
+        let parent = world.spawn();
+        world.insert_component(parent, Transform3D::default());
+        let part = world.spawn();
+        world.insert_component(part, Transform3D::default());
+        world.insert_component(part, body(BodyKind::Dynamic));
+        set_parent(&mut world, part, Some(parent), KeepTransform::Local).unwrap();
+        assert!(!has_interpolated_body_3d(&world, part));
+        assert!(!can_teleport_3d(&world, part));
+        world.insert_component(part, ClipPose(Transform3D::default()));
+        assert!(has_interpolated_body_3d(&world, part));
+        assert!(can_teleport_3d(&world, part));
     }
 }

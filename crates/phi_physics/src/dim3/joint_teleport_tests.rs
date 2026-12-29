@@ -1,7 +1,9 @@
 //! A teleport takes the bodies that are joined to the teleported body, with no speed.
 
 use phi_core::{Quat, Vec3};
-use phi_scene::{set_parent, Joint, JointKind, KeepTransform, PhysicsTeleport3D};
+use phi_scene::{
+    set_parent, InterpolatedPose3D, Joint, JointKind, KeepTransform, PhysicsTeleport3D,
+};
 use serde_json::{json, Value};
 
 use super::joint_panel::{at, on_a_base};
@@ -163,21 +165,43 @@ fn a_teleport_takes_a_panel_on_a_kinematic_arm_of_the_drone() {
     assert!(scene.point("Inner", EDGE).abs_diff_eq(arm, 1.0e-3));
 }
 
-/// A character does not go with its parent, so the panel on it stays too.
-#[test]
-fn a_teleport_leaves_a_panel_on_a_character_below_the_drone() {
-    let holder = json!({
+fn holder() -> Value {
+    json!({
         "name": "Holder",
         "transform3d": at([0.3, 0.0, 0.0]),
         "character_body": {},
         "collider3d": { "shape": { "sphere": { "radius": 0.05 } } },
         "children": [panel("Inner", hinge(), json!([]))]
-    });
-    let mut scene = JointScene::weightless(on_a_base(holder));
+    })
+}
+
+/// A character does not go with its parent, so the panel on it stays too.
+#[test]
+fn a_teleport_leaves_a_panel_on_a_character_below_the_drone() {
+    let mut scene = JointScene::weightless(on_a_base(holder()));
     scene.step(2);
     let holder = scene.point("Holder", [0.0; 3]);
     teleport(&mut scene);
     scene.step(1);
     let edge = scene.point("Inner", EDGE);
     assert!(edge.distance(holder) < 1.0e-2, "{edge} {holder}");
+}
+
+/// The place of the panel in the character does not change, so its pose history goes on.
+#[test]
+fn a_panel_on_a_character_that_stays_keeps_its_pose_history_at_a_teleport() {
+    let mut scene = JointScene::weightless(on_a_base(holder()));
+    scene.step(2);
+    scene.push("Inner", Vec3::new(0.0, 3.0, 0.0), None);
+    scene.step(10);
+    assert!(scene.speed("Inner") > 0.1, "the panel does not swing");
+    teleport(&mut scene);
+    scene.step(1);
+    let inner = scene.id("Inner");
+    let history = scene.world.get_component::<InterpolatedPose3D>(inner);
+    let history = history.copied().unwrap();
+    let swing = history
+        .current_rotation
+        .angle_between(history.previous_rotation);
+    assert!(swing > 1.0e-3, "the history starts again");
 }
