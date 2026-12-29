@@ -207,7 +207,12 @@ fn relative(snapshot: &Snapshot, part: &str, above: &str) -> (Quat, Vec3) {
 /// the part above, after the step `step`.
 fn assert_half_way(app: &App, kept: u32, step: u32) {
     let plain = run(Script::default(), step);
-    let pairs = [("Chest", "Hips"), ("Arm", "Chest"), ("Leg", "Hips")];
+    let pairs = [
+        ("Hips", ROOT),
+        ("Chest", "Hips"),
+        ("Arm", "Chest"),
+        ("Leg", "Hips"),
+    ];
     for (part, above) in pairs {
         let (kept_turn, kept_place) = relative(after(app, kept), part, above);
         let (clip_turn, clip_place) = relative(after(&plain, step), part, above);
@@ -317,13 +322,31 @@ fn a_move_and_a_turn_to_the_hips_with_no_reset_draw_an_arc_for_one_step() {
 
 #[test]
 fn a_stop_in_on_trigger_enter_starts_at_the_pose_of_its_step() {
+    // The rig still falls 15 steps after the start, so the pose of each step is new.
+    let stop_at = START + 15;
     let mut script = Script::default();
     script.fixed.insert(START, vec![start()]);
-    script.physics.insert(STOP, vec![stop(BLEND)]);
-    let app = run(script, STOP + 1);
-    let (moved, limit) = (largest_move(&app, STOP + 1), step_limit(&app));
-    assert!(moved < limit, "a bone moves {moved} m after the stop");
-    assert_smooth_picture(&app, STOP + 1);
+    script.physics.insert(stop_at, vec![stop(2.0 * DT)]);
+    let app = run(script, stop_at + 1);
+    let fell = largest_move(&app, stop_at);
+    assert!(fell > 0.01, "a bone moves only {fell} m in the fall");
+    assert_half_way(&app, stop_at, stop_at + 1);
+    assert_smooth_picture(&app, stop_at + 1);
+}
+
+#[test]
+fn a_shorter_stop_in_a_blend_gives_no_jump() {
+    let mut script = Script::default();
+    script.fixed.insert(START, vec![start()]);
+    script.fixed.insert(STOP, vec![stop(BLEND)]);
+    script.fixed.insert(STOP + 10, vec![stop(0.2)]);
+    let app = run(script, STOP + 22);
+    let limit = step_limit(&app);
+    for step in STOP + 10..=STOP + 22 {
+        let moved = largest_move(&app, step);
+        assert!(moved < limit, "step {step}: a bone moves {moved} m");
+    }
+    assert_clip(&app, STOP + 22);
 }
 
 #[test]
