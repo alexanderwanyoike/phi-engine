@@ -33,6 +33,30 @@ fn fall_then(actions: Vec<Action>, steps: u32) -> App {
     run(script, steps)
 }
 
+/// An edit of the world in `onFixedUpdate()` of `STOP`.
+type Edit = fn(&mut World);
+
+/// Starts at `START`, and runs `edits` in `onFixedUpdate()` of `STOP`.
+fn fall_then_edits(edits: impl IntoIterator<Item = Edit>, steps: u32) -> App {
+    let actions = edits
+        .into_iter()
+        .map(|edit| Box::new(edit) as Action)
+        .collect();
+    fall_then(actions, steps)
+}
+
+fn stops(world: &mut World) {
+    support::ragdoll_app::stop_ragdoll(world, BLEND);
+}
+
+fn stops_now(world: &mut World) {
+    support::ragdoll_app::stop_ragdoll(world, 0.0);
+}
+
+fn stops_shorter(world: &mut World) {
+    support::ragdoll_app::stop_ragdoll(world, BLEND / 2.0);
+}
+
 /// The snapshot after the physics step with the number `step`.
 fn after(app: &App, step: u32) -> &Snapshot {
     &probes(app).after_step[step as usize - 1]
@@ -168,26 +192,28 @@ fn the_limbs_keep_their_length_in_the_blend() {
     }
 }
 
-#[test]
-fn each_part_blends_in_the_space_of_the_part_above_it() {
-    // A blend of two steps is half way after its first step.
-    let app = fall_then(vec![stop(2.0 * DT)], STOP);
-    let plain = run(Script::default(), STOP);
-    let relative = |snapshot: &Snapshot, part: &str, above: &str| {
-        let world = |bone: &str| {
-            let pose = snapshot.bones[bone].world;
-            Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position)
-        };
-        let (_, rotation, position) =
-            (world(above).inverse() * world(part)).to_scale_rotation_translation();
-        (rotation, position)
+/// The pose of `part` in the space of `above`, in the world of `snapshot`.
+fn relative(snapshot: &Snapshot, part: &str, above: &str) -> (Quat, Vec3) {
+    let world = |bone: &str| {
+        let pose = snapshot.bones[bone].world;
+        Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position)
     };
-    for (part, above) in [("Chest", "Hips"), ("Arm", "Chest"), ("Leg", "Hips")] {
-        let (lying_turn, lying_place) = relative(after(&app, STOP - 1), part, above);
-        let (clip_turn, clip_place) = relative(after(&plain, STOP), part, above);
-        let (turn, place) = relative(after(&app, STOP), part, above);
-        let half_place = lying_place.lerp(clip_place, 0.5);
-        let half_turn = lying_turn.slerp(clip_turn, 0.5);
+    let (_, rotation, position) =
+        (world(above).inverse() * world(part)).to_scale_rotation_translation();
+    (rotation, position)
+}
+
+/// Each part is half way from its pose after the physics step `kept` to its clip, in the space of
+/// the part above, after the step `step`.
+fn assert_half_way(app: &App, kept: u32, step: u32) {
+    let plain = run(Script::default(), step);
+    let pairs = [("Chest", "Hips"), ("Arm", "Chest"), ("Leg", "Hips")];
+    for (part, above) in pairs {
+        let (kept_turn, kept_place) = relative(after(app, kept), part, above);
+        let (clip_turn, clip_place) = relative(after(&plain, step), part, above);
+        let (turn, place) = relative(after(app, step), part, above);
+        let half_place = kept_place.lerp(clip_place, 0.5);
+        let half_turn = kept_turn.slerp(clip_turn, 0.5);
         assert!(
             place.distance(half_place) < 1e-4,
             "{part} is at {place}, not {half_place}"
@@ -198,23 +224,23 @@ fn each_part_blends_in_the_space_of_the_part_above_it() {
 }
 
 #[test]
+fn each_part_blends_in_the_space_of_the_part_above_it() {
+    // A blend of two steps is half way after its first step.
+    let app = fall_then(vec![stop(2.0 * DT)], STOP);
+    assert_half_way(&app, STOP - 1, STOP);
+}
+
+#[test]
 fn a_game_moves_the_character_to_the_hips_and_stops_in_one_step_in_any_order() {
-    type Edit = fn(&mut World);
-    let stop_action = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND);
-    let shorter_stop = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND / 2.0);
     let orders: [Vec<Edit>; 5] = [
-        vec![moves_the_hero_to_the_hips, stop_action],
-        vec![stop_action, moves_the_hero_to_the_hips],
-        vec![moves_the_hero_to_the_hips, resets_the_hero, stop_action],
-        vec![stop_action, moves_the_hero_to_the_hips, resets_the_hero],
-        vec![moves_the_hero_to_the_hips, stop_action, shorter_stop],
+        vec![moves_the_hero_to_the_hips, stops],
+        vec![stops, moves_the_hero_to_the_hips],
+        vec![moves_the_hero_to_the_hips, resets_the_hero, stops],
+        vec![stops, moves_the_hero_to_the_hips, resets_the_hero],
+        vec![moves_the_hero_to_the_hips, stops, stops_shorter],
     ];
     for order in orders {
-        let actions = order
-            .into_iter()
-            .map(|edit| Box::new(edit) as Action)
-            .collect();
-        let app = fall_then(actions, STOP);
+        let app = fall_then_edits(order, STOP);
         let (moved, limit) = (largest_move(&app, STOP), step_limit(&app));
         assert!(moved < limit, "a bone moves {moved} m at the stop");
         let hero = |snapshot: &Snapshot| snapshot.bones[ROOT].world.position;
@@ -248,25 +274,21 @@ fn arc_of_the_step(app: &App) -> f32 {
 
 #[test]
 fn the_picture_of_the_stop_step_goes_straight_after_a_move_to_the_hips() {
-    // With a turn and no reset, the render mixes the local poses, so the parts go on an arc around
-    // the character for one step. A move to the hips is a teleport and needs the reset.
-    type Edit = fn(&mut World);
-    let stop_action = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND);
     let cases: [(&str, Vec<Edit>); 3] = [
-        ("a move", vec![moves_the_hero_to_the_hips, stop_action]),
+        ("a move", vec![moves_the_hero_to_the_hips, stops]),
         (
             "a move, a turn and a reset",
             vec![
                 moves_the_hero_to_the_hips,
                 turns_the_hero,
                 resets_the_hero,
-                stop_action,
+                stops,
             ],
         ),
         (
             "a stop, a move, a turn and a reset",
             vec![
-                stop_action,
+                stops,
                 moves_the_hero_to_the_hips,
                 turns_the_hero,
                 resets_the_hero,
@@ -274,11 +296,7 @@ fn the_picture_of_the_stop_step_goes_straight_after_a_move_to_the_hips() {
         ),
     ];
     for (case, edits) in cases {
-        let actions = edits
-            .into_iter()
-            .map(|edit| Box::new(edit) as Action)
-            .collect();
-        let app = fall_then(actions, STOP);
+        let app = fall_then_edits(edits, STOP);
         let arc = arc_of_the_step(&app);
         assert!(arc < 5e-3, "with {case}, a part leaves the line by {arc} m");
     }
@@ -286,13 +304,8 @@ fn the_picture_of_the_stop_step_goes_straight_after_a_move_to_the_hips() {
 
 #[test]
 fn a_move_and_a_turn_to_the_hips_with_no_reset_draw_an_arc_for_one_step() {
-    let stop_action = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND);
-    let edits: [fn(&mut World); 3] = [moves_the_hero_to_the_hips, turns_the_hero, stop_action];
-    let actions = edits
-        .into_iter()
-        .map(|edit| Box::new(edit) as Action)
-        .collect();
-    let app = fall_then(actions, STOP);
+    let edits: [Edit; 3] = [moves_the_hero_to_the_hips, turns_the_hero, stops];
+    let app = fall_then_edits(edits, STOP);
     // The render mixes the local poses, so the parts turn around the character in this step. The
     // docs give this number.
     let arc = arc_of_the_step(&app);
@@ -351,18 +364,12 @@ fn a_blend_of_zero_gives_the_clip_pose_in_the_next_step() {
 
 #[test]
 fn a_teleport_and_a_stop_with_no_blend_give_the_clip_at_the_new_place_in_any_order() {
-    type Edit = fn(&mut World);
-    let stop_now = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, 0.0);
     let orders: [[Edit; 2]; 2] = [
-        [teleports_the_hero, stop_now],
-        [stop_now, teleports_the_hero],
+        [teleports_the_hero, stops_now],
+        [stops_now, teleports_the_hero],
     ];
     for order in orders {
-        let actions = order
-            .into_iter()
-            .map(|edit| Box::new(edit) as Action)
-            .collect();
-        let app = fall_then(actions, STOP);
+        let app = fall_then_edits(order, STOP);
         assert_clip(&app, STOP);
         for part in PARTS {
             let speed = after(&app, STOP).linear[part].length();
