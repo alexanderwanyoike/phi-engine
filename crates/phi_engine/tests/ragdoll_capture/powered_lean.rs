@@ -172,7 +172,7 @@ fn a_hit_on_a_powered_arm_leans_the_body_only_for_a_short_time() {
             .fold(0.0, f32::max);
         arm_turns.push(turn);
     }
-    // The turns of section 7.3 of the HLDD, which a person found good to look at.
+    // The turns of section 7.3 of the HLDD.
     for (turn, measured) in arm_turns.iter().zip(ARM_TURNS) {
         assert!(
             (turn - measured).abs() < 1.5,

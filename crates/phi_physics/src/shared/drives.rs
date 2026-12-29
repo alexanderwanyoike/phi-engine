@@ -142,8 +142,8 @@ struct Load {
 }
 
 /// The world pose of each driven part in the clip, from the drive poses up to a drive in the
-/// world or to a kinematic or fixed part with no drive. A hit or a sag does not change it, and a still clip gives
-/// the same bits in each step, so the rig can sleep.
+/// world or to a kinematic or fixed part with no drive. A hit or a sag does not change it, and a
+/// still clip gives the same bits in each step, so the rig can sleep.
 #[derive(Default)]
 struct ClipPoses(BTreeMap<u32, Option<Pose>>);
 
