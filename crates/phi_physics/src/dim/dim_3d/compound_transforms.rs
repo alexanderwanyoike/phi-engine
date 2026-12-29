@@ -100,8 +100,28 @@ pub(crate) fn relative_transform(
                     .expect("the collider and owner share the 3D transform chain")
             }),
     );
-    let (affine, rotation, signs) = path.into_iter().rev().fold(
-        (stretch.affine.0, Quat::IDENTITY, stretch.signs),
+    chain_end(stretch.affine, stretch.signs, path.into_iter().rev())
+}
+
+/// The world transform of the end of `path`, root first, as the physics world reads it for a
+/// collider on its own body.
+pub(crate) fn chain_transform(path: impl IntoIterator<Item = Transform3D>) -> Transform3D {
+    chain_end(
+        GlobalTransform3D::from(Transform3D::default()),
+        Vec3::ONE,
+        path,
+    )
+}
+
+/// The transform of the end of `path`, root first, in a space with the affine `start` and the
+/// mirror `signs`.
+fn chain_end(
+    start: GlobalTransform3D,
+    signs: Vec3,
+    path: impl IntoIterator<Item = Transform3D>,
+) -> Transform3D {
+    let (affine, rotation, signs) = path.into_iter().fold(
+        (start.0, Quat::IDENTITY, signs),
         |(affine, rotation, signs), local| {
             (
                 affine * GlobalTransform3D::from(local).0,

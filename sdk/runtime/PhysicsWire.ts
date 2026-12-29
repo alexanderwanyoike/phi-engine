@@ -21,6 +21,7 @@ import {
 } from '../physics/CharacterBodyOptions';
 import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
 import { makeBody, matchBodyClass } from './bodyClass';
+import { copyJoint, jointFromWire, makeJoint, writeJoint, type WireJoint } from './JointWire';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { WireDataKey } from './WireEntityUpdate';
 import { validateColliderLayers } from './validateCollisionLayers';
@@ -81,6 +82,7 @@ export interface WirePhysicsData {
   collider2d?: WireCollider & { shape: WireShape2D; offset: [number, number] };
   collider3d?: WireCollider & { shape: WireShape3D; offset: [number, number, number] };
   character_body?: WireCharacterBody;
+  joint?: WireJoint;
 }
 
 function readShape2D(shape: WireShape2D): ColliderShape2D {
@@ -207,6 +209,7 @@ export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData)
   if (wire.collider3d) data.collider3d = collider3dFromWire(wire.collider3d);
   if (wire.body) data.body = bodyFromWire(entity, wire.body);
   if (wire.character_body) data.characterBody = characterFromWire(entity, wire.character_body);
+  if (wire.joint) data.joint = jointFromWire(entity, wire.joint);
 }
 
 /** Copies the option values. `Object.assign` uses the setters, which check each value. */
@@ -251,6 +254,11 @@ const physicsParts: Partial<Record<WireDataKey, WirePart<WirePhysicsData>>> = {
       copyOptions<CharacterBody2D | CharacterBody3D>(characterBodyOptionFields),
     );
   },
+  joint: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.joint ? jointFromWire(entity, wire.joint) : null;
+    data.joint = keepHeldObject(data.joint, next, copyJoint);
+  },
 };
 
 /**
@@ -288,7 +296,10 @@ export function applyPhysicsChanges(
 
 export function spawnPhysicsData(
   entity: RuntimeEntity,
-  blueprint: Pick<EntityBlueprint, 'body' | 'collider2d' | 'collider3d' | 'characterBody'>,
+  blueprint: Pick<
+    EntityBlueprint,
+    'body' | 'collider2d' | 'collider3d' | 'characterBody' | 'joint'
+  >,
 ): void {
   const data = entity[engineData];
   if (
@@ -300,19 +311,25 @@ export function spawnPhysicsData(
         `It got body ${Boolean(blueprint.body)}, collider2d ${Boolean(blueprint.collider2d)}, collider3d ${Boolean(blueprint.collider3d)}.`,
     );
   }
+  if (blueprint.joint !== undefined && blueprint.body === undefined) {
+    throw new RangeError(
+      "this.scene.spawn with joint needs a body, such as { body: { kind: 'dynamic' }, joint: { kind: 'fixed' } }.",
+    );
+  }
   if (blueprint.collider2d !== undefined) data.collider2d = new Collider2D(blueprint.collider2d);
   if (blueprint.collider3d !== undefined) data.collider3d = new Collider3D(blueprint.collider3d);
   if (blueprint.body !== undefined) data.body = makeBody(entity, blueprint.body);
   if (blueprint.characterBody !== undefined) {
     data.characterBody = makeCharacter(entity, blueprint.characterBody);
   }
+  if (blueprint.joint !== undefined) data.joint = makeJoint(entity, blueprint.joint);
 }
 
 export function serializePhysicsData(
   entity: RuntimeEntity,
   layers: readonly string[],
 ): WirePhysicsData {
-  const { body, collider2d, collider3d, characterBody } = entity[engineData];
+  const { body, collider2d, collider3d, characterBody, joint } = entity[engineData];
   const data: WirePhysicsData = {};
   if (body) {
     data.body = {
@@ -347,5 +364,6 @@ export function serializePhysicsData(
   if (characterBody) {
     data.character_body = writeCharacter(characterBody);
   }
+  if (joint) data.joint = writeJoint(joint);
   return data;
 }

@@ -123,6 +123,11 @@ fn the_schemas_of_the_tools_that_change_the_physics_accept_only_the_documented_f
             json!(["id", "character_body"]),
             vec!["character_body", "id"],
         ),
+        (
+            "physics_set_joint",
+            json!(["id", "joint"]),
+            vec!["id", "joint"],
+        ),
         ("physics_settings", json!([]), vec![]),
         (
             "physics_set_settings",
@@ -157,5 +162,32 @@ fn the_character_body_tool_names_each_field_and_the_two_motion_modes() {
     }
     for mode in ["\"grounded\"", "\"floating\""] {
         assert!(text.contains(mode), "{mode}: {text}");
+    }
+}
+
+#[test]
+fn the_joint_tool_names_each_field_and_each_kind() {
+    let list = Agent::new().send("tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let mut tools = tools.iter();
+    let tool = tools.find(|tool| tool["name"] == "physics_set_joint");
+    let joint = &tool.unwrap()["inputSchema"]["properties"]["joint"];
+    let text = joint["description"].as_str().unwrap();
+    for word in [
+        "kind",
+        "enabled",
+        "anchor",
+        "axis",
+        "limits_degrees",
+        "limits ",
+        "swing_degrees",
+        "twist_degrees",
+        "rest",
+        "fixed",
+        "hinge",
+        "ball",
+        "slider",
+    ] {
+        assert!(text.contains(word), "{word}: {text}");
     }
 }

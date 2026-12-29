@@ -8,6 +8,7 @@ mod dim2;
 mod dim3;
 mod found_entity;
 mod impulse;
+mod joint;
 mod query_args;
 mod settings;
 
@@ -19,6 +20,7 @@ use serde_json::{Map, Value};
 use crate::RpcErrorObject;
 pub(crate) use components::{set_body, set_character_body, set_collider};
 pub(crate) use impulse::apply_impulse;
+pub(crate) use joint::set_joint;
 use query_args::{Dimension, OverlapArgs, RayCastArgs, ShapeCastArgs};
 pub(crate) use settings::{set_settings, settings};
 
@@ -29,6 +31,7 @@ const APPLY_IMPULSE: &str = "physics.apply_impulse";
 const SET_BODY: &str = "physics.set_body";
 const SET_CHARACTER_BODY: &str = "physics.set_character_body";
 const SET_COLLIDER: &str = "physics.set_collider";
+const SET_JOINT: &str = "physics.set_joint";
 const SETTINGS: &str = "physics.settings";
 const SET_SETTINGS: &str = "physics.set_settings";
 

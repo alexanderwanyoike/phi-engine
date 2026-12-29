@@ -1,18 +1,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use phi_core::{Entity, World};
-use phi_scene::{joined_body, physics_dimension, CollisionExceptions, Joint};
+use phi_scene::{ancestors, joined_body, physics_dimension, CollisionExceptions, Joint, RigPart};
 
 use super::body::PhysicsBody;
 use super::compound_colliders::explicit_body;
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyHandle};
 use super::dim::rapier::geometry::{ColliderHandle, SolverFlags};
 use super::dim::rapier::pipeline::{ActiveHooks, PairFilterContext, PhysicsHooks};
-use super::dim::{self, RapierWorld};
+use super::dim::{self, RapierWorld, Transform};
 
-/// The pairs of bodies that never touch: the two bodies of each enabled joint, and the bodies with
-/// `CollisionExceptions`. The physics step and `moveAndSlide` read them. The queries of a game and
-/// the sensors do not.
+/// The pairs of bodies that never touch: the two bodies of each enabled joint, each part of a rig
+/// and the nearest body above its model, and the bodies with `CollisionExceptions`. The physics
+/// step and `moveAndSlide` read them. The queries of a game and the sensors do not.
 #[derive(Default)]
 pub(crate) struct ExceptedPairs(BTreeSet<Pair>);
 
@@ -97,12 +97,26 @@ fn read_pairs(world: &World) -> BTreeSet<Pair> {
         let other = (joint.enabled && is_here).then(|| joined_body(world, entity))??;
         Some(pair(entity.to_u64(), other.to_u64()))
     });
+    // Each sync reads the body above the model, so a script can move the model below another body.
+    let parts = world.query::<RigPart>().into_iter();
+    let carried = parts.filter_map(|(entity, part)| {
+        if physics_dimension(world, entity) != Some(dim::DIMENSION) || !explicit_body(world, entity)
+        {
+            return None;
+        }
+        // The model root has no physics, so `joined_body` cannot start at it.
+        let holder = ancestors(world, part.model)
+            .take_while(|&above| world.get_component::<Transform>(above).is_some())
+            .find(|&above| explicit_body(world, above))
+            .filter(|&above| physics_dimension(world, above) == Some(dim::DIMENSION))?;
+        Some(pair(entity.to_u64(), holder.to_u64()))
+    });
     let lists = world.query::<CollisionExceptions>().into_iter();
     let listed = lists.flat_map(|(entity, exceptions)| {
         let others = exceptions.0.iter();
         others.map(move |other| pair(entity.to_u64(), other.to_u64()))
     });
-    joined.chain(listed).collect()
+    joined.chain(carried).chain(listed).collect()
 }
 
 fn set_hooks(rapier: &mut RapierWorld, body: RigidBodyHandle, hooks: ActiveHooks) {

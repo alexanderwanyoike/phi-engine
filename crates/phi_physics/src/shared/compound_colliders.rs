@@ -30,14 +30,14 @@ impl ColliderPart<'_> {
             self.relative.scale,
             layers,
         )?;
-        Some(builder.position(self.pose()))
+        Some(builder.position(collider_pose(self.relative, self.data)))
     }
+}
 
-    fn pose(&self) -> Pose {
-        let mut local = self.relative;
-        local.position += rotate(local.rotation, self.data.offset * local.scale);
-        rapier_math::pose(local)
-    }
+/// The pose of a collider with the transform `relative` of its entity. The offset has its scale.
+pub(crate) fn collider_pose(mut relative: Transform, data: &Collider) -> Pose {
+    relative.position += rotate(relative.rotation, data.offset * relative.scale);
+    rapier_math::pose(relative)
 }
 
 /// Bodyless colliders use the first rigid body on their ancestor path, as in bevy_rapier
@@ -146,7 +146,7 @@ impl ColliderBindings {
                 {
                     if bound.relative != part.relative {
                         changed = true;
-                        let local = part.pose();
+                        let local = collider_pose(part.relative, part.data);
                         let world = *rapier.bodies[body].position() * local;
                         let collider = &mut rapier.colliders[bound.handle];
                         collider.set_position_wrt_parent(local);

@@ -33,16 +33,19 @@ pub(crate) fn check_live_joined_bodies(
     Ok(())
 }
 
-/// Checks the joint of `entity` and the joints that join it, if the change adds or removes a body or
-/// gives it another dimension. Other changes stay legal for a joint that lost its other body in a
-/// running game.
+/// Checks the joint of `entity` and the joints that join it, if the change adds a joint, adds or
+/// removes a body or gives it another dimension. Other changes stay legal for a joint that lost its
+/// other body in a running game.
 fn check_changed_joints(
     world: &World,
     entity: Entity,
     changed: &NodeParts<'_>,
     above: &BodiesAbove,
 ) -> Result<(), SceneError> {
-    if has_body(world, entity) == changed.has_body()
+    let adds_joint =
+        changed.entity.joint.is_some() && world.get_component::<Joint>(entity).is_none();
+    if !adds_joint
+        && has_body(world, entity) == changed.has_body()
         && physics_dimension(world, entity) == changed.dimension()
     {
         return Ok(());
