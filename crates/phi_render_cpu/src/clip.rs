@@ -1,19 +1,24 @@
-use glam::{Vec3, Vec4};
+use std::ops::{Add, Mul};
+
+use glam::Vec4;
+
+/// The values of a vertex that blend over a polygon.
+pub(crate) trait Attributes: Copy + Add<Output = Self> + Mul<f32, Output = Self> {}
+
+impl<T: Copy + Add<Output = T> + Mul<f32, Output = T>> Attributes for T {}
 
 /// A vertex in homogeneous clip space with attributes for perspective-correct interpolation.
 #[derive(Clone, Copy)]
-pub(crate) struct ClipVertex {
+pub(crate) struct ClipVertex<A> {
     pub clip: Vec4,
-    pub position: Vec3,
-    pub normal: Vec3,
+    pub attributes: A,
 }
 
-impl ClipVertex {
+impl<A: Attributes> ClipVertex<A> {
     fn lerp(self, other: Self, t: f32) -> Self {
         Self {
             clip: self.clip.lerp(other.clip, t),
-            position: self.position.lerp(other.position, t),
-            normal: self.normal.lerp(other.normal, t),
+            attributes: self.attributes * (1.0 - t) + other.attributes * t,
         }
     }
 
@@ -53,9 +58,9 @@ pub(crate) fn clip_line(mut start: Vec4, mut end: Vec4) -> Option<[Vec4; 2]> {
     Some([start, end])
 }
 
-/// Clips the triangle to the six homogeneous frustum planes, keeping attributes on new edges.
-pub(crate) fn clip_triangle(triangle: [ClipVertex; 3]) -> Vec<ClipVertex> {
-    let mut polygon = triangle.to_vec();
+/// Clips the convex polygon to the six homogeneous frustum planes, keeping attributes on new
+/// edges.
+pub(crate) fn clip_polygon<A: Attributes>(mut polygon: Vec<ClipVertex<A>>) -> Vec<ClipVertex<A>> {
     for plane in 0..6 {
         let Some(&last) = polygon.last() else {
             break;

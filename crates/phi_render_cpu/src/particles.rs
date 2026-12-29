@@ -12,6 +12,7 @@ use crate::{
     ribbons::{segments, side_2d, side_3d},
     scene_2d::View2d,
     scene_3d::Scene3d,
+    world_quad::{blend_world_quad, WorldQuad},
     CpuRenderError,
 };
 
@@ -76,31 +77,35 @@ pub(crate) fn draw_3d(
         for particle in instances(frame, draw) {
             let [x, y, z, particle_size] = particle.position_size;
             let position = Vec3::new(x, y, z);
+            if let Some(axes) = world_axes(draw.quad, particle, camera.position, right) {
+                let quad = WorldQuad {
+                    centre: position,
+                    axes,
+                    color: color(particle, draw),
+                    frame: particle.frame_u[0],
+                };
+                blend_world_quad(
+                    scene,
+                    view_projection,
+                    &quad,
+                    &quad_draw,
+                    |place| fog_amount(frame, place),
+                    |x, y, depth| depth < scene_3d.depth_at(x, y),
+                );
+                continue;
+            }
             let Some((centre, depth)) = screen(position) else {
                 continue;
             };
             if !(0.0..=1.0).contains(&depth) {
                 continue;
             }
-            let axes = match world_axes(draw.quad, particle, camera.position, right) {
-                Some([x_axis, y_axis]) => {
-                    let (Some((x_end, _)), Some((y_end, _))) =
-                        (screen(position + x_axis), screen(position + y_axis))
-                    else {
-                        continue;
-                    };
-                    [x_end - centre, y_end - centre]
-                }
-                None => {
-                    let Some((edge, _)) = screen(position + up * particle_size * 0.5) else {
-                        continue;
-                    };
-                    turned_square(centre.distance(edge), particle.axis_rotation[3])
-                }
+            let Some((edge, _)) = screen(position + up * particle_size * 0.5) else {
+                continue;
             };
             let quad = ParticleQuad {
                 centre,
-                axes,
+                axes: turned_square(centre.distance(edge), particle.axis_rotation[3]),
                 color: color(particle, draw),
                 fog: fog_amount(frame, position),
                 frame: particle.frame_u[0],

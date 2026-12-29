@@ -360,6 +360,23 @@ A part keeps its mass at each scale. The physics world gives the collider of a p
 
 A ray with the layer of the parts gives the bone entity. The expanded nodes of a prefab have the same components, so a script sees the parts in the phase of its `spawnPrefab()`. A script, RPC or MCP cannot change the physics of a part. A change gives `entity 12.body: entity 12 is the part LeftArm of a physics rig. Change the physics_rig field of its model.` A value with no change passes, because a script sends the values of a new prefab back. The density of a part has no effect, so a change of it is also an error. `scene.export` writes the model node with `physics_rig` and never the components of the parts.
 
+#### The first rig of a model
+
+`phi rig make` writes the first rig of a model, so that a person does not type each part:
+
+```sh
+phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
+```
+
+* The command finds the project folder from the prefab file and writes `physics_rig` onto the model node of the prefab. For a prefab with more than one model node, `--node Body` gives the node.
+* `physics_rig` needs prefab version 24. The command does not change the version of an older prefab, because the step to version 24 changes the meaning of a field. It gives the steps in its error. Set `"version": 24` in the file. A shape sprite with no image then fills a half size of 1, unless its `shape_half_size` is 0.82. Below version 22, also move the `clear_color` of each `texture_camera2d` into `clear`, as `"clear": { "color": [...] }`.
+* It never writes over a `physics_rig` that exists, and it never chooses a bone from a name. A wrong bone name gives the same text as the error of the load, such as `assets/models/characters/harrow.glb has no bone LeftArn. Did you mean LeftArm?`.
+* Each part is a capsule along +Y. Its height is the length of the bone to its child that is farthest along +Y, its radius is a tenth of the height, and its offset is half the height along Y. This is the rule of the Godot command "Create Physical Skeleton". A bone with no child along +Y is an error, and a person adds its part by hand.
+* The mass is 1000 kg per cubic metre of the capsule, at the scale of the model node and of the bones in the rest pose.
+* Each part with a part above it gets a ball. The glTF loader of the engine reads the clips of the model. At each rotation key of each bone from the part above to the part, the command finds the angle between +Y of the bone and +Y of its rest pose, and the turn around +Y. `swing_degrees` and `twist_degrees` contain these angles of all clips with 5 degrees more on each side, so the bones between two parts count. A model with no clips gets `swing_degrees` 45 and `twist_degrees` [-30, 30].
+* It prints the range of the angles of each part around x, y and z of its bone. A part that turns around one axis only can be a hinge, but the command does not choose a hinge, because a wrong hinge is worse than a ball. Change the joint by hand.
+* Before it writes the file, it parses the new prefab as the loader does, and it checks the fields of the rig with `PhysicsRigFile::check_fields`, so an unknown layer is the error of the load. It finds each bone in the model itself, by the rules of the load. It writes all of the prefab again as JSON with an indent of two spaces, through a new file that it renames over the prefab.
+
 ## Fixed-Step Physics (`phi_physics`)
 
 The files in `src/shared` have no dimension. They use the neutral names of a module `dim`, for example `Vect` and `Collider`, and never name a Rapier crate or a type of one dimension. `src/dim/dim_2d.rs` and `src/dim/dim_3d.rs` are this module for each dimension. They have all that differs between 2D and 3D: the types, the Rapier crate (`rapier2d` or `rapier3d`), the shapes, the maths of the transform chain, and the name of the character call in errors. `src/dim2.rs` and `src/dim3.rs` compile the shared files with their `dim` and have the unit tests of their dimension. The project settings are one file for the crate. `lib.rs` gives the public types the names of their dimension, for example `PhysicsWorld2D` and `PhysicsWorld3D`. The 3D errors `PhysicsQueryError` and `CharacterMoveError` have no dimension in their names. The 2D errors are `PhysicsQueryError2D` and `CharacterMoveError2D`.

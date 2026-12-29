@@ -5,6 +5,7 @@
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
+//!   phi rig make <prefab> --bones <bones> --layers <layers> --mask <layers> [--node <name>]
 //!   phi --version | phi -V
 
 mod animation_rpc;
@@ -19,6 +20,7 @@ mod new_project_error;
 mod package_name;
 mod particle_rpc;
 mod physics_rpc;
+mod rig_make;
 mod rpc_args;
 mod rpc_params;
 mod rpc_request_error;
@@ -57,6 +59,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
      \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
      \tphi asset inspect <file> [--json]   Inspect a glTF model file\n\
+     \tphi rig make <prefab> --bones <bone,bone> --layers <layer,layer> --mask <layer,layer> [--node <name>]\n\
+     \t                                    Write the first physics_rig of the model of a prefab\n\
      \tphi --version | phi -V              Show the version of phi\n\
      \tphi --help | phi -h                 Show this help\n\
      \n\
@@ -424,6 +428,20 @@ fn handle_types(args: &[Word]) {
     }
 }
 
+fn handle_rig(args: &[Word]) {
+    refuse_unknown_flags(rig_make::RigMakeArgs::FLAGS.check("rig make", args));
+    let result = rig_make::RigMakeArgs::parse(args)
+        .map_err(rig_make::RigMakeError::Arguments)
+        .and_then(|args| rig_make::run(&args));
+    match result {
+        Ok(text) => print!("{text}"),
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn handle_build_web_engine(args: &[Word]) {
     refuse_unknown_flags(Flags::NONE.check("build-web-engine", args));
     let [Word::Value(out)] = *args else {
@@ -450,6 +468,7 @@ fn main() {
         "rpc" => handle_rpc(&words),
         "build" => handle_build(&words),
         "types" => handle_types(&words),
+        "rig" => handle_rig(&words),
         "asset" => {
             refuse_unknown_flags(asset_inspect::FLAGS.check("asset inspect", &words));
             if let Err(error) = asset_inspect::run(&words) {

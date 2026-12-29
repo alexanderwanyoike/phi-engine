@@ -14,6 +14,9 @@ mod particle_look_screenshots;
 #[path = "../tests/support/ribbon_scene.rs"]
 mod ribbon_scene;
 
+#[path = "particle_perspective_screenshots.rs"]
+mod particle_perspective_screenshots;
+
 #[path = "particle_ribbon_screenshots.rs"]
 mod particle_ribbon_screenshots;
 

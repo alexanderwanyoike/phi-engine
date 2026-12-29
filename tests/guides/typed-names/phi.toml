@@ -1,0 +1,25 @@
+[project]
+name = "Let TypeScript check your names"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1280
+height = 720
+
+# region actions
+[input.actions]
+jump = [{ device = "key", code = "Space" }, { device = "gamepad", code = "South" }]
+sprint = [{ device = "key", code = "Shift" }, { device = "gamepad", code = "East" }]
+# endregion actions
+
+[input.axes.move_x]
+positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
+negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
+gamepad_axis = "LeftStickX"
+
+[input.axes.move_z]
+positive = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
+negative = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
+gamepad_axis = "LeftStickY"
+invert_gamepad_axis = true
