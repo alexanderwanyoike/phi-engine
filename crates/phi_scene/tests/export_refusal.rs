@@ -52,6 +52,32 @@ fn an_export_of_a_joint_without_a_body_above_it_names_the_entity() {
     );
 }
 
+/// A script makes a 2D flap a root, so its joint has no body above it.
+#[test]
+fn an_export_of_a_2d_joint_without_a_body_above_it_names_the_entity() {
+    let at_2d = |x: f32| json!({ "position": [x, 0], "rotation": 0, "scale": [1, 1], "z": 0 });
+    let mut world = load(&json!([{
+        "name": "Hatch",
+        "transform2d": at_2d(0.0),
+        "body": {},
+        "children": [{
+            "name": "Flap",
+            "transform2d": at_2d(0.5),
+            "body": { "kind": "dynamic" },
+            "joint": { "kind": "hinge", "anchor": [-0.5, 0] }
+        }]
+    }]));
+    let flap = id(&world, "Flap");
+    set_parent(&mut world, flap, None, KeepTransform::World).unwrap();
+    assert_eq!(
+        export_scene(&world).unwrap_err().to_string(),
+        format!(
+            "entity {} \"Flap\".joint: a joint needs a body on an entity above it",
+            flap.to_u64()
+        )
+    );
+}
+
 /// A script moves a 3D hit box below a 2D body. The body has a 3D transform too, so the hit box
 /// wants to join it.
 #[test]
