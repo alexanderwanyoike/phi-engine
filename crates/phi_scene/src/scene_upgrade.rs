@@ -17,7 +17,7 @@ pub const PHYSICS_RIG_SCENE_VERSION: u32 = 24;
 const OLD_SHAPE_HALF_SIZE: f64 = 0.82;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub const SCENE_VERSION: u32 = 24;
+pub const SCENE_VERSION: u32 = 25;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -140,6 +140,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < 24 {
         version_23_to_24(scene);
+    }
+    if version < 25 {
+        scene.insert("version".to_owned(), Value::from(25_u32));
     }
     Ok(())
 }
