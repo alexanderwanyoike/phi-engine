@@ -133,7 +133,7 @@ fn only_a_moving_2d_body_uses_its_2d_history() {
     attach(&mut world, entity, parent);
     assert!(
         !has_interpolated_body_2d(&world, entity),
-        "physics writes a history only for a root body"
+        "physics writes no history for a character below a parent"
     );
 }
 
