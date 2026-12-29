@@ -6,6 +6,7 @@ use phi_names::nearest_name;
 use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacementNode};
 use crate::physics::{rig_field, RIG_FIELD};
 use crate::prepared_models::PreparedModel;
+use crate::rig_cloth_check::check_cloth_bones;
 use crate::{
     ClothEnabled, CollisionLayerNames, ModelInstanceNode, RagdollsEnabled, ScenePhysicsError,
 };
@@ -68,7 +69,7 @@ pub(crate) fn check_rig(
             ));
         }
     }
-    Ok(())
+    check_cloth_bones(instance, rig, &nodes, &parts, path)
 }
 
 /// The index of the bone `name`, or the error of the field with the nearest bone name.

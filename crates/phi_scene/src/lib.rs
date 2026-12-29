@@ -117,6 +117,7 @@ mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
 mod rig_check;
+mod rig_cloth_check;
 mod rig_file_error;
 mod rig_placement;
 mod rig_reload;
