@@ -48,12 +48,24 @@ pub(super) fn model_node(
             }),
         };
     };
-    match nodes.iter().position(|node| node.name == wanted) {
-        Some(index) => Ok(nodes.remove(index)),
-        None => Err(RigMakeError::UnknownNode {
+    let named: Vec<usize> = (0..nodes.len())
+        .filter(|&index| nodes[index].name == wanted)
+        .collect();
+    match named[..] {
+        [index] => Ok(nodes.remove(index)),
+        [] => Err(RigMakeError::UnknownNode {
             prefab: file.to_owned(),
             name: wanted.to_owned(),
             hint: hint(nearest_name(wanted, &names(&nodes))),
+        }),
+        _ => Err(RigMakeError::NodeName {
+            prefab: file.to_owned(),
+            name: wanted.to_owned(),
+            paths: named
+                .iter()
+                .map(|&index| nodes[index].path())
+                .collect::<Vec<_>>()
+                .join(", "),
         }),
     }
 }

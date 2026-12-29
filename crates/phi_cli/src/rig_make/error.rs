@@ -38,6 +38,12 @@ pub enum RigMakeError {
         name: String,
         hint: String,
     },
+    #[error("{prefab} has more than one model node with the name {name}: {paths}")]
+    NodeName {
+        prefab: String,
+        name: String,
+        paths: String,
+    },
     #[error("{node} in {prefab} already has a physics_rig. phi rig make does not write over it.")]
     HasRig { node: String, prefab: String },
     #[error(transparent)]
