@@ -140,12 +140,13 @@ fn attached_node(
     attachment: BoneAttachment,
     above: &BodiesAbove,
 ) -> Result<SceneNode, SceneError> {
-    validate_attachment_body(
-        &exported_place(world, entity),
-        world.get_component::<Body>(entity).is_some(),
-        world.get_component::<CharacterBody>(entity).is_some(),
-    )?;
     if world.get_component::<ModelInstance>(entity).is_some() {
+        // The file has no body field on a model, so the check of the mount cannot see this body.
+        validate_attachment_body(
+            &exported_place(world, entity),
+            world.get_component::<Body>(entity).is_some(),
+            world.get_component::<CharacterBody>(entity).is_some(),
+        )?;
         // The file form attaches an entity node, so give a directly attached model a mount.
         let mount = EntityNode {
             bone_attachment: Some(attachment),
