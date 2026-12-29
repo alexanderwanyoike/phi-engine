@@ -1526,11 +1526,11 @@ A laptop with two GPUs can give a web game the weaker GPU. The page asks for the
 
 ### Vulkan Loader Lock
 
-The Vulkan loader is the system library between `wgpu` and the GPU driver. Versions before 1.4.345 can crash when one thread makes or destroys a GPU device while another thread uses a different device. Ubuntu 26.04 has version 1.4.341.
+The Vulkan loader is the system library between `wgpu` and the GPU driver. Versions before 1.4.345 can crash when one thread makes an instance, or makes or destroys a GPU device, while another thread uses a different device. Ubuntu 26.04 has version 1.4.341.
 
-- **Cause**: the loader keeps a list of its devices. `vkCreateDevice` and `vkDestroyDevice` change the list under one lock, and `loader_get_icd_and_device` reads it under a different lock. A new device is in the list before it is complete. A thread that reads it at that moment stops with SIGSEGV. If the thread does not find its own device, the loader stops the process with SIGABRT.
+- **Cause**: the loader keeps a list of its devices. `vkCreateDevice` and `vkDestroyDevice` change the list under one lock, and `loader_get_icd_and_device` reads it under a different lock. A new device is in the list before it is complete. A thread that reads it at that moment stops with SIGSEGV. If a thread that names an object or makes a swapchain does not find its own device, the loader stops the process with SIGABRT. The list of the GPU drivers has the same fault: the loader changes it for a new instance and for an adapter search.
 - **Where the loader reads the list**: when `wgpu` gives a name to a GPU object (`vkSetDebugUtilsObjectNameEXT`, only in debug builds), makes a swapchain (`vkCreateSwapchainKHR`), or loads a device function that the loader does not know.
-- **The lock**: the [Phi fork of `wgpu`](https://github.com/alexanderwanyoike/wgpu) has one lock in `wgpu-hal` around these calls and around the calls that make and destroy a device. It applies to the window and to all headless renderers in the process. One shared instance does not prevent the crash, because all devices of an instance are in the same list.
+- **The lock**: the [Phi fork of `wgpu`](https://github.com/alexanderwanyoike/wgpu) has one lock in `wgpu-hal` around these calls. The same lock is around the calls that make an instance, look for adapters, and make or destroy a device. It applies to the window and to all headless renderers in the process. The number of instances makes no difference, because the loader looks through the devices of all instances.
 - **When to remove it**: [commit 5ee27b30](https://github.com/KhronosGroup/Vulkan-Loader/pull/1866) corrects the loader, and 1.4.345 is the first version with it. Remove the lock when all supported systems have that version. Each `wgpu` upgrade must keep the lock until then.
 
 ### WebGPU first-frame check

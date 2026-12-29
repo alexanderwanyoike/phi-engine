@@ -1995,7 +1995,7 @@ dependencies = [
 [[package]]
 name = "naga"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=9ca078ca67782b548674f79ae79ff6216bf14fe9#9ca078ca67782b548674f79ae79ff6216bf14fe9"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "arrayvec",
  "bit-set 0.10.0",
@@ -2020,7 +2020,7 @@ dependencies = [
 [[package]]
 name = "naga-types"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=9ca078ca67782b548674f79ae79ff6216bf14fe9#9ca078ca67782b548674f79ae79ff6216bf14fe9"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "hashbrown 0.17.2",
  "indexmap",
@@ -4899,7 +4899,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=9ca078ca67782b548674f79ae79ff6216bf14fe9#9ca078ca67782b548674f79ae79ff6216bf14fe9"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -4954,7 +4954,7 @@ dependencies = [
 [[package]]
 name = "wgpu-naga-bridge"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=9ca078ca67782b548674f79ae79ff6216bf14fe9#9ca078ca67782b548674f79ae79ff6216bf14fe9"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "naga",
  "wgpu-types",
@@ -4963,7 +4963,7 @@ dependencies = [
 [[package]]
 name = "wgpu-types"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=9ca078ca67782b548674f79ae79ff6216bf14fe9#9ca078ca67782b548674f79ae79ff6216bf14fe9"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",

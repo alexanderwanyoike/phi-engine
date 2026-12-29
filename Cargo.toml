@@ -141,19 +141,21 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 
-# Two changes are not in a wgpu release yet. They are the commits 4379912 and 9ca078c on the branch
-# phi/vulkan-loader-lock-30 of the Phi fork of wgpu, on top of the v30.0.2 tag:
-# - GlBackendOptions::webgl_power_preference. docs/RENDERING.md (GPU Choice in the Browser) gives the
-#   reason for it. When a wgpu release has the option, remove this change. If the release uses another
-#   name for the option, change crates/phi_render_wgpu/src/windowed.rs to that name.
-# - A lock around the calls that use the device list of the Vulkan loader. docs/RENDERING.md (Vulkan
-#   Loader Lock) gives the reason for it, and tells when to remove it.
+# Two changes are not in a wgpu release yet. They are on the branch phi/vulkan-loader-lock-30 of the
+# Phi fork of wgpu, on top of the v30.0.2 tag:
+# - GlBackendOptions::webgl_power_preference (commit 4379912). docs/RENDERING.md (GPU Choice in the
+#   Browser) gives the reason for it. When a wgpu release has the option, remove this change. If the
+#   release uses another name for the option, change crates/phi_render_wgpu/src/windowed.rs to that
+#   name.
+# - A lock around the calls that use the device list of the Vulkan loader (commits 9ca078c and
+#   7682fd5). docs/RENDERING.md (Vulkan Loader Lock) gives the reason for it, and tells when to
+#   remove it.
 # They change only wgpu-types and wgpu-hal. naga, naga-types and wgpu-naga-bridge come from the same
 # commit with no change, because wgpu-hal from git uses them through workspace paths. Two copies of
 # naga do not compile with wgpu-core. Remove this table when Phi needs neither change.
 [patch.crates-io]
-wgpu-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "9ca078ca67782b548674f79ae79ff6216bf14fe9" }
-wgpu-hal = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "9ca078ca67782b548674f79ae79ff6216bf14fe9" }
-naga = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "9ca078ca67782b548674f79ae79ff6216bf14fe9" }
-naga-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "9ca078ca67782b548674f79ae79ff6216bf14fe9" }
-wgpu-naga-bridge = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "9ca078ca67782b548674f79ae79ff6216bf14fe9" }
+wgpu-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "7682fd5f6fe516ff63c6560f7eeb52708c7ccb62" }
+wgpu-hal = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "7682fd5f6fe516ff63c6560f7eeb52708c7ccb62" }
+naga = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "7682fd5f6fe516ff63c6560f7eeb52708c7ccb62" }
+naga-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "7682fd5f6fe516ff63c6560f7eeb52708c7ccb62" }
+wgpu-naga-bridge = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "7682fd5f6fe516ff63c6560f7eeb52708c7ccb62" }
