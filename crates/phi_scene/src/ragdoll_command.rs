@@ -26,7 +26,7 @@ pub(crate) fn start(world: &mut World, id: u64) -> Result<SceneCommandResult, Sc
         let bone = world
             .get_component::<ImportedModelNode>(part)
             .and_then(|node| node.bone_name.clone())
-            .unwrap_or_default();
+            .expect("the rig placed each part on a bone");
         return Err(RagdollError::PartWithoutJoint(bone).into());
     }
     for part in parts {
