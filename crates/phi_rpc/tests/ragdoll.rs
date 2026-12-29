@@ -336,3 +336,13 @@ fn the_angles_of_a_limp_ragdoll_stay_in_the_limits_that_the_physics_keeps() {
         "the hits turn the parts to their limits: {swing} {arm_up}"
     );
 }
+
+#[test]
+fn a_rig_field_of_a_wrong_type_gives_its_path() {
+    let (mut agent, id) = Agent::new();
+    let mut rig = full_rig();
+    rig["parts"][0]["mass"] = json!("heavy");
+    let (code, message) = agent.error("ragdoll.set_rig", json!({ "id": id, "rig": rig }));
+    assert_eq!(code, INVALID_PARAMS);
+    assert!(message.starts_with("rig.parts[0].mass: "), "{message}");
+}
