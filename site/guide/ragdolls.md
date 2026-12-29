@@ -6,7 +6,7 @@ title: Add ragdolls and joints
 
 A physics rig puts bodies with joints on the bones of a 3D model. The parts are hit boxes that follow the clip. A script can make them a ragdoll: a limp body that falls, or a powered body that follows its clip with a spring and moves when something hits it. This page makes an enemy that walks, takes a hit, dies and comes back. Then it adds a door on a hinge in 3D and in 2D.
 
-The code on this page is the code of the project in `tests/guides/ragdolls`. CI plays it on the desktop and checks each step. To play it, run `phi run tests/guides/ragdolls` in a copy of the Phi repository. The project uses the block character of the engine tests, which a test writes to `assets/models/block.glb`.
+The code on this page is the code of the project in `tests/guides/ragdolls`. CI plays it on the desktop and checks each step. The project uses the block character of the engine tests, which the test writes to `assets/models/block.glb`. To play it in a copy of the Phi repository, run `cargo test -p phi_engine --test guide_ragdolls` one time, then `phi run tests/guides/ragdolls`.
 
 ## Turn on ragdolls
 
@@ -21,10 +21,10 @@ The parts of a rig never touch the character body of their model, so you do not 
 `phi rig make` writes a `physics_rig` onto the model node of a prefab. Give the bones that get a part, the layers of the parts and the layers that the parts touch:
 
 ```sh
-phi rig make prefabs/enemy.pfb --bones Hips,Spine,Head,ArmLeft,ArmRight,LegLeft,LegRight --layers enemy_parts --mask world,enemy_parts
+phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
 ```
 
-Each part is a capsule along its bone, and each part below another part gets a ball joint. The limits of each ball contain the angles of all clips of the model, with 5 degrees more on each side. The command prints the angles of each part, so you can see which part turns around one axis only. Such a part, for example a knee, can be a hinge. Change it by hand.
+Each part is a capsule along its bone to its child bone, and each part below another part gets a ball joint. The limits of each ball contain the angles of all clips of the model, with 5 degrees more on each side. The command prints the angles of each part, so you can see which part turns around one axis only. Such a part, for example a knee, can be a hinge. Change it by hand.
 
 Check the masses by hand. The command gives each capsule the mass of water, and a capsule has a radius of one tenth of its bone. Hips and spine bones are short, so their parts get very small masses. On a game character with 28 bones, the command gave the hips 0.05 kg and the whole body 9.2 kg. A body of about 68 kg falls well, with these masses:
 
@@ -38,9 +38,9 @@ Check the masses by hand. The command gives each capsule the mass of water, and 
 | Each upper arm | 2.2 kg |
 | Each forearm   | 1.6 kg |
 
-Keep each part at most 20 times as heavy as the lightest part that carries it. A light part between two heavy parts makes a chain that shakes and stretches.
+Keep each part at most 20 times as heavy as the lightest part that carries it. A heavy part on a light part makes a chain that shakes and stretches.
 
-This is the prefab of the enemy. The blocks of the test character have box parts, and the knees are hinges:
+The block character of this page has no child bones below its arms and legs, so the command cannot make its rig. This rig is written by hand. Each block has a box part, and the legs are hinges at the hips:
 
 <<< ../../tests/guides/ragdolls/prefabs/enemy.pfb{json}
 
