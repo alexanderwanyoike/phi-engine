@@ -59,3 +59,17 @@ fn a_new_rig_finds_its_hanging_parts_again() {
     app.step_frames(1, DT);
     assert!(hanging(&app.world, "Arm"));
 }
+
+#[test]
+fn a_part_that_no_longer_hangs_in_a_new_rig_holds_its_weight_again() {
+    let mut app = loaded(rig_with_arm([0.0, -0.25, 0.0]));
+    assert!(hanging(&app.world, "Arm"));
+    let id = named(&app.world, "Body").to_u64();
+    let rig = rig_with_arm([0.25, 0.0, 0.0]);
+    command(
+        &mut app.world,
+        json!({ "type": "set_physics_rig", "id": id, "rig": rig }),
+    );
+    app.step_frames(1, DT);
+    assert!(!hanging(&app.world, "Arm"));
+}
