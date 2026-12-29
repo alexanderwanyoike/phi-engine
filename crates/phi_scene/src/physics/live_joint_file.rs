@@ -14,7 +14,16 @@ pub(crate) fn live_joint_file(world: &World, entity: Entity) -> Option<JointFile
 /// The `joint` field of a live entity without its rest pose, for a tool that changes the fields.
 pub fn joint_fields(world: &World, entity: Entity) -> Option<JointFile> {
     let joint = world.get_component::<Joint>(entity)?;
-    let dimension = physics_dimension(world, entity).unwrap_or(PhysicsDimension::Three);
+    // Without a body, only the transforms tell the dimension.
+    let dimension = physics_dimension(world, entity).unwrap_or_else(|| {
+        let has_2d = world.get_component::<Transform2D>(entity).is_some();
+        let has_3d = world.get_component::<Transform3D>(entity).is_some();
+        if has_2d && !has_3d {
+            PhysicsDimension::Two
+        } else {
+            PhysicsDimension::Three
+        }
+    });
     Some(joint.to_file(dimension))
 }
 
