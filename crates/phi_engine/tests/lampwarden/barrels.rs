@@ -2,9 +2,11 @@
 
 use phi_core::{Transform3D, Vec2, Vec3};
 
-use crate::game::{frames, Game, FRAME};
+use crate::game::{frames, Game, FRAME, LAMPS};
 use crate::project::set_property;
 
+/// The barrel has this radius, and the warden and a Gloom have a radius of 0.45 m.
+const BARREL_RADIUS: f32 = 0.375;
 const HALF_HEIGHT: f32 = 0.5;
 /// A line along the south side of the courtyard with no obstacle between x = -9 and x = 9.
 const OPEN_Z: f32 = 8.0;
@@ -48,7 +50,6 @@ fn the_warden_pushes_a_barrel_and_the_barrel_stops_again() {
         "the warden did not push the barrel: {pushed}"
     );
     let gap = ground(pushed).distance(ground(game.position("Warden")));
-    // The barrel has a radius of 0.375 m, and the warden has a radius of 0.45 m.
     assert!(gap > 0.8, "the warden is in the barrel, {gap} m from it");
 
     game.walk(0.0, 0.0);
@@ -114,7 +115,12 @@ fn a_gloom_reaches_the_warden_when_it_pins_a_barrel_against_the_base_of_a_lamp()
     let mut game = start_with_one_gloom();
     let lamp = game.position("Lamp2");
     put(&mut game, "Gloom1", lamp.x - 3.0, lamp.z);
-    put(&mut game, "Barrel1", lamp.x - 0.4 - 0.375 - 0.02, lamp.z);
+    put(
+        &mut game,
+        "Barrel1",
+        lamp.x - 0.4 - BARREL_RADIUS - 0.02,
+        lamp.z,
+    );
     put(&mut game, "Warden", lamp.x + 1.5, lamp.z);
 
     let goal = Vec2::new(lamp.x + 1.5, lamp.z);
@@ -138,4 +144,76 @@ fn a_gloom_that_appears_on_a_barrel_gets_out_and_goes_to_the_warden() {
         reached.is_some_and(|count| count < frames(8.0)),
         "the Gloom reached the warden after {reached:?} frames"
     );
+}
+
+#[test]
+fn the_warden_lights_a_lamp_over_a_barrel_that_it_pins_against_the_lamp() {
+    let mut game = start(0);
+    for lamp in LAMPS {
+        let base = game.position(lamp);
+        // The warden comes from the centre of the courtyard, as from the hearth.
+        let toward = ground(base).normalize();
+        let barrel = ground(base) - toward * (0.4 + BARREL_RADIUS + 0.02);
+        let warden = ground(base) - toward * 2.5;
+        put(&mut game, "Barrel1", barrel.x, barrel.y);
+        put(&mut game, "Warden", warden.x, warden.y);
+
+        game.walk(toward.x, toward.y);
+        game.run(0.5);
+        game.walk(0.0, 0.0);
+        game.hold("light", true);
+        game.run(1.5);
+        game.hold("light", false);
+        let distance = ground(base).distance(ground(game.position("Warden")));
+        assert!(
+            game.brightness(lamp) > 0.0,
+            "{lamp} does not burn, and the warden is {distance} m from it"
+        );
+    }
+}
+
+#[test]
+fn the_warden_gets_out_of_each_corner_that_barrels_close() {
+    for (x, z) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+        let mut game = start(0);
+        // The crates in two of the corners leave no more place than this.
+        let corner = Vec2::new(12.0 * x, 8.0 * z);
+        put(&mut game, "Warden", corner.x, corner.y);
+        put(&mut game, "Barrel1", corner.x - 0.9 * x, corner.y);
+        put(
+            &mut game,
+            "Barrel2",
+            corner.x - 0.65 * x,
+            corner.y - 0.65 * z,
+        );
+        put(&mut game, "Barrel3", corner.x, corner.y - 0.9 * z);
+        put(&mut game, "Barrel4", corner.x - 1.7 * x, corner.y - 0.3 * z);
+        game.run(FRAME);
+
+        game.walk_to_point(Vec3::new(8.5 * x, 0.0, 4.0 * z), 0.5);
+    }
+}
+
+#[test]
+fn a_sprint_does_not_push_a_barrel_over_a_wall() {
+    let mut game = start(0);
+    set_property(&mut game.app, "Lantern", "capacity", 100_000.into());
+    for (direction, place) in [
+        (Vec2::Y, Vec2::new(-5.0, 6.0)),
+        (Vec2::NEG_Y, Vec2::new(-5.0, -5.0)),
+        (Vec2::X, Vec2::new(10.0, 0.0)),
+        (Vec2::NEG_X, Vec2::new(-10.0, 0.0)),
+    ] {
+        let barrel = place + direction * 1.0;
+        put(&mut game, "Warden", place.x, place.y);
+        put(&mut game, "Barrel1", barrel.x, barrel.y);
+        game.hold("sprint", true);
+        game.walk(direction.x, direction.y);
+        game.run(3.0);
+        let barrel = game.position("Barrel1");
+        assert!(
+            barrel.x.abs() < 14.0 && barrel.z.abs() < 10.0 && barrel.y > 0.3,
+            "the barrel left the courtyard along {direction}: {barrel}"
+        );
+    }
 }
