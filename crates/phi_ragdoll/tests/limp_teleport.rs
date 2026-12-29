@@ -16,11 +16,19 @@ const JUMP: f32 = 5.0;
 
 /// Moves the character by `JUMP` to the side and resets its interpolation, as a respawn does.
 fn teleport(world: &mut World) {
+    move_hero(world);
+    reset_hero(world);
+}
+
+fn move_hero(world: &mut World) {
     let hero = named(world, "Hero");
     let mut transform = *world.get_component::<Transform3D>(hero).unwrap();
     transform.position.x += JUMP;
     world.insert_component(hero, transform);
-    let id = hero.to_u64();
+}
+
+fn reset_hero(world: &mut World) {
+    let id = named(world, "Hero").to_u64();
     command(
         world,
         json!({ "type": "reset_physics_interpolation", "id": id }),
@@ -157,9 +165,8 @@ fn a_teleport_of_the_character_after_the_start_leaves_the_limp_rig_where_it_fall
     }
 }
 
-#[test]
-fn the_picture_of_a_limp_rig_does_not_jump_with_a_teleport_of_the_character() {
-    let app = limp_then(true, START + 5);
+/// The limbs keep their pose history, because their parents stay with the hips.
+fn assert_smooth_picture(app: &App) {
     for part in PARTS {
         let history = app
             .world
@@ -170,7 +177,15 @@ fn the_picture_of_a_limp_rig_does_not_jump_with_a_teleport_of_the_character() {
         assert!(jump.length() < 0.1, "{part} jumps {jump} in the picture");
         // Only the hips have a parent that goes with the character.
         if part != "Hips" {
-            assert!(jump.length() > 0.0, "the history of {part} starts again");
+            let swing = history
+                .current_rotation
+                .angle_between(history.previous_rotation);
+            assert!(swing > 1e-4, "the history of {part} starts again");
         }
     }
+}
+
+#[test]
+fn the_picture_of_a_limp_rig_does_not_jump_with_a_teleport_of_the_character() {
+    assert_smooth_picture(&limp_then(true, START + 5));
 }
