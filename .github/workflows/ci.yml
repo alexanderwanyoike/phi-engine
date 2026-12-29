@@ -213,6 +213,14 @@ jobs:
         run: |
           ulimit -c unlimited || true
           cargo nextest run --locked --profile ci ${{ matrix.tests }}
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          # A new try of the job keeps its own report, because an artifact name is used one time in a run.
+          name: workspace-tests-${{ matrix.id }}-${{ github.run_attempt }}
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: ignore
       - name: Write the stacks of the tests that crashed
         if: failure() && steps.tests.outcome == 'failure'
         continue-on-error: true
@@ -225,14 +233,6 @@ jobs:
         with:
           name: core-traces-${{ matrix.id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/core-traces
-          if-no-files-found: ignore
-      - name: Keep the test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          # A new try of the job keeps its own report, because an artifact name is used one time in a run.
-          name: workspace-tests-${{ matrix.id }}-${{ github.run_attempt }}
-          path: target/nextest/ci/junit.xml
           if-no-files-found: ignore
       - uses: ./.github/actions/no-changed-files
 
