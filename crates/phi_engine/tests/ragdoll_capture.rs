@@ -1,4 +1,5 @@
-//! A walking character falls as a limp ragdoll in the picture, with no jump at the start.
+//! A walking character falls as a limp ragdoll in the picture, with no jump at the start, and
+//! blends back to its walk with no jump at the stop.
 
 #[path = "../../phi_scene/tests/gltf_fixture/block_character.rs"]
 mod block_character;
@@ -167,13 +168,17 @@ fn render(app: &mut App) -> Vec<u8> {
     })
 }
 
-fn head_height(app: &App) -> f32 {
-    let head = named(app, "Head");
-    world_transform_3d(&app.world, head)
+fn world_position(app: &App, name: &str) -> phi_core::Vec3 {
+    let entity = named(app, name);
+    world_transform_3d(&app.world, entity)
         .unwrap()
         .0
         .translation
-        .y
+        .into()
+}
+
+fn head_height(app: &App) -> f32 {
+    world_position(app, "Head").y
 }
 
 fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
@@ -243,5 +248,72 @@ fn a_walking_character_falls_as_a_limp_ragdoll_with_no_jump() {
     assert!(
         fallen < standing - 0.8,
         "the head falls from {standing} to {fallen}"
+    );
+}
+
+/// The steps of the fall before the stop, and of the blend back.
+const FALL_STEPS: u32 = 60;
+const BLEND_STEPS: u32 = 30;
+
+#[test]
+fn a_limp_ragdoll_blends_back_to_its_walk_with_no_jump() {
+    let mut app = build();
+    let id = named(&app, "Body").to_u64();
+    command(
+        &mut app,
+        json!({ "type": "play_animation", "id": id, "clip": "Walk", "loop": true }),
+    );
+    step(&mut app, WALK_STEPS);
+    let walking = render(&mut app);
+    step(&mut app, 1);
+    let walked = differing_pixels(&walking, &render(&mut app));
+    let standing = head_height(&app);
+    command(&mut app, json!({ "type": "start_ragdoll", "id": id }));
+    step(&mut app, FALL_STEPS);
+    let lying = render(&mut app);
+    let fallen = head_height(&app);
+    // A game moves the character to the hips, and then stops the ragdoll.
+    let (hips, hero) = (world_position(&app, "Hips"), named(&app, "Hero").to_u64());
+    let feet = world_position(&app, "Hero").y;
+    command(
+        &mut app,
+        json!({ "type": "set_world_position", "id": hero, "position": [hips.x, feet, hips.z] }),
+    );
+    command(
+        &mut app,
+        json!({ "type": "stop_ragdoll", "id": id, "blend": BLEND_STEPS as f32 * DT }),
+    );
+    step(&mut app, 1);
+    let stopped = render(&mut app);
+    step(&mut app, BLEND_STEPS / 2);
+    let blending = render(&mut app);
+    step(&mut app, BLEND_STEPS);
+    let up = render(&mut app);
+    if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
+        let pictures = [&lying, &stopped, &blending, &up];
+        let mut row = image::RgbaImage::new(WIDTH * 4, HEIGHT);
+        for (index, picture) in pictures.into_iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("ragdoll-blend.png")).unwrap();
+    }
+
+    let moved = differing_pixels(&lying, &stopped);
+    let rose = differing_pixels(&lying, &up);
+    // The first of 30 blend steps changes no more pixels than two steps of the walk.
+    assert!(
+        moved <= 2 * walked,
+        "{moved} pixels change at the stop, and {walked} in a step of the walk"
+    );
+    assert!(rose > 4 * walked, "{rose} pixels change in the blend");
+    let up_height = head_height(&app);
+    assert!(
+        fallen < standing - 0.8,
+        "the head falls from {standing} to {fallen}"
+    );
+    assert!(
+        (up_height - standing).abs() < 0.05,
+        "the head gets back to {up_height} and not to {standing}"
     );
 }
