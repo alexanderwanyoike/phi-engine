@@ -168,7 +168,12 @@ impl ClipPoses {
                     // the simulation, which a hit moves.
                     None => {
                         let body = &rapier.bodies[body];
-                        (!body.is_dynamic()).then(|| *body.position())
+                        // A kinematic body has the clip pose of this step as its next pose.
+                        if body.is_kinematic() {
+                            Some(*body.next_position())
+                        } else {
+                            (!body.is_dynamic()).then(|| *body.position())
+                        }
                     }
                 };
                 above
