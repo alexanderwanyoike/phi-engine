@@ -224,13 +224,15 @@ fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
         .map_err(|err| format!("Found no RPC session in {}: {err}", project_dir.display()))
 }
 
-/// Prints why `phi rpc` refuses its arguments and exits. A line that names the correct command or
-/// flag needs no usage.
+/// Prints why `phi rpc` refuses its arguments and exits. A line that names the command or the flag
+/// needs no usage.
 fn refuse_request(error: RpcRequestError) -> ! {
     eprintln!("{error}");
     if !matches!(
         error,
-        RpcRequestError::UnknownCommand(_) | RpcRequestError::Flag(_)
+        RpcRequestError::UnknownCommand(_)
+            | RpcRequestError::Flag(_)
+            | RpcRequestError::CommandFlag(_)
     ) {
         print_usage();
     }
