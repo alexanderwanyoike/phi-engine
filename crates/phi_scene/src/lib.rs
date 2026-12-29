@@ -262,12 +262,12 @@ pub use physics::{
     update_joint_rests, BlendBack, BlendFrom, Body, BodyImpulse2D, BodyImpulse3D, BodyImpulses2D,
     BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D, BodyPoses3D, CharacterBody,
     CharacterSettingsError, ClipPose, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
-    CollisionExceptions, CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D,
-    InterpolatedPose3D, Joint, JointDrive3D, JointFile, JointKind, JointKindName, JointPose,
-    JointRest, MotionMode, NewRig, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
-    PhysicsFields, PhysicsInterpolationEnabled, PhysicsRig, PhysicsRigFile, PhysicsTeleport2D,
-    PhysicsTeleport3D, PoseOffset, PoweredPart, RagdollsEnabled, RigPart, RigPartFile,
-    ScenePhysicsError,
+    CollisionExceptions, CollisionLayerNames, CollisionLayerNamesError, DriveSpace,
+    InterpolatedPose2D, InterpolatedPose3D, Joint, JointDrive3D, JointFile, JointKind,
+    JointKindName, JointPose, JointRest, MotionMode, NewRig, PhysicsDimension, PhysicsEvent,
+    PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled, PhysicsRig,
+    PhysicsRigFile, PhysicsTeleport2D, PhysicsTeleport3D, PoseOffset, PoweredPart, RagdollsEnabled,
+    RigPart, RigPartFile, ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};
 pub use play_animation_args::PlayAnimationArgs;

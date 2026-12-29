@@ -15,6 +15,7 @@ mod collision_exceptions;
 mod collision_layer_names;
 mod dimension;
 mod drive_pose;
+mod drive_space;
 mod events;
 mod fields;
 mod interpolated_body;
@@ -59,6 +60,7 @@ pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
 pub(crate) use dimension::DimensionParts;
 pub use dimension::{physics_dimension, PhysicsDimension};
 pub use drive_pose::drive_pose;
+pub use drive_space::DriveSpace;
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
 pub(crate) use interpolated_body::{

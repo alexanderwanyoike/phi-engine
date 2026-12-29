@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use phi_core::{Entity, World};
-use phi_scene::{joined_body, physics_dimension, Joint, JointDrive3D, JointPose};
+use phi_scene::{physics_dimension, DriveSpace, JointDrive3D, JointPose};
 
 use super::body::PhysicsBody;
 use super::dim::rapier::dynamics::{ImpulseJointHandle, RigidBodyBuilder, RigidBodyHandle};
@@ -77,12 +77,9 @@ fn wanted_drives(
         .filter(|&(entity, _)| physics_dimension(world, entity) == Some(dim::DIMENSION))
         .filter_map(|(entity, drive)| {
             let own = handle(entity).filter(|&own| rapier.bodies[own].is_dynamic())?;
-            let other = match world.get_component::<Joint>(entity) {
-                Some(joint) if joint.enabled => {
-                    let other = joined_body(world, entity)?;
-                    Some((other, handle(other)?))
-                }
-                _ => None,
+            let other = match DriveSpace::of(world, entity)? {
+                DriveSpace::Joined(other) => Some((other, handle(other)?)),
+                DriveSpace::World => None,
             };
             let wanted = WantedDrive {
                 entity,
