@@ -2,8 +2,10 @@ use phi_core::{Entity, Transform3D, World};
 use phi_physics::colliders_overlap_3d;
 use phi_scene::{ancestors, rest_transform, Collider3D, CollisionExceptions, NewRig, RigPart};
 
+use crate::hanging_parts::mark_hanging_parts;
+
 /// Gives each new rig a `CollisionExceptions` for its parts that overlap in the rest pose of the
-/// model, before the first physics step of the rig. The rule is the one of
+/// model, and its `HangingPart` marks, before the first physics step of the rig. The rule is the one of
 /// `RagdollSettings::DisableParentChildCollisions` of Jolt Physics (MIT), with the rest pose of the
 /// model in place of the joint matrices.
 pub(crate) fn except_rest_pairs(world: &mut World) {
@@ -14,6 +16,7 @@ pub(crate) fn except_rest_pairs(world: &mut World) {
         .collect();
     for model in models {
         world.remove_component::<NewRig>(model);
+        mark_hanging_parts(world, model);
         let parts: Vec<(Entity, Collider3D, Vec<Transform3D>)> = world
             .query::<RigPart>()
             .into_iter()
