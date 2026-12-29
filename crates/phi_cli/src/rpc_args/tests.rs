@@ -118,8 +118,6 @@ fn the_fog_command_changes_the_fog_density() {
         rpc_command("fog", &["0.04"]).ok(),
         Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
     );
-    assert!(rpc_command("fog", &["thick"]).is_err());
-    assert!(rpc_command("fog", &[]).is_err());
 }
 
 #[test]
@@ -323,5 +321,53 @@ fn a_mistyped_audio_command_gets_a_hint() {
             error.contains(&format!("Did you mean \"{nearest}\"?")),
             "{typed}: {error}"
         );
+    }
+}
+
+#[test]
+fn a_number_that_is_wrong_or_not_there_is_not_the_default() {
+    for (command, needs) in [
+        ("bloom", "a finite number, such as 0.5"),
+        ("saturation", "a finite number, such as 1.2"),
+        ("fog", "a finite number, such as 0.04"),
+    ] {
+        for (args, got) in [
+            (&["NaN"][..], "NaN"),
+            (&["inf"], "inf"),
+            (&["1e39"], "1e39"),
+            (&["much"], "much"),
+            (&[], "no number"),
+        ] {
+            assert_eq!(
+                rpc_command(command, args).unwrap_err().to_string(),
+                format!("{command} needs {needs}. It got {got}.")
+            );
+        }
+    }
+    for word in ["-1", "0", "2.5", "many"] {
+        assert_eq!(
+            rpc_command("step", &[word]).unwrap_err().to_string(),
+            format!("step needs a whole number of steps, such as 6. It got {word}.")
+        );
+    }
+}
+
+#[test]
+fn the_picture_and_step_commands_send_their_number() {
+    for (command, args, request) in [
+        (
+            "bloom",
+            &["0.5"][..],
+            ("render.post_process", json!({ "bloom_intensity": 0.5 })),
+        ),
+        (
+            "saturation",
+            &["1.5"],
+            ("render.post_process", json!({ "saturation": 1.5 })),
+        ),
+        ("step", &["6"], ("playtest.step", json!({ "count": 6 }))),
+        ("step", &[], ("playtest.step", json!({ "count": 1 }))),
+    ] {
+        assert_eq!(rpc_command(command, args).unwrap(), request, "{command}");
     }
 }
