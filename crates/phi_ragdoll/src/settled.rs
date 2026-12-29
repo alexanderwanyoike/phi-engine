@@ -4,11 +4,8 @@ use phi_scene::{BlendBack, ClipPose, RigPart};
 
 /// `true` when the rig of `model` is limp or powered, and each started part settled in the
 /// physics. A game that removes bodies also needs a timer, because a part on a moving lift never
-/// sleeps (HLDD 7.6).
-pub fn is_settled(world: &World, model: Entity) -> bool {
-    let Some(physics) = world.get_resource::<PhysicsWorld3D>() else {
-        return false;
-    };
+/// sleeps (HLDD 7.6). A script phase takes the physics out of the world, so the caller gives it.
+pub fn is_settled(world: &World, physics: &PhysicsWorld3D, model: Entity) -> bool {
     let mut has_started_part = false;
     // Only started parts have a clip pose, so the query is short.
     for (part, _) in world.query::<ClipPose>() {

@@ -4,6 +4,7 @@
 mod support;
 
 use phi_core::{App, World};
+use phi_physics::PhysicsWorld3D;
 use phi_ragdoll::is_settled;
 use support::figure_scene::{ball, floor, hero};
 use support::ragdoll_app::{app, hold_clip, named, start, start_powered, stop, Action, Script, DT};
@@ -18,7 +19,8 @@ struct Answers(Vec<(&'static str, bool)>);
 
 fn ask(phase: &'static str) -> Action {
     Box::new(move |world: &mut World| {
-        let settled = is_settled(world, named(world, "Body"));
+        let physics = world.get_resource::<PhysicsWorld3D>().unwrap();
+        let settled = is_settled(world, physics, named(world, "Body"));
         world
             .resource_or_default::<Answers>()
             .0
@@ -27,7 +29,8 @@ fn ask(phase: &'static str) -> Action {
 }
 
 fn settled(app: &App) -> bool {
-    is_settled(&app.world, named(&app.world, "Body"))
+    let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+    is_settled(&app.world, physics, named(&app.world, "Body"))
 }
 
 /// The figure with the default damping of a rig. The rig of the other tests has no damping, and
