@@ -213,9 +213,12 @@ impl MadeDrive {
         let (other, hidden) = match wanted.other {
             Some((_, other)) => (other, None),
             None => {
-                let hidden = RigidBodyBuilder::kinematic_position_based()
-                    .pose(dim::world_pose(&wanted.drive)?)
+                // The hidden body moves from the part to the drive pose in this step, so its
+                // speed is the speed of the part, and the damping does not stop the part.
+                let mut hidden = RigidBodyBuilder::kinematic_position_based()
+                    .pose(*rapier.bodies[wanted.own].position())
                     .build();
+                hidden.set_next_kinematic_position(dim::world_pose(&wanted.drive)?);
                 let hidden = rapier.insert_body(hidden);
                 (hidden, Some(hidden))
             }
