@@ -50,6 +50,7 @@ fn a_frame_count_is_a_whole_number() {
                 &["--screenshot", "x.png", &format!("--frames={value}")],
                 &line,
             ),
+            (&["--rpc", "--frames", value], &line),
         ]);
     }
 }
