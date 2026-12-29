@@ -29,18 +29,22 @@ fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/web/fixtures/ragdolls")
 }
 
-/// The two tests share one run, because each run writes the model file that the other loads.
+/// The two tests share one run with `cargo test`, so the scene plays only once.
 fn played() -> &'static [GameState] {
     static STATES: OnceLock<Vec<GameState>> = OnceLock::new();
     STATES.get_or_init(play)
 }
 
 /// The model is made in code, as `scripts/build-ragdoll-test.sh` makes it for the browser test.
+/// A runner with one process for each test writes it in each process, so each process writes its
+/// own file and renames it, and a test that reads it never sees a part of a file.
 fn play() -> Vec<GameState> {
     let folder = fixture();
     let models = folder.join("assets/models");
     std::fs::create_dir_all(&models).unwrap();
-    std::fs::write(models.join("block.glb"), block_character::block_character()).unwrap();
+    let part = models.join(format!("block.glb.{}.part", std::process::id()));
+    std::fs::write(&part, block_character::block_character()).unwrap();
+    std::fs::rename(&part, models.join("block.glb")).unwrap();
     // The project load writes a stale names file, so a model change must fail here instead.
     assert_eq!(
         check_names_file(&folder).unwrap().state,
