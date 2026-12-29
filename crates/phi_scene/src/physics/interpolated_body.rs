@@ -162,4 +162,20 @@ mod tests {
         assert!(has_interpolated_body_3d(&world, child));
         assert!(!has_interpolated_body_2d(&world, child));
     }
+
+    #[test]
+    fn a_limp_part_with_no_joint_has_a_pose_history_and_can_teleport() {
+        let mut world = World::new();
+        let parent = world.spawn();
+        world.insert_component(parent, Transform3D::default());
+        let part = world.spawn();
+        world.insert_component(part, Transform3D::default());
+        world.insert_component(part, body(BodyKind::Dynamic));
+        set_parent(&mut world, part, Some(parent), KeepTransform::Local).unwrap();
+        assert!(!has_interpolated_body_3d(&world, part));
+        assert!(!can_teleport_3d(&world, part));
+        world.insert_component(part, ClipPose(Transform3D::default()));
+        assert!(has_interpolated_body_3d(&world, part));
+        assert!(can_teleport_3d(&world, part));
+    }
 }
