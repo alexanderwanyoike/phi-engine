@@ -18,6 +18,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_3d.rs"]
 mod dim;
+#[path = "shared/excepted_pairs.rs"]
+mod excepted_pairs;
 #[path = "shared/flat_face.rs"]
 mod flat_face;
 #[path = "shared/floating.rs"]
@@ -61,6 +63,12 @@ mod dimension_tests;
 #[cfg(test)]
 mod event_tests;
 #[cfg(test)]
+#[path = "shared/excepted_character_tests.rs"]
+mod excepted_character_tests;
+#[cfg(test)]
+#[path = "shared/excepted_pair_tests.rs"]
+mod excepted_pair_tests;
+#[cfg(test)]
 #[path = "shared/flat_wall_tests.rs"]
 mod flat_wall_tests;
 #[cfg(test)]
@@ -75,6 +83,8 @@ mod impulse_point_tests;
 mod joined_dimension_tests;
 #[cfg(test)]
 mod joint_change_tests;
+#[cfg(test)]
+mod joint_contact_tests;
 #[cfg(test)]
 mod joint_debug_tests;
 #[cfg(test)]

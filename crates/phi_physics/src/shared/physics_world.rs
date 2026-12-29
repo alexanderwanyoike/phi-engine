@@ -14,6 +14,7 @@ use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld, Vect,
 };
+use super::excepted_pairs::ExceptedPairs;
 use super::joints::Joints;
 use super::refused_mix::RefusedMix;
 use super::teleports::Teleports;
@@ -25,6 +26,7 @@ pub struct PhysicsWorld {
     pub(super) rapier: RapierWorld,
     pub(super) bodies: BTreeMap<u32, PhysicsBody>,
     joints: Joints,
+    excepted_pairs: ExceptedPairs,
     scene_revision: SceneRevision,
     triggers: TriggerCollector,
     query_bvh: Option<Bvh>,
@@ -146,6 +148,8 @@ impl PhysicsWorld {
                 }
             }
         }
+        self.excepted_pairs
+            .sync(world, &self.bodies, &mut self.rapier);
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
@@ -226,7 +230,9 @@ impl PhysicsWorld {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
             self.set_gravity(dim::gravity(&settings));
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
-            events = self.triggers.step(&mut self.rapier, world);
+            events = self
+                .triggers
+                .step(&mut self.rapier, &self.excepted_pairs, world);
             // An independent child pose must use the parent's new pose, not the previous step.
             let mut order: Vec<_> = self
                 .bodies
@@ -298,6 +304,7 @@ impl PhysicsWorld {
             self.rapier = RapierWorld::default();
             self.bodies.clear();
             self.joints = Joints::default();
+            self.excepted_pairs = ExceptedPairs::default();
             self.triggers = TriggerCollector::default();
             self.query_bvh = None;
         }

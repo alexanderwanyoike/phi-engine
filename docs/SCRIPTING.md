@@ -2105,6 +2105,8 @@ The call moves the current script position, including a teleport earlier in the 
 
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
 
+A body that a joint joins to the character is not in the way of the character. The call does not see it, so it is no wall, no floor and no moving platform. This is not true for a joint with `enabled` set to `false`. A ray or a shape cast still finds the body.
+
 A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error, such as `CharacterBody2D.moveAndSlide works only in onFixedUpdate.` A call after `destroy()` gives `CharacterBody2D.moveAndSlide needs a live character.`, with the name of the class. The move of a failed script phase does not go into physics in that step. The scripts keep the new position and send it again with the next step, as for each other change (see [How Data Moves Between Rust and the Scripts](#how-data-moves-between-rust-and-the-scripts)).
 
 A top-down or flying character has no floor. Set `motionMode = 'floating'` on it, or `"motion_mode": "floating"` in the scene file. The default is `'grounded'`. A floating character follows `_move_and_slide_floating` of Godot. Each surface that it hits is a wall, and the call does not change its `velocity`. A hit less than 15 degrees plus 0.01 rad from straight on stops the move.
