@@ -3,6 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
+use crate::physics::BodiesAbove;
 use crate::script_props::{check_entity_props, check_prefab_instance_props, ScriptPropError};
 use crate::{EntityNode, ModelInstance, ModelInstanceNode, PrefabInstanceNode, SceneError};
 use phi_core::{Entity, World};
@@ -45,11 +46,15 @@ impl SceneNode {
         models
     }
 
-    pub(crate) fn from_tree(world: &World, root: Entity) -> Result<Self, SceneError> {
+    pub(crate) fn from_tree(
+        world: &World,
+        root: Entity,
+        above: &BodiesAbove,
+    ) -> Result<Self, SceneError> {
         if let Some(model) = world.get_component::<ModelInstance>(root) {
             Ok(Self::Model(model.to_node(world, root)?))
         } else {
-            EntityNode::from_tree(world, root).map(Self::from)
+            EntityNode::from_tree(world, root, above).map(Self::from)
         }
     }
 

@@ -1,7 +1,7 @@
 use phi_core::{Entity, Transform2D, Vec2, World};
 
 use super::blend_axis::blend_axis;
-use super::interpolated_body::has_interpolated_body_2d;
+use super::interpolated_body::{can_teleport_2d, has_interpolated_body_2d};
 
 /// Marks an explicit teleport until physics consumes the new pose.
 #[derive(Debug, Clone, Copy)]
@@ -57,14 +57,16 @@ impl InterpolatedPose2D {
 }
 
 pub(crate) fn reset_interpolation_2d(world: &mut World, entity: Entity) -> bool {
-    if !has_interpolated_body_2d(world, entity) {
+    if !can_teleport_2d(world, entity) {
         return false;
     }
-    let transform = world
-        .get_component::<Transform2D>(entity)
-        .copied()
-        .unwrap_or_default();
-    world.insert_component(entity, InterpolatedPose2D::new(transform));
+    if has_interpolated_body_2d(world, entity) {
+        let transform = world
+            .get_component::<Transform2D>(entity)
+            .copied()
+            .unwrap_or_default();
+        world.insert_component(entity, InterpolatedPose2D::new(transform));
+    }
     world.insert_component(entity, PhysicsTeleport2D);
     true
 }
