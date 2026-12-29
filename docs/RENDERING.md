@@ -363,7 +363,7 @@ Each 2D texture view draws the 2D particles on its view layers in its own list, 
 - **`velocity`.** The instance gives the world velocity times `stretch` in `axis_rotation.xyz`. The quad has its y axis along this axis, with a length of `size + |axis|`, and its width is `size`. It turns around the axis to face the camera, as Godot `PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY`. The rotation of the particle does not apply. A particle at rest draws as a billboard. A stretch axis, or a streak side, with a square length of `1e-12` or less counts as zero on all levels (`MIN_SQUARED_LENGTH` in `particle_look.wesl` and `particle_axes.rs`). So a velocity that drag made very small draws a billboard and not a NaN.
 - **`flat`.** The quad lies in the X and Y axes of the emitter in this frame, which the draw uniform gives as unit world vectors. It turns in that plane with the rotation of the particle. The scale of the entity changes only the size.
 
-The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` and `particles_2d_flipbook_and_streaks` check a flipbook, a `pixelated` image, streaks and a flat ring on Full, Standard and Basic, in 3D and 2D.
+The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` and `particles_2d_flipbook_and_streaks` check a flipbook, a `pixelated` image, streaks and a flat ring on Full, Standard and Basic, in 3D and 2D. The cases `particles_large_flat_ring` and `particles_flat_quad_at_near_plane` check that a large flat ring and a flat quad that crosses the near plane cover nearly the same pixels on Basic and Full.
 
 ### Ribbons
 
@@ -373,7 +373,7 @@ A `ribbon` draw joins the instances of its emitter, oldest first, into one strip
 - **The side.** `vs_ribbon` in `particle.wesl` makes the side of each point normal to its tangent and to the direction to the camera, so the strip faces each camera, also in a texture view. In 2D, the side is the tangent turned by 90 degrees. A side with a square length of `1e-12` or less uses the camera up axis, or the 2D Y axis.
 - **The look.** An image maps `u` along the whole ribbon and `v` across it. A shape gives the profile across the ribbon, on the centre line of the shape. So the default `circle` gives a strip with soft edges.
 - **Order.** The extract and the texture views do not sort the points of a ribbon, because the strip needs the spawn order.
-- **Basic.** `ribbon_segment.rs` blends each segment as two triangles with the top-left rule of `rasterizer.rs`, so a pixel on their shared edge blends once. The corner values blend linearly on the screen, not with the perspective blend of the GPU. A segment with a point behind the camera does not draw.
+- **Basic.** `ribbon_segment.rs` blends each segment as two triangles with the top-left rule of `screen_triangle.rs`, so a pixel on their shared edge blends once. The corner values blend linearly on the screen, not with the perspective blend of the GPU. A segment with a point behind the camera does not draw.
 
 The screenshot cases `particles_ribbon` and `particles_2d_ribbon` check, on Full, Standard and Basic, that a ribbon behind a moving entity draws as one band with no gap at its corners. On Full and Standard they also check a ribbon in a 3D and in a 2D texture view.
 
@@ -381,12 +381,12 @@ The screenshot cases `particles_ribbon` and `particles_2d_ribbon` check, on Full
 
 `crates/phi_render_cpu/src/particles.rs` draws `FrameDesc.particles` at the half size of Basic, with the same draws as Full and Standard (`ParticleFrame::draws_3d` and `draws_2d`).
 
-- **3D.** The 3D draws on the camera layers come after the meshes and before the sprites, far to near by emitter. `particle_quad.rs` blends each particle as a parallelogram in scene pixels, with the depth of its centre. A billboard is a turned square. A streak or a flat quad goes between the screen points of its two corner axes from `particle_axes.rs`, so a large flat quad near the camera has no perspective inside it. When a corner axis of a streak or a flat quad ends behind the camera, Basic does not draw that particle, while Full and Standard clip it. A pixel draws only in front of the depth that `Scene3d::depth_at` gives, and particles write no depth. Basic draws blend meshes as opaque, so particles behind a glass mesh do not show. A frame with 3D particles and no mesh draws the sky and the particles.
-- **Blends and fog.** The `add` and `alpha` blends and the fog are the same as on Full. Each particle takes `fog_amount` of `lighting.rs` at its centre.
+- **3D.** The 3D draws on the camera layers come after the meshes and before the sprites, far to near by emitter. `particle_quad.rs` blends a billboard as a turned square in scene pixels, with the depth of its centre, because all of it has one depth. `world_quad.rs` blends a streak or a flat quad with the corner axes of `particle_axes.rs`. It uses the triangle path of the meshes in `screen_triangle.rs`, so the quad has perspective, a depth for each pixel and a clip at the near plane, as on Full and Standard. A pixel draws only in front of the depth that `Scene3d::depth_at` gives, and particles write no depth. Basic draws blend meshes as opaque, so particles behind a glass mesh do not show. A frame with 3D particles and no mesh draws the sky and the particles.
+- **Blends and fog.** The `add` and `alpha` blends and the fog are the same as on Full. A billboard takes `fog_amount` of `lighting.rs` at its centre, and a streak or a flat quad takes it at each pixel.
 - **Looks.** Shapes use the sprite distances of `shape_sdf.rs`, with an edge of one scene pixel. Images sample the full image region of `cpu_images.rs`. A flipbook samples the cell of the frame. Basic has no mip maps, so a small particle averages a grid of up to 4 × 4 samples over its pixel. A render texture image does not draw on Basic.
 - **2D.** `draw_sprites` in `scene_2d.rs` puts each 2D draw before the first sprite with a higher `draw_order_2d` key, as on Full and Standard. 2D particles have no fog.
 
-The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks, the 2D flipbook and streaks, and the ribbons have Basic references. Basic does not draw texture views, so the texture view cases have none.
+The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks, the large flat quads, the 2D flipbook and streaks, and the ribbons have Basic references. Basic does not draw texture views, so the texture view cases have none.
 
 ### Particles in fog
 
