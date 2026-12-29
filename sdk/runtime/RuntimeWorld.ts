@@ -7,7 +7,7 @@ import { readParticlesOptions } from '../particles/readParticlesOptions';
 import { spawnedParticles } from '../particles/spawnedParticles';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
-import { applyPrefabTransforms } from './applyPrefabTransforms';
+import { applyPrefabTransforms, withPlacedTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
 import type { CheckedEntityBlueprint, EntityBlueprintInput } from '../scene/SceneAccessor';
@@ -15,7 +15,6 @@ import { EntityValues } from './EntityValues';
 import type { ComponentPropsCall } from './componentProps';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
-import { matchBodyClass } from './bodyClass';
 import { hydratePhysicsData, spawnPhysicsData } from './PhysicsWire';
 import {
   attachComponent,
@@ -174,7 +173,7 @@ export class RuntimeWorld implements EntityWorld {
         const nodeParent = node.parent_index === null ? parent : entities[node.parent_index];
         const entity = this.addWorldEntity(
           {
-            ...node,
+            ...(node.parent_index === null ? withPlacedTransforms(node, transforms) : node),
             id,
             parent: nodeParent?.id ?? null,
             scripts: node.scripts?.map(({ component, props }) => ({
@@ -195,9 +194,6 @@ export class RuntimeWorld implements EntityWorld {
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
       applyPrefabTransforms(root, transforms);
-      if (transforms.transform2d) root.hasTransform2d = true;
-      if (transforms.transform3d) root.hasTransform3d = true;
-      matchBodyClass(root);
       const data = serializeEntity(root, this.collisionLayers);
       this.pendingSpawns.push({
         op: 'spawn_prefab',
