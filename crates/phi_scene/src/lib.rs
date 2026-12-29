@@ -287,7 +287,7 @@ pub use prefab_rig::PrefabRig;
 pub use prefab_rig_part::PrefabRigPart;
 pub use prepared_attachments::BoneAttachmentError;
 pub use ragdoll_error::RagdollError;
-pub use ragdoll_state::{ragdoll_state, rig_part_bones, RagdollState};
+pub use ragdoll_state::{ragdoll_state, ragdoll_state_of_parts, rig_part_bones, RagdollState};
 pub use render_pose_3d::RenderPose3D;
 pub use render_texture_size::{RenderTextureSize, RenderTextureSizeError};
 pub use render_textures::{RenderTextureId, RenderTextures, RenderTexturesError};

@@ -2,8 +2,8 @@ use phi_core::{Entity, EntityHashMap, World};
 use phi_physics::PhysicsWorld3D;
 use phi_ragdoll::is_settled;
 use phi_scene::{
-    ancestors, ragdoll_state, rig_part_bones, Body, BodyKind, ClipPose, ModelInstance, PhysicsRig,
-    RagdollState,
+    ancestors, ragdoll_state_of_parts, rig_part_bones, Body, BodyKind, ClipPose, ModelInstance,
+    PhysicsRig, RagdollState,
 };
 use serde::Serialize;
 
@@ -59,7 +59,7 @@ impl WireRig {
             .collect::<Option<_>>()?;
         Some(Self {
             model: path,
-            state: ragdoll_state(world, model),
+            state: ragdoll_state_of_parts(world, &entities),
             settled: physics.is_some_and(|physics| is_settled(world, physics, model)),
             parts,
         })

@@ -15,9 +15,18 @@ pub enum RagdollState {
 }
 
 pub fn ragdoll_state(world: &World, model: Entity) -> RagdollState {
-    let started: Vec<Entity> = rig_part_bones(world, model)
+    let parts: Vec<Entity> = rig_part_bones(world, model)
         .into_iter()
         .map(|(part, _)| part)
+        .collect();
+    ragdoll_state_of_parts(world, &parts)
+}
+
+/// The state of a rig from its parts, for a caller that already has them.
+pub fn ragdoll_state_of_parts(world: &World, parts: &[Entity]) -> RagdollState {
+    let started: Vec<Entity> = parts
+        .iter()
+        .copied()
         .filter(|&part| world.get_component::<ClipPose>(part).is_some())
         .collect();
     if started.is_empty() {
