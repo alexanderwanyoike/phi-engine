@@ -7,7 +7,9 @@ import { Component } from 'phi-engine/scene';
 export class PlayerController extends Component {
   public speed = 10.0;
 
+  // #region sprint-speed
   public sprintSpeed = 16.0;
+  // #endregion sprint-speed
 
   public jumpForce = 9.5;
 
