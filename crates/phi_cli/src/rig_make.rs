@@ -2,6 +2,7 @@
 
 mod args;
 mod error;
+mod joint_angles;
 mod model_node;
 mod model_source;
 mod part_shape;
@@ -12,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 use phi_engine::core::Vec3;
 use phi_engine::scene::{
-    nearest_name, parse_prefab_json, JointFile, JointKindName, ModelNode, PhysicsRigFile,
-    RigPartFile, Transform3DOverride,
+    nearest_name, parse_prefab_json, AnimationClip, JointFile, JointKindName, ModelNode,
+    PhysicsRigFile, RigPartFile, Transform3DOverride,
 };
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 use serde_json::Value;
@@ -22,6 +23,7 @@ pub use args::RigMakeArgs;
 pub use error::RigMakeError;
 
 use error::hint;
+use joint_angles::JointAngles;
 use model_node::model_node;
 use model_source::ModelSource;
 use part_shape::part_shape;
@@ -54,12 +56,7 @@ pub fn run(args: &RigMakeArgs) -> Result<String, RigMakeError> {
     }
     let model_file = node["model"].as_str().unwrap_or_default().to_owned();
     let source = ModelSource::load(&project, &model_file)?;
-    let rig = rig(
-        args,
-        source.model.nodes(),
-        &model_file,
-        placement_scale(node),
-    )?;
+    let rig = rig(args, &source, &model_file, placement_scale(node))?;
     rig.check_fields(
         &format!("prefab {file}: {}", at.path()),
         &sources.manifest.physics.layers,
@@ -116,10 +113,11 @@ fn placement_scale(node: &Value) -> Vec3 {
 
 fn rig(
     args: &RigMakeArgs,
-    nodes: &[ModelNode],
+    source: &ModelSource,
     model_file: &str,
     placement_scale: Vec3,
 ) -> Result<PhysicsRigFile, RigMakeError> {
+    let nodes = source.model.nodes();
     let mut seen = BTreeSet::new();
     let bones = args
         .bones
@@ -140,7 +138,9 @@ fn rig(
                 shape: shape.shape,
                 offset: shape.offset,
                 mass: shape.mass,
-                joint: part_above(nodes, &bones, bone).map(|_| ball()),
+                joint: part_above(nodes, &bones, bone)
+                    .map(|above| ball(nodes, &source.clips, above, bone))
+                    .transpose()?,
             })
         })
         .collect::<Result<_, RigMakeError>>()?;
@@ -179,16 +179,28 @@ fn part_above(nodes: &[ModelNode], bones: &[usize], bone: usize) -> Option<usize
     above
 }
 
-fn ball() -> JointFile {
-    JointFile {
+/// A ball with the angles of the clips, or the default limits for a model with no clips.
+fn ball(
+    nodes: &[ModelNode],
+    clips: &[impl AsRef<AnimationClip>],
+    above: usize,
+    bone: usize,
+) -> Result<JointFile, RigMakeError> {
+    let (swing, twist) = if clips.is_empty() {
+        (DEFAULT_SWING_DEGREES, DEFAULT_TWIST_DEGREES)
+    } else {
+        let angles = JointAngles::of_clips(nodes, clips, above, bone)?;
+        (angles.swing_degrees(), angles.twist_degrees())
+    };
+    Ok(JointFile {
         kind: JointKindName::Ball,
         enabled: true,
         anchor: None,
         axis: None,
         limits_degrees: None,
         limits: None,
-        swing_degrees: Some(DEFAULT_SWING_DEGREES),
-        twist_degrees: Some(DEFAULT_TWIST_DEGREES.to_vec()),
+        swing_degrees: Some(swing),
+        twist_degrees: Some(twist.to_vec()),
         rest: None,
-    }
+    })
 }

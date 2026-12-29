@@ -1,6 +1,7 @@
 use std::io;
 use std::path::PathBuf;
 
+use phi_engine::animation::SamplingError;
 use phi_engine::asset::{AssetPathError, WaitError};
 use phi_engine::scene::ScenePhysicsError;
 use phi_engine::ProjectError;
@@ -53,6 +54,8 @@ pub enum RigMakeError {
     RepeatedBone(String),
     #[error("{0} has no child bone along +Y, so its length is not known. Add its part by hand.")]
     NoChildAlongY(String),
+    #[error("cannot read the clips of the model: {0}")]
+    Clip(#[from] SamplingError),
     #[error(transparent)]
     Rig(#[from] ScenePhysicsError),
     #[error("cannot write {path}: {source}")]
