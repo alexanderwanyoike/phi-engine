@@ -54,13 +54,31 @@ fn contact_events_can_go_off_and_on_during_a_touch() {
 #[test]
 fn a_new_kind_of_body_ends_and_starts_a_touch() {
     for kind in [BodyKind::Static, BodyKind::Kinematic] {
+        for edits_the_wall in [false, true] {
+            let case = format!("{kind:?}, {edits_the_wall}");
+            let mut scene = ContactScene::new();
+            let [wall, body] = scene.touching_pair();
+            scene.step();
+            scene.set_body(body, kind);
+            assert_eq!(scene.steps(3), [exit(wall, body)], "{case}");
+            scene.set_body(body, BodyKind::Dynamic);
+            if edits_the_wall {
+                scene.collider(wall).friction = 0.9;
+            }
+            assert_eq!(scene.steps(3), [enter(wall, body)], "{case}");
+        }
+    }
+}
+
+/// The pair had no contact before the release, and nothing moved for a long time.
+#[test]
+fn a_body_that_a_script_releases_beside_a_wall_gives_an_enter() {
+    for kind in [BodyKind::Static, BodyKind::Kinematic] {
         let mut scene = ContactScene::new();
         let [wall, body] = scene.touching_pair();
-        scene.step();
         scene.set_body(body, kind);
-        assert_eq!(scene.steps(3), [exit(wall, body)], "{kind:?}");
+        assert_eq!(scene.steps(200), [], "{kind:?}");
         scene.set_body(body, BodyKind::Dynamic);
-        scene.collider(wall).friction = 0.9;
         assert_eq!(scene.steps(3), [enter(wall, body)], "{kind:?}");
     }
 }
