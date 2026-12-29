@@ -121,3 +121,45 @@ fn a_start_from_a_bone_needs_a_joint_only_on_the_parts_that_it_starts() {
     assert_started(&world, "LeftArm");
     assert_animated(&world, "Chest");
 }
+
+#[test]
+fn a_second_start_from_a_bone_whose_parts_all_started_changes_nothing() {
+    let mut world = world(true);
+    let model = load(&mut world, Some(full_rig()));
+    start_from(&mut world, model, "Chest").unwrap();
+    let arm = named(&world, "LeftArm");
+    let first = clip_pose(&world, "LeftArm");
+    world.insert_component(arm, Transform3D::from_xyz(0.0, -0.2, 0.0));
+    assert_eq!(start_from(&mut world, model, "LeftArm"), Ok(()));
+    assert_started(&world, "LeftArm");
+    assert_eq!(clip_pose(&world, "LeftArm"), first);
+    assert_eq!(
+        transform(&world, "LeftArm"),
+        Transform3D::from_xyz(0.0, -0.2, 0.0)
+    );
+    assert_animated(&world, "Hips");
+}
+
+#[test]
+fn the_error_of_a_start_from_a_bone_names_the_parts_in_the_order_of_the_rig() {
+    let mut world = world(true);
+    let rig = rig_of(vec![
+        part("Hips", None),
+        part("LeftUpLeg", Some(json!({ "kind": "ball" }))),
+        part("Chest", Some(json!({ "kind": "ball" }))),
+    ]);
+    let model = load(&mut world, Some(rig));
+    assert_eq!(
+        start_from(&mut world, model, "Spine"),
+        Err(
+            "The rig of assets/models/rig.glb has no part on Spine. It has Hips, LeftUpLeg, Chest."
+                .to_owned()
+        )
+    );
+    let mut world = ragdoll_fixture::world(true);
+    let model = load(&mut world, Some(rig_of(Vec::new())));
+    assert_eq!(
+        start_from(&mut world, model, "Spine"),
+        Err("The rig of assets/models/rig.glb has no part on Spine. It has no parts.".to_owned())
+    );
+}
