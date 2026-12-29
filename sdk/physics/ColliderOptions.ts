@@ -8,7 +8,7 @@ export interface ColliderOptions extends ColliderLayerOptions {
   density?: number;
   /**
    * Calls `onContactEnter()` and `onContactExit()` of both entities. One of the two colliders is
-   * enough. It has no effect on a sensor.
+   * enough, and one of the two bodies must be dynamic. It has no effect on a sensor.
    */
   contactEvents?: boolean;
 }

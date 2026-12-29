@@ -2237,7 +2237,7 @@ export class Bottle extends Component {
 - **One of the two bodies must be dynamic.** Two bodies that are static, kinematic or characters give no contact events. A character reads its floors and walls from `getSlideCollision(i)`. A dynamic body that touches a character gives the events.
 - **A small gap is a touch.** A contact starts at a gap from 0 to 0.02 units, and it can stay until the gap is about 0.07 units. If an edit of a collider comes when the gap is between the two, the pair can give an exit.
 - **A body that rests keeps its contact**, also when it sleeps. It gives no exit until it leaves.
-- **A bullet gives its enter.** Phi sweeps a fast dynamic body against the static bodies, and a body with `ccd` against all bodies that have no `ccd`. Two fast bodies with `ccd` can thus go through each other. The enter can come one step after the hit.
+- **A bullet gives its enter.** Phi sweeps a fast dynamic body against the static bodies, and a body with `ccd` against all bodies but other dynamic bodies with `ccd`. Two fast bodies with `ccd` can thus go through each other. The enter can come one step after the hit.
 - **Bodies that never touch give no events.** These are two bodies on an enabled joint, two bodies with a collision exception, and a part of a physics rig and the nearest body above its model. If the bodies touch when this starts, they get an exit.
 - **A sensor gives only trigger events.** `contactEvents` has no effect on it. A solid collider that becomes a sensor during a touch gives a contact exit and, if they overlap, a trigger enter.
 - **An edit of `contactEvents` during a touch** gives an exit when no collider of the pair asks for the events now, and an enter when the first one asks.
@@ -2247,10 +2247,10 @@ export class Bottle extends Component {
 
 These rules are the same for both kinds of events.
 
-- After the fixed step, Phi calls the hook of both entities. Each hook receives the other entity. A step with no events calls no physics script phase.
+- After the fixed step, Phi calls the hook of both entities. Each hook receives the other entity. Phi skips an entity that is destroyed before its callback. If the first of the two destroys itself, the second still gets its call, and `other.isAlive` is then `false`. A step with no events calls no physics script phase.
 - The layers and masks of the two colliders must match.
 - An event goes to the entities that have the colliders. A child collider thus gives its own events, and the body above it gets none for it. The colliders of one body give no events to each other. A child that goes to the body that it touches gives an exit.
-- Phi sorts the events of a step by kind (trigger enter, trigger exit, contact enter, contact exit), then by the entity indices.
+- Phi sorts the events of each dimension in a step by kind (trigger enter, trigger exit, contact enter, contact exit), then by the entity indices.
 - A new size, another edit of a collider, a new parent or a teleport gives no event if the pair still touches after it. If the pair does not touch then, it gives an exit.
 - If a collider is removed and its entity stays, both entities receive the exit.
 - When a script destroys an entity, or the parent of an entity, no entity gets an exit or a later event for it, also when the destroy waits for the end of the step. Unity does the same. This is also true when the script phase of the destroy fails. Rust then still has the entity in the physics step, and the next script phase sends the despawn again.

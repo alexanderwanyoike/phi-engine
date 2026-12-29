@@ -45,7 +45,8 @@ pub struct Collider3D {
     /// `None` selects all layers. An empty list selects no layers.
     pub mask: Option<Vec<String>>,
     /// Sends an event when the collider touches another solid collider, as `contact_monitor` in
-    /// Godot. One of the two colliders is enough. It has no effect on a sensor.
+    /// Godot. One of the two colliders is enough, and one of the two bodies must be dynamic. It has
+    /// no effect on a sensor.
     pub contact_events: bool,
 }
 
