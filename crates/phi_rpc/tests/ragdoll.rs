@@ -300,3 +300,39 @@ fn an_agent_changes_a_rig_starts_and_stops_a_ragdoll_and_sees_it_in_a_capture() 
     let back = changed(&standing, &agent.capture());
     assert_eq!(back, 0, "the stop with no blend puts the clip pose back");
 }
+
+#[test]
+fn the_angles_of_a_limp_ragdoll_stay_in_the_limits_that_the_physics_keeps() {
+    let (mut agent, id) = Agent::new();
+    let state = agent.call("ragdoll.start", json!({ "id": id }));
+    // Hits that turn Chest forward around x and LeftArm up around z, past their limits.
+    let hits = [
+        (1, [0.0, 0.0, 3.0], [0.0, 1.7, 0.0]),
+        (2, [0.0, 3.0, 0.0], [0.5, 1.6, 0.0]),
+    ];
+    for (part, impulse, at) in hits {
+        let part = &state["parts"][part]["id"];
+        let hit = json!({ "id": part, "impulse": impulse, "at": at });
+        agent.call("physics.apply_impulse", hit);
+    }
+    // The joint solver lets a part go a little past its limit.
+    let solver_degrees = 1.0;
+    let (mut swing, mut arm_up) = (0.0_f64, 0.0_f64);
+    for _ in 0..6 {
+        agent.call("playtest.step", json!({ "count": 10, "dt": DT }));
+        let state = agent.call("ragdoll.state", json!({ "id": id }));
+        let chest = state["parts"][1]["angles"]["swing"].as_f64().unwrap();
+        let arm = state["parts"][2]["angles"]["angle"].as_f64().unwrap();
+        assert!(chest <= 20.0 + solver_degrees, "{state}");
+        assert!(
+            (-90.0 - solver_degrees..=10.0 + solver_degrees).contains(&arm),
+            "{state}"
+        );
+        swing = swing.max(chest);
+        arm_up = arm_up.max(arm);
+    }
+    assert!(
+        swing > 15.0 && arm_up > 5.0,
+        "the hits turn the parts to their limits: {swing} {arm_up}"
+    );
+}
