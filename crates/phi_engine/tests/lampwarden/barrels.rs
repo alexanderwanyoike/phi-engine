@@ -1,7 +1,9 @@
 //! The warden and the Glooms push the barrels of the courtyard.
 
+use std::f32::consts::FRAC_PI_2;
+
 use phi_audio::{AudioMixer, SoundId};
-use phi_core::{Stage, Transform3D, Vec2, Vec3, World};
+use phi_core::{Quat, Stage, Transform3D, Vec2, Vec3, World};
 
 use crate::audio::sounds;
 use crate::game::{frames, Game, FRAME, LAMPS};
@@ -315,5 +317,58 @@ fn a_barrel_at_rest_and_a_push_in_the_open_are_silent() {
     game.walk(0.0, 0.0);
     game.run(5.0);
     assert!(game.position("Barrel1").x > -5.0, "the barrel did not move");
+    assert_eq!(take_knocks(&mut game), Vec::<f32>::new());
+}
+
+/// Lays the barrel on its side, so that it rolls along x.
+fn lay(game: &mut Game, name: &str, x: f32, z: f32) {
+    let entity = game.entity(name);
+    let transform = game.app.world.get_component_mut::<Transform3D>(entity);
+    let transform = transform.unwrap();
+    transform.position = Vec3::new(x, BARREL_RADIUS, z);
+    transform.rotation = Quat::from_rotation_x(FRAC_PI_2);
+}
+
+fn transform(game: &Game, name: &str) -> Transform3D {
+    let entity = game.entity(name);
+    *game.app.world.get_component::<Transform3D>(entity).unwrap()
+}
+
+#[test]
+fn a_new_night_puts_a_rolling_barrel_back_at_its_start_with_no_motion_and_no_sound() {
+    // The oil ends after 2 seconds, so the night is lost while the barrel rolls.
+    let mut game = Game::start_with(|app| {
+        set_property(app, "Night", "glooms", 0.into());
+        set_property(app, "Lantern", "oilPerSecond", 50.into());
+    });
+    game.app.add_system(Stage::Update, record_knocks);
+    let start = transform(&game, "Barrel1");
+    put(&mut game, "Warden", -7.0, OPEN_Z);
+    lay(&mut game, "Barrel1", -5.0, OPEN_Z);
+    game.walk(1.0, 0.0);
+    game.run(2.0);
+    assert!(game.message().contains("went out"), "{}", game.message());
+    let before = game.position("Barrel1");
+    game.run(FRAME);
+    let speed = game.position("Barrel1").distance(before) / FRAME;
+    assert!(speed > 1.0, "the barrel rolls at {speed} m/s only");
+    take_knocks(&mut game);
+
+    // Each frame from here draws the game between two fixed steps.
+    game.draw_between_steps();
+    game.start_again();
+    let drawn = Vec3::from(game.drawn(game.entity("Barrel1")).translation);
+    assert!(
+        drawn.distance(start.position) < 0.01,
+        "the picture shows the barrel at {drawn}"
+    );
+    game.run(2.0);
+    let back = transform(&game, "Barrel1");
+    assert!(
+        back.position.distance(start.position) < 0.01,
+        "the barrel is at {}",
+        back.position
+    );
+    assert!(back.rotation.angle_between(start.rotation) < 0.01);
     assert_eq!(take_knocks(&mut game), Vec::<f32>::new());
 }
