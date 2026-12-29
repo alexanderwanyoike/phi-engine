@@ -3,7 +3,7 @@ use phi_scene::RagdollsEnabled;
 
 use crate::blend_back::blend_back;
 use crate::blend_picture::smooth_first_blend_step;
-use crate::limp_pose::keep_limp_poses;
+use crate::physics_pose::keep_physics_poses;
 use crate::rest_pairs::except_rest_pairs;
 
 /// The project loader adds it after `AnimationPlugin`, because the clip pose comes at the end of
@@ -20,7 +20,7 @@ impl Plugin for RagdollPlugin {
         app.insert_resource(RagdollsEnabled)
             .add_system(Stage::FixedUpdate, except_rest_pairs)
             .add_system(Stage::FixedUpdate, blend_back)
-            .add_system(Stage::FixedPostUpdate, keep_limp_poses)
+            .add_system(Stage::FixedPostUpdate, keep_physics_poses)
             .add_system(Stage::FixedPostUpdate, smooth_first_blend_step);
     }
 }

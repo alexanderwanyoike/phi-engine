@@ -1,7 +1,7 @@
 use phi_core::{Entity, Mat4, Transform3D, World};
 use phi_scene::{ancestors, world_transform_3d, RigPart};
 
-use crate::limp_pose::LimpPose;
+use crate::physics_pose::PhysicsPose;
 
 /// The space of the blend of a part: the part above it, or the parent bone if it has none.
 pub(crate) struct BlendSpace {
@@ -44,11 +44,11 @@ impl BlendSpace {
 
     /// The pose of the last physics step in this space, and in the world.
     pub fn kept_from_physics(&self, world: &World, part: Entity) -> Option<(Mat4, Transform3D)> {
-        let LimpPose(pose) = *world.get_component::<LimpPose>(part)?;
+        let PhysicsPose(pose) = *world.get_component::<PhysicsPose>(part)?;
         let space = match self.above {
             Some(above) => world
-                .get_component::<LimpPose>(above)
-                .map(|LimpPose(pose)| pose.matrix())
+                .get_component::<PhysicsPose>(above)
+                .map(|PhysicsPose(pose)| pose.matrix())
                 .or_else(|| world_matrix(world, above))?,
             None => match ancestors(world, part).next() {
                 Some(parent) => world_matrix(world, parent)?,

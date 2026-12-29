@@ -3,7 +3,6 @@ use phi_scene::{BlendBack, BlendFrom, ClipPose};
 
 use crate::blend_space::BlendSpace;
 use crate::first_blend_steps::FirstBlendSteps;
-use crate::limp_pose::LimpPose;
 
 /// Writes the pose of each part that blends back to its clip: a mix of its kept pose and its clip
 /// pose, in the space of the part above. This space keeps the length of the limbs. At the end of
@@ -25,7 +24,6 @@ pub(crate) fn blend_back(world: &mut World) {
         .collect();
     let mut first_steps = Vec::new();
     for step in steps {
-        world.remove_component::<LimpPose>(step.part);
         let Some(kept) = step.kept else {
             world.insert_component(step.part, step.clip);
             world.remove_component::<ClipPose>(step.part);
