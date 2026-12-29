@@ -116,6 +116,7 @@ mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
 mod rig_check;
+mod rig_file_error;
 mod rig_placement;
 mod rig_reload;
 mod scene_document;
@@ -293,6 +294,7 @@ pub use ragdoll_state::{ragdoll_state, ragdoll_state_of_parts, rig_part_bones, R
 pub use render_pose_3d::RenderPose3D;
 pub use render_texture_size::{RenderTextureSize, RenderTextureSizeError};
 pub use render_textures::{RenderTextureId, RenderTextures, RenderTexturesError};
+pub use rig_file_error::{set_rig_file_error, RigFileError};
 pub use rig_reload::{reload_prefab_rigs, reload_scene_rigs};
 pub use scene_document::{
     export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
