@@ -14,7 +14,11 @@ fn joint_lines(joint: Value) -> Vec<(Vec3, Vec3)> {
 }
 
 fn lines_of(panel: Value) -> Vec<(Vec3, Vec3)> {
-    let mut scene = JointScene::weightless(on_a_base(panel));
+    lines_in(on_a_base(panel))
+}
+
+fn lines_in(entities: Value) -> Vec<(Vec3, Vec3)> {
+    let mut scene = JointScene::weightless(entities);
     scene
         .world
         .get_resource_mut::<PhysicsSettings>()
@@ -80,4 +84,18 @@ fn a_joint_between_two_kinematic_bodies_shows_no_lines() {
     let mut kinematic = panel(json!({ "kind": "hinge", "axis": [0, 0, 1] }));
     kinematic["body"] = json!({ "kind": "kinematic" });
     assert_lines(&lines_of(kinematic), &[]);
+}
+
+/// Physics makes the joint because the other body is dynamic.
+#[test]
+fn a_kinematic_hand_on_a_dynamic_chest_shows_its_lines() {
+    let mut hand = panel(json!({ "kind": "fixed", "anchor": [-0.3, 0, 0] }));
+    hand["body"] = json!({ "kind": "kinematic" });
+    let mut chest = on_a_base(hand);
+    chest[0]["body"] = json!({ "kind": "dynamic" });
+    let anchor = Vec3::new(0.2, 0.0, 0.0);
+    assert_lines(
+        &lines_in(chest),
+        &[(Vec3::new(0.5, 0.0, 0.0), anchor), (Vec3::ZERO, anchor)],
+    );
 }
