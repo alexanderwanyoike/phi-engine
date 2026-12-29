@@ -2222,7 +2222,7 @@ A fast dynamic body that crosses a thin static sensor in one step gives an enter
 
 ### Contact Events
 
-Two solid colliders that touch call `onContactEnter(other)`, and `onContactExit(other)` when they part. They do this only if one of the two asks for it with `contactEvents: true` (`contact_events` in a scene file), as `contact_monitor` of Godot does. With the field off, a collider gives no contact events and costs nothing more.
+Two solid colliders that touch call `onContactEnter(other)`, and `onContactExit(other)` when they part. They do this only if one of the two asks for it with `contactEvents: true` (`contact_events` in a scene file), as `contact_monitor` of Godot does. With the field off on both, the pair gives no contact events and costs nothing more.
 
 ```typescript
 import { Component, type Entity } from "phi-engine/scene";
@@ -2235,10 +2235,10 @@ export class Bottle extends Component {
 ```
 
 - **One of the two bodies must be dynamic.** Two bodies that are static, kinematic or characters give no contact events. A character reads its floors and walls from `getSlideCollision(i)`. A dynamic body that touches a character gives the events.
-- **A small gap is a touch.** A contact starts when the gap is less than 0.02 units, and it can stay until the gap is about 0.05 units.
+- **A small gap is a touch.** A contact starts at a gap from 0 to 0.02 units, and it can stay until the gap is about 0.07 units. If an edit of a collider comes when the gap is between the two, the pair can give an exit.
 - **A body that rests keeps its contact**, also when it sleeps. It gives no exit until it leaves.
-- **A bullet gives its enter.** Phi sweeps a fast dynamic body against the static bodies, and a body with `ccd` against all bodies. The enter can come one step after the hit.
-- **Bodies that never touch give no events.** These are two bodies on an enabled joint and two bodies with a collision exception. If they touch when the joint or the exception starts, they get an exit.
+- **A bullet gives its enter.** Phi sweeps a fast dynamic body against the static bodies, and a body with `ccd` against all bodies that have no `ccd`. Two fast bodies with `ccd` can thus go through each other. The enter can come one step after the hit.
+- **Bodies that never touch give no events.** These are two bodies on an enabled joint, two bodies with a collision exception, and a part of a physics rig and the nearest body above its model. If the bodies touch when this starts, they get an exit.
 - **A sensor gives only trigger events.** `contactEvents` has no effect on it. A solid collider that becomes a sensor during a touch gives a contact exit and, if they overlap, a trigger enter.
 - **An edit of `contactEvents` during a touch** gives an exit when no collider of the pair asks for the events now, and an enter when the first one asks.
 - **A new body kind** gives an exit when the pair has no dynamic body now, and an enter when it has one again.
