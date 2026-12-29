@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use crate::flags::{Flags, Word};
+use crate::arguments::Arguments;
+use crate::flag::Flag;
 
 /// The arguments of `phi types [<project_dir>] [--check]`.
 #[derive(Debug, PartialEq, Eq)]
@@ -10,32 +11,15 @@ pub struct TypesArgs {
     pub check: bool,
 }
 
-impl TypesArgs {
-    pub const FLAGS: Flags = Flags {
-        values: &[],
-        switches: &["--check"],
-    };
+const CHECK: Flag = Flag::switch("--check");
 
-    pub fn parse(args: &[Word]) -> Result<Self, String> {
-        let mut project = None;
-        let mut check = false;
-        for &word in args {
-            match word {
-                Word::Flag("--check") => check = true,
-                Word::Flag(option) => return Err(format!("unknown option {option}")),
-                Word::Attached(value) => {
-                    return Err(format!("{value} follows a flag with no value"))
-                }
-                Word::Value(folder) => {
-                    if project.replace(PathBuf::from(folder)).is_some() {
-                        return Err("give only one project folder".to_owned());
-                    }
-                }
-            }
-        }
+impl TypesArgs {
+    pub const FLAGS: &[Flag] = &[CHECK];
+
+    pub fn parse(args: &Arguments) -> Result<Self, String> {
         Ok(Self {
-            project: project.unwrap_or_else(|| PathBuf::from(".")),
-            check,
+            project: args.project()?.unwrap_or_else(|| PathBuf::from(".")),
+            check: args.has(CHECK),
         })
     }
 }
@@ -43,10 +27,12 @@ impl TypesArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flags::split_words;
+    use crate::arguments::parser_of;
 
     fn parse(args: &[&str]) -> Result<TypesArgs, String> {
-        TypesArgs::parse(&split_words(args))
+        let args = Arguments::read("types", TypesArgs::FLAGS, &mut parser_of(args))
+            .map_err(|error| error.to_string())?;
+        TypesArgs::parse(&args)
     }
 
     #[test]

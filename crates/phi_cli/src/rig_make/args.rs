@@ -1,6 +1,13 @@
 use std::path::PathBuf;
 
-use crate::flags::{Flags, Word, Words};
+use crate::arguments::Arguments;
+use crate::flag::Flag;
+use crate::flag_error::FlagError;
+
+const BONES: Flag = Flag::value("--bones");
+const LAYERS: Flag = Flag::value("--layers");
+const MASK: Flag = Flag::value("--mask");
+const NODE: Flag = Flag::value("--node");
 
 /// The arguments of `phi rig make <prefab> --bones <bones> --layers <layers> --mask <layers>
 /// [--node <name>]`.
@@ -18,47 +25,29 @@ pub const USAGE: &str = "Use phi rig make <prefab.pfb> --bones <bone,bone> --lay
                          --mask <layer,layer> [--node <name>].";
 
 impl RigMakeArgs {
-    pub const FLAGS: Flags = Flags {
-        values: &["--bones", "--layers", "--mask", "--node"],
-        switches: &[],
-    };
+    pub const FLAGS: &[Flag] = &[BONES, LAYERS, MASK, NODE];
 
-    pub fn parse(words: &[Word]) -> Result<Self, String> {
-        let mut words = Words::new(words);
-        if words.next() != Some(Word::Value("make")) {
+    pub fn parse(args: &Arguments) -> Result<Self, String> {
+        let prefab = match args.values.as_slice() {
+            [command, prefab] if command == "make" => PathBuf::from(prefab),
+            _ => return Err(USAGE.to_owned()),
+        };
+        let text = |flag| {
+            args.text_of(flag)
+                .map_err(|error: FlagError| error.to_string())
+        };
+        let list = |flag| text(flag)?.map(names).ok_or_else(|| USAGE.to_owned());
+        let bones = list(BONES)?;
+        if bones.is_empty() {
             return Err(USAGE.to_owned());
         }
-        let (mut prefab, mut bones, mut layers, mut mask, mut node) =
-            (None, None, None, None, None);
-        while let Some(word) = words.next() {
-            let list = match word {
-                Word::Value(file) if prefab.is_none() => {
-                    prefab = Some(PathBuf::from(file));
-                    continue;
-                }
-                Word::Flag("--bones") => &mut bones,
-                Word::Flag("--layers") => &mut layers,
-                Word::Flag("--mask") => &mut mask,
-                Word::Flag("--node") => {
-                    node = Some(words.value().ok_or(USAGE)?.to_owned());
-                    continue;
-                }
-                _ => return Err(USAGE.to_owned()),
-            };
-            *list = Some(names(words.value().ok_or(USAGE)?));
-        }
-        match (prefab, bones, layers, mask) {
-            (Some(prefab), Some(bones), Some(layers), Some(mask)) if !bones.is_empty() => {
-                Ok(Self {
-                    prefab,
-                    bones,
-                    layers,
-                    mask,
-                    node,
-                })
-            }
-            _ => Err(USAGE.to_owned()),
-        }
+        Ok(Self {
+            prefab,
+            bones,
+            layers: list(LAYERS)?,
+            mask: list(MASK)?,
+            node: text(NODE)?.map(str::to_owned),
+        })
     }
 }
 
@@ -73,10 +62,12 @@ fn names(list: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flags::split_words;
+    use crate::arguments::parser_of;
 
     fn parse(args: &[&str]) -> Result<RigMakeArgs, String> {
-        RigMakeArgs::parse(&split_words(args))
+        let args = Arguments::read("rig make", RigMakeArgs::FLAGS, &mut parser_of(args))
+            .map_err(|error| error.to_string())?;
+        RigMakeArgs::parse(&args)
     }
 
     #[test]
