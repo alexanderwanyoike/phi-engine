@@ -2010,7 +2010,7 @@ The call accepts these bodies. Each other entity gives an error:
 - A character below a parent
 - A dynamic body on an enabled [joint](#joints)
 
-A character does not go with its parent. To teleport a platform and the character on it, move the platform and reset both before the next physics step. The character then keeps its place below the platform and gets no velocity from the jump:
+A character does not go with its parent. To teleport a platform and the character on it, move the platform and reset both before the next physics step. The character then keeps its local place, so it still stands on the platform. It gets no velocity from the jump:
 
 ```typescript
 import { Physics } from "phi-engine/physics";
