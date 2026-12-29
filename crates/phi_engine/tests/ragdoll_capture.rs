@@ -1,0 +1,225 @@
+//! A walking character falls as a limp ragdoll in the picture, with no jump at the start.
+
+#[path = "../../phi_scene/tests/gltf_fixture/block_character.rs"]
+mod block_character;
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use phi_asset::{AssetServer, MemoryReader};
+use phi_core::{App, Entity, Name};
+use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
+use phi_engine::LoadedProject;
+use phi_scene::{apply_scene_command, world_transform_3d, SceneCommand};
+use phi_script::{ScriptRuntime, ScriptSource};
+use phi_ui::UiViewport;
+use serde_json::{json, Value};
+
+const MODEL: &str = "assets/models/block-character.glb";
+const DT: f32 = 1.0 / 60.0;
+const WIDTH: u32 = 480;
+const HEIGHT: u32 = 360;
+/// The steps of the walk before the start.
+const WALK_STEPS: u32 = 40;
+
+fn transform(position: [f32; 3], scale: f32) -> Value {
+    json!({ "position": position, "rotation": [0, 0, 0, 1], "scale": [scale, scale, scale] })
+}
+
+fn part(bone: &str, half_extents: [f32; 3], offset: [f32; 3], mass: f32, joint: Value) -> Value {
+    let mut part = json!({
+        "bone": bone,
+        "shape": { "box": { "half_extents": half_extents } },
+        "offset": offset,
+        "mass": mass
+    });
+    if !joint.is_null() {
+        part["joint"] = joint;
+    }
+    part
+}
+
+/// A box on each block of the character. The legs are hinges and the others balls.
+fn rig() -> Value {
+    let ball = |swing: f32| json!({ "kind": "ball", "swing_degrees": swing });
+    let knee = json!({ "kind": "hinge", "axis": [1, 0, 0], "limits_degrees": [-100, 30] });
+    json!({
+        "layers": ["parts"],
+        "mask": ["world"],
+        "parts": [
+            part("Hips", [0.25, 0.1, 0.15], [0.0; 3], 8.0, Value::Null),
+            part("Spine", [0.25, 0.3, 0.15], [0.0, 0.3, 0.0], 12.0, ball(30.0)),
+            part("Head", [0.15, 0.15, 0.15], [0.0, 0.16, 0.0], 4.0, ball(40.0)),
+            part("ArmLeft", [0.07, 0.35, 0.07], [0.0, -0.33, 0.0], 3.0, ball(90.0)),
+            part("ArmRight", [0.07, 0.35, 0.07], [0.0, -0.33, 0.0], 3.0, ball(90.0)),
+            part("LegLeft", [0.09, 0.45, 0.1], [0.0, -0.45, 0.0], 6.0, knee.clone()),
+            part("LegRight", [0.09, 0.45, 0.1], [0.0, -0.45, 0.0], 6.0, knee),
+        ]
+    })
+}
+
+fn scene() -> Value {
+    let floor_material = json!({
+        "albedo": { "r": 0.3, "g": 0.32, "b": 0.36, "a": 1 },
+        "metallic": 0,
+        "roughness": 0.9,
+        "emissive": { "r": 0, "g": 0, "b": 0, "a": 1 },
+        "emissive_strength": 0
+    });
+    json!({
+        "version": 24,
+        "camera3d": {
+            "position": [6, 1.4, 1.2],
+            "target": [0, 0.7, 1.2],
+            "up": [0, 1, 0],
+            "fov_y_degrees": 35,
+            "near": 0.1,
+            "far": 100
+        },
+        "directional_light": {
+            "direction": [-0.5, -1, -0.3],
+            "color": { "r": 1, "g": 1, "b": 1, "a": 1 },
+            "intensity": 2
+        },
+        "entities": [
+            {
+                "name": "Floor",
+                "transform3d": transform([0.0, -0.5, 0.0], 1.0),
+                "body": { "kind": "static" },
+                "collider3d": {
+                    "shape": { "box": { "half_extents": [20, 0.5, 20] } },
+                    "layers": ["world"]
+                }
+            },
+            {
+                "name": "FloorPicture",
+                "transform3d": transform([0.0; 3], 12.0),
+                "mesh3d": { "shape": "plane", "material": floor_material, "visible": true }
+            },
+            {
+                "name": "Hero",
+                "transform3d": transform([0.0, 1.01, 0.0], 1.0),
+                "character_body": {},
+                "collider3d": {
+                    "shape": { "capsule": { "radius": 0.3, "height": 2 } },
+                    "layers": ["world"]
+                },
+                "scripts": [{ "component": "Walker", "props": { "vx": 0, "vz": 1.5 } }],
+                "children": [{
+                    "name": "Body",
+                    "model": MODEL,
+                    "transform3d": transform([0.0, -1.0, 0.0], 1.0),
+                    "physics_rig": rig()
+                }]
+            }
+        ]
+    })
+}
+
+fn build() -> App {
+    let scripts =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rig_character/scripts/index.ts");
+    let reader = MemoryReader::default();
+    reader
+        .insert(MODEL, block_character::block_character())
+        .unwrap();
+    let mut app = LoadedProject::from_sources(
+        "[project]\nname = 'Ragdoll capture'\n[plugins]\nragdoll = true\n[physics]\n\
+         layers = ['world', 'parts']\n",
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene().to_string())]),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        ScriptSource::Watched(scripts),
+    )
+    .unwrap()
+    .build_app_with_assets(true, AssetServer::new(reader))
+    .unwrap();
+    app.world
+        .resource_or_default::<UiViewport>()
+        .resize(WIDTH, HEIGHT, 1.0);
+    app
+}
+
+fn named(app: &App, name: &str) -> Entity {
+    let names = app.world.query::<Name>();
+    let found = names.into_iter().find(|(_, found)| found.0 == name);
+    found
+        .unwrap_or_else(|| panic!("no entity has the name {name}"))
+        .0
+}
+
+fn command(app: &mut App, command: Value) {
+    let command: SceneCommand = serde_json::from_value(command).unwrap();
+    apply_scene_command(&mut app.world, command).unwrap();
+}
+
+fn step(app: &mut App, steps: u32) {
+    app.step_frames(steps, DT);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+}
+
+fn render(app: &mut App) -> Vec<u8> {
+    with_frame(&mut app.world, |frame, fonts| {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Full))
+            .expect("headless renderer");
+        renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
+    })
+}
+
+fn head_height(app: &App) -> f32 {
+    let head = named(app, "Head");
+    world_transform_3d(&app.world, head)
+        .unwrap()
+        .0
+        .translation
+        .y
+}
+
+fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
+    first
+        .chunks_exact(4)
+        .zip(second.chunks_exact(4))
+        .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 24))
+        .count()
+}
+
+#[test]
+fn a_walking_character_falls_as_a_limp_ragdoll_with_no_jump() {
+    let mut app = build();
+    let id = named(&app, "Body").to_u64();
+    command(
+        &mut app,
+        json!({ "type": "play_animation", "id": id, "clip": "Walk", "loop": true }),
+    );
+    step(&mut app, WALK_STEPS);
+    let before = render(&mut app);
+    let standing = head_height(&app);
+    command(&mut app, json!({ "type": "start_ragdoll", "id": id }));
+    step(&mut app, 1);
+    let after = render(&mut app);
+    step(&mut app, 60);
+    let later = render(&mut app);
+    let fallen = head_height(&app);
+
+    if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
+        let mut row = image::RgbaImage::new(WIDTH * 3, HEIGHT);
+        for (index, picture) in [&before, &after, &later].into_iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("ragdoll-start.png")).unwrap();
+    }
+
+    // One step of the walk changes the picture as much as a start may.
+    let moved = differing_pixels(&before, &after);
+    let fell = differing_pixels(&after, &later);
+    assert!(
+        fell > 4 * moved,
+        "{moved} pixels change at the start, {fell} in the fall"
+    );
+    assert!(
+        fallen < standing - 0.8,
+        "the head falls from {standing} to {fallen}"
+    );
+}
