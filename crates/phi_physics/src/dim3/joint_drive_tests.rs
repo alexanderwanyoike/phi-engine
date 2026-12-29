@@ -110,3 +110,43 @@ fn a_crate_held_with_the_same_bits_sleeps() {
     }
     assert!(scene.body("Crate").is_sleeping());
 }
+
+#[test]
+fn a_drive_past_a_limit_of_the_joint_widens_the_limit() {
+    let mut scene = JointScene::new(on_a_base(panel(hinge())));
+    drive(&mut scene, "Panel", turned(-80.0));
+    scene.step(120);
+    assert_near(scene.angle("Panel", Vec3::Z), -80.0, 2.0);
+}
+
+#[test]
+fn the_locked_axes_of_a_driven_joint_move_with_the_drive() {
+    let mut scene = JointScene::weightless(on_a_base(panel(hinge())));
+    let raised = JointDrive3D {
+        position: Vec3::new(0.5, 0.1, 0.0),
+        ..turned(0.0)
+    };
+    drive(&mut scene, "Panel", raised);
+    scene.step(60);
+    assert_place(scene.point("Panel", [0.0; 3]), [0.5, 0.1, 0.0], 0.002);
+}
+
+#[test]
+fn a_drive_that_goes_locks_the_joint_on_the_pose_of_this_moment() {
+    let mut scene = JointScene::weightless(on_a_base(panel(hinge())));
+    let raised = JointDrive3D {
+        position: Vec3::new(0.5, 0.1, 0.0),
+        ..turned(-30.0)
+    };
+    drive(&mut scene, "Panel", raised);
+    scene.step(120);
+    let (place, angle) = (
+        scene.point("Panel", [0.0; 3]),
+        scene.angle("Panel", Vec3::Z),
+    );
+    let id = scene.id("Panel");
+    scene.world.remove_component::<JointDrive3D>(id);
+    scene.step(60);
+    assert_place(scene.point("Panel", [0.0; 3]), place.to_array(), 0.002);
+    assert_near(scene.angle("Panel", Vec3::Z), angle, 0.5);
+}
