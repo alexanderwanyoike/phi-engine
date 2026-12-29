@@ -11,12 +11,12 @@ use phi_scene::{apply_scene_command, load_scene_into_world, SceneCommand, SceneD
 use serde_json::{json, Value};
 
 use super::{
-    body, layers, model_server, prefab, project, rig_make, spawn_project_prefab, spine_model,
-    succeeds, written_rig, PARTS, PREFAB,
+    body, layers, model_server, number, prefab, project, rig_make, spawn_project_prefab,
+    spine_model, succeeds, written_rig, BONES, PARTS,
 };
 
 const DT: f32 = 1.0 / 60.0;
-/// The clip plays for half a second before the start.
+/// The clip holds its last key before the start, so the parts start with no speed of the clip.
 const START: u32 = 30;
 /// In 6 falls of the tests of the design, all bodies slept in 2.5 to 8.4 seconds.
 const STEPS: u32 = 15 * 60;
@@ -53,7 +53,7 @@ struct Trace(Vec<BTreeMap<String, Part>>);
 fn record(world: &mut World) {
     let physics = world.get_resource::<PhysicsWorld3D>();
     let mut parts = BTreeMap::new();
-    for name in ["Hips", "Chest", "Head"] {
+    for name in BONES.split(',') {
         let entity = named(world, name);
         let Some(body) = physics.and_then(|physics| physics.body(entity)) else {
             continue;
@@ -97,7 +97,7 @@ fn fall(project: &Path) -> Vec<BTreeMap<String, Part>> {
     let scene: SceneDocument =
         serde_json::from_value(json!({ "version": 24, "entities": [floor] })).unwrap();
     load_scene_into_world(&mut app.world, &scene).unwrap();
-    spawn_project_prefab(&mut app.world, project, json!({ "prefab": PREFAB }));
+    spawn_project_prefab(&mut app.world, project);
     let id = named(&app.world, "Body").to_u64();
     command(
         &mut app.world,
@@ -122,22 +122,20 @@ fn swing_and_twist(above: Quat, part: Quat) -> (f32, f32) {
     (swing, twist)
 }
 
-fn number(value: &Value) -> f32 {
-    value
-        .as_f64()
-        .unwrap_or_else(|| panic!("{value} is a number")) as f32
-}
-
 /// Rapier lets a contact sink by a few millimetres when a part hits the floor at 4 m/s.
 const SINK: f32 = 0.01;
 /// A limb that spins away turns at hundreds of radians per second. The thin capsules of the test
-/// model turn at up to about 19 when they hit the floor.
+/// model turn at up to 19 rad/s when they hit the floor.
 const MOST_SPIN: f32 = 30.0;
 /// A limit turns a joint back at no more than 3 rad/s, so a hit can turn it past the limit for a
 /// moment. At rest, no joint stays past a limit.
 const PAST_A_LIMIT: f32 = 10.0;
 const PAST_A_LIMIT_AT_REST: f32 = 0.5;
 const GRAVITY: f32 = 9.81;
+/// The model stands with its Hips 1 m above the floor.
+const LOWEST_START: f32 = 0.9;
+/// A capsule that lies on the floor has its centre one radius above it.
+const ON_THE_FLOOR: f32 = 0.02;
 
 #[test]
 fn the_written_rig_falls_as_a_limp_ragdoll() {
@@ -148,7 +146,7 @@ fn the_written_rig_falls_as_a_limp_ragdoll() {
     );
     succeeds(&rig_make(&project, &PARTS));
     let rig = written_rig(&project);
-    let parts: BTreeMap<String, &Value> = rig["parts"]
+    let rig_parts: BTreeMap<String, &Value> = rig["parts"]
         .as_array()
         .unwrap()
         .iter()
@@ -156,17 +154,17 @@ fn the_written_rig_falls_as_a_limp_ragdoll() {
         .collect();
     let trace = fall(&project);
     let last = trace.last().unwrap();
-    for (name, part) in &parts {
-        let radius = number(&part["shape"]["capsule"]["radius"]);
+    for (name, file_part) in &rig_parts {
+        let radius = number(&file_part["shape"]["capsule"]["radius"]) as f32;
         let start = trace[0][name].centre.y;
         let end = last[name].centre.y;
         assert!(
-            start > 0.9 && end < radius + 0.02,
+            start > LOWEST_START && end < radius + ON_THE_FLOOR,
             "{name} goes from {start} to {end} and does not fall to the floor"
         );
         let free_fall = (2.0 * GRAVITY * start).sqrt();
-        for (step, parts) in trace.iter().enumerate() {
-            let part = &parts[name];
+        for (step, at_step) in trace.iter().enumerate() {
+            let part = &at_step[name];
             assert!(
                 part.centre.y > radius - SINK,
                 "{name} goes into the floor to {} at step {step}",
@@ -182,11 +180,11 @@ fn the_written_rig_falls_as_a_limp_ragdoll() {
         assert!(last[name].sleeping, "{name} does not sleep in 15 seconds");
     }
     for (name, above) in ABOVE {
-        let joint = &parts[name]["joint"];
-        let swing_limit = number(&joint["swing_degrees"]);
-        let twist_limits = [0, 1].map(|end| number(&joint["twist_degrees"][end]));
-        let past = |parts: &BTreeMap<String, Part>| {
-            let (swing, twist) = swing_and_twist(parts[above].rotation, parts[name].rotation);
+        let joint = &rig_parts[name]["joint"];
+        let swing_limit = number(&joint["swing_degrees"]) as f32;
+        let twist_limits = [0, 1].map(|end| number(&joint["twist_degrees"][end]) as f32);
+        let past = |at_step: &BTreeMap<String, Part>| {
+            let (swing, twist) = swing_and_twist(at_step[above].rotation, at_step[name].rotation);
             let twist_past = (twist_limits[0] - twist).max(twist - twist_limits[1]);
             (swing - swing_limit).max(twist_past)
         };

@@ -75,9 +75,11 @@ fn rig_make(project: &Path, args: &[&str]) -> Output {
         .expect("the phi binary runs")
 }
 
+/// The bones of the parts of `PARTS`.
+const BONES: &str = "Hips,Chest,Head";
 const PARTS: [&str; 6] = [
     "--bones",
-    "Hips,Chest,Head",
+    BONES,
     "--layers",
     "enemy_parts",
     "--mask",
@@ -106,10 +108,14 @@ fn written_rig(project: &Path) -> Value {
     prefab_file(project)["root"]["children"][0]["physics_rig"].clone()
 }
 
-fn assert_near(found: &Value, expected: f64) {
-    let found = found
+fn number(value: &Value) -> f64 {
+    value
         .as_f64()
-        .unwrap_or_else(|| panic!("{found} is a number"));
+        .unwrap_or_else(|| panic!("{value} is a number"))
+}
+
+fn assert_near(found: &Value, expected: f64) {
+    let found = number(found);
     assert!(
         (found - expected).abs() < 1.0e-5,
         "{found} is not {expected}"
@@ -309,11 +315,11 @@ fn layers() -> CollisionLayerNames {
 }
 
 /// Spawns the prefab of the project as `instance` gives it.
-fn spawn_project_prefab(world: &mut World, project: &Path, instance: Value) {
+fn spawn_project_prefab(world: &mut World, project: &Path) {
     let text = fs::read_to_string(project.join(PREFAB)).unwrap();
     let document: PrefabDocument = phi_scene::parse_prefab_json(text.as_bytes()).unwrap();
     let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), document)])).unwrap();
-    let instance: PrefabInstanceNode = serde_json::from_value(instance).unwrap();
+    let instance: PrefabInstanceNode = serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
     spawn_prefab(world, &library, &instance, None).expect("the prefab loads");
 }
 
@@ -322,11 +328,11 @@ fn spawned_names(project: &Path) -> Vec<(String, bool, bool, bool)> {
     world.insert_resource(model_server(project));
     world.insert_resource(layers());
     world.insert_resource(RagdollsEnabled);
-    spawn_project_prefab(&mut world, project, json!({ "prefab": PREFAB }));
+    spawn_project_prefab(&mut world, project);
     let mut names: Vec<(String, bool, bool, bool)> = world
         .query::<Name>()
         .into_iter()
-        .filter(|(_, name)| ["Hips", "Chest", "Head"].contains(&name.0.as_str()))
+        .filter(|(_, name)| BONES.split(',').any(|bone| bone == name.0))
         .map(|(entity, name)| {
             (
                 name.0.clone(),
