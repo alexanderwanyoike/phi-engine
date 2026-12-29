@@ -1,0 +1,136 @@
+//! A saved prefab or scene gives each live rig of the file the `physics_rig` of its node.
+
+mod ragdoll_fixture;
+
+use std::collections::BTreeMap;
+
+use phi_core::{Entity, Name, World};
+use phi_scene::{
+    descendants, load_scene_into_world, ragdoll_state, reload_prefab_rigs, reload_scene_rigs,
+    spawn_prefab, Joint, PhysicsRig, PrefabDocument, PrefabInstanceNode, PrefabLibrary,
+    ProjectPath, RagdollState, SceneDocument,
+};
+use ragdoll_fixture::{full_rig, part, rig_of, start, world, MODEL};
+use serde_json::{json, Value};
+
+const PREFAB: &str = "prefabs/enemy.pfb";
+
+fn prefab(rig: Value) -> PrefabDocument {
+    serde_json::from_value(json!({
+        "version": 24,
+        "root": { "name": "Enemy", "children": [
+            { "name": "Lamp" },
+            { "name": "Body", "model": MODEL, "physics_rig": rig }
+        ] }
+    }))
+    .unwrap()
+}
+
+fn scene(rig: Value) -> SceneDocument {
+    serde_json::from_value(json!({
+        "version": 24,
+        "entities": [{ "name": "Hero", "model": MODEL, "physics_rig": rig }]
+    }))
+    .unwrap()
+}
+
+/// Hips and Chest. LeftArm has no part now.
+fn new_rig() -> Value {
+    rig_of(vec![
+        part("Hips", None),
+        part("Chest", Some(json!({ "kind": "ball" }))),
+    ])
+}
+
+fn spawn(world: &mut World) -> Entity {
+    let library =
+        PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab(full_rig()))])).unwrap();
+    let instance: PrefabInstanceNode = serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
+    let enemy = spawn_prefab(world, &library, &instance, None).unwrap();
+    child(world, enemy, "Body").unwrap()
+}
+
+fn child(world: &World, entity: Entity, name: &str) -> Option<Entity> {
+    descendants(world, entity).into_iter().find(|&found| {
+        world
+            .get_component::<Name>(found)
+            .is_some_and(|found| found.0 == name)
+    })
+}
+
+fn parts(world: &World, model: Entity) -> usize {
+    world
+        .get_component::<PhysicsRig>(model)
+        .unwrap()
+        .file
+        .parts
+        .len()
+}
+
+fn path() -> ProjectPath {
+    ProjectPath::new(PREFAB).unwrap()
+}
+
+#[test]
+fn a_saved_prefab_changes_each_live_model_of_the_prefab_and_no_other() {
+    let mut world = world(true);
+    load_scene_into_world(&mut world, &scene(full_rig())).unwrap();
+    let first = spawn(&mut world);
+    let second = spawn(&mut world);
+    start(&mut world, first).unwrap();
+    assert_eq!(
+        reload_prefab_rigs(&mut world, &path(), &prefab(new_rig())).ok(),
+        Some(2)
+    );
+    assert_eq!(parts(&world, first), 2);
+    assert_eq!(parts(&world, second), 2);
+    assert_eq!(ragdoll_state(&world, first), RagdollState::Off);
+    let hero = ragdoll_fixture::named(&world, "Hero");
+    assert_eq!(parts(&world, hero), 3);
+    assert_eq!(reload_scene_rigs(&mut world, &scene(new_rig())).unwrap(), 1);
+    assert_eq!(parts(&world, hero), 2);
+}
+
+#[test]
+fn a_save_with_the_same_rigs_changes_nothing() {
+    let mut world = world(true);
+    let model = spawn(&mut world);
+    start(&mut world, model).unwrap();
+    assert_eq!(
+        reload_prefab_rigs(&mut world, &path(), &prefab(full_rig())).ok(),
+        Some(0)
+    );
+    assert_eq!(ragdoll_state(&world, model), RagdollState::Limp);
+}
+
+#[test]
+fn a_wrong_rig_gives_the_path_of_its_field_and_changes_no_model() {
+    let mut world = world(true);
+    let model = spawn(&mut world);
+    let wrong = rig_of(vec![
+        part("Hips", None),
+        part("Chest", None),
+        part("LeftArn", None),
+    ]);
+    let error = reload_prefab_rigs(&mut world, &path(), &prefab(wrong)).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "root.children[1].physics_rig.parts[2].bone: assets/models/rig.glb has no bone LeftArn. \
+         Did you mean LeftArm?"
+    );
+    assert_eq!(parts(&world, model), 3);
+    let chest = child(&world, model, "Chest").unwrap();
+    assert!(world.get_component::<Joint>(chest).is_some());
+}
+
+#[test]
+fn a_node_with_another_model_keeps_the_live_rig() {
+    let mut world = world(true);
+    let model = spawn(&mut world);
+    let mut other = prefab(new_rig());
+    let mut value = serde_json::to_value(&other).unwrap();
+    value["root"]["children"][1]["model"] = json!("assets/models/other.glb");
+    other = serde_json::from_value(value).unwrap();
+    assert_eq!(reload_prefab_rigs(&mut world, &path(), &other).unwrap(), 0);
+    assert_eq!(parts(&world, model), 3);
+}
