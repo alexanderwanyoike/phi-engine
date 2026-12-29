@@ -12,7 +12,7 @@ The code on this page is the code of the project in `tests/guides/typed-names`. 
 
 ## Before you start
 
-Make a project from the 3D template:
+[Install Phi](/guide#install-phi) and the tools that it needs. Then make a project from the 3D template:
 
 ```sh
 phi new my-game --template 3d
@@ -21,11 +21,11 @@ yarn install
 phi run .
 ```
 
-Move with WASD and jump with Space. Then open the `my-game` folder in an editor that knows TypeScript, such as VS Code.
+Move with WASD and jump with Space. Close the game before you type the next command, or use a second terminal. Then open the `my-game` folder in an editor that knows TypeScript, such as VS Code.
 
 ## Find the names file
 
-`phi new` made a file with the name `phi-names.d.ts` in the project folder. It has the names that your scripts can use. A new author meets three kinds first:
+`phi new` made a file with the name `phi-names.d.ts` in the project folder. It has the names that your scripts can use. You use these names first:
 
 | Names              | Where they come from                   | Where a script uses them              |
 | ------------------ | -------------------------------------- | ------------------------------------- |
@@ -71,7 +71,7 @@ Then change the line that moves the player:
 
 <<< ../../tests/guides/typed-names/scripts/PlayerController.ts#sprint
 
-The editor shows an error for `'sprint'`, because `phi.toml` has no action with this name. Add the action:
+The editor shows an error for `'sprint'`, because `phi.toml` has no action with this name. Add the `sprint` line to the `[input.actions]` table:
 
 <<< ../../tests/guides/typed-names/phi.toml#actions{toml}
 
@@ -89,18 +89,18 @@ If the editor shows an error for each name, and the message ends with `parameter
 
 `Input.action()` takes the name of an action and a question. The questions are in `Press`. Select the question that fits your rule:
 
-| Question | Use it to |
-| --- | --- |
-| `Press.IsDown` | sprint while the button is down |
-| `Press.WasPressed` | fire one shot for each press |
-| `Press.WasReleased` | let an arrow fly when the player lets the button go |
-| `Press.HeldTime` | fill a bar with the seconds that the button is down |
-| `Press.HeldFor(1)` | skip a scene after the button is down for one second |
-| `Press.PressedWithin(0.12)` | jump on the landing after a press in the air |
+| Question                    | Use it to                                            |
+| --------------------------- | ---------------------------------------------------- |
+| `Press.IsDown`              | sprint while the button is down                      |
+| `Press.WasPressed`          | fire one shot for each press                         |
+| `Press.WasReleased`         | let an arrow fly when the player lets the button go  |
+| `Press.HeldTime`            | fill a bar with the seconds that the button is down  |
+| `Press.HeldFor(1)`          | skip a scene after the button is down for one second |
+| `Press.PressedWithin(0.12)` | jump on the landing after a press in the air         |
 
-`Press.HeldTime` gives a number. The other questions give true or false. TypeScript knows this too, so it shows an error if you use the answer in a wrong way.
+`Press.HeldTime` gives a number. The other questions give true or false. TypeScript knows this too, so you cannot put the answer of `Press.HeldTime` in a `boolean` field.
 
-Ask questions for game rules in `onFixedUpdate()`. [Input in Each Phase](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#input-in-each-phase) tells how each question works in `onUpdate()` and `onFixedUpdate()`. For a keyboard key with no action, such as a debug key, `Input.key(Key.F, Press.WasPressed)` takes the same questions.
+Ask questions for game rules in `onFixedUpdate()`. [Input in Each Phase](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#input-in-each-phase) tells how each question works in `onUpdate()` and `onFixedUpdate()`. For a keyboard key with no action, such as a debug key, `Input.key(Key.F, Press.WasPressed)` takes the same questions. The [SDK overview](../sdk) lists the other input calls.
 
 ## Jump a little early
 
