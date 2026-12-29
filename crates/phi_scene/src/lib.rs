@@ -164,7 +164,7 @@ pub use animation_command::animator_state;
 pub use animation_error::AnimationError;
 pub use animation_layer::AnimationLayer;
 pub use animation_layer_state::AnimationLayerState;
-pub use animation_target::AnimationTarget;
+pub use animation_target::{rest_transform, AnimationTarget};
 pub use animator::Animator;
 pub use animator_file::{AnimatorFile, ClipMarkerTimes, MarkerTimes};
 pub use animator_markers::{AnimatorMarkers, MarkerFile, MarkerSource};

@@ -1,13 +1,14 @@
-use phi_core::{Entity, World};
+use phi_core::{Entity, Transform3D, World};
 
 use crate::prepared_models::PreparedModels;
 use crate::rig_check::check_rig;
 use crate::rig_placement::place_rig_parts;
+use crate::world_transform::pose_below_3d_with;
 use crate::{
-    descendants, rig_part_bones, BlendBack, Body, BodyImpulses3D, ClipPose, Collider3D,
-    CollisionExceptions, InterpolatedPose3D, Joint, JointDrive3D, JointRest, ModelInstance,
-    PhysicsRig, PhysicsRigFile, PoweredPart, RagdollError, RagdollsEnabled, RigPart,
-    SceneCommandResult, SceneError,
+    descendants, joined_body, rest_transform, rig_part_bones, BlendBack, Body, BodyImpulses3D,
+    ClipPose, Collider3D, CollisionExceptions, InterpolatedPose3D, Joint, JointDrive3D, JointPose,
+    JointRest, ModelInstance, PhysicsRig, PhysicsRigFile, PoweredPart, RagdollError,
+    RagdollsEnabled, RigPart, SceneCommandResult, SceneError,
 };
 
 /// Gives the model `id` the rig `file`, with the checks of a load. A new rig stops the ragdoll at
@@ -48,6 +49,7 @@ pub(crate) fn replace_rig(world: &mut World, model: Entity, file: PhysicsRigFile
         rig.file = file;
     }
     place_rig_parts(world, &[model]);
+    rest_in_model_pose(world, model);
     let tree: Vec<Entity> = std::iter::once(model)
         .chain(descendants(world, model))
         .collect();
@@ -81,5 +83,33 @@ fn remove_parts(world: &mut World, model: Entity) {
         world.remove_component::<PoweredPart>(part);
         world.remove_component::<BlendBack>(part);
         world.remove_component::<InterpolatedPose3D>(part);
+    }
+}
+
+/// Each new joint rests in the rest pose of the model, as at a load, and not in the clip pose of
+/// this moment. A rest pose with no body takes the place of the pose now in `set_joint_rests`.
+fn rest_in_model_pose(world: &mut World, model: Entity) {
+    let rests: Vec<(Entity, JointRest)> = rig_part_bones(world, model)
+        .into_iter()
+        .filter(|&(part, _)| world.get_component::<Joint>(part).is_some())
+        .filter_map(|(part, _)| {
+            let body = joined_body(world, part)?;
+            let mut below_model = true;
+            let local = rest_transform(world, part)?;
+            let (position, rotation) =
+                pose_below_3d_with(world, &local, part, Some(body), |above| {
+                    below_model &= above != model;
+                    if below_model {
+                        rest_transform(world, above)
+                    } else {
+                        world.get_component::<Transform3D>(above).copied()
+                    }
+                })?;
+            let pose = JointPose::In3D { position, rotation };
+            Some((part, JointRest { pose, body: None }))
+        })
+        .collect();
+    for (part, rest) in rests {
+        world.insert_component(part, rest);
     }
 }
