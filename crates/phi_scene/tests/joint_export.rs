@@ -213,7 +213,10 @@ fn a_door_without_its_frame_still_accepts_commands() {
     });
     let id = entities[2].to_u64();
     apply_scene_command(&mut world, SceneCommand::SetBody { id, body }).unwrap();
-    assert_eq!(exported(&world)[1]["body"]["kind"], "kinematic");
+    assert_eq!(
+        world.get_component::<Body>(entities[2]).unwrap().kind,
+        BodyKind::Kinematic
+    );
 }
 
 /// Rust code can make a sprite with an image that no file names. Such an entity has no file form.
