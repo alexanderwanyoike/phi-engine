@@ -2,7 +2,7 @@
 
 mod support;
 
-use phi_core::{App, Transform3D, Vec3, World};
+use phi_core::{App, Mat4, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{BlendBack, Body, BodyKind, ClipPose, InterpolatedPose3D};
 use serde_json::json;
@@ -164,6 +164,35 @@ fn the_limbs_keep_their_length_in_the_blend() {
             .distance(bones["Hips"].world.position);
         let rest = Vec3::new(0.15, -0.1, 0.0).length();
         assert!((leg - rest).abs() < 1e-3, "step {step}: the leg is {leg} m");
+    }
+}
+
+#[test]
+fn each_part_blends_in_the_space_of_the_part_above_it() {
+    // A blend of two steps is half way after its first step.
+    let app = fall_then(vec![stop(2.0 * DT)], STOP);
+    let plain = run(Script::default(), STOP);
+    let relative = |snapshot: &Snapshot, part: &str, above: &str| {
+        let world = |bone: &str| {
+            let pose = snapshot.bones[bone].world;
+            Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position)
+        };
+        let (_, rotation, position) =
+            (world(above).inverse() * world(part)).to_scale_rotation_translation();
+        (rotation, position)
+    };
+    for (part, above) in [("Chest", "Hips"), ("Arm", "Chest"), ("Leg", "Hips")] {
+        let (lying_turn, lying_place) = relative(after(&app, STOP - 1), part, above);
+        let (clip_turn, clip_place) = relative(after(&plain, STOP), part, above);
+        let (turn, place) = relative(after(&app, STOP), part, above);
+        let half_place = lying_place.lerp(clip_place, 0.5);
+        let half_turn = lying_turn.slerp(clip_turn, 0.5);
+        assert!(
+            place.distance(half_place) < 1e-4,
+            "{part} is at {place}, not {half_place}"
+        );
+        let angle = turn.angle_between(half_turn);
+        assert!(angle < 1e-3, "{part} is {angle} rad from the half turn");
     }
 }
 
