@@ -14,6 +14,7 @@ phi_audio.workspace = true
 phi_input.workspace = true
 phi_json.workspace = true
 phi_physics.workspace = true
+phi_ragdoll.workspace = true
 phi_render.workspace = true
 phi_render_cpu.workspace = true
 phi_storage.workspace = true
