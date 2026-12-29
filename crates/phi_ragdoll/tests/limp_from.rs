@@ -71,6 +71,13 @@ fn a_start_from_a_bone_keeps_the_other_bones_on_the_clip_bit_for_bit() {
     );
     let turn = limp.world.rotation.angle_between(clip.world.rotation);
     assert!(turn > 0.1, "the arm stays {turn} rad from its clip");
+    // The joint to the kinematic hips holds the chest at its place on them.
+    let (_, joined) = relative(after(&app, STOP), "Chest", "Hips");
+    let (_, rest) = relative(after(&plain, STOP), "Chest", "Hips");
+    assert!(
+        joined.distance(rest) < 0.01,
+        "the chest is at {joined} on the hips, not {rest}"
+    );
 }
 
 #[test]
@@ -162,7 +169,7 @@ fn a_start_from_a_bone_in_a_blend_makes_its_parts_limp_while_the_others_blend_on
 
     let app = run(actions(), end);
     let plain = run(Vec::new(), end);
-    // The blend of the hips and the leg ends 20 steps after the first stop.
+    // The blend of the hips and the leg ends `BLEND_STEPS` steps after the first stop.
     for step in STOP + BLEND_STEPS + 1..=end {
         for bone in ANIMATED {
             assert_eq!(
@@ -172,6 +179,21 @@ fn a_start_from_a_bone_in_a_blend_makes_its_parts_limp_while_the_others_blend_on
             );
         }
     }
+    // The first step of the second blend starts at the pose of physics in the moving hips.
+    let (kept_turn, kept_place) = relative(after(&app, second_stop - 1), "Chest", "Hips");
+    let (clip_turn, clip_place) = relative(after(&plain, second_stop), "Chest", "Hips");
+    let (turn, place) = relative(after(&app, second_stop), "Chest", "Hips");
+    let weight = 1.0 / BLEND_STEPS as f32;
+    let first = kept_place.lerp(clip_place, weight);
+    assert!(
+        place.distance(first) < 1e-4,
+        "Chest is at {place}, not {first}"
+    );
+    let angle = turn.angle_between(kept_turn.slerp(clip_turn, weight));
+    assert!(
+        angle < 1e-3,
+        "Chest is {angle} rad from the first blend step"
+    );
     let lying = after(&app, second_stop - 1);
     let way = ["Chest", "Arm"]
         .iter()
