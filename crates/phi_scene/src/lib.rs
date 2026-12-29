@@ -107,6 +107,8 @@ mod prepared_images;
 mod prepared_meshes;
 mod prepared_models;
 mod present;
+mod ragdoll_command;
+mod ragdoll_error;
 mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
@@ -258,8 +260,8 @@ pub use physics::{
     has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_2d, has_root_body_3d,
     joined_body, joint_fields, joint_pose_now, physics_dimension, update_joint_rests, Body,
     BodyImpulse2D, BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D,
-    BodyPoses2D, BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D,
-    ColliderShape2D, ColliderShape3D, CollisionExceptions, CollisionLayerNames,
+    BodyPoses2D, BodyPoses3D, CharacterBody, CharacterSettingsError, ClipPose, Collider2D,
+    Collider3D, ColliderShape2D, ColliderShape3D, CollisionExceptions, CollisionLayerNames,
     CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, Joint, JointFile, JointKind,
     JointKindName, JointPose, JointRest, MotionMode, NewRig, PhysicsDimension, PhysicsEvent,
     PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled, PhysicsRig,
@@ -278,6 +280,7 @@ pub use prefab_instance_node::PrefabInstanceNode;
 pub use prefab_library::{check_prefab_file, PrefabLibrary, PrefabLibraryError};
 pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
 pub use prepared_attachments::BoneAttachmentError;
+pub use ragdoll_error::RagdollError;
 pub use render_pose_3d::RenderPose3D;
 pub use render_texture_size::{RenderTextureSize, RenderTextureSizeError};
 pub use render_textures::{RenderTextureId, RenderTextures, RenderTexturesError};

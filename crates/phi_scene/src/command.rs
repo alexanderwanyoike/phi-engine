@@ -236,6 +236,11 @@ pub enum SceneCommand {
     ResetPhysicsInterpolation {
         id: u64,
     },
+    /// Makes each part of the physics rig of the model `id` a limp body that falls. The bones keep
+    /// their pose and the velocity of the last fixed step.
+    StartRagdoll {
+        id: u64,
+    },
     /// `at` is a point in the world. Without it, the impulse acts at the centre of mass.
     ApplyImpulse {
         id: u64,
@@ -322,6 +327,8 @@ pub enum SceneError {
     Animation(#[from] AnimationError),
     #[error(transparent)]
     Particles(#[from] crate::ParticlesError),
+    #[error(transparent)]
+    Ragdoll(#[from] crate::RagdollError),
     #[error("entity {id} is not an instance of prefab {path}")]
     NotPrefabInstance { id: u64, path: String },
     #[error("the world has no asset store for mesh {0}")]
@@ -724,6 +731,7 @@ pub fn apply_scene_command(
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
+        SceneCommand::StartRagdoll { id } => crate::ragdoll_command::start(world, id),
         SceneCommand::ApplyImpulse { id, impulse, at } => {
             crate::physics::apply_impulse_3d(world, id, impulse, at)?;
             Ok(SceneCommandResult::Updated { id })
