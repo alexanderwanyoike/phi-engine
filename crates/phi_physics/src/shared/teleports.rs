@@ -29,14 +29,6 @@ impl<'a> Teleports<'a> {
             && (self.has(entity) || ancestors(self.world, entity).any(|above| self.has(above)))
     }
 
-    /// If an entity above the dynamic `entity` teleports and leaves it where it is in the world.
-    pub fn leaves(&self, entity: Entity) -> bool {
-        self.body_kind(entity) == Some(BodyKind::Dynamic)
-            && !self.has(entity)
-            && self.reach(entity)
-            && !self.takes_joined(entity)
-    }
-
     /// If the character `entity` teleports together with an entity above it. Its place below that
     /// entity is then its new place. In each other case, the character does not go with its parent.
     pub fn takes_character(&self, entity: Entity) -> bool {

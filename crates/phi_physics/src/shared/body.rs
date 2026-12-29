@@ -87,11 +87,19 @@ pub(crate) struct PhysicsBody {
     is_released: bool,
     /// The body teleported after the last physics step.
     is_teleported: bool,
+    /// What the teleports since the last physics step did to the world pose of the body.
+    pub teleport_shift: Option<TeleportShift>,
     inherited_target: Option<Transform>,
     /// The transforms gave the pose after the last physics step, and not Rapier. The pose is then
     /// below the transforms of the bodies above, which can be one step before their Rapier poses.
     pub is_placed: bool,
     colliders: ColliderBindings,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TeleportShift {
+    Moved,
+    Stayed,
 }
 
 #[derive(Clone, Copy)]
@@ -135,6 +143,7 @@ impl PhysicsBody {
             has_old_velocity: false,
             is_released: false,
             is_teleported: false,
+            teleport_shift: None,
             inherited_target: None,
             is_placed: true,
             settings: input.settings,
@@ -265,6 +274,15 @@ impl PhysicsBody {
                     rigid_body.set_angvel(dim::zero_angular_velocity(), true);
                 }
                 self.has_old_velocity = motion == KinematicSync::Teleport;
+            }
+        }
+        if teleport {
+            if self.world_pose.position != target.position
+                || self.world_pose.rotation != target.rotation
+            {
+                self.teleport_shift = Some(TeleportShift::Moved);
+            } else {
+                self.teleport_shift.get_or_insert(TeleportShift::Stayed);
             }
         }
         self.world_pose = target;
