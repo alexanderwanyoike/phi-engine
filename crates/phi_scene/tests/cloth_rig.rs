@@ -2,6 +2,8 @@
 
 #[path = "gltf_fixture/cloth_character.rs"]
 mod cloth_character;
+#[path = "gltf_fixture/glb.rs"]
+mod glb;
 
 use std::collections::BTreeMap;
 
@@ -17,12 +19,14 @@ use serde_json::{json, Value};
 use cloth_character::{cloth_character, tail_bones, TAIL_COLUMNS, TAIL_ROWS};
 
 const MODEL: &str = "assets/models/cloth.glb";
+const FLAG: &str = "assets/models/flag.glb";
 const PREFAB: &str = "prefabs/cloth.pfb";
 const VERSION: u32 = 25;
 
 fn server() -> AssetServer {
     let reader = MemoryReader::default();
     reader.insert(MODEL, cloth_character()).unwrap();
+    reader.insert(FLAG, flag()).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     server
@@ -67,9 +71,11 @@ fn the_test_model_has_two_tails_below_the_neck_and_four_clips() {
 /// A world with the model ready and the layers `parts`, `cloth` and `world`.
 fn world(ragdolls: bool, cloth: bool) -> World {
     let mut server = server();
-    let handle = server.load::<Model>(MODEL).unwrap();
+    let handles = [MODEL, FLAG].map(|model| server.load::<Model>(model).unwrap());
     server.poll();
-    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    for handle in handles {
+        assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    }
     let mut world = World::new();
     world.insert_resource(server);
     let layers = vec!["parts".into(), "cloth".into(), "world".into()];
@@ -397,5 +403,101 @@ fn a_piece_with_its_own_layers_needs_one_or_more() {
     assert_eq!(
         rig_error(rig),
         "physics_rig.cloth[0].layers: needs one or more collision layers, such as [\"cloth\"]"
+    );
+}
+
+/// A flag on a pole, for the checks of the bone tree. `Under` is a child of `Flag_1_0`, and
+/// `Twin` is at the place of `Flag_1_1`.
+fn flag() -> Vec<u8> {
+    let node =
+        |name: &str, translation: [f32; 3]| json!({ "name": name, "translation": translation });
+    let mut pole = node("Pole", [0.0, 1.0, 0.0]);
+    pole["children"] = json!([2, 3, 4, 5, 6]);
+    let mut lower = node("Flag_1_0", [0.0, -0.1, 0.0]);
+    lower["children"] = json!([7]);
+    let root = json!({
+        "asset": { "version": "2.0" },
+        "scene": 0,
+        "scenes": [{ "nodes": [0] }],
+        "nodes": [
+            { "name": "Root", "children": [1] },
+            pole,
+            node("Flag_0_0", [0.0, 0.0, 0.0]),
+            node("Flag_0_1", [0.1, 0.0, 0.0]),
+            lower,
+            node("Flag_1_1", [0.1, -0.1, 0.0]),
+            node("Twin", [0.1, -0.1, 0.0]),
+            node("Under", [0.2, 0.1, 0.0]),
+        ],
+    });
+    glb::glb(root, Vec::new())
+}
+
+fn flag_error(bones: [&str; 4]) -> String {
+    let piece = json!({ "name": "flag", "bones": bones, "columns": 2 });
+    let rig = json!({ "layers": ["parts"], "mask": ["world"], "cloth": [piece] });
+    let mut world = world(true, true);
+    let instance = json!({ "name": "Body", "model": FLAG, "physics_rig": rig });
+    let prefab = json!({ "version": VERSION, "root": { "name": "Flag", "children": [instance] } });
+    let error = try_spawn(&mut world, prefab).unwrap_err();
+    let prefix = format!("prefab {PREFAB}: root.children[0].");
+    error
+        .strip_prefix(&prefix)
+        .unwrap_or_else(|| panic!("{error}"))
+        .to_owned()
+}
+
+#[test]
+fn each_bone_of_a_piece_is_a_bone_of_the_model() {
+    assert_eq!(
+        tail_error(|tail| tail["bones"][4] = json!("TialA_1_1")),
+        format!(
+            "physics_rig.cloth[0].bones[4]: {MODEL} has no bone TialA_1_1. Did you mean \
+             TailA_1_1?"
+        )
+    );
+}
+
+#[test]
+fn a_bone_is_in_one_place_of_one_piece() {
+    let mut rig = cloth_rig();
+    rig["cloth"][1]["bones"][0] = json!("TailA_0_0");
+    assert_eq!(
+        rig_error(rig),
+        "physics_rig.cloth[1].bones[0]: TailA_0_0 is already in cloth[0].bones[0]"
+    );
+    assert_eq!(
+        tail_error(|tail| tail["bones"][5] = json!("TailA_0_0")),
+        "physics_rig.cloth[0].bones[5]: TailA_0_0 is already in cloth[0].bones[0]"
+    );
+}
+
+#[test]
+fn a_bone_of_cloth_has_no_part() {
+    let mut rig = cloth_rig();
+    rig["parts"] = json!([torso()]);
+    rig["cloth"][0]["bones"][2] = json!("Torso");
+    assert_eq!(
+        rig_error(rig),
+        "physics_rig.cloth[0].bones[2]: Torso has the part parts[0]. A bone of cloth cannot have \
+         a part."
+    );
+}
+
+#[test]
+fn a_pinned_bone_is_not_below_a_free_bone_of_the_same_piece() {
+    assert_eq!(
+        flag_error(["Flag_0_0", "Under", "Flag_1_0", "Flag_1_1"]),
+        "physics_rig.cloth[0].bones[1]: Under is a pinned bone below Flag_1_0, a free bone of the \
+         same cloth"
+    );
+}
+
+#[test]
+fn two_bones_of_a_piece_are_not_at_one_place_in_the_rest_pose() {
+    assert_eq!(
+        flag_error(["Flag_0_0", "Flag_0_1", "Flag_1_1", "Twin"]),
+        "physics_rig.cloth[0].bones[3]: Twin is at the same place as Flag_1_1 in the rest pose of \
+         the model"
     );
 }
