@@ -265,3 +265,33 @@ fn a_joint_with_no_own_body_gives_no_pair() {
     pair.step(1);
     assert_eq!(pair.flags(), [false, false, false]);
 }
+
+/// As the parts of a physics rig: two kinematic bodies have no Rapier joint, but their joint still
+/// gives a pair, so the pair never touches when one of them becomes dynamic.
+#[test]
+fn a_joint_of_two_kinematic_bodies_gives_a_pair() {
+    let mut pair = Pair::new();
+    let kinematic = Body {
+        kind: BodyKind::Kinematic,
+        ..Default::default()
+    };
+    for entity in pair.boxes {
+        pair.ride.world.insert_component(entity, kinematic);
+    }
+    let joint = Joint {
+        enabled: true,
+        anchor: Default::default(),
+        kind: JointKind::Fixed,
+    };
+    let [parent, child] = pair.boxes;
+    pair.ride.world.insert_component(child, joint);
+    set_parent(
+        &mut pair.ride.world,
+        child,
+        Some(parent),
+        KeepTransform::Local,
+    )
+    .unwrap();
+    pair.step(1);
+    assert_eq!(pair.flags(), [true, true]);
+}
