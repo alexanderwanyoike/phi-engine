@@ -93,6 +93,8 @@ mod joint_panel;
 #[path = "shared/joint_scene.rs"]
 mod joint_scene;
 #[cfg(test)]
+mod joint_teleport_tests;
+#[cfg(test)]
 mod joint_tests;
 #[cfg(test)]
 mod kinematic_tests;
