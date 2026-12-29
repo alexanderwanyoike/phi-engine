@@ -304,3 +304,20 @@ fn an_arm_that_five_hits_bend_comes_back_to_its_clip() {
         "the arm is {back} rad from its pose with no hit"
     );
 }
+
+#[test]
+fn a_rig_at_the_smallest_strengths_keeps_finite_poses() {
+    let end = START + 60;
+    for strength in [f32::MIN_POSITIVE, f32::from_bits(1)] {
+        let app = Run::default().run(vec![(START, start_powered(strength))], end);
+        for step in START..=end {
+            for bone in PARTS {
+                let pose = after(&app, step).bones[bone].world;
+                assert!(
+                    pose.position.is_finite() && pose.rotation.is_finite(),
+                    "{strength}: {bone} is not finite after step {step}"
+                );
+            }
+        }
+    }
+}
