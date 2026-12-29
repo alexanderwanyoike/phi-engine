@@ -76,7 +76,25 @@ class InvalidLayerCollection extends Component {
   }
 }
 
-registerComponents({ TriggerProbe, TriggerObserver, InvalidLayerSync, InvalidLayerCollection });
+/** Destroys the Player in the first fixed update, and then makes that phase fail. */
+class FailedDestroyer extends Component {
+  private failed = false;
+
+  override onFixedUpdate(): void {
+    if (this.failed) return;
+    this.failed = true;
+    this.scene.findByName("Player")?.destroy();
+    throw new Error("Expected failed phase.");
+  }
+}
+
+registerComponents({
+  TriggerProbe,
+  TriggerObserver,
+  InvalidLayerSync,
+  InvalidLayerCollection,
+  FailedDestroyer,
+});
 
 const engine = globalThis as typeof globalThis & { __phiStep?: (payload: string) => string };
 const step = engine.__phiStep;
