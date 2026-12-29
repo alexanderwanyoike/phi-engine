@@ -69,22 +69,6 @@ fn rpc_flags(cmd: &str) -> Flags {
             values: &[],
             switches: &[display_rpc::KEEP],
         },
-        "play-clip" => Flags {
-            values: &["--from", "--time", "--speed", "--crossfade", "--layer"],
-            switches: &["--loop"],
-        },
-        "set-layer" => Flags {
-            values: &["--bones", "--weight"],
-            switches: &[],
-        },
-        "stop-layer" => Flags {
-            values: &["--crossfade"],
-            switches: &[],
-        },
-        "set-markers" => Flags {
-            values: &["--from"],
-            switches: &[],
-        },
         "particles-set" => Flags {
             values: &["--effect", "--tint", "--seed"],
             switches: &["--play", "--stop", "--despawn-when-done", "--reset"],
@@ -286,6 +270,9 @@ pub(crate) fn rpc_command(
         | "set-character-body" | "set-joint" | "apply-impulse" | "physics" | "set-physics" => {
             physics_rpc::request(command, line)
         }
+        "play-clip" | "clip-state" | "set-layer" | "stop-layer" | "markers" | "set-markers" => {
+            animation_rpc::request(command, line)
+        }
         _ => {
             let rest = line.rest()?;
             let mut words = vec![Word::Value(command)];
@@ -305,9 +292,6 @@ fn word_command(
     args: &[Word],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     match command {
-        "play-clip" | "clip-state" | "set-layer" | "stop-layer" | "markers" | "set-markers" => {
-            animation_rpc::request(command, args)
-        }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
         "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
