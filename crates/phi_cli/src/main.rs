@@ -17,7 +17,6 @@ mod capture_rpc;
 mod display_rpc;
 mod flag;
 mod flag_error;
-mod flags;
 mod names_file_error;
 mod new_project_error;
 mod package_name;

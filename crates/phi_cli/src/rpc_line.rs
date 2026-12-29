@@ -109,14 +109,7 @@ impl RpcLine {
         Ok(RpcArguments { values, fields })
     }
 
-    /// The arguments that are not read yet, for the commands that still read words.
-    pub(crate) fn rest(&mut self) -> Result<Vec<String>, FlagError> {
-        let raw = self.parser.raw_args().expect("each flag has its value");
-        raw.map(|argument| text(&argument).map(str::to_owned))
-            .collect()
-    }
-
-    pub(crate) fn set_project(&mut self, folder: PathBuf) -> Result<(), FlagError> {
+    fn set_project(&mut self, folder: PathBuf) -> Result<(), FlagError> {
         match self.project.replace(folder) {
             Some(_) => Err(FlagError::Twice(PROJECT.name)),
             None => Ok(()),

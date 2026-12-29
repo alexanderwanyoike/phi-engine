@@ -1,77 +1,14 @@
-use std::path::Path;
-use std::slice;
-
 use phi_engine::render::RenderPreference;
 use serde_json::json;
 
-use crate::flag_error::FlagError;
-use crate::flags::{split_words, Flags, Word};
+use crate::rpc_flag::RpcFlag;
 use crate::rpc_line::RpcLine;
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc, physics_rpc,
-    rpc_params::on_off, rpc_request_error::RpcRequestError, saves_rpc, settings_rpc, vibration_rpc,
+    rpc_params::{entity_id, on_off},
+    rpc_request_error::RpcRequestError,
+    saves_rpc, settings_rpc, vibration_rpc,
 };
-
-/// Separates `--project <dir>` from the other words of `phi rpc`.
-fn split_project<'a>(words: &[Word<'a>]) -> Result<(Option<&'a Path>, Vec<Word<'a>>), FlagError> {
-    let mut rest = words.to_vec();
-    let Some(index) = rest
-        .iter()
-        .position(|&word| word == Word::Flag("--project"))
-    else {
-        return Ok((None, rest));
-    };
-    let Some(&(Word::Value(dir) | Word::Attached(dir))) =
-        rest.get(index + 1).filter(|word| !word.text().is_empty())
-    else {
-        return Err(FlagError::NeedsValue("--project"));
-    };
-    rest.drain(index..=index + 1);
-    if rest.contains(&Word::Flag("--project")) {
-        return Err(FlagError::Twice("--project"));
-    }
-    Ok((Some(Path::new(dir)), rest))
-}
-
-/// The flag that comes before the command of `phi rpc`.
-const PROJECT_FLAGS: Flags = Flags {
-    values: &["--project"],
-    switches: &[],
-};
-
-/// Refuses a flag that the command of `phi rpc`, the first word, does not know, with the nearest
-/// flag. The command parsers below match their flags by name and would give no hint.
-fn check_rpc_flags(words: &[Word]) -> Result<(), String> {
-    let Some((command, args)) = words.split_first() else {
-        return Ok(());
-    };
-    // split_project has taken `--project` out, so a flag in place of the command is unknown.
-    PROJECT_FLAGS.check("rpc", slice::from_ref(command))?;
-    let command = command.text();
-    // An unknown command has no flags to check. Its own error names the nearest command.
-    if !RPC_COMMANDS.contains(&command) {
-        return Ok(());
-    }
-    rpc_flags(command).check(&format!("rpc {command}"), args)
-}
-
-fn rpc_flags(cmd: &str) -> Flags {
-    match cmd {
-        "sky" => Flags {
-            values: &["--params"],
-            switches: &[],
-        },
-        "capture" => Flags {
-            values: &["--render-texture"],
-            switches: &[],
-        },
-        "window-mode" | "display-mode" | "window-size" | "monitor" => Flags {
-            values: &[],
-            switches: &[display_rpc::KEEP],
-        },
-        _ => Flags::NONE,
-    }
-}
 
 /// Returns the RPC method and parameters for a `phi rpc` command.
 fn rpc_request(
@@ -141,13 +78,11 @@ fn rpc_request(
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
         }
-        _ if RPC_COMMANDS.contains(&cmd) => return Err(InvalidArguments),
-        _ => return Err(RpcRequestError::UnknownCommand(cmd.to_owned())),
+        _ => return Err(InvalidArguments),
     })
 }
 
-/// The commands of `phi rpc`, for the hint of an unknown command. The match arms dispatch first,
-/// so a command that is not on this list still works.
+/// The commands of `phi rpc`. Each other command is unknown, and its hint names one of these.
 pub(crate) const RPC_COMMANDS: &[&str] = &[
     "state",
     "list",
@@ -225,6 +160,10 @@ pub(crate) fn rpc_command(
     command: &str,
     line: &mut RpcLine,
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    // This check comes before the flags, because phi does not know the flags of such a command.
+    if !RPC_COMMANDS.contains(&command) {
+        return Err(RpcRequestError::UnknownCommand(command.to_owned()));
+    }
     match command {
         "ray-cast" | "shape-cast" | "overlap" | "set-body" | "set-collider"
         | "set-character-body" | "set-joint" | "apply-impulse" | "physics" | "set-physics" => {
@@ -244,61 +183,38 @@ pub(crate) fn rpc_command(
             settings_rpc::request(command, line)
         }
         "vibration" | "vibrate" | "stop-vibration" => vibration_rpc::request(command, line),
-        _ => {
-            let rest = line.rest()?;
-            let mut words = vec![Word::Value(command)];
-            words.extend(split_words(&rest));
-            let (project, words) = split_project(&words)?;
-            if let Some(folder) = project {
-                line.set_project(folder.to_owned())?;
-            }
-            check_rpc_flags(&words).map_err(FlagError::Unknown)?;
-            word_command(command, &words[1..])
-        }
+        "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
+        | "confirm-display" | "revert-display" => display_rpc::request(command, line),
+        "capture" => capture_rpc::request(command, line),
+        "sky" => sky_request(line),
+        "sky-light" => sky_light_request(line),
+        "mesh-material" => mesh_material_request(line),
+        "export-prefab" => export_prefab_request(line),
+        _ => rpc_request(command, line.read(command, &[])?.values().first().copied()),
     }
 }
 
-fn word_command(
-    command: &str,
-    args: &[Word],
-) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    match command {
-        "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
-        | "confirm-display" | "revert-display" => display_rpc::request(command, args),
-        "capture" => capture_rpc::request(args),
-        "sky" => sky_request(args),
-        "sky-light" => sky_light_request(args),
-        "mesh-material" => mesh_material_request(args),
-        "export-prefab" => export_prefab_request(args),
-        _ => rpc_request(command, args.first().copied().map(Word::text)),
-    }
-}
+const SKY_PARAMS: RpcFlag = RpcFlag::value("--params", "params", json_map);
 
 /// `phi rpc sky gradient` or `phi rpc sky <path.mat> [--params '<json>']`.
-fn sky_request(args: &[Word]) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    use RpcRequestError::InvalidArguments;
-    let sky = match args {
-        [Word::Value("gradient")] => json!("gradient"),
-        [Word::Value(material)] => json!({ "material": material }),
-        [Word::Value(material), Word::Flag("--params"), Word::Value(params) | Word::Attached(params)]
-            if *material != "gradient" =>
-        {
-            let params: serde_json::Map<String, serde_json::Value> =
-                phi_json::parse(params.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
-            json!({ "material": material, "params": params })
-        }
-        _ => return Err(InvalidArguments),
+fn sky_request(line: &mut RpcLine) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    let args = line.read("sky", &[SKY_PARAMS])?;
+    let material = match args.values()[..] {
+        ["gradient"] if !args.has_fields() => None,
+        [material] if material != "gradient" => Some(json!({ "material": material })),
+        _ => return Err(RpcRequestError::InvalidArguments),
     };
+    let sky = material.map_or(json!("gradient"), |material| args.params(material));
     Ok(("render.environment", json!({ "sky": sky })))
 }
 
 /// `phi rpc sky-light <diffuse.ktx2> <specular.ktx2>` or `phi rpc sky-light none`.
-fn sky_light_request(args: &[Word]) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    let file = match args {
-        [Word::Value("none")] => json!(null),
-        [Word::Value(diffuse), Word::Value(specular)]
-            if *diffuse != "none" && *specular != "none" =>
-        {
+fn sky_light_request(
+    line: &mut RpcLine,
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    let file = match line.read("sky-light", &[])?.values()[..] {
+        ["none"] => json!(null),
+        [diffuse, specular] if diffuse != "none" && specular != "none" => {
             json!({ "diffuse": diffuse, "specular": specular })
         }
         _ => return Err(RpcRequestError::InvalidArguments),
@@ -308,28 +224,37 @@ fn sky_light_request(args: &[Word]) -> Result<(&'static str, serde_json::Value),
 
 /// `phi rpc mesh-material <id> '<json>'`.
 fn mesh_material_request(
-    args: &[Word],
+    line: &mut RpcLine,
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    use RpcRequestError::InvalidArguments;
-    let [Word::Value(id), Word::Value(patch)] = args else {
-        return Err(InvalidArguments);
+    let args = line.read("mesh-material", &[])?;
+    let [id, patch] = args.values()[..] else {
+        return Err(RpcRequestError::InvalidArguments);
     };
-    let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
-    let patch: serde_json::Map<String, serde_json::Value> =
-        phi_json::parse(patch.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
-    Ok(("scene.update", json!({ "id": id, "material": patch })))
+    Ok((
+        "scene.update",
+        json!({ "id": entity_id(id)?, "material": json_map(patch)? }),
+    ))
 }
 
 /// `phi rpc export-prefab <path> <id>`.
 fn export_prefab_request(
-    args: &[Word],
+    line: &mut RpcLine,
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    use RpcRequestError::InvalidArguments;
-    let [Word::Value(path), Word::Value(id)] = args else {
-        return Err(InvalidArguments);
+    let args = line.read("export-prefab", &[])?;
+    let [path, id] = args.values()[..] else {
+        return Err(RpcRequestError::InvalidArguments);
     };
-    let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
-    Ok(("prefab.export", json!({ "path": path, "id": id })))
+    Ok((
+        "prefab.export",
+        json!({ "path": path, "id": entity_id(id)? }),
+    ))
+}
+
+/// A JSON object. The error of another JSON value names its type.
+fn json_map(text: &str) -> Result<serde_json::Value, RpcRequestError> {
+    phi_json::parse::<serde_json::Map<String, serde_json::Value>>(text.as_bytes())
+        .map(Into::into)
+        .map_err(RpcRequestError::ArgumentJson)
 }
 
 /// The RPC method and the parameters of the line `phi rpc <words>`.
