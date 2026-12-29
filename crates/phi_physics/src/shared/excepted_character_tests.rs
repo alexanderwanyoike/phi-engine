@@ -134,7 +134,7 @@ fn a_joined_panel_gives_no_push_and_no_floor() {
 fn a_joined_panel_does_not_stop_the_ride_on_a_platform() {
     let mut ride = Ride::new();
     let mut rider = ride.rider(&box_shape(0.25, HALF_HEIGHT), Gravity::Always, 0.0);
-    join_panel(&mut ride, &rider, Vect::X * 0.505 + Vect::Y * 2.5);
+    join_panel(&mut ride, &rider, Vect::X * 0.505 + Vect::Y * 2.0);
     ride.steps(&mut rider, 30, Vect::X * SPEED);
     let place = ride.place(&rider);
     // The character follows one step after the platform starts.

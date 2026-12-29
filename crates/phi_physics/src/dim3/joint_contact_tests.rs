@@ -35,6 +35,8 @@ fn a_fast_panel_goes_through_the_body_that_it_is_joined_to() {
         let in_the_way = turn_at_a_post(kind, ccd, 0.8);
         let away = turn_at_a_post(kind, ccd, 20.0);
         assert_near(in_the_way, away, 0.01);
+        // The post starts at an angle of about 40 degrees.
+        assert!(away > 90.0, "{away}");
     }
 }
 

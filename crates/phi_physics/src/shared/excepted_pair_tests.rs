@@ -1,11 +1,14 @@
 //! Two bodies with a collision exception do not push each other in the step.
 
 use phi_core::Entity;
-use phi_scene::{Body, BodyKind, CollisionExceptions, PhysicsEventKind, PhysicsEvents};
+use phi_scene::{
+    set_parent, Body, BodyKind, CollisionExceptions, Joint, JointKind, KeepTransform,
+    PhysicsEventKind, PhysicsEvents,
+};
 
 use super::character_scene::box_shape;
 use super::dim::rapier::pipeline::ActiveHooks;
-use super::dim::{Collider, Vect};
+use super::dim::{rapier_math, Collider, Vect};
 use super::platform_scene::Ride;
 use super::ray_query::{QueryOptions, RayQuery};
 use super::shape_query::{ShapeCastQuery, ShapeOverlapQuery};
@@ -188,4 +191,77 @@ fn the_queries_of_the_game_and_a_sensor_find_both_bodies() {
         let hit = physics.cast_shape("test", &cast).unwrap().unwrap();
         assert_eq!(hit.entity, entity);
     }
+}
+
+/// The sweep of Rapier for a fast body asks the same hook for a sensor.
+#[test]
+fn a_fast_body_gives_the_events_of_a_thin_sensor_of_its_pair() {
+    let mut ride = Ride::with_no_platform();
+    let gate = ride.wall(Vect::X * 3.0, 0.01, 2.0);
+    let collider = ride.world.get_component_mut::<Collider>(gate);
+    collider.unwrap().sensor = true;
+    let body = dynamic_box(&mut ride, Vect::ZERO);
+    ride.world
+        .insert_component(body, CollisionExceptions(vec![gate]));
+    ride.world.insert_component(gate, Body::default());
+    let mut pair = Pair {
+        ride,
+        boxes: [body, gate],
+    };
+    pair.step(1);
+    // The body crosses the sensor in one step.
+    for (_, body) in pair.ride.physics.rapier.bodies.iter_mut() {
+        if body.is_dynamic() {
+            body.set_linvel(rapier_math::vector(Vect::X * 600.0), true);
+        }
+    }
+    let mut kinds = Vec::new();
+    for _ in 0..3 {
+        pair.step(1);
+        let events = &pair.ride.world.get_resource::<PhysicsEvents>().unwrap().0;
+        kinds.extend(events.iter().map(|event| event.kind));
+    }
+    assert_eq!(
+        kinds,
+        [
+            PhysicsEventKind::TriggerEnter,
+            PhysicsEventKind::TriggerExit
+        ]
+    );
+}
+
+/// The body of the pair has its collider on a child entity.
+#[test]
+fn an_exception_covers_the_colliders_of_the_children() {
+    let mut pair = Pair::with_exception();
+    let body = pair.boxes[1];
+    let collider = pair.ride.world.remove_component::<Collider>(body).unwrap();
+    let child = pair.ride.wall(Vect::ZERO, 0.5, 0.5);
+    pair.ride.world.insert_component(child, collider);
+    set_parent(
+        &mut pair.ride.world,
+        child,
+        Some(body),
+        KeepTransform::Local,
+    )
+    .unwrap();
+    pair.step(60);
+    assert_eq!(pair.distance(), 0.5);
+}
+
+/// Without its own body, the child is a part of the body above it.
+#[test]
+fn a_joint_with_no_own_body_gives_no_pair() {
+    let mut pair = Pair::new();
+    let child = pair.ride.wall(Vect::ZERO, 0.5, 0.5);
+    let joint = Joint {
+        enabled: true,
+        anchor: Default::default(),
+        kind: JointKind::Fixed,
+    };
+    pair.ride.world.insert_component(child, joint);
+    let parent = Some(pair.boxes[0]);
+    set_parent(&mut pair.ride.world, child, parent, KeepTransform::Local).unwrap();
+    pair.step(1);
+    assert_eq!(pair.flags(), [false, false, false]);
 }
