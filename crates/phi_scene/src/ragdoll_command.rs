@@ -126,16 +126,28 @@ fn parts_from(
     parts: &[Entity],
     bone: &str,
 ) -> Result<Vec<Entity>, SceneError> {
-    let Some(&top) = parts.iter().find(|&&part| bone_name(world, part) == bone) else {
-        let names: Vec<String> = parts.iter().map(|&part| bone_name(world, part)).collect();
-        let model = world
-            .get_component::<ModelInstance>(model)
-            .map(|instance| instance.path.to_string())
-            .unwrap_or_default();
+    let is_on_bone = |part: Entity| {
+        world
+            .get_component::<ImportedModelNode>(part)
+            .is_some_and(|node| node.bone_name.as_deref() == Some(bone))
+    };
+    let Some(&top) = parts.iter().find(|&&part| is_on_bone(part)) else {
+        let rig = world.get_component::<PhysicsRig>(model);
+        let parts = rig.map_or_else(Vec::new, |rig| {
+            rig.file
+                .parts
+                .iter()
+                .map(|part| part.bone.clone())
+                .collect()
+        });
+        let model = world.get_component::<ModelInstance>(model).map_or_else(
+            || format!("entity {}", model.to_u64()),
+            |instance| instance.path.to_string(),
+        );
         return Err(RagdollError::NoPartOn {
             model,
             bone: bone.to_owned(),
-            parts: names.join(", "),
+            parts,
         }
         .into());
     };
