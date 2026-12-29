@@ -239,3 +239,151 @@ fn a_prefab_with_cloth_exports_its_list_and_loads_again_with_the_same_list() {
     assert_eq!(model_rig(&world, roots[0]).file, loaded);
     assert_eq!(exported(&world), first);
 }
+
+/// The error of a prefab with this rig, from the field of the rig on. The prefab spawns nothing.
+fn rig_error(rig: Value) -> String {
+    let mut world = world(true, true);
+    let error = try_spawn(&mut world, prefab(rig)).unwrap_err();
+    assert!(world.entities().is_empty(), "the prefab spawned nothing");
+    let prefix = format!("prefab {PREFAB}: root.children[0].");
+    error
+        .strip_prefix(&prefix)
+        .unwrap_or_else(|| panic!("{error}"))
+        .to_owned()
+}
+
+/// The error of the two tails after a change of the first tail.
+fn tail_error(change: impl FnOnce(&mut Value)) -> String {
+    let mut rig = cloth_rig();
+    change(&mut rig["cloth"][0]);
+    rig_error(rig)
+}
+
+#[test]
+fn each_piece_needs_its_own_name() {
+    let mut rig = cloth_rig();
+    rig["cloth"][1]["name"] = json!("tail_a");
+    assert_eq!(
+        rig_error(rig),
+        "physics_rig.cloth[1].name: tail_a already names cloth[0]"
+    );
+    assert_eq!(
+        tail_error(|tail| tail["name"] = json!("")),
+        "physics_rig.cloth[0].name: needs a name, such as \"tail_a\""
+    );
+}
+
+#[test]
+fn the_bones_are_whole_rows_of_two_or_more_columns() {
+    assert_eq!(
+        tail_error(|tail| tail["columns"] = json!(1)),
+        "physics_rig.cloth[0].columns: needs 2 or more columns. It got 1"
+    );
+    assert_eq!(
+        tail_error(|tail| {
+            tail["bones"].as_array_mut().unwrap().pop();
+        }),
+        "physics_rig.cloth[0].bones: has 92 bones, which is not a whole number of rows of 3 \
+         columns"
+    );
+    assert_eq!(
+        tail_error(|tail| tail["bones"] = json!(["TailA_0_0", "TailA_0_1", "TailA_0_2"])),
+        "physics_rig.cloth[0].bones: needs 2 or more rows of 3 columns. It has 3 bones"
+    );
+}
+
+#[test]
+fn the_pinned_rows_leave_one_free_row_or_more() {
+    for pinned in [31, 0] {
+        assert_eq!(
+            tail_error(|tail| tail["pinned_rows"] = json!(pinned)),
+            format!(
+                "physics_rig.cloth[0].pinned_rows: needs from 1 to 30 pinned rows for 31 rows. \
+                 It got {pinned}"
+            )
+        );
+    }
+}
+
+#[test]
+fn the_values_of_a_piece_have_their_ranges() {
+    for (field, value, message) in [
+        (
+            "stretch_stiffness",
+            json!(0),
+            "needs a value above 0 up to 1. It got 0",
+        ),
+        (
+            "bend_stiffness",
+            json!(1.5),
+            "needs a value above 0 up to 1. It got 1.5",
+        ),
+        (
+            "mass",
+            json!(0),
+            "needs a mass above 0 in kilograms. It got 0",
+        ),
+        (
+            "damping",
+            json!(-1),
+            "needs a damping of 0 or more. It got -1",
+        ),
+    ] {
+        assert_eq!(
+            tail_error(|tail| tail[field] = value),
+            format!("physics_rig.cloth[0].{field}: {message}")
+        );
+    }
+}
+
+#[test]
+fn a_piece_needs_known_layers() {
+    assert_eq!(
+        tail_error(|tail| tail["layers"] = json!(["lava"])),
+        "physics_rig.cloth[0].layers[0]: unknown collision layer \"lava\""
+    );
+    assert_eq!(
+        tail_error(|tail| tail["mask"] = json!(["world", "lava"])),
+        "physics_rig.cloth[0].mask[1]: unknown collision layer \"lava\""
+    );
+}
+
+fn torso() -> Value {
+    json!({ "bone": "Torso", "shape": { "capsule": { "radius": 0.13, "height": 0.4 } }, "mass": 8 })
+}
+
+#[test]
+fn a_piece_that_touches_the_parts_needs_its_layer_in_the_mask_of_the_rig() {
+    let mut rig = cloth_rig();
+    rig["parts"] = json!([torso()]);
+    rig["cloth"][0]["layers"] = json!(["cloth"]);
+    rig["cloth"][0]["mask"] = json!(["parts", "cloth"]);
+    assert_eq!(
+        rig_error(rig.clone()),
+        "physics_rig.cloth[0].mask: has parts, a layer of the parts, but the mask of the rig has \
+         no layer of this cloth (cloth). Add cloth to physics_rig.mask."
+    );
+    let mut world = world(true, true);
+    rig["mask"] = json!(["world", "cloth"]);
+    try_spawn(&mut world, prefab(rig.clone())).unwrap();
+    // A rig with only a flag has no parts, so it never meets them.
+    rig["parts"] = json!([]);
+    rig["mask"] = json!(["world"]);
+    try_spawn(&mut world, prefab(rig)).unwrap();
+}
+
+#[test]
+fn an_unknown_field_of_a_piece_names_the_known_fields() {
+    let mut world = world(true, true);
+    let mut rig = cloth_rig();
+    rig["cloth"][0]["stretch"] = json!(650);
+    let error = try_spawn(&mut world, prefab(rig)).unwrap_err();
+    assert!(
+        error.starts_with(
+            "root.children[0].physics_rig.cloth[0].stretch: unknown field `stretch`, expected one \
+             of `name`, `bones`, `columns`, `pinned_rows`, `stretch_stiffness`, `bend_stiffness`, \
+             `damping`, `mass`, `layers`, `mask`"
+        ),
+        "{error}"
+    );
+}
