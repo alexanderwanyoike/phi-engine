@@ -2,15 +2,14 @@
 
 use std::process::Command;
 
-fn first_line(args: &[&str]) -> String {
+fn stderr(args: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_phi"))
         .arg("rpc")
         .args(args)
         .output()
         .expect("the phi binary runs");
     assert_eq!(output.status.code(), Some(1), "{args:?}");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    stderr.lines().next().unwrap_or_default().to_owned()
+    String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 #[test]
@@ -33,12 +32,12 @@ fn a_wrong_project_flag_gives_the_text_of_each_other_flag() {
             "give --project only one time",
         ),
     ] {
-        assert_eq!(first_line(args), line, "{args:?}");
+        assert_eq!(stderr(args), format!("{line}\n"), "{args:?}");
     }
 }
 
 #[test]
-fn a_wrong_flag_of_a_command_gives_its_name() {
+fn a_wrong_flag_of_a_command_gives_its_name_and_no_usage() {
     for (args, reason) in [
         (
             &["play-clip", "7", "Bend", "--time"][..],
@@ -60,9 +59,13 @@ fn a_wrong_flag_of_a_command_gives_its_name() {
             &["audio-stop", "3", "--fade"],
             "flag \"--fade\" needs a value.",
         ),
+        (
+            &["audio-stop", "3", "--fade="],
+            "flag \"--fade\" needs a value.",
+        ),
     ] {
         let line = format!("invalid RPC command or argument: {reason}");
-        assert_eq!(first_line(args), line, "{args:?}");
+        assert_eq!(stderr(args), format!("{line}\n"), "{args:?}");
     }
 }
 
@@ -75,6 +78,10 @@ fn the_project_flag_can_come_at_each_place() {
         &["clip-state", "7", "--project=no-such-project"],
         &["fog", "-0.5", "--project", "no-such-project"],
     ] {
-        assert_eq!(first_line(args), "No game uses RPC for no-such-project");
+        let error = stderr(args);
+        assert!(
+            error.starts_with("No game uses RPC for no-such-project\n"),
+            "{error}"
+        );
     }
 }
