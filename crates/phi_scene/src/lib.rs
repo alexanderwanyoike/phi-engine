@@ -117,6 +117,7 @@ mod render_texture_size;
 mod render_textures;
 mod rig_check;
 mod rig_placement;
+mod set_physics_rig;
 mod scene_document;
 mod scene_file;
 mod scene_json;

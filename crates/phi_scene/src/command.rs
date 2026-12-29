@@ -254,6 +254,12 @@ pub enum SceneCommand {
         id: u64,
         blend: f32,
     },
+    /// Gives the model `id` a new rig, with the checks of a load. It stops the ragdoll at once,
+    /// removes the parts and makes the new ones. The same rig changes nothing.
+    SetPhysicsRig {
+        id: u64,
+        rig: crate::PhysicsRigFile,
+    },
     /// `at` is a point in the world. Without it, the impulse acts at the centre of mass.
     ApplyImpulse {
         id: u64,
@@ -748,6 +754,9 @@ pub fn apply_scene_command(
             crate::ragdoll_command::start(world, id, from.as_deref(), strength)
         }
         SceneCommand::StopRagdoll { id, blend } => crate::ragdoll_command::stop(world, id, blend),
+        SceneCommand::SetPhysicsRig { id, rig } => {
+            crate::set_physics_rig::set_physics_rig(world, id, rig)
+        }
         SceneCommand::ApplyImpulse { id, impulse, at } => {
             crate::physics::apply_impulse_3d(world, id, impulse, at)?;
             Ok(SceneCommandResult::Updated { id })
