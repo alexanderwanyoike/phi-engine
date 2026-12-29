@@ -15,7 +15,7 @@ fn rpc_request(
     cmd: &str,
     arg: Option<&str>,
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    let number = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
+    let number_or = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
     use RpcRequestError::InvalidArguments;
     Ok(match cmd {
         "state" => ("engine.state", json!({})),
@@ -23,9 +23,12 @@ fn rpc_request(
         "export" => ("scene.export", json!({})),
         "bloom" => (
             "render.post_process",
-            json!({ "bloom_intensity": number(0.55) }),
+            json!({ "bloom_intensity": number_or(0.55) }),
         ),
-        "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
+        "saturation" => (
+            "render.post_process",
+            json!({ "saturation": number_or(1.25) }),
+        ),
         "fog" => {
             let density: f32 = arg
                 .ok_or(InvalidArguments)?
@@ -34,12 +37,7 @@ fn rpc_request(
             ("render.environment", json!({ "fog_density": density }))
         }
         "sky-turn" => {
-            let word = arg.ok_or(InvalidArguments)?;
-            let turn = word
-                .parse::<f32>()
-                .ok()
-                .filter(|turn| turn.is_finite())
-                .ok_or_else(|| RpcRequestError::InvalidSkyTurn(word.to_owned()))?;
+            let turn = number(cmd, "a finite number of radians, such as 1.5", arg)?;
             ("render.environment", json!({ "sky_turn": turn }))
         }
         "vsync" => {
@@ -80,6 +78,19 @@ fn rpc_request(
         }
         _ => return Err(InvalidArguments),
     })
+}
+
+/// The number after `command`. An `f32` reads NaN and infinity, but JSON has no form for them.
+fn number(command: &str, needs: &'static str, arg: Option<&str>) -> Result<f32, RpcRequestError> {
+    let text = arg.ok_or(RpcRequestError::InvalidArguments)?;
+    text.parse()
+        .ok()
+        .filter(|number: &f32| number.is_finite())
+        .ok_or_else(|| RpcRequestError::WrongNumber {
+            command: command.to_owned(),
+            needs,
+            value: text.to_owned(),
+        })
 }
 
 /// All commands of `phi rpc`. A command that is not on this list is unknown, also when a match arm

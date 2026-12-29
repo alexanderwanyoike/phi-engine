@@ -12,8 +12,12 @@ pub enum RpcRequestError {
     Flag(#[from] FlagError),
     #[error("invalid RPC command or argument: {0}")]
     CommandFlag(FlagError),
-    #[error("sky-turn needs a finite number of radians, such as 1.5. It got {0}.")]
-    InvalidSkyTurn(String),
+    #[error("{command} needs {needs}. It got {value}.")]
+    WrongNumber {
+        command: String,
+        needs: &'static str,
+        value: String,
+    },
     #[error("invalid RPC command or argument: {0}")]
     ArgumentJson(phi_json::JsonError),
     #[error(
