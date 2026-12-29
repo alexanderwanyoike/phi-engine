@@ -79,6 +79,7 @@ mod model_path;
 mod model_placement;
 mod model_placement_node;
 mod model_report;
+mod part_angles;
 mod particle_action;
 mod particle_draws;
 mod particle_effect;
@@ -244,6 +245,7 @@ pub use model_report::{
     ModelBoneReport, ModelClipReport, ModelInterpolationReport, ModelMeshReport, ModelReport,
     ModelRootMotionReport, ModelSceneReport, ModelSkinReport,
 };
+pub use part_angles::{part_angles, swing_twist_degrees, PartAngleState, PartAngles};
 pub use particle_action::ParticleAction;
 pub use particle_draws::{
     ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace, ParticleQuadKind,
