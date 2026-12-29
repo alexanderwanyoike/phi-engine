@@ -3,7 +3,7 @@
 mod support;
 
 use phi_core::{App, World};
-use phi_scene::{drive_pose, ClipPose, JointDrive3D, PoseOffset};
+use phi_scene::{drive_pose, ClipPose, HangingPart, JointDrive3D, PoseOffset};
 use support::figure_scene::{ball, floor, hero, PARTS};
 use support::ragdoll_app::{app, named, start, start_powered, Action, Script, DT};
 
@@ -44,7 +44,11 @@ fn a_powered_part_drives_toward_its_clip_pose_at_a_frequency_from_its_strength()
                 Some(JointDrive3D {
                     position,
                     rotation,
-                    frequency
+                    frequency,
+                    holds_weight: app
+                        .world
+                        .get_component::<HangingPart>(named(&app.world, bone))
+                        .is_none(),
                 }),
                 "{bone}"
             );

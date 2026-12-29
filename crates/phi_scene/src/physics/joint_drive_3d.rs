@@ -11,4 +11,7 @@ pub struct JointDrive3D {
     pub rotation: Quat,
     /// In hertz.
     pub frequency: f32,
+    /// The target turns against the weight of the part and of the driven parts below it, so a
+    /// still pose does not sag. It is false for a `HangingPart`.
+    pub holds_weight: bool,
 }

@@ -18,6 +18,7 @@ mod drive_pose;
 mod drive_space;
 mod events;
 mod fields;
+mod hanging_part;
 mod interpolated_body;
 mod interpolated_pose_2d;
 mod interpolated_pose_3d;
@@ -63,6 +64,7 @@ pub use drive_pose::drive_pose;
 pub use drive_space::DriveSpace;
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
+pub use hanging_part::HangingPart;
 pub(crate) use interpolated_body::{
     can_render_interpolated_body_2d, can_render_interpolated_body_3d, remove_unused_poses,
 };

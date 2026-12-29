@@ -50,5 +50,6 @@ fn drive_of(world: &World, part: Entity, powered: &PoweredPart) -> Option<JointD
         position,
         rotation,
         frequency: FULL_STRENGTH_HZ * powered.strength.sqrt(),
+        holds_weight: true,
     })
 }

@@ -6,9 +6,9 @@ use crate::rig_placement::place_rig_parts;
 use crate::world_transform::pose_below_3d_with;
 use crate::{
     descendants, joined_body, rest_transform, rig_part_bones, BlendBack, Body, BodyImpulses3D,
-    ClipPose, Collider3D, CollisionExceptions, InterpolatedPose3D, Joint, JointDrive3D, JointPose,
-    JointRest, ModelInstance, PhysicsRig, PhysicsRigFile, PoweredPart, RagdollError,
-    RagdollsEnabled, RigPart, SceneCommandResult, SceneError,
+    ClipPose, Collider3D, CollisionExceptions, HangingPart, InterpolatedPose3D, Joint,
+    JointDrive3D, JointPose, JointRest, ModelInstance, PhysicsRig, PhysicsRigFile, PoweredPart,
+    RagdollError, RagdollsEnabled, RigPart, SceneCommandResult, SceneError,
 };
 
 /// Gives the model `id` the rig `file`, with the checks of a load. A new rig stops the ragdoll at
@@ -78,6 +78,7 @@ fn remove_parts(world: &mut World, model: Entity) {
         world.remove_component::<JointRest>(part);
         world.remove_component::<JointDrive3D>(part);
         world.remove_component::<CollisionExceptions>(part);
+        world.remove_component::<HangingPart>(part);
         world.remove_component::<RigPart>(part);
         world.remove_component::<ClipPose>(part);
         world.remove_component::<PoweredPart>(part);
