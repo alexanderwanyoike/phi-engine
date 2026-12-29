@@ -18,6 +18,22 @@ pub fn joint_fields(world: &World, entity: Entity) -> Option<JointFile> {
     Some(joint.to_file(dimension))
 }
 
+/// `file` can be a file that nobody checked. A wrong value is a change.
+pub(crate) fn changes_joint(world: &World, entity: Entity, file: &JointFile) -> bool {
+    let present = world.get_component::<Joint>(entity);
+    let Some((joint, dimension)) = present.zip(physics_dimension(world, entity)) else {
+        return true;
+    };
+    if file.check(dimension).is_err() || file.to_joint() != *joint {
+        return true;
+    }
+    let rest = world
+        .get_component::<JointRest>(entity)
+        .map(|rest| rest.pose);
+    file.rest
+        .is_some_and(|pose| Some(pose.normalized()) != rest)
+}
+
 /// Gives a live entity the joint of a checked `file`. A new joint rests in the pose of this moment,
 /// and a changed joint keeps its rest pose, if the file gives no other.
 pub(crate) fn insert_joint(world: &mut World, entity: Entity, file: &JointFile) {

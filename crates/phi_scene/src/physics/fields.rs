@@ -7,8 +7,8 @@ use crate::{
 };
 
 use super::{
-    check_live_joined_bodies, insert_joint, refuse_part_change, validate_entity_layers,
-    validate_joint_fields, validate_physics_entity, NodeParts,
+    changes_joint, check_live_joined_bodies, insert_joint, refuse_part_change,
+    validate_entity_layers, validate_joint_fields, validate_physics_entity, NodeParts,
 };
 
 /// The physics components that a command adds or changes. Missing fields keep their old value.
@@ -45,6 +45,12 @@ impl PhysicsFields {
             (
                 "character_body",
                 is_change(world, entity, self.character_body.as_ref()),
+            ),
+            (
+                "joint",
+                self.joint
+                    .as_ref()
+                    .is_some_and(|joint| changes_joint(world, entity, joint)),
             ),
         ] {
             if is_change {

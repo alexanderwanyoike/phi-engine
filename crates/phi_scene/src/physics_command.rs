@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 
 use crate::physics::{
-    check_live_joined_bodies, check_live_model, insert_joint, refuse_part_change,
+    changes_joint, check_live_joined_bodies, check_live_model, insert_joint, refuse_part_change,
     remove_unused_poses, validate_entity_layers, validate_joint_fields, validate_physics_entity,
     NodeParts,
 };
@@ -49,6 +49,13 @@ pub(crate) fn set_joint(
     let entity = Entity::from_u64(id);
     if !world.is_alive(entity) {
         return Err(SceneError::EntityNotFound(id));
+    }
+    let is_change = match &joint {
+        Some(joint) => changes_joint(world, entity, joint),
+        None => world.get_component::<Joint>(entity).is_some(),
+    };
+    if is_change {
+        refuse_part_change(world, entity, "joint")?;
     }
     if let Some(joint) = joint {
         let mut node = EntityNode::from_entity(world, entity)?;
