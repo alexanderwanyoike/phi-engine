@@ -24,12 +24,26 @@ pub(crate) fn pose_below_3d_from(
     entity: Entity,
     ancestor: Option<Entity>,
 ) -> Option<(Vec3, Quat)> {
+    pose_below_3d_with(world, local, entity, ancestor, |above| {
+        world.get_component::<Transform3D>(above).copied()
+    })
+}
+
+/// The pose of `entity` in the space of `ancestor`, with `transform` as the local transform of
+/// each entity above it.
+pub(crate) fn pose_below_3d_with(
+    world: &World,
+    local: &Transform3D,
+    entity: Entity,
+    ancestor: Option<Entity>,
+    mut transform: impl FnMut(Entity) -> Option<Transform3D>,
+) -> Option<(Vec3, Quat)> {
     ancestors(world, entity)
         .take_while(|&above| Some(above) != ancestor)
         .try_fold(
             (local.position, local.rotation),
             |(position, rotation), above| {
-                let above = *world.get_component::<Transform3D>(above)?;
+                let above = transform(above)?;
                 Some((
                     GlobalTransform3D::from(above).0.transform_point3(position),
                     above.rotation * mirrored_rotation(above.scale_signs(), rotation),
