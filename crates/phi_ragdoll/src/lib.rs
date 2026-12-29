@@ -1,6 +1,11 @@
 //! Ragdolls on the bones of a model. A game turns the plugin on with `ragdoll = true` in
 //! `[plugins]` of `phi.toml` (ADR 0025).
 
+mod blend_back;
+mod blend_picture;
+mod blend_space;
+mod first_blend_steps;
+mod limp_pose;
 mod ragdoll_plugin;
 mod rest_pairs;
 

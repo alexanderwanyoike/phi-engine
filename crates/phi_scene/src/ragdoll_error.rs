@@ -1,13 +1,13 @@
 use thiserror::Error;
 
-/// Why a rig cannot start a ragdoll.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
+/// Why a rig cannot start or stop a ragdoll.
+#[derive(Debug, Clone, PartialEq, Error)]
 pub enum RagdollError {
     #[error("PhysicsRig needs the ragdoll plugin. Set ragdoll = true in [plugins] of phi.toml.")]
     PluginOff,
     #[error(
-        "entity {0} is no model with a physics rig, so it cannot start a ragdoll. Give its model \
-         placement a physics_rig."
+        "entity {0} is no model with a physics rig, so it has no ragdoll. Give its model placement \
+         a physics_rig."
     )]
     NoRig(u64),
     #[error(
@@ -15,4 +15,6 @@ pub enum RagdollError {
          in physics_rig."
     )]
     PartWithoutJoint(String),
+    #[error("StopRagdoll needs a finite blend time of 0 or more seconds. It got {0}.")]
+    BlendTime(f32),
 }

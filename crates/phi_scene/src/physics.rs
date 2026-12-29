@@ -1,5 +1,6 @@
 mod apply_impulse;
 mod blend_axis;
+mod blend_back;
 mod bodies_above;
 mod body;
 mod body_impulse;
@@ -37,6 +38,7 @@ mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
 
 pub(crate) use apply_impulse::{apply_impulse_2d, apply_impulse_3d};
+pub use blend_back::{BlendBack, BlendFrom};
 pub(crate) use bodies_above::{check_prefab_bodies, visit_with_body_above, BodiesAbove};
 pub use body::{Body, BodyKind};
 pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};

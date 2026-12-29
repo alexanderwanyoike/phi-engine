@@ -241,6 +241,12 @@ pub enum SceneCommand {
     StartRagdoll {
         id: u64,
     },
+    /// Makes the started parts of the rig of the model `id` kinematic, and blends their bones back
+    /// to the clip in `blend` seconds. A stop in a blend can only make the blend shorter.
+    StopRagdoll {
+        id: u64,
+        blend: f32,
+    },
     /// `at` is a point in the world. Without it, the impulse acts at the centre of mass.
     ApplyImpulse {
         id: u64,
@@ -732,6 +738,7 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::StartRagdoll { id } => crate::ragdoll_command::start(world, id),
+        SceneCommand::StopRagdoll { id, blend } => crate::ragdoll_command::stop(world, id, blend),
         SceneCommand::ApplyImpulse { id, impulse, at } => {
             crate::physics::apply_impulse_3d(world, id, impulse, at)?;
             Ok(SceneCommandResult::Updated { id })
