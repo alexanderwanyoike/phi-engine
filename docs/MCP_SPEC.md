@@ -35,6 +35,10 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `physics_apply_impulse` | Pushes a dynamic body with an impulse (RPC method `physics.apply_impulse`, `SceneCommand::ApplyImpulse2D` or `ApplyImpulse`). Give `id` and `impulse`, with 2 numbers for a 2D body and 3 numbers for a 3D body. `at` is an optional point in the world with the same count of numbers. The body moves at the next fixed step. |
 | `physics_settings` | Reads the physics settings of the running game (RPC method `physics.settings`, `phi_physics::PhysicsSettings`). Gives `gravity`, `gravity_2d`, `interpolation`, `debug_view` and `layers`. |
 | `physics_set_settings` | Changes the physics settings of the running game (RPC method `physics.set_settings`). Give one or more of `gravity`, `gravity_2d`, `interpolation` and `debug_view`. `phi.toml` does not change. Gives all fields of `physics_settings`. |
+| `ragdoll_start` | Starts a ragdoll on the physics rig of a model root (RPC method `ragdoll.start`, `SceneCommand::StartRagdoll`), as `PhysicsRig.startRagdoll()` of a script does. Give `id`. Optional: `strength` from 0 to 1 (0 by default, limp; above 0 each started part drives toward its clip pose) and `from`, the bone of a part, so only that part and the parts below it start. A second start sets the strength on all started parts. Gives the state of `ragdoll_get_state`. |
+| `ragdoll_stop` | Stops the ragdoll of a model root (RPC method `ragdoll.stop`, `SceneCommand::StopRagdoll`). The started parts become kinematic, and their bones blend back to the clip in `blend` seconds (0.2 by default, as in a script). With 0, the clip pose is back at once. A stop in a blend can only make the blend shorter. Gives the state of `ragdoll_get_state`. |
+| `ragdoll_get_state` | Reads the ragdoll of a model root (RPC method `ragdoll.state`). Give `id`. Gives `ragdoll` (`off`, `limp`, `powered` or `blending`), `settled`, `strength` (`null` with no powered part), `parts` in the order of the rig file, `source` and `file_error`. Each part has `bone`, the entity `id` and `kind` (`kinematic` or `dynamic`). A part with a ball has `angles` `{swing, twist}`, and a part with a hinge `angles` `{angle}`, in degrees from the rest pose of its joint in the part above, to a tenth of a degree, also for an animated part. `outside_limits` tells if they are past the limits of the joint. `source` gives the scene or prefab file and the JSON path of the placement, as in `animation_get_markers`. `file_error` is the last error of a reload of that file, or `null`. |
+| `ragdoll_set_rig` | Gives a model root a new physics rig (RPC method `ragdoll.set_rig`, `SceneCommand::SetPhysicsRig`). Give `id` and `rig`, the `physics_rig` field of a scene file. The checks are those of a scene load, and a refused rig changes nothing. A new rig stops the ragdoll at once and makes new parts, and the same rig changes nothing. `scene_export_json` then writes the new rig. Gives the state of `ragdoll_get_state`. |
 | `audio_state` | Reads the audio mix (RPC method `audio.state`). Takes no parameters. Gives `output` (`device`, `waiting_for_press` in a browser before the first press, or `none` with no device), `volume` (the master volume), `buses` and `sounds`. Each bus of `[audio.buses]` of `phi.toml` gives `name`, `volume`, `muted` and `fade` (`{ "to", "seconds_left" }`, or `null`). Each sound that waits, plays or stops with a fade gives `id`, `path`, `bus` (`null` for no bus), `volume`, `output_volume`, `state` (`waiting`, `playing` or `stopping`), `loop` and `seconds` of play on the frame clock. `output_volume` is the volume after the bus, the mute and the master volume, so a sound at 0.8 on a bus at 0.5 gives 0.4. |
 | `audio_play` | Plays a WAV or Ogg file of `assets/` (RPC method `audio.play`, `phi_audio::AudioCommand::Play`). Give `path`. Optional: `bus` (a bus of `phi.toml`), `volume` (1 if not given), `loop` and `fade_in_seconds`. A sound with no bus uses only its volume and the master volume. The call waits until the file loads, and a file that does not load gives its load error. Gives `{ "id": ... }`. |
 | `audio_stop` | Stops a sound (RPC method `audio.stop`, `AudioCommand::Stop`). Give `id`. Optional: `fade_seconds`. With a fade, a sound that plays is `stopping` until the fade ends. A sound that did not start yet (`waiting`) ends at once, also with a fade. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state. |
@@ -471,6 +475,25 @@ phi rpc set-physics --debug-view on --gravity-2d 0,-20
 phi rpc set-physics --gravity 0,-9.81,0 --interpolation off
 phi rpc apply-impulse 12 --impulse 0,5
 phi rpc apply-impulse 12 --impulse 0,5 --at 0.5,1
+```
+
+## Start, stop and change a ragdoll
+
+An agent tunes the rig of `Harrow` (model root 8) in a running game.
+
+1. Call `ragdoll_get_state` with `{"id":8}`. The answer has `"ragdoll":"off"` and each part with its `angles`. A walk clip that turns `Spine02` past its `swing_degrees` gives `"outside_limits":true` on that part.
+2. Call `ragdoll_set_rig` with `{"id":8,"rig":{...}}`, the `physics_rig` of the model with a larger `swing_degrees`. A wrong field gives `-32602` with the text of a scene load, such as `model.physics_rig.parts[1].bone: assets/models/harrow.glb has no bone Spine2. Did you mean Spine02?`, and the rig stays.
+3. Call `ragdoll_start` with `{"id":8,"strength":0.6,"from":"Spine02"}`, step the game with `playtest_step_frames`, and call `render_capture_viewport`. With the debug view on (`physics_set_settings`), the capture shows the colliders of the parts.
+4. Call `ragdoll_stop` with `{"id":8,"blend":0}`. The clip pose is back in the next step.
+5. Call `scene_export_json` and save the scene, or write the rig into the prefab file of `source`.
+
+A wrong option gives `-32602`, such as `StartRagdoll needs a finite strength from 0 to 1. It got 2.`, and `-32000` for an entity with no rig or a game with no ragdoll plugin. The CLI has the same calls:
+
+```sh
+phi rpc ragdoll 8
+phi rpc start-ragdoll 8 --strength 0.6 --from Spine02
+phi rpc stop-ragdoll 8 --blend 0.3
+phi rpc set-rig 8 '{"layers":["enemy_parts"],"mask":["world"],"parts":[...]}'
 ```
 
 ## Check the vibration
