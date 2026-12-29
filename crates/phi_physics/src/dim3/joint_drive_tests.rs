@@ -136,6 +136,24 @@ fn a_drive_with_the_same_bits_lets_the_panel_sleep_and_a_new_pose_wakes_it() {
 }
 
 #[test]
+fn a_new_drive_of_another_body_lets_a_turned_panel_sleep_on() {
+    let mut entities = on_a_base(panel(hinge()));
+    entities
+        .as_array_mut()
+        .unwrap()
+        .extend(a_crate().as_array().unwrap().clone());
+    let mut scene = JointScene::weightless(entities);
+    drive(&mut scene, "Panel", turned(-40.0));
+    scene.step(600);
+    assert!(scene.body("Panel").is_sleeping());
+    drive(&mut scene, "Crate", in_the_world(Vec3::new(0.0, 2.0, 0.0)));
+    for _ in 0..60 {
+        scene.step(1);
+        assert!(scene.body("Panel").is_sleeping());
+    }
+}
+
+#[test]
 fn a_crate_held_with_the_same_bits_sleeps() {
     let mut scene = JointScene::new(a_crate());
     for _ in 0..600 {
