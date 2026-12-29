@@ -272,19 +272,28 @@ pub fn validate_collider_shape_3d(
     path: &str,
     shape: &ColliderShape3D,
 ) -> Result<(), ScenePhysicsError> {
+    validate_shape_3d(path, "collider3d.shape", shape)
+}
+
+/// Checks a 3D shape at the field `field` of the entity at `path`.
+pub(crate) fn validate_shape_3d(
+    path: &str,
+    field: &str,
+    shape: &ColliderShape3D,
+) -> Result<(), ScenePhysicsError> {
     match shape {
         ColliderShape3D::Box { half_extents } => {
-            check_extents(path, "collider3d.shape.box", half_extents.to_array())
+            check_extents(path, &format!("{field}.box"), half_extents.to_array())
         }
         ColliderShape3D::Sphere { radius } => {
-            check_size(path, "collider3d.shape.sphere.radius", *radius)
+            check_size(path, format_args!("{field}.sphere.radius"), *radius)
         }
         ColliderShape3D::Capsule { radius, height } => {
-            check_capsule(path, "collider3d.shape.capsule", *radius, *height)
+            check_capsule(path, &format!("{field}.capsule"), *radius, *height)
         }
         ColliderShape3D::Cylinder { radius, height } => {
-            check_size(path, "collider3d.shape.cylinder.radius", *radius)?;
-            check_size(path, "collider3d.shape.cylinder.height", *height)
+            check_size(path, format_args!("{field}.cylinder.radius"), *radius)?;
+            check_size(path, format_args!("{field}.cylinder.height"), *height)
         }
     }
 }
@@ -374,23 +383,23 @@ pub(crate) fn validate_entity_layers(
     layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
     if let Some(collider) = &entity.collider2d {
-        check_layers(path, "collider2d", "layers", &collider.layers, layers)?;
+        check_layers(path, "collider2d.layers", &collider.layers, layers)?;
         if let Some(mask) = &collider.mask {
-            check_layers(path, "collider2d", "mask", mask, layers)?;
+            check_layers(path, "collider2d.mask", mask, layers)?;
         }
     }
     if let Some(collider) = &entity.collider3d {
-        check_layers(path, "collider3d", "layers", &collider.layers, layers)?;
+        check_layers(path, "collider3d.layers", &collider.layers, layers)?;
         if let Some(mask) = &collider.mask {
-            check_layers(path, "collider3d", "mask", mask, layers)?;
+            check_layers(path, "collider3d.mask", mask, layers)?;
         }
     }
     Ok(())
 }
 
-fn check_layers(
+/// Checks the layer names at the list field `field`, such as `collider3d.mask`.
+pub(super) fn check_layers(
     path: &str,
-    collider: &str,
     field: &str,
     names: &[String],
     layers: &CollisionLayerNames,
@@ -399,7 +408,7 @@ fn check_layers(
         if layers.bit(name).is_none() {
             return Err(ScenePhysicsError::new(
                 path,
-                format_args!("{collider}.{field}[{position}]"),
+                format_args!("{field}[{position}]"),
                 format!("unknown collision layer {name:?}"),
             ));
         }

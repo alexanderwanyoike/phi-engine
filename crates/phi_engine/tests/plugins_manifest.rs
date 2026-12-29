@@ -51,3 +51,17 @@ fn an_unknown_plugin_name_gives_the_file_and_the_line() {
         "phi.toml line 4: plugins: unknown name \"ragdol\". It has ragdoll. Did you mean ragdoll?"
     );
 }
+
+#[test]
+fn only_the_ragdoll_plugin_tells_the_scene_checks_that_ragdolls_are_on() {
+    for (settings, enabled) in [("[plugins]\nragdoll = true\n", true), ("", false)] {
+        let app = load(settings).unwrap().build_app(true).unwrap();
+        assert_eq!(
+            app.world
+                .get_resource::<phi_scene::RagdollsEnabled>()
+                .is_some(),
+            enabled,
+            "{settings:?}"
+        );
+    }
+}

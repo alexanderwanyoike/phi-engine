@@ -3,6 +3,7 @@ use crate::model_placement::spawn_prepared_model;
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
+use crate::rig_check::check_rig;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
@@ -68,6 +69,12 @@ pub enum PrefabPlacementError {
         path: String,
         #[source]
         source: Box<crate::MarkerFileError>,
+    },
+    #[error("prefab {path}: {source}")]
+    Rig {
+        path: String,
+        #[source]
+        source: Box<ScenePhysicsError>,
     },
     #[error("prefab {path} has invalid physics: {source}")]
     Physics {
@@ -185,6 +192,25 @@ impl PreparedPrefab {
         Ok(())
     }
 
+    /// Checks the `physics_rig` field of each model placement with its loaded model.
+    pub(crate) fn check_rigs(
+        &self,
+        world: &World,
+        models: &PreparedModels,
+    ) -> Result<(), PrefabPlacementError> {
+        for node in self.prefab.nodes() {
+            if let SceneNode::Model(instance) = node.node {
+                check_rig(world, instance, models.get(&instance.model), &node.path).map_err(
+                    |source| PrefabPlacementError::Rig {
+                        path: self.path.as_str().to_owned(),
+                        source: Box::new(source),
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
         self.prefab.model_instances()
     }
@@ -281,6 +307,7 @@ pub fn spawn_prefab(
     meshes.check_materials(world, prepared.mesh_files())?;
     let models = PreparedModels::new(world, prepared.model_instances())?;
     prepared.check_animators(world)?;
+    prepared.check_rigs(world, &models)?;
     prepared.prepare_attachments(&models)?;
     let spawned =
         spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models);

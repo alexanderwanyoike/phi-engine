@@ -22,6 +22,7 @@ use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
+use crate::rig_check::check_rig;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
@@ -62,6 +63,7 @@ impl From<SceneError> for ScenePrepareError {
             SceneError::TextureLink(source) => Self::TextureLink(source),
             SceneError::ViewLayer(source) => Self::ViewLayer(source),
             SceneError::Markers(source) => Self::Markers(source),
+            SceneError::Physics(source) => Self::Physics(source),
             SceneError::PrefabPlacement(source) => Self::Prefab(source),
             source => Self::Assets(source),
         }
@@ -342,12 +344,17 @@ impl SceneDocument {
             &self.entities,
             "entities",
             |node, path| match node {
-                SceneNode::Model(instance) => check_animator(world, instance, path),
+                SceneNode::Model(instance) => {
+                    check_animator(world, instance, path)?;
+                    check_rig(world, instance, models.get(&instance.model), path)
+                        .map_err(SceneError::from)
+                }
                 SceneNode::Entity(_) | SceneNode::Prefab(_) => Ok(()),
             },
         )?;
         for prefab in &mut prefabs {
             prefab.check_animators(world)?;
+            prefab.check_rigs(world, &models)?;
             prefab.prepare_attachments(&models)?;
         }
         let attachments =
