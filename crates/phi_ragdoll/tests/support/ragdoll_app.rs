@@ -97,11 +97,13 @@ pub fn app(entities: Vec<Value>, script: Script, clip: &str, time: f32) -> App {
 }
 
 pub fn named(world: &World, name: &str) -> Entity {
+    find_named(world, name).unwrap_or_else(|| panic!("no entity has the name {name}"))
+}
+
+pub fn find_named(world: &World, name: &str) -> Option<Entity> {
     let names = world.query::<Name>();
     let found = names.into_iter().find(|(_, found)| found.0 == name);
-    found
-        .unwrap_or_else(|| panic!("no entity has the name {name}"))
-        .0
+    found.map(|(entity, _)| entity)
 }
 
 /// Applies a command in its JSON form, as RPC and the scripts send it.
