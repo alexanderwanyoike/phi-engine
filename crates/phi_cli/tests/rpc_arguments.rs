@@ -1,0 +1,80 @@
+//! Tests that `phi rpc` gives the flag that is wrong, before it looks for a game.
+
+use std::process::Command;
+
+fn first_line(args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .arg("rpc")
+        .args(args)
+        .output()
+        .expect("the phi binary runs");
+    assert_eq!(output.status.code(), Some(1), "{args:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    stderr.lines().next().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn a_wrong_project_flag_gives_the_text_of_each_other_flag() {
+    for (args, line) in [
+        (
+            &["state", "--project"][..],
+            "flag \"--project\" needs a value.",
+        ),
+        (
+            &["--project", "a", "state", "--project", "b"],
+            "give --project only one time",
+        ),
+        (
+            &["--project", "a", "--project", "b", "state"],
+            "give --project only one time",
+        ),
+        (
+            &["state", "--project", "a", "--project", "b"],
+            "give --project only one time",
+        ),
+    ] {
+        assert_eq!(first_line(args), line, "{args:?}");
+    }
+}
+
+#[test]
+fn a_wrong_flag_of_a_command_gives_its_name() {
+    for (args, reason) in [
+        (
+            &["play-clip", "7", "Bend", "--time"][..],
+            "flag \"--time\" needs a value.",
+        ),
+        (
+            &["play-clip", "7", "Bend", "--loop", "--loop"],
+            "give --loop only one time",
+        ),
+        (
+            &["apply-impulse", "12", "--impulse", "0,5", "--impulse=0,6"],
+            "give --impulse only one time",
+        ),
+        (
+            &["window-mode", "borderless", "--keep", "--keep"],
+            "give --keep only one time",
+        ),
+        (
+            &["audio-stop", "3", "--fade"],
+            "flag \"--fade\" needs a value.",
+        ),
+    ] {
+        let line = format!("invalid RPC command or argument: {reason}");
+        assert_eq!(first_line(args), line, "{args:?}");
+    }
+}
+
+/// The project has no game, so arguments that phi accepts end in this error.
+#[test]
+fn the_project_flag_can_come_at_each_place() {
+    for args in [
+        &["--project", "no-such-project", "clip-state", "7"][..],
+        &["clip-state", "--project", "no-such-project", "7"],
+        &["clip-state", "7", "--project=no-such-project"],
+        &["fog", "-0.5", "--project", "no-such-project"],
+    ] {
+        assert_eq!(first_line(args), "No game uses RPC for no-such-project");
+    }
+}
