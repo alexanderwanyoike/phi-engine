@@ -1,7 +1,7 @@
 //! A teleport takes the bodies that are joined to the teleported body, with no speed.
 
 use phi_core::{Quat, Vec3};
-use phi_scene::PhysicsTeleport3D;
+use phi_scene::{set_parent, Joint, JointKind, KeepTransform, PhysicsTeleport3D};
 use serde_json::{json, Value};
 
 use super::joint_scene::{assert_near, at, on_a_base, JointScene};
@@ -27,7 +27,14 @@ fn hinge() -> Value {
 /// A drone with a chain of two panels, which swing after a push.
 fn swinging(outer_joint: Value) -> JointScene {
     let outer = panel("Outer", outer_joint, json!([]));
-    let mut scene = JointScene::weightless(on_a_base(panel("Inner", hinge(), json!([outer]))));
+    swing(JointScene::weightless(on_a_base(panel(
+        "Inner",
+        hinge(),
+        json!([outer]),
+    ))))
+}
+
+fn swing(mut scene: JointScene) -> JointScene {
     scene.step(2);
     scene.push("Outer", Vec3::new(0.0, 3.0, 0.0), None);
     scene.step(10);
@@ -37,9 +44,13 @@ fn swinging(outer_joint: Value) -> JointScene {
 
 /// `Physics.resetPhysicsInterpolation()` of the drone at a new place.
 fn teleport(scene: &mut JointScene) -> Vec3 {
+    teleport_body(scene, "Base")
+}
+
+fn teleport_body(scene: &mut JointScene, name: &str) -> Vec3 {
     let place = Vec3::new(40.0, -3.0, 7.0);
-    let base = scene.id("Base");
-    let local = scene.local("Base");
+    let base = scene.id(name);
+    let local = scene.local(name);
     local.position = place;
     local.rotation = Quat::from_rotation_y(1.1);
     scene.world.insert_component(base, PhysicsTeleport3D);
@@ -48,7 +59,37 @@ fn teleport(scene: &mut JointScene) -> Vec3 {
 
 #[test]
 fn a_teleport_of_a_drone_takes_its_chain_of_panels_with_no_speed() {
-    let mut scene = swinging(hinge());
+    check_chain_teleport(swinging(hinge()));
+}
+
+/// The outer panel comes first in the world, so the physics syncs it before the bodies that it
+/// joins. A scene file refuses a joint on a root, so the test joins it after the load.
+#[test]
+fn a_teleport_takes_a_chain_whose_last_panel_comes_first() {
+    let mut outer = panel("Outer", Value::Null, json!([]));
+    outer["transform3d"] = at([1.0, 0.0, 0.0]);
+    outer.as_object_mut().unwrap().remove("joint");
+    let mut entities = on_a_base(panel("Inner", hinge(), json!([])));
+    entities.as_array_mut().unwrap().insert(0, outer);
+    let mut scene = JointScene::weightless(entities);
+    let (outer, inner) = (scene.id("Outer"), scene.id("Inner"));
+    assert!(outer.index < inner.index);
+    set_parent(&mut scene.world, outer, Some(inner), KeepTransform::World).unwrap();
+    scene.world.insert_component(
+        outer,
+        Joint {
+            enabled: true,
+            anchor: Vec3::from(EDGE),
+            kind: JointKind::Hinge {
+                axis: Vec3::Z,
+                limits_degrees: None,
+            },
+        },
+    );
+    check_chain_teleport(swing(scene));
+}
+
+fn check_chain_teleport(mut scene: JointScene) {
     let inner_edge = scene.point("Inner", EDGE);
     let outer_edge = scene.point("Outer", EDGE);
     let gap = outer_edge - inner_edge;
