@@ -1,9 +1,10 @@
 use phi_core::{Entity, Time, World};
 use phi_scene::{drive_pose, ClipPose, JointDrive3D, PoweredPart};
 
-/// At full strength, a body of 15 parts holds its pose within 2 degrees, and a hit of 30 Ns turns
-/// an arm 31 degrees. The frequency goes with the square root of the strength, so the stiffness
-/// goes with the strength (HLDD 7.3).
+/// In the capture scene at full strength, the body leans at most 2 degrees with no hit, a hit of
+/// 30 Ns turns an arm 15 degrees, and the body is back within 1.5 degrees of its walk 0.35 s
+/// later. The frequency goes with the square root of the strength, so the stiffness goes with the
+/// strength (HLDD 7.3).
 const FULL_STRENGTH_HZ: f32 = 4.0;
 
 /// Writes the drive of each powered part from its clip pose of this step, and advances the fade of
