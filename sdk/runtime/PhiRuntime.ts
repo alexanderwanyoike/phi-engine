@@ -2,6 +2,7 @@ import { syncViewNames } from './ViewNames';
 import { commandText } from './commandText';
 import type { AnimatorUpdateWire } from './AnimationWire';
 import type { ParticlesUpdateWire } from './ParticlesWire';
+import type { RigUpdateWire } from './RigWire';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentConstructor } from '../scene/Component';
 import { withCleanupErrors } from './scriptErrors';
@@ -24,6 +25,7 @@ import {
   setUseWorldSnapshot,
   syncAnimator,
   syncParticles,
+  syncRig,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import { runtimeAudio } from './RuntimeAudio';
@@ -399,6 +401,11 @@ export class PhiRuntime {
     }
   }
 
+  private applyRigUpdates(updates: readonly RigUpdateWire[] = []): void {
+    for (const update of updates)
+      this.sync.entities.get(update.id)?.[syncRig](update.rig, this.world);
+  }
+
   private applyParticlesUpdates(updates: readonly ParticlesUpdateWire[]): void {
     for (const update of updates) {
       this.sync.entities.get(update.id)?.[syncParticles](update.particles, this.output);
@@ -463,6 +470,7 @@ export class PhiRuntime {
       this.addNewEntities(payload.new_entities, false);
       this.applyAnimatorUpdates(payload.animator_updates);
       this.applyParticlesUpdates(payload.particles_updates);
+      this.applyRigUpdates(payload.rig_updates);
       this.endScene();
       this.world.destroyedDuringPhase.clear();
       return commandText(this.output.pendingCommands);
@@ -477,6 +485,7 @@ export class PhiRuntime {
     for (const message of this.sync.applyRustChanges(payload.entity_updates)) {
       this.output.pendingCommands.push({ op: 'lifecycle_error', message });
     }
+    this.applyRigUpdates(payload.rig_updates);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
       this.removeMissingEntities(payload.removed_ids, payload.dead_ids);

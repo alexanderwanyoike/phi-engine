@@ -1,4 +1,4 @@
-import { engineData } from './internal';
+import { engineData, startedRigPart } from './internal';
 import type { InterpolationSpace } from './InterpolationSpace';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { RuntimeWorld } from './RuntimeWorld';
@@ -57,7 +57,7 @@ export class InterpolationHistory<Position, Numbers extends readonly number[]> {
   canReset(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
     if (!entity?.isAlive || !this.space.hasMovingBody(entity)) return false;
     const { body, characterBody, joint } = entity[engineData];
-    if (entity.parent === null || characterBody) return true;
+    if (entity.parent === null || characterBody || entity[startedRigPart]) return true;
     return body?.kind === 'dynamic' && joint?.enabled === true;
   }
 

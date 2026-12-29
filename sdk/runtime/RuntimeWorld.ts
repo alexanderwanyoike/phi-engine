@@ -26,10 +26,15 @@ import {
   queueEntityWorldPosition,
   setEntityParent,
   setUseWorldSnapshot,
+  startedRigPart,
   syncAnimator,
   syncParticles,
+  syncRig,
   watchEntity,
 } from './internal';
+import type { BodyKind } from '../physics/BodyOptions';
+import type { RigHost } from '../physics/RigHost';
+import type { PrefabRigWire } from './RigWire';
 import { assetBridge } from './AssetBridge';
 import { setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
@@ -44,7 +49,7 @@ import { MarkerCallbacks } from './MarkerCallbacks';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
-export class RuntimeWorld implements EntityWorld {
+export class RuntimeWorld implements EntityWorld, RigHost {
   phase = 0;
 
   readonly sync = new EntitySync();
@@ -190,6 +195,9 @@ export class RuntimeWorld implements EntityWorld {
         if (nodeParent) entity[setUseWorldSnapshot](true);
         this.sync.sharedValues.delete(id);
       }
+      nodes.forEach((node, index) => {
+        if (node.rig) this.spawnRig(entities[index], node.rig, entities);
+      });
       const [root] = entities;
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
@@ -454,6 +462,25 @@ export class RuntimeWorld implements EntityWorld {
     this.sync.addEntity(entity);
     this.sync.sharedValues.set(we.id, values);
     return entity;
+  }
+
+  setPart(id: number, kind: BodyKind, started: boolean): void {
+    const entity = this.sync.entities.get(id);
+    if (!entity) return;
+    this.sync.setRustBodyKind(entity, kind);
+    entity[startedRigPart] = started;
+  }
+
+  /** The rig of a new model of a prefab is off, with kinematic parts. */
+  private spawnRig(model: RuntimeEntity, rig: PrefabRigWire, entities: RuntimeEntity[]): void {
+    const parts = rig.parts.map(({ node, bone, above }) => ({
+      id: entities[node].id,
+      bone,
+      above,
+      started: false,
+      kind: 'kinematic' as const,
+    }));
+    model[syncRig]({ model: rig.model, state: 'off', settled: false, parts }, this);
   }
 
   [markEntityChanged](entity: RuntimeEntity): void {
