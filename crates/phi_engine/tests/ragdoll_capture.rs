@@ -443,3 +443,6 @@ fn a_hit_on_a_powered_arm_turns_it_while_the_model_walks_on() {
         assert!(drop.abs() < 0.05, "the head drops {drop} m");
     }
 }
+
+#[path = "ragdoll_capture/powered_lean.rs"]
+mod powered_lean;
