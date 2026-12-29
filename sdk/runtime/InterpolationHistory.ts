@@ -1,3 +1,4 @@
+import { engineData } from './internal';
 import type { InterpolationSpace } from './InterpolationSpace';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { RuntimeWorld } from './RuntimeWorld';
@@ -49,6 +50,17 @@ export class InterpolationHistory<Position, Numbers extends readonly number[]> {
     );
   }
 
+  /**
+   * Finds out if a script can teleport the entity. This is the rule of `can_teleport_2d` and
+   * `can_teleport_3d` in `phi_scene`, on the values of the script.
+   */
+  canReset(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
+    if (!entity?.isAlive || !this.space.hasMovingBody(entity)) return false;
+    const { body, characterBody, joint } = entity[engineData];
+    if (entity.parent === null || characterBody) return true;
+    return body?.kind === 'dynamic' && joint?.enabled === true;
+  }
+
   /** The position that the renderer shows at the fraction, or null. */
   shownPosition(id: number, fraction: number): Position | null {
     const entity = this.world.sync.entities.get(id);
@@ -60,10 +72,14 @@ export class InterpolationHistory<Position, Numbers extends readonly number[]> {
     return this.blend(id, this.enabled ? fraction : 1) ?? this.space.positionOf(entity);
   }
 
-  /** Sets both poses to the current position. Gives false for an entity without these poses. */
+  /**
+   * Sets both poses of a root body to the current position. A body below a parent has no poses
+   * here. Gives false for an entity that cannot teleport.
+   */
   reset(id: number): boolean {
     const entity = this.world.sync.entities.get(id);
-    if (!this.canInterpolate(entity)) return false;
+    if (!this.canReset(entity)) return false;
+    if (entity.parent !== null) return true;
     const numbers = this.space.numbersOf(this.space.positionOf(entity));
     this.poses.set(id, { id, previous_position: numbers, current_position: numbers });
     return true;

@@ -16,6 +16,7 @@ import { Vector3 } from '../math/Vector3';
 import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import { InterpolationHistory } from './InterpolationHistory';
+import { refusedResetError } from './refusedResetError';
 import { interpolationSpace2d } from './interpolationSpace2d';
 import { interpolationSpace3d } from './interpolationSpace3d';
 import { PhysicsQueries } from './PhysicsQueries';
@@ -250,10 +251,8 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'quit' });
   }
 
-  canInterpolate(entity: RuntimeEntity | undefined): boolean {
-    return (
-      this.interpolation2d.canInterpolate(entity) || this.interpolation3d.canInterpolate(entity)
-    );
+  canResetInterpolation(entity: RuntimeEntity | undefined): boolean {
+    return this.interpolation2d.canReset(entity) || this.interpolation3d.canReset(entity);
   }
 
   interpolatedPosition2d(id: number): Vector2 | null {
@@ -265,20 +264,12 @@ export class RuntimeOutput implements EngineOutputBus {
   }
 
   resetPhysicsInterpolation2d(id: number): void {
-    if (!this.interpolation2d.reset(id)) {
-      throw new RangeError(
-        `Physics2D.resetPhysicsInterpolation needs a moving root 2D body, such as a dynamic crate. It got entity ${id}.`,
-      );
-    }
+    if (!this.interpolation2d.reset(id)) throw refusedResetError('Physics2D', '2D', id);
     this.pendingInterpolationResets.add(id);
   }
 
   resetPhysicsInterpolation(id: number): void {
-    if (!this.interpolation3d.reset(id)) {
-      throw new RangeError(
-        `Physics.resetPhysicsInterpolation needs a moving root 3D body, such as a dynamic crate. It got entity ${id}.`,
-      );
-    }
+    if (!this.interpolation3d.reset(id)) throw refusedResetError('Physics', '3D', id);
     this.pendingInterpolationResets.add(id);
   }
 
