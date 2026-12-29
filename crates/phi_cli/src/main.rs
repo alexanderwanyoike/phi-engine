@@ -23,6 +23,8 @@ mod package_name;
 mod particle_rpc;
 mod physics_rpc;
 mod rpc_args;
+mod rpc_flag;
+mod rpc_line;
 mod rpc_params;
 mod rpc_request_error;
 mod run_args;
@@ -39,14 +41,14 @@ use std::path::{Path, PathBuf};
 
 use arguments::Arguments;
 use flag::Flag;
-use flags::{split_words, Word};
 use lexopt::Parser;
 use phi_engine::{
     check_names_file, run_project_with_options, write_names_file, NamesFileState, NAMES_FILE,
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
-use rpc_args::{check_rpc_flags, rpc_command, split_project};
+use rpc_args::rpc_command;
+use rpc_line::RpcLine;
 use rpc_request_error::RpcRequestError;
 use run_args::RunArgs;
 use types_args::TypesArgs;
@@ -118,14 +120,6 @@ const USAGE: &str = "Phi Engine CLI\n\
 
 const TEMPLATE: Flag = Flag::value("--template");
 const LIST: Flag = Flag::switch("--list");
-
-/// Prints the line of an unknown flag and exits, with no usage, as for an unknown command.
-fn refuse_unknown_flags(check: Result<(), String>) {
-    if let Err(line) = check {
-        eprintln!("{line}");
-        std::process::exit(1);
-    }
-}
 
 /// Reads the arguments of a command. A wrong flag prints its line and exits, with no usage, as an
 /// unknown command does.
@@ -227,29 +221,35 @@ fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
         .map_err(|err| format!("Found no RPC session in {}: {err}", project_dir.display()))
 }
 
-fn handle_rpc(args: &[Word]) {
-    let (project_dir, rest) = split_project(args).unwrap_or_else(|err| {
-        eprintln!("{err}");
-        std::process::exit(1);
-    });
-    refuse_unknown_flags(check_rpc_flags(&rest));
-    let Some((command, options)) = rest.split_first() else {
+/// Prints why `phi rpc` refuses its arguments and exits. A line that names the correct command or
+/// flag needs no usage.
+fn refuse_request(error: RpcRequestError) -> ! {
+    eprintln!("{error}");
+    if !matches!(
+        error,
+        RpcRequestError::UnknownCommand(_) | RpcRequestError::Flag(_)
+    ) {
+        print_usage();
+    }
+    std::process::exit(1);
+}
+
+fn handle_rpc(parser: Parser) {
+    let mut line = RpcLine::new(parser);
+    let command = line.command().unwrap_or_else(|error| refuse_request(error));
+    let Some(command) = command else {
         print_usage();
         std::process::exit(1);
     };
-    let cmd = command.text();
     // No request means the MCP bridge.
-    let request = (cmd != "mcp-bridge").then(|| {
-        rpc_command(cmd, options).unwrap_or_else(|error| {
-            eprintln!("{error}");
-            if !matches!(error, RpcRequestError::UnknownCommand(_)) {
-                print_usage();
-            }
-            std::process::exit(1);
-        })
-    });
+    let request = if command == "mcp-bridge" {
+        line.read(&command, &[]).map(|_| None)
+    } else {
+        rpc_command(&command, &mut line).map(Some)
+    };
+    let request = request.unwrap_or_else(|error| refuse_request(error));
 
-    let session = find_session(project_dir).unwrap_or_else(|err| {
+    let session = find_session(line.project()).unwrap_or_else(|err| {
         eprintln!("{err}\nStart the game with: phi run <project_dir> --rpc");
         std::process::exit(1);
     });
@@ -359,12 +359,11 @@ fn main() {
         std::process::exit(1);
     };
 
-    let words = split_words(&args[1..]);
     let mut parser = Parser::from_args(args[1..].to_vec());
     match sub {
         "run" => handle_run(&mut parser),
         "new" => handle_new(&mut parser),
-        "rpc" => handle_rpc(&words),
+        "rpc" => handle_rpc(parser),
         "build" => handle_build(&mut parser),
         "types" => handle_types(&mut parser),
         "asset" => {

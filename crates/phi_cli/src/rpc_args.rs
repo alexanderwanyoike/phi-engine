@@ -4,31 +4,33 @@ use std::slice;
 use phi_engine::render::RenderPreference;
 use serde_json::json;
 
-use crate::flags::{Flags, Word};
+use crate::flag_error::FlagError;
+use crate::flags::{split_words, Flags, Word};
+use crate::rpc_line::RpcLine;
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc, physics_rpc,
     rpc_params::on_off, rpc_request_error::RpcRequestError, saves_rpc, settings_rpc, vibration_rpc,
 };
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
-pub(crate) fn split_project<'a>(args: &[Word<'a>]) -> Result<(&'a Path, Vec<Word<'a>>), String> {
-    let mut rest = args.to_vec();
+fn split_project<'a>(words: &[Word<'a>]) -> Result<(Option<&'a Path>, Vec<Word<'a>>), FlagError> {
+    let mut rest = words.to_vec();
     let Some(index) = rest
         .iter()
         .position(|&word| word == Word::Flag("--project"))
     else {
-        return Ok((Path::new("."), rest));
+        return Ok((None, rest));
     };
     let Some(&(Word::Value(dir) | Word::Attached(dir))) =
         rest.get(index + 1).filter(|word| !word.text().is_empty())
     else {
-        return Err("--project needs a folder".to_string());
+        return Err(FlagError::NeedsValue("--project"));
     };
     rest.drain(index..=index + 1);
     if rest.contains(&Word::Flag("--project")) {
-        return Err("give --project only one time".to_string());
+        return Err(FlagError::Twice("--project"));
     }
-    Ok((Path::new(dir), rest))
+    Ok((Some(Path::new(dir)), rest))
 }
 
 /// The flag that comes before the command of `phi rpc`.
@@ -39,7 +41,7 @@ const PROJECT_FLAGS: Flags = Flags {
 
 /// Refuses a flag that the command of `phi rpc`, the first word, does not know, with the nearest
 /// flag. The command parsers below match their flags by name and would give no hint.
-pub(crate) fn check_rpc_flags(words: &[Word]) -> Result<(), String> {
+fn check_rpc_flags(words: &[Word]) -> Result<(), String> {
     let Some((command, args)) = words.split_first() else {
         return Ok(());
     };
@@ -90,44 +92,6 @@ fn rpc_flags(cmd: &str) -> Flags {
         "particles-emitter" => Flags {
             values: &["--set"],
             switches: &["--reset"],
-        },
-        "ray-cast" => Flags {
-            values: &[
-                "--from",
-                "--direction",
-                "--max-distance",
-                "--mask",
-                "--exclude",
-            ],
-            switches: &["--include-sensors"],
-        },
-        "shape-cast" => Flags {
-            values: &[
-                "--shape",
-                "--from",
-                "--direction",
-                "--max-distance",
-                "--mask",
-                "--exclude",
-            ],
-            switches: &["--include-sensors"],
-        },
-        "overlap" => Flags {
-            values: &["--shape", "--position", "--mask", "--exclude"],
-            switches: &["--include-sensors"],
-        },
-        "apply-impulse" => Flags {
-            values: &["--impulse", "--at"],
-            switches: &[],
-        },
-        "set-physics" => Flags {
-            values: &[
-                "--gravity",
-                "--gravity-2d",
-                "--interpolation",
-                "--debug-view",
-            ],
-            switches: &[],
         },
         "audio-play" => Flags {
             values: &["--bus", "--volume", "--fade-in"],
@@ -312,7 +276,31 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "mcp-bridge",
 ];
 
+/// The RPC method and the parameters of a `phi rpc` command.
 pub(crate) fn rpc_command(
+    command: &str,
+    line: &mut RpcLine,
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    match command {
+        "ray-cast" | "shape-cast" | "overlap" | "set-body" | "set-collider"
+        | "set-character-body" | "set-joint" | "apply-impulse" | "physics" | "set-physics" => {
+            physics_rpc::request(command, line)
+        }
+        _ => {
+            let rest = line.rest()?;
+            let mut words = vec![Word::Value(command)];
+            words.extend(split_words(&rest));
+            let (project, words) = split_project(&words)?;
+            if let Some(folder) = project {
+                line.set_project(folder.to_owned())?;
+            }
+            check_rpc_flags(&words).map_err(FlagError::Unknown)?;
+            word_command(command, &words[1..])
+        }
+    }
+}
+
+fn word_command(
     command: &str,
     args: &[Word],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
@@ -322,10 +310,6 @@ pub(crate) fn rpc_command(
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
-        "ray-cast" | "shape-cast" | "overlap" | "set-body" | "set-collider"
-        | "set-character-body" | "set-joint" | "apply-impulse" | "physics" | "set-physics" => {
-            physics_rpc::request(command, args)
-        }
         "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
         | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
         "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
@@ -402,6 +386,16 @@ fn export_prefab_request(
     };
     let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
     Ok(("prefab.export", json!({ "path": path, "id": id })))
+}
+
+/// The RPC method and the parameters of the line `phi rpc <words>`.
+#[cfg(test)]
+pub(crate) fn request_of(
+    words: &[&str],
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    let mut line = RpcLine::new(crate::arguments::parser_of(words));
+    let command = line.command()?.expect("a command");
+    rpc_command(&command, &mut line)
 }
 
 #[cfg(test)]

@@ -1,16 +1,9 @@
 use serde_json::{json, Value};
 
-use crate::flags::{split_words, Word};
-use crate::rpc_args::{check_rpc_flags, rpc_command};
+use crate::rpc_args::request_of as rpc_request_of;
 
-/// The method and the parameters of a `phi rpc` command, with the flag check before it.
 fn request(words: &[&str]) -> Result<(&'static str, Value), String> {
-    let words = split_words(words);
-    check_rpc_flags(&words)?;
-    let (Word::Value(command), args) = words.split_first().unwrap() else {
-        panic!("the first word is the command");
-    };
-    rpc_command(command, args).map_err(|error| error.to_string())
+    rpc_request_of(words).map_err(|error| error.to_string())
 }
 
 #[test]

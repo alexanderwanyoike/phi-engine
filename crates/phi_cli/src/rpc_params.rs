@@ -22,6 +22,14 @@ pub(crate) fn on_off(text: &str) -> Result<bool, RpcRequestError> {
     }
 }
 
+pub(crate) fn json_object(text: &str) -> Result<Value, RpcRequestError> {
+    let object: Value = phi_json::parse(text.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
+    if !object.is_object() {
+        return Err(RpcRequestError::InvalidArguments);
+    }
+    Ok(object)
+}
+
 /// `Spine01,Neck` gives two names. An empty name is a typing error.
 pub(crate) fn comma_names(text: &str) -> Result<Value, RpcRequestError> {
     let names: Vec<&str> = text.split(',').collect();
