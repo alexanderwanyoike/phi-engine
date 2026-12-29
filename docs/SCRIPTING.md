@@ -2018,7 +2018,7 @@ export class Drone extends Component {
       parent: this.entity, // The drone has a body.
       transform3d: { x: 0.5 },
       body: { kind: "dynamic" },
-      collider3d: { shape: { kind: "box", halfExtents: new Vector3(0.4, 0.05, 0.2) } },
+      collider3d: { shape: { kind: "box", halfExtents: new Vector3(0.5, 0.05, 0.2) } },
       joint: {
         kind: "hinge",
         anchor: new Vector3(-0.5, 0, 0),
