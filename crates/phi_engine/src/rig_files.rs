@@ -5,8 +5,7 @@ use std::path::Path;
 use phi_asset::ProjectPath;
 use phi_core::World;
 use phi_scene::{
-    check_prefab_file, parse_scene_json, reload_prefab_rigs, reload_scene_rigs, PrefabLibrary,
-    SceneSourcePath,
+    check_prefab_file, parse_scene_json, reload_prefab_rigs, reload_scene_rigs, SceneSourcePath,
 };
 
 use crate::project::parse_prefab;
@@ -38,12 +37,6 @@ fn reload(world: &mut World, project_dir: &Path, saved: &ProjectPath) -> Result<
         let prefab = parse_prefab(path, &text).map_err(|error| error.to_string())?;
         reload_prefab_rigs(world, saved, &prefab)
             .map_err(|error| format!("prefab {path}: {error}"))?;
-        let library = world
-            .get_resource::<PrefabLibrary>()
-            .and_then(|library| library.with_rigs_of(saved, &prefab));
-        if let Some(library) = library {
-            world.insert_resource(library);
-        }
     } else {
         let scene =
             parse_scene_json(text.as_bytes()).map_err(|error| format!("{path}: {error}"))?;
