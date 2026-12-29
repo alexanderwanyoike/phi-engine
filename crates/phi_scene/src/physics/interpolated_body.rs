@@ -79,6 +79,7 @@ fn is_free(world: &World, entity: Entity) -> bool {
 
 /// A character does not go with its parent, so it has its own motion also without a pose history.
 /// `InterpolationHistory.canReset()` of the SDK has the same rule, for an error at the script call.
+/// It does not know a limp part yet, because a script cannot start a ragdoll yet.
 fn has_own_motion(world: &World, entity: Entity) -> bool {
     is_free(world, entity) || world.get_component::<CharacterBody>(entity).is_some()
 }
