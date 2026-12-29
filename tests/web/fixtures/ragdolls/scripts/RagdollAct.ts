@@ -6,7 +6,7 @@ import { FigureRig, START_STEP, Walk } from './figure';
 /** The stop of the blend figure, when it lies on its back. */
 const STOP_STEP = START_STEP + 45;
 
-/** A push of 30 Ns to the side on the left arm, as in the measures of the powered drive. */
+/** The hit of 30 Ns of the drive values in ARCHITECTURE.md, to the side on the left arm. */
 const HIT = new Vector3(-30, 0, 0);
 
 /** A push to the back on the spine, so a limp figure falls at once. */
@@ -28,7 +28,7 @@ function push(body: Entity, path: readonly string[], impulse: Vector3): void {
  * `blend` falls and blends back to the walk.
  */
 export class RagdollAct extends Component {
-  act = 'limp';
+  act: 'limp' | 'hit' | 'from' | 'blend' = 'limp';
 
   private steps = 0;
 
