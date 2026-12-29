@@ -26,6 +26,7 @@ mod flat_face;
 mod floating;
 #[path = "shared/joined_dimension.rs"]
 mod joined_dimension;
+#[path = "shared/joint_lines.rs"]
 mod joint_lines;
 #[path = "shared/joints.rs"]
 mod joints;

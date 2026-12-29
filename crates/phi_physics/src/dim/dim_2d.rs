@@ -11,6 +11,8 @@ use crate::PhysicsSettings;
 mod compound_transforms;
 #[path = "dim_2d/joint_data.rs"]
 mod joint_data;
+#[path = "dim_2d/joint_in_world.rs"]
+mod joint_in_world;
 #[path = "dim_2d/parent_space.rs"]
 mod parent_space;
 #[path = "dim_2d/rapier_math.rs"]
@@ -20,14 +22,16 @@ mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
 pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
+pub(crate) use joint_in_world::{centre, joint_in_world};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Transform2D as Transform, Vec2 as Vect};
 pub(crate) use phi_scene::{
     has_interpolated_body_2d as has_interpolated_body,
-    validate_collider_shape_2d as validate_shape, BodyImpulses2D as BodyImpulses,
-    BodyPose2D as BodyPose, BodyPoses2D as BodyPoses, Collider2D as Collider,
-    ColliderShape2D as ColliderShape, InterpolatedPose2D as InterpolatedPose,
-    PhysicsTeleport2D as PhysicsTeleport, SingularParentTransform2D as SingularParentTransform,
+    validate_collider_shape_2d as validate_shape, world_transform_2d as world_transform,
+    BodyImpulses2D as BodyImpulses, BodyPose2D as BodyPose, BodyPoses2D as BodyPoses,
+    Collider2D as Collider, ColliderShape2D as ColliderShape,
+    InterpolatedPose2D as InterpolatedPose, PhysicsTeleport2D as PhysicsTeleport,
+    SingularParentTransform2D as SingularParentTransform,
 };
 pub(crate) use rapier2d as rapier;
 pub(crate) use rapier2d::pipeline::PhysicsWorld as RapierWorld;

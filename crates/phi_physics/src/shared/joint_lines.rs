@@ -1,10 +1,9 @@
-use phi_core::Entity;
-use phi_core::{Color, Vec3, World};
-use phi_scene::{
-    joined_body, world_transform_3d, Body, BodyKind, DebugLine3D, DebugLines, Joint, JointKind,
-};
+use phi_core::{Color, Entity, World};
+use phi_scene::{joined_body, Body, BodyKind, DebugLines, Joint};
 
 use super::compound_colliders::explicit_body;
+use super::dim::rapier_math::vector;
+use super::dim::{self, Vect};
 
 /// Half the length of the line along the axis of a joint, in metres.
 const AXIS_HALF_LENGTH: f32 = 0.15;
@@ -23,23 +22,19 @@ pub(crate) fn add_joint_lines(world: &World, lines: &mut DebugLines, color: Colo
             continue;
         }
         let (Some(own), Some(other)) = (
-            world_transform_3d(world, entity),
-            world_transform_3d(world, other),
+            dim::world_transform(world, entity),
+            dim::world_transform(world, other),
         ) else {
             continue;
         };
-        let anchor = own.0.transform_point3(joint.anchor);
-        let mut add = |start: Vec3, end: Vec3| {
-            lines.lines_3d.push(DebugLine3D { start, end, color });
+        let Some((anchor, axis)) = dim::joint_in_world(joint, own) else {
+            continue;
         };
-        add(Vec3::from(own.0.translation), anchor);
-        add(Vec3::from(other.0.translation), anchor);
-        let axis = match joint.kind {
-            JointKind::Fixed => None,
-            JointKind::Hinge { axis, .. }
-            | JointKind::Ball { axis, .. }
-            | JointKind::Slider { axis, .. } => own.0.transform_vector3(axis).try_normalize(),
+        let mut add = |start: Vect, end: Vect| {
+            dim::add_line(lines, vector(start), vector(end), color);
         };
+        add(dim::centre(own), anchor);
+        add(dim::centre(other), anchor);
         if let Some(axis) = axis {
             add(
                 anchor - axis * AXIS_HALF_LENGTH,
