@@ -68,7 +68,6 @@ impl ModelInstanceNode {
 pub struct ModelInstance {
     pub path: ModelPath,
     pub view_layer: Option<ViewLayer>,
-    pub hidden: bool,
 }
 
 impl ModelInstance {
@@ -96,7 +95,7 @@ impl ModelInstance {
                         .map(str::to_owned)
                 })
                 .transpose()?,
-            hidden: self.hidden,
+            hidden: world.get_component::<crate::Hidden>(root).is_some(),
             animator: world
                 .get_component::<AnimatorMarkers>(root)
                 .and_then(|markers| markers.to_file(&self.path)),

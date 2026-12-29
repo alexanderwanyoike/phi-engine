@@ -109,6 +109,7 @@ impl SpawnPrefabCommand {
             prefab: self.path,
             name: self.name,
             tag: self.tag,
+            hidden: None,
             transform2d: self.transform2d.map(|value| Transform2DOverride {
                 position: Some(Vec2::new(value.x, value.y)),
                 rotation: Some(value.rotation),
