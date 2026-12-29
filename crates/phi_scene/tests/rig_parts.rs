@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, Name, Quat, Vec3, World};
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, spawn_model, spawn_prefab, Body,
-    BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames, GltfLoader, Joint,
-    JointKind, JointPose, JointRest, Model, ModelInstanceNode, NewRig, PhysicsFields,
-    PrefabDocument, PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigPart, SceneCommand,
-    SceneDocument,
+    apply_scene_command, export_scene, load_scene_into_world, rig_part_bones, spawn_model,
+    spawn_prefab, Body, BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames,
+    GltfLoader, Joint, JointKind, JointPose, JointRest, Model, ModelInstanceNode, NewRig,
+    PhysicsFields, PrefabDocument, PrefabInstanceNode, PrefabLibrary, PrefabRigPart,
+    RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -450,4 +450,37 @@ fn a_part_goes_on_the_first_bone_with_its_name_in_depth_first_order() {
         .collect();
     assert!(spines.contains(&(true, true)), "{spines:?}");
     assert!(spines.contains(&(false, false)), "{spines:?}");
+}
+
+#[test]
+fn the_model_node_of_a_prefab_lists_the_parts_of_the_spawned_rig() {
+    let mut world = world();
+    let expanded = prefab().expanded_nodes(&mut world).unwrap();
+    let index = |name: &str| {
+        expanded
+            .iter()
+            .position(|node| node.entity.name.as_deref() == Some(name))
+            .unwrap()
+    };
+    let part = |bone: &str, above: Option<usize>| PrefabRigPart {
+        node: index(bone),
+        bone: bone.to_owned(),
+        above,
+    };
+    let parts = vec![
+        part("Hips", None),
+        part("Chest", Some(0)),
+        part("LeftArm", Some(1)),
+    ];
+    assert_eq!(expanded[index("Body")].rig_parts, parts);
+    assert!(expanded
+        .iter()
+        .enumerate()
+        .all(|(node, found)| node == index("Body") || found.rig_parts.is_empty()));
+    spawn(&mut world);
+    let bones: Vec<&str> = rig_part_bones(&world, named(&world, "Body"))
+        .into_iter()
+        .map(|(_, bone)| bone)
+        .collect();
+    assert_eq!(bones, ["Hips", "Chest", "LeftArm"]);
 }
