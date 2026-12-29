@@ -2819,6 +2819,7 @@ name = "phi_cloth"
 version = "0.16.0"
 dependencies = [
  "phi_core",
+ "phi_scene",
 ]
 
 [[package]]

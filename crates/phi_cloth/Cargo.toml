@@ -7,3 +7,4 @@ license.workspace = true
 
 [dependencies]
 phi_core.workspace = true
+phi_scene.workspace = true
