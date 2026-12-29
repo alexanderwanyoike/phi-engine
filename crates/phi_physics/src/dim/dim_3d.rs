@@ -26,7 +26,9 @@ pub(crate) use compound_transforms::{
     body_stretch, chain_transform, own_transform, relative_transform,
 };
 pub(crate) use drive_data::{drive_joint, world_pose};
-pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
+pub(crate) use joint_data::{
+    joined_pose, limit_unit, locked_frame, own_frame, rapier_joint, widened,
+};
 pub(crate) use joint_in_world::{centre, joint_in_world};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};

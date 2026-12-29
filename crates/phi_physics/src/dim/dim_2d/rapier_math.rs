@@ -27,3 +27,12 @@ pub(crate) fn write_pose(transform: &mut Transform2D, pose: &Pose) {
         transform.rotation = pose.rotation.angle();
     }
 }
+
+/// The bits of each number of the pose.
+pub(crate) fn pose_bits(pose: Pose) -> Vec<u32> {
+    let numbers = pose.translation.to_array().into_iter();
+    numbers
+        .chain([pose.rotation.cos(), pose.rotation.sin()])
+        .map(f32::to_bits)
+        .collect()
+}
