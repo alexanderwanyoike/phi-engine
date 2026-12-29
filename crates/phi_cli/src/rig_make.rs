@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 use phi_engine::core::Vec3;
 use phi_engine::scene::{
-    nearest_name, parse_prefab_json, AnimationClip, JointFile, JointKindName, ModelNode,
-    PhysicsRigFile, RigPartFile, Transform3DOverride,
+    nearest_name, parse_prefab_json, JointFile, JointKindName, ModelNode, PhysicsRigFile,
+    RigPartFile, Transform3DOverride,
 };
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 use serde_json::Value;
@@ -56,7 +56,7 @@ pub fn run(args: &RigMakeArgs) -> Result<String, RigMakeError> {
     }
     let model_file = node["model"].as_str().unwrap_or_default().to_owned();
     let source = ModelSource::load(&project, &model_file)?;
-    let rig = rig(args, &source, &model_file, placement_scale(node))?;
+    let (rig, angles) = rig(args, &source, &model_file, placement_scale(node))?;
     rig.check_fields(
         &format!("prefab {file}: {}", at.path()),
         &sources.manifest.physics.layers,
@@ -68,10 +68,34 @@ pub fn run(args: &RigMakeArgs) -> Result<String, RigMakeError> {
     let path = project.join(&file);
     fs::write(&path, written).map_err(|source| RigMakeError::Write { path, source })?;
     Ok(format!(
-        "Wrote physics_rig with {} parts onto {} in {file}.\n",
+        "{}Wrote physics_rig with {} parts onto {} in {file}.\n",
+        angle_text(source.clips.is_empty(), &angles),
         rig.parts.len(),
         at.name
     ))
+}
+
+/// The angles of each joint, so that a person can change a ball into a hinge.
+fn angle_text(no_clips: bool, angles: &[(String, JointAngles)]) -> String {
+    if no_clips {
+        let [low, high] = DEFAULT_TWIST_DEGREES;
+        return format!(
+            "The model has no clips, so each ball has swing_degrees {DEFAULT_SWING_DEGREES} and \
+             twist_degrees [{low}, {high}].\n"
+        );
+    }
+    if angles.is_empty() {
+        return String::new();
+    }
+    let lines: String = angles
+        .iter()
+        .map(|(bone, angles)| format!("  {bone}: {}\n", angles.axes_text()))
+        .collect();
+    format!(
+        "The angles of each part from its rest pose in the clips, in degrees around x, y and z of \
+         its bone:\n{lines}To make a hinge of a part that turns around one axis, change its joint \
+         by hand.\n"
+    )
 }
 
 /// The project folder of a prefab file, and the path of the prefab in it.
@@ -111,12 +135,13 @@ fn placement_scale(node: &Value) -> Vec3 {
         .unwrap_or(Vec3::ONE)
 }
 
+/// The rig, and the angles of the clips for each part with a joint.
 fn rig(
     args: &RigMakeArgs,
     source: &ModelSource,
     model_file: &str,
     placement_scale: Vec3,
-) -> Result<PhysicsRigFile, RigMakeError> {
+) -> Result<(PhysicsRigFile, Vec<(String, JointAngles)>), RigMakeError> {
     let nodes = source.model.nodes();
     let mut seen = BTreeSet::new();
     let bones = args
@@ -129,26 +154,31 @@ fn rig(
             bone(nodes, name, model_file)
         })
         .collect::<Result<Vec<usize>, _>>()?;
-    let parts = bones
-        .iter()
-        .map(|&bone| {
-            let shape = part_shape(nodes, bone, placement_scale)?;
-            Ok(RigPartFile {
-                bone: nodes[bone].name.clone(),
-                shape: shape.shape,
-                offset: shape.offset,
-                mass: shape.mass,
-                joint: part_above(nodes, &bones, bone)
-                    .map(|above| ball(nodes, &source.clips, above, bone))
-                    .transpose()?,
-            })
-        })
-        .collect::<Result<_, RigMakeError>>()?;
-    Ok(PhysicsRigFile::new(
-        args.layers.clone(),
-        args.mask.clone(),
-        parts,
-    ))
+    let mut all_angles = Vec::new();
+    let mut parts = Vec::with_capacity(bones.len());
+    for &bone in &bones {
+        let shape = part_shape(nodes, bone, placement_scale)?;
+        let name = nodes[bone].name.clone();
+        let mut joint = None;
+        if let Some(above) = part_above(nodes, &bones, bone) {
+            let angles = if source.clips.is_empty() {
+                None
+            } else {
+                Some(JointAngles::of_clips(nodes, &source.clips, above, bone)?)
+            };
+            joint = Some(ball(angles.as_ref()));
+            all_angles.extend(angles.map(|angles| (name.clone(), angles)));
+        }
+        parts.push(RigPartFile {
+            bone: name,
+            shape: shape.shape,
+            offset: shape.offset,
+            mass: shape.mass,
+            joint,
+        });
+    }
+    let rig = PhysicsRigFile::new(args.layers.clone(), args.mask.clone(), parts);
+    Ok((rig, all_angles))
 }
 
 /// The first node with the name in depth-first order, as the loader finds a bone.
@@ -180,19 +210,11 @@ fn part_above(nodes: &[ModelNode], bones: &[usize], bone: usize) -> Option<usize
 }
 
 /// A ball with the angles of the clips, or the default limits for a model with no clips.
-fn ball(
-    nodes: &[ModelNode],
-    clips: &[impl AsRef<AnimationClip>],
-    above: usize,
-    bone: usize,
-) -> Result<JointFile, RigMakeError> {
-    let (swing, twist) = if clips.is_empty() {
-        (DEFAULT_SWING_DEGREES, DEFAULT_TWIST_DEGREES)
-    } else {
-        let angles = JointAngles::of_clips(nodes, clips, above, bone)?;
+fn ball(angles: Option<&JointAngles>) -> JointFile {
+    let (swing, twist) = angles.map_or((DEFAULT_SWING_DEGREES, DEFAULT_TWIST_DEGREES), |angles| {
         (angles.swing_degrees(), angles.twist_degrees())
-    };
-    Ok(JointFile {
+    });
+    JointFile {
         kind: JointKindName::Ball,
         enabled: true,
         anchor: None,
@@ -202,5 +224,5 @@ fn ball(
         swing_degrees: Some(swing),
         twist_degrees: Some(twist.to_vec()),
         rest: None,
-    })
+    }
 }

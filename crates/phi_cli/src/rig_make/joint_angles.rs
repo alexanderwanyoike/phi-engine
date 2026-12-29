@@ -13,6 +13,8 @@ pub(super) struct JointAngles {
     pub swing: f32,
     /// The turn around +Y.
     pub twist: [f32; 2],
+    /// The turn around x, y and z of the bone, as the parts of the axis times the angle.
+    pub axes: [[f32; 2]; 3],
 }
 
 impl JointAngles {
@@ -71,6 +73,20 @@ impl JointAngles {
         self.swing = self.swing.max(swing.to_degrees());
         let twist = (2.0 * turn.y.atan2(turn.w)).to_degrees();
         self.twist = [self.twist[0].min(twist), self.twist[1].max(twist)];
+        let turn = turn.to_scaled_axis().to_array();
+        for (range, degrees) in self.axes.iter_mut().zip(turn.map(f32::to_degrees)) {
+            *range = [range[0].min(degrees), range[1].max(degrees)];
+        }
+    }
+
+    /// The range around each axis, such as `x 0.0 to 35.0, y -30.0 to 0.0, z 0.0 to 0.0`.
+    pub fn axes_text(&self) -> String {
+        let ranges: Vec<String> = ["x", "y", "z"]
+            .iter()
+            .zip(self.axes)
+            .map(|(axis, [low, high])| format!("{axis} {:.1} to {:.1}", tenths(low), tenths(high)))
+            .collect();
+        ranges.join(", ")
     }
 
     /// The `swing_degrees` of the joint: the swing with the margin, from 1 to 180.
