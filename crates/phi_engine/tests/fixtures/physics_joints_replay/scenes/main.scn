@@ -1,0 +1,886 @@
+{
+  "version": 24,
+  "entities": [
+    {
+      "name": "Drone",
+      "transform3d": {
+        "position": [0, 4, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "body": {
+        "kind": "kinematic"
+      },
+      "collider3d": {
+        "shape": {
+          "sphere": {
+            "radius": 0.3
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "Sway",
+          "props": {}
+        }
+      ],
+      "children": [
+        {
+          "name": "Panel",
+          "transform3d": {
+            "position": [0.8, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider3d": {
+            "shape": {
+              "box": {
+                "half_extents": [0.4, 0.05, 0.2]
+              }
+            },
+            "density": 200
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [-0.4, 0, 0],
+            "axis": [0, 0, 1],
+            "limits_degrees": [-80, 10]
+          }
+        },
+        {
+          "name": "Mirrored panel",
+          "transform3d": {
+            "position": [-0.8, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [-1, 1, 1]
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider3d": {
+            "shape": {
+              "box": {
+                "half_extents": [0.4, 0.05, 0.2]
+              }
+            },
+            "density": 200
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [-0.4, 0, 0],
+            "axis": [0, 0, 1],
+            "limits_degrees": [-80, 10]
+          }
+        },
+        {
+          "name": "Cargo",
+          "transform3d": {
+            "position": [0, -0.8, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider3d": {
+            "shape": {
+              "box": {
+                "half_extents": [0.2, 0.2, 0.2]
+              }
+            },
+            "density": 300
+          },
+          "joint": {
+            "kind": "slider",
+            "axis": [0, 1, 0],
+            "limits": [-0.5, 0.25]
+          }
+        },
+        {
+          "name": "Antenna",
+          "transform3d": {
+            "position": [0, 0.6, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider3d": {
+            "shape": {
+              "box": {
+                "half_extents": [0.03, 0.2, 0.03]
+              }
+            },
+            "density": 500
+          },
+          "joint": {
+            "kind": "fixed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hook",
+      "transform3d": {
+        "position": [6, 5, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "body": {
+        "kind": "kinematic"
+      },
+      "collider3d": {
+        "shape": {
+          "sphere": {
+            "radius": 0.1
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "Sway",
+          "props": {}
+        }
+      ],
+      "children": [
+        {
+          "name": "Link 1",
+          "transform3d": {
+            "position": [0.1199, -0.2194, 0.0],
+            "rotation": [0, 0, 0.247404, 0.968912],
+            "scale": [1, 1, 1]
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider3d": {
+            "shape": {
+              "capsule": {
+                "radius": 0.08,
+                "height": 0.5
+              }
+            },
+            "density": 400
+          },
+          "joint": {
+            "kind": "ball",
+            "anchor": [0, 0.25, 0],
+            "swing_degrees": 50,
+            "twist_degrees": [-30, 30]
+          },
+          "children": [
+            {
+              "name": "Link 2",
+              "transform3d": {
+                "position": [0, -0.5, 0],
+                "rotation": [0, 0, 0, 1],
+                "scale": [1, 1, 1]
+              },
+              "body": {
+                "kind": "dynamic",
+                "linear_damping": 0.4,
+                "angular_damping": 1.7
+              },
+              "collider3d": {
+                "shape": {
+                  "capsule": {
+                    "radius": 0.08,
+                    "height": 0.5
+                  }
+                },
+                "density": 400
+              },
+              "joint": {
+                "kind": "ball",
+                "anchor": [0, 0.25, 0],
+                "swing_degrees": 50,
+                "twist_degrees": [-30, 30]
+              },
+              "children": [
+                {
+                  "name": "Link 3",
+                  "transform3d": {
+                    "position": [0, -0.5, 0],
+                    "rotation": [0, 0, 0, 1],
+                    "scale": [1, 1, 1]
+                  },
+                  "body": {
+                    "kind": "dynamic",
+                    "linear_damping": 0.4,
+                    "angular_damping": 1.7
+                  },
+                  "collider3d": {
+                    "shape": {
+                      "capsule": {
+                        "radius": 0.08,
+                        "height": 0.5
+                      }
+                    },
+                    "density": 400
+                  },
+                  "joint": {
+                    "kind": "ball",
+                    "anchor": [0, 0.25, 0],
+                    "swing_degrees": 50,
+                    "twist_degrees": [-30, 30]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Drone 2D",
+      "transform2d": {
+        "position": [-6, 6],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {
+        "kind": "kinematic"
+      },
+      "collider2d": {
+        "shape": {
+          "circle": {
+            "radius": 0.3
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "Sway2D",
+          "props": {}
+        }
+      ],
+      "children": [
+        {
+          "name": "Panel 2D",
+          "transform2d": {
+            "position": [0.8, 0],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "rectangle": {
+                "half_extents": [0.4, 0.05]
+              }
+            },
+            "density": 200
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [-0.4, 0],
+            "limits_degrees": [-80, 10]
+          }
+        },
+        {
+          "name": "Mirrored panel 2D",
+          "transform2d": {
+            "position": [-0.8, 0],
+            "rotation": 0,
+            "scale": [-1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "rectangle": {
+                "half_extents": [0.4, 0.05]
+              }
+            },
+            "density": 200
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [-0.4, 0],
+            "limits_degrees": [-80, 10]
+          }
+        },
+        {
+          "name": "Cargo 2D",
+          "transform2d": {
+            "position": [0, -0.8],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "rectangle": {
+                "half_extents": [0.2, 0.2]
+              }
+            },
+            "density": 300
+          },
+          "joint": {
+            "kind": "slider",
+            "axis": [0, 1],
+            "limits": [-0.5, 0.25]
+          }
+        },
+        {
+          "name": "Antenna 2D",
+          "transform2d": {
+            "position": [0, 0.6],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "rectangle": {
+                "half_extents": [0.03, 0.2]
+              }
+            },
+            "density": 500
+          },
+          "joint": {
+            "kind": "fixed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step 1",
+      "transform2d": {
+        "position": [-4.6, -5.0],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Step 2",
+      "transform2d": {
+        "position": [-4.25, -5.25],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Step 3",
+      "transform2d": {
+        "position": [-3.9, -5.5],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Step 4",
+      "transform2d": {
+        "position": [-3.55, -5.75],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Step 5",
+      "transform2d": {
+        "position": [-3.2, -6.0],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Step 6",
+      "transform2d": {
+        "position": [-2.85, -6.25],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Step 7",
+      "transform2d": {
+        "position": [-2.5, -6.5],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Step 8",
+      "transform2d": {
+        "position": [-2.15, -6.75],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [5, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Floor 2D",
+      "transform2d": {
+        "position": [0, -7],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {},
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [20, 5]
+          }
+        }
+      }
+    },
+    {
+      "name": "Torso",
+      "transform2d": {
+        "position": [0.0, 1.2],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic",
+        "linear_damping": 0.4,
+        "angular_damping": 1.7
+      },
+      "collider2d": {
+        "shape": {
+          "capsule": {
+            "radius": 0.12,
+            "height": 0.64
+          }
+        },
+        "density": 212.4,
+        "layers": [
+          "doll"
+        ],
+        "mask": [
+          "world"
+        ]
+      },
+      "children": [
+        {
+          "name": "Head",
+          "transform2d": {
+            "position": [0.0, 0.46],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "capsule": {
+                "radius": 0.12,
+                "height": 0.28
+              }
+            },
+            "density": 91.2,
+            "layers": [
+              "doll"
+            ],
+            "mask": [
+              "world"
+            ]
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [0.0, -0.14],
+            "limits_degrees": [-40, 40]
+          }
+        },
+        {
+          "name": "Left arm",
+          "transform2d": {
+            "position": [-0.1, 0.05],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "capsule": {
+                "radius": 0.05,
+                "height": 0.3
+              }
+            },
+            "density": 89.8,
+            "layers": [
+              "doll"
+            ],
+            "mask": [
+              "world"
+            ]
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [0.0, 0.15],
+            "limits_degrees": [-150, 60]
+          },
+          "children": [
+            {
+              "name": "Left forearm",
+              "transform2d": {
+                "position": [0.0, -0.3],
+                "rotation": 0,
+                "scale": [1, 1],
+                "z": 0
+              },
+              "body": {
+                "kind": "dynamic",
+                "linear_damping": 0.4,
+                "angular_damping": 1.7
+              },
+              "collider2d": {
+                "shape": {
+                  "capsule": {
+                    "radius": 0.04,
+                    "height": 0.28
+                  }
+                },
+                "density": 95.1,
+                "layers": [
+                  "doll"
+                ],
+                "mask": [
+                  "world"
+                ]
+              },
+              "joint": {
+                "kind": "hinge",
+                "anchor": [0.0, 0.15],
+                "limits_degrees": [-5, 140]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Left leg",
+          "transform2d": {
+            "position": [-0.1, -0.47],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "capsule": {
+                "radius": 0.07,
+                "height": 0.44
+              }
+            },
+            "density": 139.4,
+            "layers": [
+              "doll"
+            ],
+            "mask": [
+              "world"
+            ]
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [0.0, 0.22],
+            "limits_degrees": [-40, 100]
+          },
+          "children": [
+            {
+              "name": "Left shin",
+              "transform2d": {
+                "position": [0.0, -0.46],
+                "rotation": 0,
+                "scale": [1, 1],
+                "z": 0
+              },
+              "body": {
+                "kind": "dynamic",
+                "linear_damping": 0.4,
+                "angular_damping": 1.7
+              },
+              "collider2d": {
+                "shape": {
+                  "capsule": {
+                    "radius": 0.06,
+                    "height": 0.44
+                  }
+                },
+                "density": 90.5,
+                "layers": [
+                  "doll"
+                ],
+                "mask": [
+                  "world"
+                ]
+              },
+              "joint": {
+                "kind": "hinge",
+                "anchor": [0.0, 0.23],
+                "limits_degrees": [-140, 5]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Right arm",
+          "transform2d": {
+            "position": [0.1, 0.05],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "capsule": {
+                "radius": 0.05,
+                "height": 0.3
+              }
+            },
+            "density": 89.8,
+            "layers": [
+              "doll"
+            ],
+            "mask": [
+              "world"
+            ]
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [0.0, 0.15],
+            "limits_degrees": [-150, 60]
+          },
+          "children": [
+            {
+              "name": "Right forearm",
+              "transform2d": {
+                "position": [0.0, -0.3],
+                "rotation": 0,
+                "scale": [1, 1],
+                "z": 0
+              },
+              "body": {
+                "kind": "dynamic",
+                "linear_damping": 0.4,
+                "angular_damping": 1.7
+              },
+              "collider2d": {
+                "shape": {
+                  "capsule": {
+                    "radius": 0.04,
+                    "height": 0.28
+                  }
+                },
+                "density": 95.1,
+                "layers": [
+                  "doll"
+                ],
+                "mask": [
+                  "world"
+                ]
+              },
+              "joint": {
+                "kind": "hinge",
+                "anchor": [0.0, 0.15],
+                "limits_degrees": [-5, 140]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Right leg",
+          "transform2d": {
+            "position": [0.1, -0.47],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic",
+            "linear_damping": 0.4,
+            "angular_damping": 1.7
+          },
+          "collider2d": {
+            "shape": {
+              "capsule": {
+                "radius": 0.07,
+                "height": 0.44
+              }
+            },
+            "density": 139.4,
+            "layers": [
+              "doll"
+            ],
+            "mask": [
+              "world"
+            ]
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [0.0, 0.22],
+            "limits_degrees": [-40, 100]
+          },
+          "children": [
+            {
+              "name": "Right shin",
+              "transform2d": {
+                "position": [0.0, -0.46],
+                "rotation": 0,
+                "scale": [1, 1],
+                "z": 0
+              },
+              "body": {
+                "kind": "dynamic",
+                "linear_damping": 0.4,
+                "angular_damping": 1.7
+              },
+              "collider2d": {
+                "shape": {
+                  "capsule": {
+                    "radius": 0.06,
+                    "height": 0.44
+                  }
+                },
+                "density": 90.5,
+                "layers": [
+                  "doll"
+                ],
+                "mask": [
+                  "world"
+                ]
+              },
+              "joint": {
+                "kind": "hinge",
+                "anchor": [0.0, 0.23],
+                "limits_degrees": [-140, 5]
+              }
+            }
+          ]
+        }
+      ],
+      "scripts": [
+        {
+          "component": "Push",
+          "props": {}
+        }
+      ]
+    }
+  ]
+}
