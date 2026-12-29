@@ -283,7 +283,7 @@ pub use playback::Playback;
 pub use playing_clip::PlayingClip;
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
-pub use prefab_export::{export_instance_markers, prefab_instance, PrefabExportError};
+pub use prefab_export::{export_prefab_instance, prefab_instance, PrefabExportError};
 pub use prefab_instance::PrefabInstance;
 pub use prefab_instance_node::PrefabInstanceNode;
 pub use prefab_library::{check_prefab_file, PrefabLibrary, PrefabLibraryError};

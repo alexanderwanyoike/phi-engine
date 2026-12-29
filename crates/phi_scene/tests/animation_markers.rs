@@ -511,6 +511,6 @@ fn the_prefab_export_keeps_the_key_order_of_the_file() {
     let harrow = try_spawn(&mut world, prefab).unwrap();
     let path = ProjectPath::new(PREFAB).unwrap();
     let exported =
-        phi_scene::export_instance_markers(&world, &path, harrow, text.as_bytes()).unwrap();
+        phi_scene::export_prefab_instance(&world, &path, harrow, text.as_bytes()).unwrap();
     assert_eq!(serde_json::to_string(&exported).unwrap(), text);
 }

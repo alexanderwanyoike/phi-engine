@@ -54,7 +54,7 @@ pub enum PrefabExportError {
 /// # Errors
 ///
 /// Gives an error if the file does not parse, or if a member's node is no longer its model.
-pub fn export_instance_markers(
+pub fn export_prefab_instance(
     world: &World,
     path: &ProjectPath,
     instance: Entity,
