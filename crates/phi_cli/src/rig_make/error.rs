@@ -28,6 +28,8 @@ pub enum RigMakeError {
     NoPrefab(String),
     #[error("prefab {prefab}: {cause}")]
     Prefab { prefab: String, cause: String },
+    #[error("{}", old_version_text(prefab, *version))]
+    OldVersion { prefab: String, version: u64 },
     #[error("{0} has no model node")]
     NoModelNode(String),
     #[error("{prefab} has more than one model node: {names}. Give one with --node.")]
@@ -70,6 +72,23 @@ pub enum RigMakeError {
         #[source]
         source: io::Error,
     },
+}
+
+/// The steps to version 24 of a prefab. The command does not change the version, because the
+/// step to it changes the meaning of some fields.
+fn old_version_text(prefab: &str, version: u64) -> String {
+    let mut text = format!(
+        "{prefab} has version {version}, and physics_rig needs version 24. Set \"version\": 24 in \
+         the file. A shape sprite with no image then fills a half size of 1, unless its \
+         shape_half_size is 0.82."
+    );
+    if version < 22 {
+        text.push_str(
+            " Also move the clear_color of each texture_camera2d into clear, as \"clear\": { \
+             \"color\": [...] }.",
+        );
+    }
+    text
 }
 
 /// The ` Did you mean ...?` after an unknown name, or nothing.
