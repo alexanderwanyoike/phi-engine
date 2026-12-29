@@ -4,6 +4,7 @@
 mod support;
 
 use phi_core::{App, Transform3D, Vec3, World};
+use phi_scene::InterpolatedPose3D;
 use serde_json::json;
 use support::figure_scene::{ball, floor, hero, offset, PARTS};
 use support::probes::probes;
@@ -111,8 +112,8 @@ fn a_teleport_and_a_start_before_a_frame_work_in_both_orders() {
     assert_same_steps(&first, &second);
 }
 
-/// Starts the ragdoll, and teleports the character 5 steps later if `jump`.
-fn limp_then(jump: bool) -> App {
+/// Starts the ragdoll, and teleports the character 5 steps later if `jump`. Runs `steps` steps.
+fn limp_then(jump: bool, steps: u32) -> App {
     let mut script = walking();
     script.fixed.insert(START, vec![start()]);
     if jump {
@@ -125,13 +126,13 @@ fn limp_then(jump: bool) -> App {
         "Walk",
         0.0,
     );
-    app.step_frames(STEPS, DT);
+    app.step_frames(steps, DT);
     app
 }
 
 #[test]
 fn a_teleport_of_the_character_after_the_start_leaves_the_limp_rig_where_it_falls() {
-    let (jumped, stayed) = (limp_then(true), limp_then(false));
+    let (jumped, stayed) = (limp_then(true, STEPS), limp_then(false, STEPS));
     let hero = named(&jumped.world, "Hero");
     let x = jumped
         .world
@@ -145,5 +146,19 @@ fn a_teleport_of_the_character_after_the_start_leaves_the_limp_rig_where_it_fall
         let (jumped, stayed) = (&jumped.after_step[index], &stayed.after_step[index]);
         assert_eq!(jumped.centres, stayed.centres, "step {}", index + 1);
         assert_eq!(jumped.linear, stayed.linear, "step {}", index + 1);
+    }
+}
+
+#[test]
+fn the_picture_of_a_limp_rig_does_not_jump_with_a_teleport_of_the_character() {
+    let app = limp_then(true, START + 5);
+    for part in PARTS {
+        let history = app
+            .world
+            .get_component::<InterpolatedPose3D>(named(&app.world, part))
+            .copied()
+            .unwrap();
+        let jump = history.current_position - history.previous_position;
+        assert!(jump.length() < 0.1, "{part} jumps {jump} in the picture");
     }
 }
