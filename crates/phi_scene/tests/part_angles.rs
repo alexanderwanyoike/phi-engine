@@ -112,3 +112,28 @@ fn a_hinge_gives_its_angle_around_its_axis_and_an_angle_past_a_limit() {
         Some((PartAngles::Hinge { angle: 20.0 }, true))
     );
 }
+
+#[test]
+fn a_ball_with_a_twist_limit_gives_a_twist_past_it() {
+    let mut world = world(true);
+    let twisted = ragdoll_fixture::rig_of(vec![
+        ragdoll_fixture::part("Hips", None),
+        ragdoll_fixture::part(
+            "Chest",
+            Some(serde_json::json!({ "kind": "ball", "twist_degrees": [-10, 15] })),
+        ),
+    ]);
+    load(&mut world, Some(twisted));
+    turn(
+        &mut world,
+        "Chest",
+        Quat::from_rotation_y(12f32.to_radians()),
+    );
+    assert_eq!(angles(&world, "Chest"), Some((ball(0.0, 12.0), false)));
+    turn(
+        &mut world,
+        "Chest",
+        Quat::from_rotation_y(-12f32.to_radians()),
+    );
+    assert_eq!(angles(&world, "Chest"), Some((ball(0.0, -12.0), true)));
+}
