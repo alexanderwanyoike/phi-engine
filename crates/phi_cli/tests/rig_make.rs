@@ -288,7 +288,8 @@ fn the_mass_comes_from_the_size_in_the_world() {
     );
 }
 
-fn spawned_names(project: &Path) -> Vec<(String, bool, bool, bool)> {
+/// An asset server with the model of the project, ready.
+fn model_server(project: &Path) -> AssetServer {
     let reader = MemoryReader::default();
     reader
         .insert(MODEL, fs::read(project.join(MODEL)).unwrap())
@@ -298,17 +299,28 @@ fn spawned_names(project: &Path) -> Vec<(String, bool, bool, bool)> {
     let handle = server.load::<Model>(MODEL).unwrap();
     server.poll();
     assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
-    let mut world = World::new();
-    world.insert_resource(server);
-    world.insert_resource(
-        CollisionLayerNames::new(vec!["world".into(), "enemy_parts".into()]).unwrap(),
-    );
-    world.insert_resource(RagdollsEnabled);
+    server
+}
+
+fn layers() -> CollisionLayerNames {
+    CollisionLayerNames::new(vec!["world".into(), "enemy_parts".into()]).unwrap()
+}
+
+/// Spawns the prefab of the project as `instance` gives it.
+fn spawn_project_prefab(world: &mut World, project: &Path, instance: Value) {
     let text = fs::read_to_string(project.join(PREFAB)).unwrap();
     let document: PrefabDocument = phi_scene::parse_prefab_json(text.as_bytes()).unwrap();
     let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), document)])).unwrap();
-    let instance: PrefabInstanceNode = serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
-    spawn_prefab(&mut world, &library, &instance, None).expect("the prefab loads");
+    let instance: PrefabInstanceNode = serde_json::from_value(instance).unwrap();
+    spawn_prefab(world, &library, &instance, None).expect("the prefab loads");
+}
+
+fn spawned_names(project: &Path) -> Vec<(String, bool, bool, bool)> {
+    let mut world = World::new();
+    world.insert_resource(model_server(project));
+    world.insert_resource(layers());
+    world.insert_resource(RagdollsEnabled);
+    spawn_project_prefab(&mut world, project, json!({ "prefab": PREFAB }));
     let mut names: Vec<(String, bool, bool, bool)> = world
         .query::<Name>()
         .into_iter()
