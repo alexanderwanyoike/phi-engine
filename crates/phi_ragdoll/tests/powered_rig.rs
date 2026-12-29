@@ -4,11 +4,11 @@ mod support;
 
 use phi_core::{App, Vec3};
 use phi_physics::PhysicsWorld3D;
-use phi_scene::{JointDrive3D, PoseOffset};
+use phi_scene::{Body, BodyKind, JointDrive3D, PoseOffset};
 use support::figure_scene::{ball, floor, hero, PARTS};
 use support::probes::{probes, Snapshot};
 use support::ragdoll_app::{
-    app, hit, hold_clip, named, start, start_from, start_powered, stop, Action, Script, DT,
+    app, hit, hold_clip, named, start, start_powered, start_powered_from, stop, Action, Script, DT,
 };
 
 const START: u32 = 20;
@@ -248,15 +248,27 @@ fn a_powered_rig_that_a_walk_carries_stays_awake_and_on_its_clip() {
             velocity: WALK,
             ..Run::default()
         };
-        let starts: Action = match from {
-            Some(bone) => start_from(bone),
-            None => start(),
+        let starts = match from {
+            Some(bone) => start_powered_from(bone, 1.0),
+            None => start_powered(1.0),
         };
         let end = START + 400;
-        let app = setup.run(vec![(START, starts), (START, start_powered(1.0))], end);
+        let app = setup.run(vec![(START, starts)], end);
         let plain = setup.run(Vec::new(), end);
+        let hips = app.world.get_component::<Body>(named(&app.world, "Hips"));
+        let hips_kind = hips.map(|body| body.kind);
+        let wanted = if from.is_some() {
+            BodyKind::Kinematic
+        } else {
+            BodyKind::Dynamic
+        };
+        assert_eq!(hips_kind, Some(wanted), "{from:?}");
         for bone in PARTS {
-            assert!(!is_sleeping(&app, bone), "{from:?}: {bone} sleeps");
+            let is_started = from.is_none() || matches!(bone, "Chest" | "Arm");
+            assert!(
+                !(is_started && is_sleeping(&app, bone)),
+                "{from:?}: {bone} sleeps"
+            );
             let gap = after(&app, end).bones[bone]
                 .world
                 .position
