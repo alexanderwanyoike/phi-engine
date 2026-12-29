@@ -557,3 +557,37 @@ fn a_joint_below_a_bone_mount_starts_in_its_rest_pose() {
     spawn_prefab(&mut world, &library, &instance, None).unwrap();
     assert_at_rest(&world);
 }
+
+/// A script mounts a model on the bone of another model. The export puts the mounted model in a
+/// mount, and the joint below an attachment of the mounted model still has the body of the root.
+#[test]
+fn a_joint_below_a_mounted_model_exports_with_the_body_above_the_mount() {
+    use phi_scene::{export_scene, load_scene_into_world, set_parent, KeepTransform};
+    let mut grip = attachment_node("Grip", "Accessory", "Tip");
+    grip["children"] = json!([{
+        "name": "Charm",
+        "transform3d": {"position": [0, 0.5, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+        "body": {"kind": "dynamic"},
+        "joint": {"kind": "ball"}
+    }]);
+    let scene = json!({"version": 24, "entities": [{
+        "name": "Character",
+        "transform3d": {"position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+        "body": {"kind": "kinematic"},
+        "children": [model_node("Body"), model_node("Accessory"), grip]
+    }]});
+    let mut world = model_world();
+    load_scene_into_world(&mut world, &serde_json::from_value(scene).unwrap()).unwrap();
+    let tip = phi_scene::descendants(&world, named(&world, "Body"))
+        .into_iter()
+        .find(|&entity| {
+            world
+                .get_component::<Name>(entity)
+                .is_some_and(|name| name.0 == "Tip")
+        })
+        .unwrap();
+    let accessory = named(&world, "Accessory");
+    set_parent(&mut world, accessory, Some(tip), KeepTransform::Local).unwrap();
+    let exported = export_scene(&world).unwrap();
+    load_scene_into_world(&mut world, &exported).unwrap();
+}
