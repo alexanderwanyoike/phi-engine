@@ -89,6 +89,7 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
             collider2d: None,
             collider3d: Some(&collider),
             character_body: None,
+            joint: None,
         },
         scripts: Vec::new(),
     };
@@ -136,6 +137,7 @@ fn a_2d_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
             collider2d: Some(&collider),
             collider3d: None,
             character_body: None,
+            joint: None,
         },
         scripts: Vec::new(),
     };
@@ -213,6 +215,7 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
             collider2d: None,
             collider3d: None,
             character_body: None,
+            joint: None,
         },
         scripts: vec![WireScriptAttachment {
             component: "ColourOnStart",

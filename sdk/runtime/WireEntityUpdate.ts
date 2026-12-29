@@ -15,7 +15,8 @@ export type WireDataKey =
   | 'body'
   | 'collider2d'
   | 'collider3d'
-  | 'character_body';
+  | 'character_body'
+  | 'joint';
 
 /**
  * The current value of each component that another tool changed after the scripts last had it.

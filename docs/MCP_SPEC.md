@@ -31,6 +31,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `physics_set_body` | Adds, changes or removes the body of an entity (RPC method `physics.set_body`, `SceneCommand::SetBody`). Give `id` and `body`, with fields of `body` in a scene file. `null` removes the body. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). |
 | `physics_set_collider` | Adds, changes or removes the 2D or the 3D collider of an entity (RPC method `physics.set_collider`, `SceneCommand::SetCollider2D` or `SetCollider3D`). Give `id`, `dimension` (`2d` or `3d`) and `collider`, with fields of `collider2d` or `collider3d` in a scene file. `null` removes the collider. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). |
 | `physics_set_character_body` | Adds, changes or removes the character body of an entity (RPC method `physics.set_character_body`, `SceneCommand::SetCharacterBody`). Give `id` and `character_body`, with fields of `character_body` in a scene file. `null` removes the character body. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). |
+| `physics_set_joint` | Adds, changes or removes the joint of a body (RPC method `physics.set_joint`, `SceneCommand::SetJoint`). Give `id` and `joint`, with fields of `joint` in a scene file. `null` removes the joint. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it. See [Add and change a joint](#add-and-change-a-joint). |
 | `physics_apply_impulse` | Pushes a dynamic body with an impulse (RPC method `physics.apply_impulse`, `SceneCommand::ApplyImpulse2D` or `ApplyImpulse`). Give `id` and `impulse`, with 2 numbers for a 2D body and 3 numbers for a 3D body. `at` is an optional point in the world with the same count of numbers. The body moves at the next fixed step. |
 | `physics_settings` | Reads the physics settings of the running game (RPC method `physics.settings`, `phi_physics::PhysicsSettings`). Gives `gravity`, `gravity_2d`, `interpolation`, `debug_view` and `layers`. |
 | `physics_set_settings` | Changes the physics settings of the running game (RPC method `physics.set_settings`). Give one or more of `gravity`, `gravity_2d`, `interpolation` and `debug_view`. `phi.toml` does not change. Gives all fields of `physics_settings`. |
@@ -367,6 +368,42 @@ phi rpc set-collider 12 2d '{"shape":{"circle":{"radius":0.5}}}'
 phi rpc set-body 12 '{"kind":"dynamic"}'
 phi rpc set-body 12 null
 phi rpc set-character-body 12 '{"max_step_height":0.5}'
+```
+
+## Add and change a joint
+
+A joint holds the body of an entity to the nearest body above it, in 2D or 3D. An agent can hang a panel on a drone while the game runs. Entity 12 is the panel, a child of the drone. The two entities have a body.
+
+1. Call `physics_set_joint` with `{"id":12,"joint":{"kind":"hinge","anchor":[-0.5,0,0],"axis":[0,0,1]}}`. The answer is `{ "kind": "updated", "id": 12 }`. The panel hangs from its left edge at the next fixed step.
+2. Call `physics_set_joint` with `{"id":12,"joint":{"limits_degrees":[-80,10]}}`. The hinge keeps its other fields and stops at its limits.
+3. Call `physics_set_joint` with `{"id":12,"joint":{"enabled":false}}`. The joint breaks, and the panel falls if its body is dynamic.
+4. Call `physics_set_joint` with `{"id":12,"joint":null}`. The joint goes away.
+
+`scene_list_entities` shows the result, and `scene_export_json` writes it. The table in [Joints](ARCHITECTURE.md#joints) has the fields of each kind.
+
+This is the input schema:
+
+```json
+{
+  "type": "object",
+  "required": ["id", "joint"],
+  "properties": {
+    "id": { "type": "integer" },
+    "joint": { "type": ["object", "null"] }
+  },
+  "additionalProperties": false
+}
+```
+
+- A new joint needs `kind`. Its rest pose is the pose of this moment, if the call gives no `rest`. The angles and the distances start at 0 there.
+- A field that the call does not give keeps its value, and so does the rest pose. `null` in `anchor`, in the `axis` of a ball or in a limit gives the default of a scene file. For a limit, this is no limit.
+- With another `kind`, the fields that the new kind does not have go away. So `{"kind":"fixed"}` works on a hinge. A field that the call gives and that the kind does not have is an error, such as `entity 12.joint.swing_degrees: a hinge has no swing_degrees`.
+- A new joint needs a body on the entity and a body above it. Without the second one, the error is `entity 12.joint: a joint needs a body on an entity above it`.
+- The checks are those of the scene loader. A refused change gives `-32602` and changes nothing.
+
+```sh
+phi rpc set-joint 12 '{"kind":"hinge","axis":[0,0,1]}'
+phi rpc set-joint 12 null
 ```
 
 ## Push a body and change the physics settings

@@ -29,6 +29,10 @@ pub(crate) fn request(
             "physics.set_collider",
             json!({ "id": entity_id(id)?, "dimension": dimension, "collider": component(collider)? }),
         ),
+        ("set-joint", [Word::Value(id), Word::Value(joint)]) => (
+            "physics.set_joint",
+            json!({ "id": entity_id(id)?, "joint": component(joint)? }),
+        ),
         ("physics", []) => ("physics.settings", json!({})),
         ("set-physics", [_, ..]) => ("physics.set_settings", settings(args)?),
         _ => return query(command, args),

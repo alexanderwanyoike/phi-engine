@@ -2,8 +2,8 @@
 
 use phi_core::{Quat, Vec3};
 use phi_scene::{
-    export_scene, load_scene_into_world, set_parent, Body, BodyKind, Joint, JointKind, JointRest,
-    KeepTransform,
+    apply_scene_command, export_scene, joint_fields, load_scene_into_world, set_parent, Body,
+    BodyKind, Joint, JointKind, JointRest, KeepTransform, SceneCommand,
 };
 use serde_json::{json, Value};
 
@@ -44,6 +44,28 @@ fn an_unchanged_joint_lets_its_body_sleep() {
         scene.step(1);
         assert!(scene.body("Panel").is_sleeping());
     }
+}
+
+/// A script sends all the physics values of an entity when one of its values changes.
+#[test]
+fn a_script_that_sends_the_same_joint_back_keeps_the_joint_and_does_not_wake_the_panel() {
+    let mut scene = JointScene::new(on_a_base(panel(hinge())));
+    scene.step(600);
+    let joints = scene.rapier_joints();
+    let id = scene.id("Panel");
+    for _ in 0..30 {
+        let fields = json!({
+            "body": scene.world.get_component::<Body>(id),
+            "joint": joint_fields(&scene.world, id)
+        });
+        let command = json!({ "type": "set_physics", "id": id.to_u64(), "fields": fields });
+        let command: SceneCommand = serde_json::from_value(command).unwrap();
+        apply_scene_command(&mut scene.world, command).unwrap();
+        scene.step(1);
+        assert!(scene.body("Panel").is_sleeping());
+        assert_eq!(scene.rapier_joints(), joints);
+    }
+    assert_near(scene.angle("Panel", Vec3::Z), -60.0, 0.5);
 }
 
 /// The panel hangs at 60 degrees. It must not jump when the hinge moves to its centre.

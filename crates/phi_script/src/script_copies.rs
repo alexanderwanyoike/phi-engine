@@ -8,8 +8,9 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
-    Body, CharacterBody, Collider2D, Collider3D, Mesh3D, PointLight, SceneError, SpotLight,
-    Sprite2D, TextureCamera2D, TextureCamera3D, ViewLayer,
+    physics_dimension, Body, CharacterBody, Collider2D, Collider3D, Joint, Mesh3D,
+    PhysicsDimension, PointLight, SceneError, SpotLight, Sprite2D, TextureCamera2D,
+    TextureCamera3D, ViewLayer,
 };
 use serde::Serialize;
 
@@ -34,6 +35,7 @@ pub(crate) enum WireDataKey {
     Collider2d,
     Collider3d,
     CharacterBody,
+    Joint,
 }
 
 /// The current value of each component that changed after the scripts last had it. A changed
@@ -67,11 +69,20 @@ struct SharedData {
     collider2d: Option<Collider2D>,
     collider3d: Option<Collider3D>,
     character_body: Option<CharacterBody>,
+    joint: Option<SharedJoint>,
+}
+
+/// The script class and the vectors of a joint depend on the dimension of its body.
+#[derive(Clone, Copy, PartialEq)]
+struct SharedJoint {
+    joint: Joint,
+    dimension: Option<PhysicsDimension>,
 }
 
 /// The component tables that the copies compare. A pass finds each table one time, and not one
 /// time for each entity.
 struct SharedTables<'w> {
+    world: &'w World,
     transform2d: Option<&'w EntityHashMap<Transform2D>>,
     transform3d: Option<&'w EntityHashMap<Transform3D>>,
     sprite2d: Option<&'w EntityHashMap<Sprite2D>>,
@@ -85,6 +96,7 @@ struct SharedTables<'w> {
     collider2d: Option<&'w EntityHashMap<Collider2D>>,
     collider3d: Option<&'w EntityHashMap<Collider3D>>,
     character_body: Option<&'w EntityHashMap<CharacterBody>>,
+    joint: Option<&'w EntityHashMap<Joint>>,
 }
 
 fn copied<T: Clone>(table: Option<&EntityHashMap<T>>, entity: Entity) -> Option<T> {
@@ -94,6 +106,7 @@ fn copied<T: Clone>(table: Option<&EntityHashMap<T>>, entity: Entity) -> Option<
 impl<'w> SharedTables<'w> {
     fn new(world: &'w World) -> Self {
         Self {
+            world,
             transform2d: world.components(),
             transform3d: world.components(),
             sprite2d: world.components(),
@@ -107,6 +120,7 @@ impl<'w> SharedTables<'w> {
             collider2d: world.components(),
             collider3d: world.components(),
             character_body: world.components(),
+            joint: world.components(),
         }
     }
 
@@ -125,6 +139,10 @@ impl<'w> SharedTables<'w> {
             collider2d: copied(self.collider2d, entity),
             collider3d: copied(self.collider3d, entity),
             character_body: copied(self.character_body, entity),
+            joint: copied(self.joint, entity).map(|joint| SharedJoint {
+                joint,
+                dimension: physics_dimension(self.world, entity),
+            }),
         }
     }
 }
@@ -153,7 +171,7 @@ impl SharedData {
 
     /// The scripts apply the keys in this order. A collider can change the class of the body and of
     /// the character body, so the colliders come first.
-    fn physics_changes(&self, copy: &Self) -> [(bool, WireDataKey); 4] {
+    fn physics_changes(&self, copy: &Self) -> [(bool, WireDataKey); 5] {
         [
             (self.collider2d != copy.collider2d, WireDataKey::Collider2d),
             (self.collider3d != copy.collider3d, WireDataKey::Collider3d),
@@ -162,6 +180,7 @@ impl SharedData {
                 self.character_body != copy.character_body,
                 WireDataKey::CharacterBody,
             ),
+            (self.joint != copy.joint, WireDataKey::Joint),
         ]
     }
 
