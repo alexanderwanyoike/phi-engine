@@ -100,6 +100,9 @@ struct CharacterTarget {
     local_rotation: Rot,
     world_position: Vect,
     world_rotation: Rot,
+    /// The part of the move that is the motion of the platform. The platform usually makes the
+    /// same motion in the next step, but not if it teleports.
+    carried: Vect,
 }
 
 impl PhysicsBody {
@@ -162,7 +165,7 @@ impl PhysicsBody {
         let carried = !input.is_character
             && input.settings.kind == BodyKind::Dynamic
             && teleports.takes_joined(self.entity);
-        let stays_in_world = input.is_character && !teleports.takes_character(self.entity);
+        let goes_with_parent = input.is_character && teleports.takes_character(self.entity);
         // A character does not go with its parent. A body that leaves its parent in the phase of the
         // teleport was below it, so the old parent counts too.
         let reached = if input.is_character {
@@ -199,8 +202,20 @@ impl PhysicsBody {
             // velocity moves it, so the motion of the parent must not move it too.
             motion == KinematicSync::Move && !teleport
         } else {
-            same_role && ((input.settings.kind == BodyKind::Dynamic && !carried) || stays_in_world)
+            same_role
+                && ((input.settings.kind == BodyKind::Dynamic && !carried)
+                    || (input.is_character && !goes_with_parent))
         };
+        if let (true, true, Some(old), Some(new)) =
+            (goes_with_parent, same_parent, self.parent, input.parent)
+        {
+            if let Some(goal) =
+                character_target.filter(|goal| goal.local_position == input.local.position)
+            {
+                let local = old.local_position(goal.world_position - goal.carried);
+                target.position = new.world_position(local);
+            }
+        }
         if same_parent && keeps_world_pose {
             // A parent edit is not an edit of a dynamic or character body's world pose.
             target.position = character_target
@@ -339,6 +354,7 @@ impl PhysicsBody {
             local_rotation: self.local.rotation,
             world_position: self.world_pose.position,
             world_rotation: self.world_pose.rotation,
+            carried: Vect::ZERO,
         })
     }
 
@@ -357,14 +373,24 @@ impl PhysicsBody {
         self.character_target.is_some()
     }
 
+    /// Keeps the result of a move from the local position `start`. `carried` is the motion of the
+    /// platform in this move.
     pub fn remember_character_move(
         &mut self,
+        start: Vect,
+        carried: Vect,
         world_position: Vect,
         world_rotation: Rot,
         local_rotation: Rot,
         carrier: Option<RigidBodyHandle>,
     ) -> Vect {
         self.carrier = carrier;
+        let before = self.known_target();
+        let carried_before = if before.local_position == start {
+            before.carried
+        } else {
+            Vect::ZERO
+        };
         let local_position = self.parent.map_or(world_position, |parent| {
             parent.local_position(world_position)
         });
@@ -373,6 +399,7 @@ impl PhysicsBody {
             local_rotation,
             world_position,
             world_rotation,
+            carried: carried_before + carried,
         });
         local_position
     }
