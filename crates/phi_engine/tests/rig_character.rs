@@ -371,3 +371,46 @@ fn two_parts_that_overlap_at_rest_do_not_push_each_other() {
         "the test needs a contact with no exception"
     );
 }
+
+/// The time of one fixed step with 10 walking characters, with and without a rig of 7 parts on
+/// each. Run it with
+/// `cargo test --release -p phi_engine --test rig_character -- --ignored --nocapture`.
+#[test]
+#[ignore = "a timing in release, not a check"]
+fn the_cost_of_ten_characters_with_rigs() {
+    const STEPS: u32 = 600;
+    let bones = [
+        "Hips",
+        "Spine",
+        "Chest",
+        "LeftArm",
+        "LeftForeArm",
+        "Hand",
+        "LeftUpLeg",
+    ];
+    let rig = rig_of(bones.map(|bone| part(bone, 0.1, [0.0; 3])).to_vec());
+    for rigged in [false, true] {
+        let characters = (0..10).map(|index| {
+            let position = [index as f32 * 3.0, 1.01, 0.0];
+            let name = format!("Hero{index}");
+            let mut character = character(&name, position, [0.0, 1.0], false, Value::Null);
+            if rigged {
+                character["children"][0]["physics_rig"] = rig.clone();
+            }
+            character
+        });
+        let mut entities: Vec<Value> = characters.collect();
+        entities.push(floor());
+        let mut app = build(Value::from(entities), true);
+        for index in 0..10 {
+            play_walk(&mut app, &format!("Hero{index}Body"), 0.0, true);
+        }
+        step(&mut app);
+        let start = std::time::Instant::now();
+        for _ in 0..STEPS {
+            app.step_frames(1, DT);
+        }
+        let ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(STEPS);
+        println!("rigs {rigged}: {ms:.3} ms for each fixed step");
+    }
+}
