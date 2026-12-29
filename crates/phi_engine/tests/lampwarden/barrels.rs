@@ -1,7 +1,9 @@
 //! The warden and the Glooms push the barrels of the courtyard.
 
-use phi_core::{Transform3D, Vec2, Vec3};
+use phi_audio::{AudioMixer, SoundId};
+use phi_core::{Stage, Transform3D, Vec2, Vec3, World};
 
+use crate::audio::sounds;
 use crate::game::{frames, Game, FRAME, LAMPS};
 use crate::project::set_property;
 
@@ -19,6 +21,39 @@ fn start(glooms: usize) -> Game {
     })
 }
 
+/// The barrel sounds that played.
+#[derive(Default)]
+struct Knocks {
+    volumes: Vec<f32>,
+    /// A sound stays in the mixer for its length, so more than one frame sees it.
+    seen: Vec<SoundId>,
+}
+
+/// Runs in `Update`, after the scripts.
+fn record_knocks(world: &mut World) {
+    for sound in sounds(world) {
+        let mixer = world.get_resource::<AudioMixer>().unwrap();
+        let volume = mixer.sound_volume(sound.id).unwrap();
+        let knocks = world.resource_or_default::<Knocks>();
+        if sound.path == "assets/sounds/hit.wav" && !knocks.seen.contains(&sound.id) {
+            knocks.seen.push(sound.id);
+            knocks.volumes.push(volume);
+        }
+    }
+}
+
+/// Starts with no Glooms, so each `hit.wav` is the sound of a barrel.
+fn start_with_knocks() -> Game {
+    let mut game = start(0);
+    game.app.add_system(Stage::Update, record_knocks);
+    game
+}
+
+/// The volumes of the barrel sounds since the last call.
+fn take_knocks(game: &mut Game) -> Vec<f32> {
+    std::mem::take(&mut game.app.world.resource_or_default::<Knocks>().volumes)
+}
+
 /// Puts the entity at this place on the ground and keeps its height.
 fn put(game: &mut Game, name: &str, x: f32, z: f32) {
     let entity = game.entity(name);
@@ -29,6 +64,13 @@ fn put(game: &mut Game, name: &str, x: f32, z: f32) {
         .unwrap()
         .position;
     (place.x, place.z) = (x, z);
+}
+
+/// Lifts the entity this far above its place.
+fn lift(game: &mut Game, name: &str, height: f32) {
+    let entity = game.entity(name);
+    let transform = game.app.world.get_component_mut::<Transform3D>(entity);
+    transform.unwrap().position.y += height;
 }
 
 fn ground(position: Vec3) -> Vec2 {
@@ -216,4 +258,62 @@ fn a_sprint_does_not_push_a_barrel_over_a_wall() {
             "the barrel left the courtyard along {direction}: {barrel}"
         );
     }
+}
+
+#[test]
+fn a_barrel_knocks_one_time_at_a_wall_also_while_the_warden_still_pushes_it() {
+    let mut game = start_with_knocks();
+    put(&mut game, "Barrel1", -5.0, 7.0);
+    put(&mut game, "Warden", -5.0, 6.0);
+
+    game.walk(0.0, 1.0);
+    game.run(3.0);
+    assert_eq!(take_knocks(&mut game).len(), 1);
+}
+
+#[test]
+fn a_barrel_knocks_one_time_when_it_falls_to_the_ground_and_a_harder_fall_is_louder() {
+    let mut game = start_with_knocks();
+    let mut fall = |height: f32| {
+        lift(&mut game, "Barrel1", height);
+        game.run(3.0);
+        match take_knocks(&mut game).as_slice() {
+            [volume] => *volume,
+            knocks => panic!("a fall of {height} m gives {knocks:?}"),
+        }
+    };
+    let (low, high) = (fall(0.2), fall(1.0));
+    assert!(low < high, "{low} is not less than {high}");
+}
+
+#[test]
+fn a_barrel_knocks_one_time_when_it_hits_another_barrel() {
+    let mut game = start_with_knocks();
+    put(&mut game, "Warden", -7.0, OPEN_Z);
+    put(&mut game, "Barrel1", -6.0, OPEN_Z);
+    put(&mut game, "Barrel2", -4.0, OPEN_Z);
+
+    game.walk(1.0, 0.0);
+    game.run(0.7);
+    game.walk(0.0, 0.0);
+    game.run(2.0);
+    assert!(
+        game.position("Barrel2").x > -3.99,
+        "the barrels did not meet"
+    );
+    assert_eq!(take_knocks(&mut game).len(), 1);
+}
+
+#[test]
+fn a_barrel_at_rest_and_a_push_in_the_open_are_silent() {
+    let mut game = start_with_knocks();
+    game.run(5.0);
+    put(&mut game, "Warden", -7.0, OPEN_Z);
+    put(&mut game, "Barrel1", -6.0, OPEN_Z);
+    game.walk(1.0, 0.0);
+    game.run(1.0);
+    game.walk(0.0, 0.0);
+    game.run(5.0);
+    assert!(game.position("Barrel1").x > -5.0, "the barrel did not move");
+    assert_eq!(take_knocks(&mut game), Vec::<f32>::new());
 }
