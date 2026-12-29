@@ -127,6 +127,12 @@ impl ClothPieceFile {
                 format!("needs a mass above 0 in kilograms. It got {}", self.mass),
             ));
         }
+        if self.layers.as_ref().is_some_and(Vec::is_empty) {
+            return Err(error(
+                "layers",
+                "needs one or more collision layers, such as [\"cloth\"]".to_owned(),
+            ));
+        }
         for (field, names) in [("layers", &self.layers), ("mask", &self.mask)] {
             if let Some(names) = names {
                 check_layers(
