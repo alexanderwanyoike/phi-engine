@@ -45,17 +45,7 @@ pub(crate) fn check_rig(
     let mut bones = Vec::with_capacity(rig.parts.len());
     for (index, part) in rig.parts.iter().enumerate() {
         let field = rig_field(format_args!("parts[{index}].bone"));
-        let Some(bone) = first_bone(&nodes, &part.bone) else {
-            let message = format!(
-                "{} has no bone {}.{}",
-                instance.model,
-                part.bone,
-                nearest_bone(&nodes, &part.bone)
-                    .map(|name| format!(" Did you mean {name}?"))
-                    .unwrap_or_default()
-            );
-            return Err(ScenePhysicsError::new(path, field, message));
-        };
+        let bone = find_bone(instance, &nodes, &part.bone, path, &field)?;
         if let Some(other) = parts.insert(bone, index) {
             let message = format!("{} already has the part parts[{other}]", part.bone);
             return Err(ScenePhysicsError::new(path, field, message));
@@ -79,6 +69,26 @@ pub(crate) fn check_rig(
         }
     }
     Ok(())
+}
+
+/// The index of the bone `name`, or the error of the field with the nearest bone name.
+pub(crate) fn find_bone(
+    instance: &ModelInstanceNode,
+    nodes: &[ModelPlacementNode],
+    name: &str,
+    path: &str,
+    field: &str,
+) -> Result<usize, ScenePhysicsError> {
+    first_bone(nodes, name).ok_or_else(|| {
+        let message = format!(
+            "{} has no bone {name}.{}",
+            instance.model,
+            nearest_bone(nodes, name)
+                .map(|nearest| format!(" Did you mean {nearest}?"))
+                .unwrap_or_default()
+        );
+        ScenePhysicsError::new(path, field, message)
+    })
 }
 
 fn nearest_bone<'a>(nodes: &'a [ModelPlacementNode], name: &str) -> Option<&'a str> {
