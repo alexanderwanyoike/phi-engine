@@ -3,12 +3,13 @@ import { Physics } from 'phi-engine/physics';
 import { Component } from 'phi-engine/scene';
 import { Enemy } from './Enemy';
 
-// The fixed steps of the two shots and of the respawn.
+// The fixed steps of the three shots and of the respawn.
 const HIT_STEP = 30;
 const LETHAL_STEP = 90;
+const LAST_HIT_STEP = 150;
 const RESPAWN_STEP = 240;
 
-/** Shoots the enemy two times, and brings it back to the start. */
+/** Shoots the enemy three times, and brings it back to the start. */
 export class Gun extends Component {
   private steps = 0;
 
@@ -18,6 +19,7 @@ export class Gun extends Component {
     if (!enemy) return;
     if (this.steps === HIT_STEP) this.shoot(enemy, 20, false);
     if (this.steps === LETHAL_STEP) this.shoot(enemy, 60, true);
+    if (this.steps === LAST_HIT_STEP) this.shoot(enemy, 20, false);
     if (this.steps === RESPAWN_STEP) enemy.respawn(new Vector3(0, 1.01, 0));
   }
 

@@ -92,6 +92,8 @@ fn the_enemy_of_the_guide_takes_a_hit_dies_and_comes_back() {
     step_to(&mut app, &mut done, 92);
     assert_eq!(rig(&app), RagdollState::Limp, "the lethal shot");
     assert_eq!(clip_speed(&app), 0.0, "the clip of a dead enemy plays on");
+    step_to(&mut app, &mut done, 200);
+    assert_eq!(rig(&app), RagdollState::Limp, "a hit after the death");
     step_to(&mut app, &mut done, 230);
     assert!(
         world_position(&app, "Head").y < 0.6,
