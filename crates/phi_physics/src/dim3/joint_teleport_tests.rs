@@ -139,3 +139,25 @@ fn a_teleport_of_a_dynamic_body_takes_its_joined_panel() {
     }
     assert!(scene.point("Inner", EDGE).abs_diff_eq(place, 1.0e-3));
 }
+
+/// A kinematic arm between the drone and the panel goes with the drone, so the panel goes too.
+#[test]
+fn a_teleport_takes_a_panel_on_a_kinematic_arm_of_the_drone() {
+    let arm = json!({
+        "name": "Arm",
+        "transform3d": at([0.3, 0.0, 0.0]),
+        "body": { "kind": "kinematic" },
+        "collider3d": { "shape": { "sphere": { "radius": 0.05 } } },
+        "children": [panel("Inner", hinge(), json!([]))]
+    });
+    let mut scene = JointScene::weightless(on_a_base(arm));
+    scene.step(2);
+    scene.push("Inner", Vec3::new(0.0, 3.0, 0.0), None);
+    scene.step(10);
+    assert!(scene.speed("Inner") > 0.1, "the panel does not swing");
+    teleport(&mut scene);
+    scene.step(1);
+    assert_near(scene.speed("Inner"), 0.0, 1.0e-3);
+    let arm = scene.point("Arm", [0.0; 3]);
+    assert!(scene.point("Inner", EDGE).abs_diff_eq(arm, 1.0e-3));
+}
