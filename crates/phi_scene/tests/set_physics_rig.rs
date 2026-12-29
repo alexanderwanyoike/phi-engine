@@ -179,3 +179,67 @@ fn a_new_rig_drops_the_impulses_of_the_old_parts() {
     let impulses = &world.get_resource::<BodyImpulses3D>().unwrap().0;
     assert!(impulses.is_empty(), "{impulses:?}");
 }
+
+/// The rest pose of the joint of each part with a joint.
+fn rests(world: &phi_core::World) -> Vec<(&'static str, phi_scene::JointPose)> {
+    PARTS
+        .into_iter()
+        .filter_map(|bone| {
+            let rest = world.get_component::<phi_scene::JointRest>(named(world, bone))?;
+            Some((bone, rest.pose))
+        })
+        .collect()
+}
+
+fn load_animated(world: &mut phi_core::World, rig: Value) -> phi_core::Entity {
+    let scene: phi_scene::SceneDocument = serde_json::from_value(json!({
+        "version": 24,
+        "entities": [{ "name": "Body", "model": ragdoll_fixture::MODEL, "animator": {}, "physics_rig": rig }]
+    }))
+    .unwrap();
+    phi_scene::load_scene_into_world(world, &scene).unwrap();
+    named(world, "Body")
+}
+
+#[test]
+fn a_new_rig_rests_in_the_rest_pose_of_the_model_and_not_in_the_pose_of_this_moment() {
+    let mut loaded = world(true);
+    load_animated(&mut loaded, new_rig());
+    let mut world = world(true);
+    let model = load_animated(&mut world, full_rig());
+    for (bone, degrees) in [
+        ("Hips", 10.0),
+        ("Spine", 30.0),
+        ("Chest", -20.0),
+        ("LeftArm", 45.0),
+    ] {
+        let entity = named(&world, bone);
+        world
+            .get_component_mut::<phi_core::Transform3D>(entity)
+            .unwrap()
+            .rotation = phi_core::Quat::from_rotation_x(f32::to_radians(degrees));
+    }
+    assert_eq!(set_rig(&mut world, model, new_rig()), Ok(()));
+    let (now, rest) = (rests(&world), rests(&loaded));
+    assert_eq!(now.len(), rest.len());
+    for ((bone, now), (_, rest)) in now.into_iter().zip(rest) {
+        let (
+            phi_scene::JointPose::In3D { position, rotation },
+            phi_scene::JointPose::In3D {
+                position: rest_position,
+                rotation: rest_rotation,
+            },
+        ) = (now, rest)
+        else {
+            panic!("{bone} has a 3D joint");
+        };
+        assert!(
+            position.abs_diff_eq(rest_position, 1e-5),
+            "{bone}: {position} {rest_position}"
+        );
+        assert!(
+            rotation.abs_diff_eq(rest_rotation, 1e-5),
+            "{bone}: {rotation} {rest_rotation}"
+        );
+    }
+}

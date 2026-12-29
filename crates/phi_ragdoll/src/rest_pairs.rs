@@ -1,6 +1,6 @@
 use phi_core::{Entity, Transform3D, World};
 use phi_physics::colliders_overlap_3d;
-use phi_scene::{ancestors, AnimationTarget, Collider3D, CollisionExceptions, NewRig, RigPart};
+use phi_scene::{ancestors, rest_transform, Collider3D, CollisionExceptions, NewRig, RigPart};
 
 /// Gives each new rig a `CollisionExceptions` for its parts that overlap in the rest pose of the
 /// model, before the first physics step of the rig. The rule is the one of
@@ -42,14 +42,16 @@ fn rest_chain(world: &World, part: Entity, model: Entity) -> Vec<Transform3D> {
     let mut chain = Vec::new();
     let mut below_model = true;
     for entity in std::iter::once(part).chain(ancestors(world, part)) {
-        let Some(&local) = world.get_component::<Transform3D>(entity) else {
+        below_model &= entity != model;
+        let transform = if below_model {
+            rest_transform(world, entity)
+        } else {
+            world.get_component::<Transform3D>(entity).copied()
+        };
+        let Some(transform) = transform else {
             break;
         };
-        below_model &= entity != model;
-        let rest = below_model
-            .then(|| world.get_component::<AnimationTarget>(entity))
-            .flatten();
-        chain.push(rest.map_or(local, |target| target.rest));
+        chain.push(transform);
     }
     chain.reverse();
     chain
