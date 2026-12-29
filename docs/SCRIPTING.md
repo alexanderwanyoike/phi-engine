@@ -1996,7 +1996,7 @@ export class Hand extends Component {
 
 - **Move the hand in `onFixedUpdate()`.** Only the motion of a fixed step gives a velocity. A move in another hook is a teleport, and it gives no velocity.
 - **The start place.** With a new parent, the object starts at its current world position. If it keeps its parent and the parent moves in the same `onFixedUpdate()`, the object starts at its place before that move, and its own velocity then moves it.
-- **A teleport.** Call `resetPhysicsInterpolation()` for the entity that teleports, for example the character with the hand. It must be a root with a moving body. The kinematic bodies below it then get no velocity from the jump. A body that becomes dynamic before the same physics step starts at the new place with no velocity, also if it leaves its parent. A body that was dynamic before stays where it is.
+- **A teleport.** Call `resetPhysicsInterpolation()` for the entity that teleports, for example the character with the hand. It must be a root with a moving body. The kinematic bodies below it then get no velocity from the jump. A dynamic body on a chain of enabled joints to it goes with it, also with no velocity, so a drone keeps its panels. A body that becomes dynamic before the same physics step starts at the new place with no velocity, also if it leaves its parent. A body that was dynamic before stays where it is.
 
 A body that changes from `static` to `dynamic` starts with no velocity. A body with `lockRotation` keeps its linear velocity and does not turn.
 
