@@ -106,9 +106,10 @@ pub fn apply_runtime_commands(
                 transform2d,
                 transform3d,
                 render,
-                physics,
+                mut physics,
                 particles,
             } => {
+                let joint = physics.joint.take();
                 let parent_entity = match script_parent(world, js_to_world, parent) {
                     Ok(parent) => parent,
                     Err(error) => {
@@ -164,6 +165,16 @@ pub fn apply_runtime_commands(
                         continue;
                     }
                     transforms.reparented(world, entity, local_id, parent, false);
+                }
+                // A joint needs the body above it, so it comes after the parent.
+                if joint.is_some() {
+                    let id = entity.to_u64();
+                    let command = SceneCommand::SetJoint { id, joint };
+                    if let Err(source) = apply_scene_command(world, command) {
+                        errors.push(CommandError::SpawnPhysics { local_id, source });
+                        despawn_tree(world, entity);
+                        continue;
+                    }
                 }
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
