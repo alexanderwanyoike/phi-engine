@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use phi_core::World;
+use phi_core::{Color, World};
 use phi_scene::{BodyKind, DebugLines};
 
 use super::body::{body_type, BodyInput};
@@ -16,6 +16,9 @@ use super::dim::{self, rapier_math};
 use super::physics_world::PhysicsWorld;
 use crate::collider_kind::ColliderKind;
 use crate::PhysicsSettings;
+
+/// White, so that a joint differs from each kind of collider.
+pub(crate) const JOINT_COLOUR: Color = Color::WHITE;
 
 pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     let settings = world.get_resource::<PhysicsSettings>()?;
