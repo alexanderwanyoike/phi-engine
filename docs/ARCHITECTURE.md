@@ -873,6 +873,8 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 
 `crates/phi_engine/tests/jump_buffer.rs` checks a 2D project in `tests/replay/jump-buffer`. A press nine fixed steps before landing expires. A press five fixed steps before landing makes the player jump again. `PHI_RECORD_JUMP_BUFFER=1` writes the desktop recording to `tests/replay/jump-buffer.jsonl`. The browser test `tests/web/jump-buffer.spec.ts` plays all 24 steps on Standard and Basic and requires exact equality of each state.
 
+`crates/phi_engine/tests/ragdoll_replay.rs` plays the project in `tests/web/fixtures/ragdolls`. Four block characters walk in place, and in step 30 one falls limp, one gets a hit at full strength on its arm, one starts from the spine, and one falls and blends back to the walk. A 3D and a 2D drone sway with a panel on a hinge, and break the hinge in step 120. The test checks each of these moves, and compares the state of each 10th of 180 steps with `recording.jsonl`. `PHI_RECORD_RAGDOLLS=1` writes the recording. `tests/web/ragdollReplay.spec.ts` plays the build of `scripts/build-ragdoll-test.sh` in Chromium on Standard and on Basic, and must give the same recording.
+
 ## Web Build (`phi build --web`)
 
 `phi build --web <project> --out <dir>` in `phi_cli` makes a folder of static files:
