@@ -1,7 +1,9 @@
 //! The tool that adds, changes and removes the joint of a body.
 
 use phi_core::{Entity, World};
-use phi_scene::{joint_fields, physics_dimension, JointFile, JointKindName, SceneCommand};
+use phi_scene::{
+    joint_fields, physics_dimension, JointFile, JointKindName, SceneCommand, SceneError,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -30,6 +32,10 @@ fn changed_joint(
     entity: Entity,
     changes: Map<String, Value>,
 ) -> Result<JointFile, RpcErrorObject> {
+    if !world.is_alive(entity) {
+        let error = SceneError::EntityNotFound(entity.to_u64());
+        return Err(RpcErrorObject::server_error(error));
+    }
     let present = joint_fields(world, entity).zip(physics_dimension(world, entity));
     let Some((present, dimension)) = present else {
         return arguments(SET_JOINT, Value::Object(changes));
