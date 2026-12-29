@@ -128,10 +128,8 @@ const RUN_FLAGS: Flags = Flags {
     switches: &["--mcp", "--rpc"],
 };
 
-const NEW_FLAGS: Flags = Flags {
-    values: &["--template"],
-    switches: &["--list"],
-};
+const TEMPLATE: Flag = Flag::value("--template");
+const LIST: Flag = Flag::switch("--list");
 
 /// Prints the line of an unknown flag and exits, with no usage, as for an unknown command.
 fn refuse_unknown_flags(check: Result<(), String>) {
@@ -236,10 +234,10 @@ fn run_mode(args: &[Word]) -> Result<RunMode, String> {
     })
 }
 
-fn handle_new(args: &[Word]) {
-    refuse_unknown_flags(NEW_FLAGS.check("new", args));
-    if args.contains(&Word::Flag("--list")) {
-        if args.len() > 1 {
+fn handle_new(parser: &mut Parser) {
+    let args = read_arguments("new", &[TEMPLATE, LIST], parser);
+    if args.has(LIST) {
+        if args.has(TEMPLATE) || !args.values.is_empty() {
             eprintln!("--list takes no other arguments\nUsage: phi new --list");
             std::process::exit(1);
         }
@@ -256,7 +254,7 @@ fn handle_new(args: &[Word]) {
         }
         return;
     }
-    let (target, template) = match new_project_args(args) {
+    let (target, template) = match new_project_args(&args) {
         Ok(parsed) => parsed,
         Err(message) => {
             eprintln!("{message}\nUsage: phi new <dir> [--template <name>] | phi new --list");
@@ -286,32 +284,17 @@ fn handle_new(args: &[Word]) {
     );
 }
 
-fn new_project_args(args: &[Word]) -> Result<(PathBuf, String), String> {
-    let mut target = None;
-    let mut template = None;
-    let mut rest = Words::new(args);
-    while let Some(word) = rest.next() {
-        match word {
-            Word::Flag("--template") => {
-                let name = rest.value().ok_or("--template needs a name")?;
-                if template.replace(name.to_owned()).is_some() {
-                    return Err("give --template only one time".to_string());
-                }
-            }
-            Word::Flag(option) => return Err(format!("unknown option {option}")),
-            Word::Attached(value) => return Err(format!("{value} follows a flag with no value")),
-            Word::Value(folder) => {
-                if target.replace(PathBuf::from(folder)).is_some() {
-                    return Err("give only one folder".to_string());
-                }
-            }
-        }
-    }
-    let target = target.ok_or("give the folder of the new project")?;
-    Ok((
-        target,
-        template.unwrap_or_else(|| templates::DEFAULT_TEMPLATE.to_string()),
-    ))
+fn new_project_args(args: &Arguments) -> Result<(PathBuf, String), String> {
+    let target = match args.values.as_slice() {
+        [] => return Err("give the folder of the new project".to_owned()),
+        [folder] => PathBuf::from(folder),
+        _ => return Err("give only one folder".to_owned()),
+    };
+    let template = args
+        .text_of(TEMPLATE)
+        .map_err(|error| error.to_string())?
+        .unwrap_or(templates::DEFAULT_TEMPLATE);
+    Ok((target, template.to_owned()))
 }
 
 /// Reads the session of the game that uses RPC for this project.
@@ -462,7 +445,7 @@ fn main() {
     let mut parser = Parser::from_args(args[1..].to_vec());
     match sub {
         "run" => handle_run(&words),
-        "new" => handle_new(&words),
+        "new" => handle_new(&mut parser),
         "rpc" => handle_rpc(&words),
         "build" => handle_build(&mut parser),
         "types" => handle_types(&mut parser),
