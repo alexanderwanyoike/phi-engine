@@ -56,9 +56,15 @@ fn a_refused_reset_says_which_body_it_needs() {
     world.insert_component(deep, Body::default());
     let empty = world.spawn();
     for (entity, body) in [
-        (still, "a moving root 2D body"),
-        (deep, "a moving root 3D body"),
-        (empty, "a moving root body"),
+        (
+            still,
+            "a moving root 2D body or a dynamic 2D body on a joint",
+        ),
+        (
+            deep,
+            "a moving root 3D body or a dynamic 3D body on a joint",
+        ),
+        (empty, "a moving root body or a dynamic body on a joint"),
     ] {
         let error = apply_scene_command(&mut world, reset(entity)).unwrap_err();
         assert_eq!(
