@@ -15,13 +15,18 @@ use crate::{
 /// Returns the RPC method and parameters for a `phi rpc` command.
 fn rpc_request(
     cmd: &str,
-    arg: Option<&str>,
+    args: &[&str],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     use RpcRequestError::InvalidArguments;
+    let arg = match *args {
+        [] => None,
+        [arg] => Some(arg),
+        _ => return Err(InvalidArguments),
+    };
     Ok(match cmd {
-        "state" => ("engine.state", json!({})),
-        "list" => ("scene.list", json!({})),
-        "export" => ("scene.export", json!({})),
+        "state" if arg.is_none() => ("engine.state", json!({})),
+        "list" if arg.is_none() => ("scene.list", json!({})),
+        "export" if arg.is_none() => ("scene.export", json!({})),
         "bloom" => {
             let bloom = number(cmd, "a finite number, such as 0.5", arg)?;
             ("render.post_process", json!({ "bloom_intensity": bloom }))
@@ -206,7 +211,7 @@ pub(crate) fn rpc_command(
         "sky-light" => sky_light_request(line),
         "mesh-material" => mesh_material_request(line),
         "export-prefab" => export_prefab_request(line),
-        _ => rpc_request(command, line.read(command, &[])?.values().first().copied()),
+        _ => rpc_request(command, &line.read(command, &[])?.values()),
     }
 }
 

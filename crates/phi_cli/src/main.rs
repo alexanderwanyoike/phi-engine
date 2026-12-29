@@ -248,7 +248,13 @@ fn handle_rpc(parser: Parser) {
     };
     // No request means the MCP bridge.
     let request = if command == "mcp-bridge" {
-        line.read(&command, &[]).map(|_| None)
+        line.read(&command, &[]).and_then(|args| {
+            if args.values().is_empty() {
+                Ok(None)
+            } else {
+                Err(RpcRequestError::InvalidArguments)
+            }
+        })
     } else {
         rpc_command(&command, &mut line).map(Some)
     };
