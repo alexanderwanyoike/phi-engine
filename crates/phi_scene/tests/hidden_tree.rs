@@ -159,3 +159,19 @@ fn the_reader_of_the_walk_and_the_reader_now_agree() {
         [true, false, false, false]
     );
 }
+
+#[test]
+fn a_3d_parent_or_a_parent_with_no_transform_hides_its_2d_children() {
+    let mut world = World::new();
+    let plain = world.spawn();
+    let deep = spawn_3d(&mut world, None);
+    let below_plain = spawn_2d(&mut world, Some(plain));
+    let below_deep = spawn_2d(&mut world, Some(deep));
+    world.insert_component(plain, Hidden);
+    world.insert_component(deep, Hidden);
+    propagate_transforms(&mut world);
+    assert_eq!(
+        visible(&world, &[plain, deep, below_plain, below_deep]),
+        [false; 4]
+    );
+}
