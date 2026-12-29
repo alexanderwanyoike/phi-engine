@@ -54,8 +54,9 @@ fn largest_move(app: &App, step: u32) -> f32 {
 
 /// The blend moves each bone from where it lies to its clip in `BLEND_STEPS` steps. A bone may go
 /// two times as fast as a straight move at a constant speed, and the clip moves it too.
-fn step_limit(app: &App, end: u32) -> f32 {
-    let (lying, standing) = (after(app, STOP - 1), after(app, end));
+fn step_limit(app: &App) -> f32 {
+    let plain = run(Script::default(), STOP + BLEND_STEPS);
+    let (lying, standing) = (after(app, STOP - 1), after(&plain, STOP + BLEND_STEPS));
     let way = lying
         .bones
         .iter()
@@ -143,7 +144,7 @@ fn assert_smooth_picture(app: &App, step: u32) {
 fn a_ragdoll_gets_back_to_its_clip_with_no_jump() {
     let end = STOP + BLEND_STEPS;
     let app = fall_then(vec![stop(BLEND)], STEPS);
-    let limit = step_limit(&app, end);
+    let limit = step_limit(&app);
     for step in STOP..=end {
         let moved = largest_move(&app, step);
         assert!(moved < limit, "step {step}: a bone moves {moved} m");
@@ -212,8 +213,8 @@ fn a_game_moves_the_character_to_the_hips_and_stops_in_one_step_in_any_order() {
             .map(|edit| Box::new(edit) as Action)
             .collect();
         let app = fall_then(actions, STOP);
-        let moved = largest_move(&app, STOP);
-        assert!(moved < 0.05, "a bone moves {moved} m at the stop");
+        let (moved, limit) = (largest_move(&app, STOP), step_limit(&app));
+        assert!(moved < limit, "a bone moves {moved} m at the stop");
         assert_smooth_picture(&app, STOP);
     }
 }
@@ -224,8 +225,8 @@ fn a_stop_in_on_trigger_enter_starts_at_the_pose_of_its_step() {
     script.fixed.insert(START, vec![start()]);
     script.physics.insert(STOP, vec![stop(BLEND)]);
     let app = run(script, STOP + 1);
-    let moved = largest_move(&app, STOP + 1);
-    assert!(moved < 0.05, "a bone moves {moved} m after the stop");
+    let (moved, limit) = (largest_move(&app, STOP + 1), step_limit(&app));
+    assert!(moved < limit, "a bone moves {moved} m after the stop");
     assert_smooth_picture(&app, STOP + 1);
 }
 
@@ -299,7 +300,7 @@ fn a_teleport_in_the_middle_of_a_blend_takes_the_rig_with_the_character() {
         .fixed
         .insert(STOP + 10, vec![Box::new(teleports_the_hero) as Action]);
     let app = run(script, STOP + 10);
-    let limit = step_limit(&app, STOP + 10);
+    let limit = step_limit(&app);
     let before = after(&app, STOP + 9);
     for part in PARTS {
         let entity = named(&app.world, part);
