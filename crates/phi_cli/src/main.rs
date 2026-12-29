@@ -25,6 +25,7 @@ mod physics_rpc;
 mod rpc_args;
 mod rpc_params;
 mod rpc_request_error;
+mod run_args;
 mod saves_rpc;
 mod screenshot_size;
 mod settings_rpc;
@@ -38,18 +39,16 @@ use std::path::{Path, PathBuf};
 
 use arguments::Arguments;
 use flag::Flag;
-use flags::{split_words, value_of, Flags, Word};
+use flags::{split_words, Word};
 use lexopt::Parser;
-use phi_engine::render::RenderPreference;
 use phi_engine::{
-    check_names_file, run_project_with_options, write_names_file, NamesFileState, RunMode,
-    RunOptions, NAMES_FILE,
+    check_names_file, run_project_with_options, write_names_file, NamesFileState, NAMES_FILE,
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use rpc_args::{check_rpc_flags, rpc_command, split_project};
 use rpc_request_error::RpcRequestError;
-use screenshot_size::parse_screenshot_size;
+use run_args::RunArgs;
 use types_args::TypesArgs;
 use unknown_command::unknown_command_line;
 
@@ -117,17 +116,6 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tsettings-state | settings-set [--text-scale <1 to 2>] [--vibration <0 to 1>] | settings-save | settings-reset\n\
      \tvibration | vibrate (--strength <0 to 1> | --low <0 to 1> --high <0 to 1>) --seconds <s> | stop-vibration";
 
-const RUN_FLAGS: Flags = Flags {
-    values: &[
-        "--screenshot",
-        "--frames",
-        "--size",
-        "--render-level",
-        "--saves",
-    ],
-    switches: &["--mcp", "--rpc"],
-};
-
 const TEMPLATE: Flag = Flag::value("--template");
 const LIST: Flag = Flag::switch("--list");
 
@@ -152,86 +140,16 @@ fn print_usage() {
     eprintln!("{USAGE}");
 }
 
-fn handle_run(args: &[Word]) {
-    let Some(&Word::Value(project_dir)) = args.first() else {
-        eprintln!("Missing <project_dir>. Example: phi run examples/neon_survivors");
-        std::process::exit(1);
-    };
-
-    refuse_unknown_flags(RUN_FLAGS.check("run", &args[1..]));
-    let mode = run_mode(&args[1..]).unwrap_or_else(|err| {
-        eprintln!("{err}");
+fn handle_run(parser: &mut Parser) {
+    let args = read_arguments("run", RunArgs::FLAGS, parser);
+    let args = RunArgs::parse(&args).unwrap_or_else(|message| {
+        eprintln!("{message}");
         std::process::exit(1);
     });
-    let level = run_level(&args[1..]).unwrap_or_else(|err| {
-        eprintln!("{err}");
-        std::process::exit(1);
-    });
-    let saves = saves_folder(&args[1..]).unwrap_or_else(|err| {
-        eprintln!("{err}");
-        std::process::exit(1);
-    });
-    let options = RunOptions { level, saves };
-    if let Err(err) = run_project_with_options(project_dir, mode, &options) {
-        eprintln!("Error running project '{project_dir}': {err}");
+    if let Err(err) = run_project_with_options(&args.project, args.mode, &args.options) {
+        eprintln!("Error running project '{}': {err}", args.project.display());
         std::process::exit(1);
     }
-}
-
-fn run_level(args: &[Word]) -> Result<Option<RenderPreference>, String> {
-    single_value(args, "--render-level", "a value")?
-        .map(str::parse::<RenderPreference>)
-        .transpose()
-        .map_err(|error| error.to_string())
-}
-
-fn saves_folder(args: &[Word]) -> Result<Option<PathBuf>, String> {
-    let folder = single_value(args, "--saves", "a folder")?.map(PathBuf::from);
-    match folder {
-        Some(path) if path.exists() && !path.is_dir() => Err(format!(
-            "--saves needs a folder, and {} is not a folder",
-            path.display()
-        )),
-        folder => Ok(folder),
-    }
-}
-
-/// The value of a flag that the user can give one time. `value` names it in the error.
-fn single_value<'a>(args: &[Word<'a>], flag: &str, value: &str) -> Result<Option<&'a str>, String> {
-    if args
-        .iter()
-        .filter(|&&word| word == Word::Flag(flag))
-        .count()
-        > 1
-    {
-        return Err(format!("give {flag} only one time"));
-    }
-    value_of(args, flag)
-        .map(|given| given.ok_or_else(|| format!("{flag} needs {value}")))
-        .transpose()
-}
-
-fn run_mode(args: &[Word]) -> Result<RunMode, String> {
-    Ok(if args.contains(&Word::Flag("--mcp")) {
-        RunMode::McpStdio
-    } else if let Some(path) = value_of(args, "--screenshot") {
-        let frames = value_of(args, "--frames")
-            .flatten()
-            .and_then(|frames| frames.parse().ok())
-            .unwrap_or(100);
-        let size = value_of(args, "--size")
-            .map(|size| parse_screenshot_size(size.unwrap_or("")))
-            .transpose()?;
-        RunMode::Screenshot {
-            output_path: PathBuf::from(path.unwrap_or("phi_frame.png")),
-            frames,
-            size,
-        }
-    } else if args.contains(&Word::Flag("--rpc")) {
-        RunMode::WindowedWithRpc
-    } else {
-        RunMode::Windowed
-    })
 }
 
 fn handle_new(parser: &mut Parser) {
@@ -444,7 +362,7 @@ fn main() {
     let words = split_words(&args[1..]);
     let mut parser = Parser::from_args(args[1..].to_vec());
     match sub {
-        "run" => handle_run(&words),
+        "run" => handle_run(&mut parser),
         "new" => handle_new(&mut parser),
         "rpc" => handle_rpc(&words),
         "build" => handle_build(&mut parser),
@@ -470,45 +388,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_normal_run_does_not_open_a_port() {
-        let mode = run_mode(&[]).unwrap();
-        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
-        let mode = RunMode::default();
-        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
-    }
-
-    #[test]
-    fn a_run_can_choose_a_lower_render_level() {
-        use phi_engine::render::RenderPreference;
-        let args = split_words(&["--render-level", "standard"]);
-        assert_eq!(run_level(&args), Ok(Some(RenderPreference::Standard)));
-        assert_eq!(run_level(&[]), Ok(None));
-        assert!(run_level(&split_words(&["--render-level"])).is_err());
-        assert!(run_level(&split_words(&["--render-level", "unknown"])).is_err());
-    }
-
-    #[test]
-    fn a_value_flag_does_not_take_a_flag_as_its_value() {
-        let args = split_words(&["--screenshot", "--frames", "3"]);
-        let RunMode::Screenshot {
-            output_path,
-            frames,
-            ..
-        } = run_mode(&args).unwrap()
-        else {
-            panic!("not a screenshot run");
-        };
-        assert_eq!(output_path, PathBuf::from("phi_frame.png"));
-        assert_eq!(frames, 3);
-    }
-
-    #[test]
-    fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
-        let mode = run_mode(&[Word::Flag("--rpc")]).unwrap();
-        assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
-    }
 
     #[test]
     fn phi_rpc_needs_a_running_game() {

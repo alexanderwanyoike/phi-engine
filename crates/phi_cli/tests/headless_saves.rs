@@ -177,7 +177,7 @@ fn the_saves_option_needs_one_folder() {
     let file = run.project.join("phi.toml").display().to_string();
     let file_error = format!("--saves needs a folder, and {file} is not a folder");
     for (options, text) in [
-        (vec!["--saves"], "--saves needs a folder"),
+        (vec!["--saves"], "flag \"--saves\" needs a value"),
         (vec!["--saves="], "flag \"--saves\" needs a value"),
         (
             vec!["--saves", "a", "--saves", "b"],

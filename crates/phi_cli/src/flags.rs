@@ -81,14 +81,6 @@ impl<'a> Iterator for Words<'_, 'a> {
     }
 }
 
-/// The value after the first `flag` in `words`: `None` with no `flag`, and `Some(None)` when no
-/// value follows it.
-pub fn value_of<'a>(words: &[Word<'a>], flag: &str) -> Option<Option<&'a str>> {
-    let index = words.iter().position(|&word| word == Word::Flag(flag))?;
-    let mut rest = Words::new(&words[index + 1..]);
-    Some(rest.value())
-}
-
 /// The flags of one `phi` command. The parser of each command finds its flags by name, so this
 /// list refuses a misspelt flag before the parser can ignore it or report it without a hint.
 pub struct Flags {
@@ -188,10 +180,6 @@ mod tests {
             RUN.check("run", &split_words(&["--screenshot", "--frams", "3"])),
             Err("unknown flag \"--frams\". Did you mean \"--frames\"?".to_owned())
         );
-        let words = split_words(&["--screenshot", "--frames", "3"]);
-        assert_eq!(value_of(&words, "--screenshot"), Some(None));
-        assert_eq!(value_of(&words, "--frames"), Some(Some("3")));
-        assert_eq!(value_of(&words, "--size"), None);
     }
 
     #[test]
