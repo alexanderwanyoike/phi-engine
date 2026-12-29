@@ -103,6 +103,16 @@ pub(crate) fn relative_transform(
     chain_end(stretch.affine, stretch.signs, path.into_iter().rev())
 }
 
+/// The world transform of the end of `path`, root first, as the physics world reads it for a
+/// collider on its own body.
+pub(crate) fn chain_transform(path: impl IntoIterator<Item = Transform3D>) -> Transform3D {
+    chain_end(
+        GlobalTransform3D::from(Transform3D::default()),
+        Vec3::ONE,
+        path,
+    )
+}
+
 /// The transform of the end of `path`, root first, in a space with the affine `start` and the
 /// mirror `signs`.
 fn chain_end(

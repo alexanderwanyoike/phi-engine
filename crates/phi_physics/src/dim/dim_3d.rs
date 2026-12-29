@@ -18,7 +18,9 @@ pub(crate) mod rapier_math;
 #[path = "dim_3d/shapes.rs"]
 mod shapes;
 
-pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
+pub(crate) use compound_transforms::{
+    body_stretch, chain_transform, own_transform, relative_transform,
+};
 pub(crate) use joint_data::{joined_pose, locked_frame, own_frame, rapier_joint, slide_unit};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
