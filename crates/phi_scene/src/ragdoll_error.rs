@@ -15,6 +15,13 @@ pub enum RagdollError {
          in physics_rig."
     )]
     PartWithoutJoint(String),
+    #[error("The rig of {model} has no part on {bone}. It has {parts}.")]
+    NoPartOn {
+        model: String,
+        bone: String,
+        /// The bones of the parts, with commas.
+        parts: String,
+    },
     #[error("StopRagdoll needs a finite blend time of 0 or more seconds. It got {0}.")]
     BlendTime(f32),
 }

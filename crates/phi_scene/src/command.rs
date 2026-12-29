@@ -236,10 +236,13 @@ pub enum SceneCommand {
     ResetPhysicsInterpolation {
         id: u64,
     },
-    /// Makes each part of the physics rig of the model `id` a limp body that falls. The bones keep
-    /// their pose and the velocity of the last fixed step.
+    /// Makes each part of the physics rig of the model `id` a limp body that falls, or only the
+    /// parts from the part on the bone `from` down. The bones keep their pose and the velocity of
+    /// the last fixed step.
     StartRagdoll {
         id: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
     },
     /// Makes the started parts of the rig of the model `id` kinematic, and blends their bones back
     /// to the clip in `blend` seconds. A stop in a blend can only make the blend shorter.
@@ -737,7 +740,9 @@ pub fn apply_scene_command(
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::StartRagdoll { id } => crate::ragdoll_command::start(world, id),
+        SceneCommand::StartRagdoll { id, from } => {
+            crate::ragdoll_command::start(world, id, from.as_deref())
+        }
         SceneCommand::StopRagdoll { id, blend } => crate::ragdoll_command::stop(world, id, blend),
         SceneCommand::ApplyImpulse { id, impulse, at } => {
             crate::physics::apply_impulse_3d(world, id, impulse, at)?;
