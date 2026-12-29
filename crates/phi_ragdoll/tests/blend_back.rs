@@ -38,12 +38,16 @@ fn after(app: &App, step: u32) -> &Snapshot {
     &probes(app).after_step[step as usize - 1]
 }
 
+/// The root node of the model. It goes with the character, and not with the ragdoll.
+const ROOT: &str = "Figure";
+
 /// The largest distance that a bone goes in the world from step `step - 1` to step `step`.
 fn largest_move(app: &App, step: u32) -> f32 {
     let (before, now) = (after(app, step - 1), after(app, step));
     before
         .bones
         .iter()
+        .filter(|(bone, _)| bone.as_str() != ROOT)
         .map(|(bone, pose)| pose.world.position.distance(now.bones[bone].world.position))
         .fold(0.0, f32::max)
 }
