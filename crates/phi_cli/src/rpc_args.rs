@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use phi_engine::render::RenderPreference;
 use serde_json::json;
 
@@ -15,25 +17,21 @@ fn rpc_request(
     cmd: &str,
     arg: Option<&str>,
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    let number_or = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
     use RpcRequestError::InvalidArguments;
     Ok(match cmd {
         "state" => ("engine.state", json!({})),
         "list" => ("scene.list", json!({})),
         "export" => ("scene.export", json!({})),
-        "bloom" => (
-            "render.post_process",
-            json!({ "bloom_intensity": number_or(0.55) }),
-        ),
-        "saturation" => (
-            "render.post_process",
-            json!({ "saturation": number_or(1.25) }),
-        ),
+        "bloom" => {
+            let bloom = number(cmd, "a finite number, such as 0.5", arg)?;
+            ("render.post_process", json!({ "bloom_intensity": bloom }))
+        }
+        "saturation" => {
+            let saturation = number(cmd, "a finite number, such as 1.2", arg)?;
+            ("render.post_process", json!({ "saturation": saturation }))
+        }
         "fog" => {
-            let density: f32 = arg
-                .ok_or(InvalidArguments)?
-                .parse()
-                .map_err(|_| InvalidArguments)?;
+            let density = number(cmd, "a finite number, such as 0.04", arg)?;
             ("render.environment", json!({ "fog_density": density }))
         }
         "sky-turn" => {
@@ -73,7 +71,11 @@ fn rpc_request(
             ("render.set_display", json!({ "frame_limit": limit }))
         }
         "step" => {
-            let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
+            let needs = "a whole number of steps, such as 6";
+            let count: NonZeroU32 = arg
+                .unwrap_or("1")
+                .parse()
+                .map_err(|_| wrong_number(cmd, needs, arg))?;
             ("playtest.step", json!({ "count": count }))
         }
         _ => return Err(InvalidArguments),
@@ -82,15 +84,17 @@ fn rpc_request(
 
 /// The number after `command`. An `f32` reads NaN and infinity, but JSON has no form for them.
 fn number(command: &str, needs: &'static str, arg: Option<&str>) -> Result<f32, RpcRequestError> {
-    let text = arg.ok_or(RpcRequestError::InvalidArguments)?;
-    text.parse()
-        .ok()
+    arg.and_then(|text| text.parse().ok())
         .filter(|number: &f32| number.is_finite())
-        .ok_or_else(|| RpcRequestError::WrongNumber {
-            command: command.to_owned(),
-            needs,
-            value: text.to_owned(),
-        })
+        .ok_or_else(|| wrong_number(command, needs, arg))
+}
+
+fn wrong_number(command: &str, needs: &'static str, arg: Option<&str>) -> RpcRequestError {
+    RpcRequestError::WrongNumber {
+        command: command.to_owned(),
+        needs,
+        value: arg.unwrap_or("no number").to_owned(),
+    }
 }
 
 /// All commands of `phi rpc`. A command that is not on this list is unknown, also when a match arm
