@@ -61,14 +61,27 @@ pub fn run(args: &RigMakeArgs) -> Result<String, RigMakeError> {
     let mut written = serde_json::to_string_pretty(&prefab).expect("a prefab is JSON");
     written.push('\n');
     check_prefab(&file, &written)?;
-    let path = project.join(&file);
-    fs::write(&path, written).map_err(|source| RigMakeError::Write { path, source })?;
+    write_in_place(&project.join(&file), &written)?;
     Ok(format!(
         "{}Wrote physics_rig with {} parts onto {} in {file}.\n",
         made.angle_text(),
         rig.parts.len(),
         at.name
     ))
+}
+
+/// Writes a new file next to the prefab and then renames it, so that a stop during the write
+/// cannot leave half of the prefab of the person.
+fn write_in_place(path: &Path, text: &str) -> Result<(), RigMakeError> {
+    let mut new = path.as_os_str().to_owned();
+    new.push(".new");
+    let new = PathBuf::from(new);
+    fs::write(&new, text)
+        .and_then(|()| fs::rename(&new, path))
+        .map_err(|source| RigMakeError::Write {
+            path: path.to_owned(),
+            source,
+        })
 }
 
 /// The project folder of a prefab file, and the path of the prefab in it.
