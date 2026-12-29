@@ -175,7 +175,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_export_json",
             "rpcMethod": "scene.export",
-            "description": "Export the active scene as a version 21 scene file. It keeps cameras, lighting, post-process settings, physics data and particles. Each root has its children nested in order, including bone attachments.",
+            "description": "Export the active scene as a version 21 scene file. It keeps cameras, lighting, post-process settings, physics data and particles. Each root has its children nested in order, including bone attachments. If the loader would refuse a physics field, it gives the error of the loader with the id and the name of the entity in place of a file.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
