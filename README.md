@@ -133,7 +133,7 @@ phi-engine/
 │   ├── phi_mcp/          # Thin MCP adapter over phi_rpc
 │   ├── phi_web/          # Browser start point of the web engine
 │   ├── phi_engine/       # phi.toml project loader, window host, headless runner
-│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi types`, `phi asset inspect`, `phi --version`)
+│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi types`, `phi asset inspect`, `phi rig make`, `phi --version`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
