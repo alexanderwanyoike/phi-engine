@@ -72,6 +72,7 @@ fn rig(world: &World, ids: &EntityHashMap<i64>, state: &str, kind: &str) -> Valu
     json!([{
         "id": id("Body"),
         "rig": {
+            "model": MODEL,
             "state": state,
             "settled": false,
             "parts": [
@@ -163,15 +164,16 @@ fn a_prefab_node_gives_the_scripts_the_parts_of_its_rig() {
         entity: phi_scene::EntityNode::default(),
         animator: None,
         animator_targets: Vec::new(),
-        rig_parts: vec![phi_scene::PrefabRigPart {
-            node: 2,
-            bone: "Hips".to_owned(),
-            above: None,
-        }],
+        rig: Some(phi_scene::PrefabRig {
+            model: phi_scene::ModelPath::new(MODEL).unwrap(),
+            parts: vec![phi_scene::PrefabRigPart {
+                node: 2,
+                bone: "Hips".to_owned(),
+                above: None,
+            }],
+        }),
     };
     let node = serde_json::to_value(crate::wire_prefab::WirePrefabNode::from(&expanded)).unwrap();
-    assert_eq!(
-        node["rig"],
-        json!([{ "node": 2, "bone": "Hips", "above": null }])
-    );
+    let parts = json!([{ "node": 2, "bone": "Hips", "above": null }]);
+    assert_eq!(node["rig"], json!({ "model": MODEL, "parts": parts }));
 }

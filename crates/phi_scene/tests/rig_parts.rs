@@ -14,9 +14,9 @@ use phi_core::{Entity, Name, Quat, Vec3, World};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, rig_part_bones, spawn_model,
     spawn_prefab, Body, BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames,
-    GltfLoader, Joint, JointKind, JointPose, JointRest, Model, ModelInstanceNode, NewRig,
-    PhysicsFields, PrefabDocument, PrefabInstanceNode, PrefabLibrary, PrefabRigPart,
-    RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
+    GltfLoader, Joint, JointKind, JointPose, JointRest, Model, ModelInstanceNode, ModelPath,
+    NewRig, PhysicsFields, PrefabDocument, PrefabInstanceNode, PrefabLibrary, PrefabRig,
+    PrefabRigPart, RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -472,11 +472,15 @@ fn the_model_node_of_a_prefab_lists_the_parts_of_the_spawned_rig() {
         part("Chest", Some(0)),
         part("LeftArm", Some(1)),
     ];
-    assert_eq!(expanded[index("Body")].rig_parts, parts);
+    let rig = PrefabRig {
+        model: ModelPath::new(MODEL).unwrap(),
+        parts,
+    };
+    assert_eq!(expanded[index("Body")].rig, Some(rig));
     assert!(expanded
         .iter()
         .enumerate()
-        .all(|(node, found)| node == index("Body") || found.rig_parts.is_empty()));
+        .all(|(node, found)| node == index("Body") || found.rig.is_none()));
     spawn(&mut world);
     let bones: Vec<&str> = rig_part_bones(&world, named(&world, "Body"))
         .into_iter()
