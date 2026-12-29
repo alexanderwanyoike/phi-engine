@@ -21,6 +21,11 @@ fn transform(dimension: &str, x: f32, y: f32) -> Value {
     }
 }
 
+/// The root gets its transform from the placement.
+fn prefab(joint: Value) -> String {
+    json!({ "version": 24, "root": { "name": "Placed", "body": {}, "joint": joint } }).to_string()
+}
+
 /// A frame with one closed part for each joint, and a director with the script.
 fn game(component: &str, dimension: &str, joints: Value) -> App {
     let field = format!("transform{dimension}");
@@ -45,7 +50,16 @@ fn game(component: &str, dimension: &str, joints: Value) -> App {
     LoadedProject::from_sources(
         "[project]\nname = 'Script joints'\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
-        BTreeMap::new(),
+        BTreeMap::from([
+            (
+                "prefabs/hinge.pfb".to_owned(),
+                prefab(json!({ "kind": "hinge", "limits_degrees": [-80, 10] })),
+            ),
+            (
+                "prefabs/fixed.pfb".to_owned(),
+                prefab(json!({ "kind": "fixed" })),
+            ),
+        ]),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
@@ -138,6 +152,16 @@ fn a_script_reads_a_2d_joint_and_each_wrong_value_changes_nothing() {
     app.step_frames(2, DT);
     assert_eq!(script_error(&app), None);
     assert!(find(&app, "Done").is_some());
+}
+
+#[test]
+fn a_prefab_root_gets_the_joint_class_of_its_placement() {
+    let mut app = game("PrefabPanels", "2d", json!({}));
+    app.step_frames(10, DT);
+    assert_eq!(script_error(&app), None);
+    assert!(find(&app, "Done").is_some());
+    let joint = joint_fields(&app.world, find(&app, "Placed").unwrap()).unwrap();
+    assert!(!joint.enabled, "the change of the script reached the world");
 }
 
 #[test]

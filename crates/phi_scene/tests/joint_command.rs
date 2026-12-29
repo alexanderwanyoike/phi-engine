@@ -2,8 +2,8 @@
 
 use phi_core::{Entity, Quat, Transform3D, World};
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, Body, Joint, JointRest, SceneCommand,
-    SceneDocument,
+    apply_scene_command, export_scene, joint_fields, load_scene_into_world, set_parent, Body,
+    Collider2D, Collider3D, Joint, JointRest, KeepTransform, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -226,4 +226,36 @@ fn a_refused_joint_of_a_script_changes_no_physics_field() {
         assert_eq!(doorway.world.get_component::<Body>(entity), Some(&body));
     }
     assert_eq!(doorway.exported(), hinge());
+}
+
+/// A script can make this mix with a spawn. It is no fault of the joint above it.
+#[test]
+fn a_collider_that_cannot_join_the_body_does_not_stop_a_change_of_the_joint() {
+    let mut doorway = Doorway::new("2d");
+    let door = doorway.door;
+    let mut joint = json!({ "kind": "hinge" });
+    doorway.set(&joint);
+    let handle = doorway.world.spawn();
+    let world = &mut doorway.world;
+    world.insert_component(door, Collider2D::default());
+    world.insert_component(door, Transform3D::default());
+    world.insert_component(handle, Transform3D::default());
+    world.insert_component(handle, Collider3D::default());
+    set_parent(world, handle, Some(door), KeepTransform::Local).unwrap();
+
+    joint["enabled"] = json!(false);
+    doorway
+        .try_set_fields(door, &json!({ "joint": joint }))
+        .unwrap();
+    assert!(!doorway.world.get_component::<Joint>(door).unwrap().enabled);
+}
+
+#[test]
+fn a_2d_joint_that_lost_its_own_body_keeps_its_2d_fields() {
+    let mut doorway = Doorway::new("2d");
+    let hinge = json!({ "kind": "hinge", "anchor": [-0.5, 0.0] });
+    doorway.set(&hinge);
+    doorway.world.remove_component::<Body>(doorway.door);
+    let joint = joint_fields(&doorway.world, doorway.door).unwrap();
+    assert_eq!(serde_json::to_value(joint).unwrap(), hinge);
 }

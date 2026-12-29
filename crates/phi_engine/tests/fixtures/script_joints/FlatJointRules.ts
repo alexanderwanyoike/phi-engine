@@ -1,4 +1,4 @@
-import { Vector2 } from 'phi-engine/math';
+import { Vector2, Vector3 } from 'phi-engine/math';
 import { Joint2D, Joint3D, type Joint2DOptions } from 'phi-engine/physics';
 import { Component } from 'phi-engine/scene';
 import { check, refuses, untyped } from './checks';
@@ -23,6 +23,18 @@ export class FlatJointRules extends Component {
     refuses(
       () => new Joint2D(untyped<Joint2DOptions>({ kind: 'slider' })),
       'Joint2D.axis: a slider needs an axis, such as new Vector2(1, 0).',
+    );
+    refuses(() => {
+      hinge.anchor = untyped(new Vector3(1, 0, 0));
+    }, 'Joint2D.anchor needs a Vector2, such as new Vector2(0.5, 0). It got a Vector3.');
+    refuses(
+      () =>
+        this.scene.spawn({
+          transform2d: {},
+          body: {},
+          joint: { kind: 'slider', axis: new Vector3(1, 0, 0) },
+        }),
+      'Joint2D.axis needs a Vector2, such as new Vector2(0.5, 0). It got a Vector3.',
     );
     const slider = new Joint2D({ kind: 'slider', axis: new Vector2(0, 2), limits: [0, 1.5] });
     check(slider.axis?.y === 2 && slider.limits?.[1] === 1.5, 'the 2D slider');

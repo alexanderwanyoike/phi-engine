@@ -6,6 +6,7 @@ import { JointRules } from './JointRules';
 import { JointWatcher } from './JointWatcher';
 import { LooseJoint } from './LooseJoint';
 import { PanelDrone } from './PanelDrone';
+import { PrefabPanels } from './PrefabPanels';
 
 registerComponents({
   FlatJointRules,
@@ -15,4 +16,5 @@ registerComponents({
   JointWatcher,
   LooseJoint,
   PanelDrone,
+  PrefabPanels,
 });

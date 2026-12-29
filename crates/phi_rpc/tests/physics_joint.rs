@@ -206,6 +206,10 @@ fn a_refused_joint_leaves_the_entity_as_it_was() {
     ] {
         game.refuse(panel, joint, &message);
     }
+    let error = game
+        .agent
+        .error(METHOD, json!({ "id": 999, "joint": { "enabled": false } }));
+    assert_eq!(error.message, "entity not found: 999");
     game.refuse(
         drone,
         json!({ "kind": "fixed" }),

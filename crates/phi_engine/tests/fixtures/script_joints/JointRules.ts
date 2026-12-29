@@ -1,4 +1,4 @@
-import { Vector3 } from 'phi-engine/math';
+import { Vector2, Vector3 } from 'phi-engine/math';
 import { Joint2D, Joint3D, type Joint3DOptions } from 'phi-engine/physics';
 import { Component } from 'phi-engine/scene';
 import { check, refuses, untyped } from './checks';
@@ -101,6 +101,19 @@ export class JointRules extends Component {
     refuses(() => {
       hinge.anchor = new Vector3(0, Number.NaN, 0);
     }, 'Joint3D.anchor.y needs a finite number, such as 0.5. It got NaN.');
+    for (const [value, text] of [
+      [new Vector2(1, 0), 'a Vector2'],
+      [null, 'null'],
+      [undefined, 'undefined'],
+      [[1, 0, 0], 'an array of 3 values'],
+    ]) {
+      refuses(
+        () => {
+          hinge.anchor = untyped(value);
+        },
+        `Joint3D.anchor needs a Vector3, such as new Vector3(0.5, 0, 0). It got ${String(text)}.`,
+      );
+    }
     refuses(() => {
       hinge.enabled = untyped('yes');
     }, 'Joint3D.enabled needs true or false. It got "yes".');
