@@ -2,6 +2,8 @@
 
 #[path = "../../phi_scene/tests/gltf_fixture/animation.rs"]
 mod animation;
+#[path = "rig_make/fall.rs"]
+mod fall;
 #[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
 mod glb;
 #[path = "rig_make/spine_model.rs"]
