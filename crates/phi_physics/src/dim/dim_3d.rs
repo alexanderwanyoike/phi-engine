@@ -11,6 +11,8 @@ use crate::PhysicsSettings;
 mod compound_transforms;
 #[path = "dim_3d/joint_data.rs"]
 mod joint_data;
+#[path = "dim_3d/joint_in_world.rs"]
+mod joint_in_world;
 #[path = "dim_3d/parent_space.rs"]
 mod parent_space;
 #[path = "dim_3d/rapier_math.rs"]
@@ -21,15 +23,17 @@ mod shapes;
 pub(crate) use compound_transforms::{
     body_stretch, chain_transform, own_transform, relative_transform,
 };
-pub(crate) use joint_data::{joined_pose, locked_frame, own_frame, rapier_joint, slide_unit};
+pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
+pub(crate) use joint_in_world::{centre, joint_in_world};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
 pub(crate) use phi_scene::{
     has_interpolated_body_3d as has_interpolated_body,
-    validate_collider_shape_3d as validate_shape, BodyImpulses3D as BodyImpulses,
-    BodyPose3D as BodyPose, BodyPoses3D as BodyPoses, Collider3D as Collider,
-    ColliderShape3D as ColliderShape, InterpolatedPose3D as InterpolatedPose,
-    PhysicsTeleport3D as PhysicsTeleport, SingularParentTransform3D as SingularParentTransform,
+    validate_collider_shape_3d as validate_shape, world_transform_3d as world_transform,
+    BodyImpulses3D as BodyImpulses, BodyPose3D as BodyPose, BodyPoses3D as BodyPoses,
+    Collider3D as Collider, ColliderShape3D as ColliderShape,
+    InterpolatedPose3D as InterpolatedPose, PhysicsTeleport3D as PhysicsTeleport,
+    SingularParentTransform3D as SingularParentTransform,
 };
 pub(crate) use rapier3d as rapier;
 pub(crate) use rapier3d::pipeline::PhysicsWorld as RapierWorld;
@@ -38,7 +42,14 @@ pub(crate) use shapes::{nearest_face, same_shape, shape};
 /// Physics takes only the entities of this dimension.
 pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Three;
 
+/// The name of the dimension, for the warnings.
+pub(crate) const DIMENSION_NAME: &str = "3D";
+
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_3d";
+
+/// The largest speed in units and radians per second at which Rapier corrects an overlap or a joint
+/// past its limit. This is the default of Rapier.
+pub(crate) const MAX_CORRECTION_SPEED: f32 = 3.0;
 
 /// The slides of one floating move, as in Godot.
 pub(crate) const FLOATING_SLIDES: usize = 6;

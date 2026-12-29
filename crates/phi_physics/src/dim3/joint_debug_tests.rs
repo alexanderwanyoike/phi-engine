@@ -5,7 +5,8 @@ use phi_scene::DebugLine3D;
 use serde_json::{json, Value};
 
 use super::collider_debug::{collect, JOINT_COLOUR};
-use super::joint_scene::{on_a_base, panel, JointScene};
+use super::joint_panel::{on_a_base, panel};
+use super::joint_scene::JointScene;
 use crate::PhysicsSettings;
 
 /// The lines of the joints in the debug view, as pairs of ends.

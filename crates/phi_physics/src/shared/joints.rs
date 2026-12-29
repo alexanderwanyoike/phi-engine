@@ -31,7 +31,7 @@ struct MadeJoint {
     source: JointSource,
     handle: ImpulseJointHandle,
     frames: [Pose; 2],
-    slide_unit: f32,
+    limit_unit: f32,
 }
 
 /// What a Rapier joint comes from.
@@ -200,14 +200,14 @@ impl MadeJoint {
             dim::locked_frame(&source.joint.kind, rest * own_frame, now * own_frame),
             own_frame,
         ];
-        let slide_unit = dim::slide_unit(&source.joint, stretch);
-        let data = dim::rapier_joint(&source.joint.kind, frames, slide_unit)?;
+        let limit_unit = dim::limit_unit(&source.joint, stretch);
+        let data = dim::rapier_joint(&source.joint.kind, frames, limit_unit)?;
         let [other, own] = source.bodies;
         Some(Self {
             handle: rapier.insert_impulse_joint(other, own, data),
             source,
             frames,
-            slide_unit,
+            limit_unit,
         })
     }
 
@@ -215,7 +215,7 @@ impl MadeJoint {
         if self.source.joint.kind == source.joint.kind {
             return;
         }
-        let data = dim::rapier_joint(&source.joint.kind, self.frames, self.slide_unit);
+        let data = dim::rapier_joint(&source.joint.kind, self.frames, self.limit_unit);
         let joint = rapier.impulse_joints.get_mut(self.handle, true);
         if let (Some(joint), Some(data)) = (joint, data) {
             joint.data = data;

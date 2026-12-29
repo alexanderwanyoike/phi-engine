@@ -25,8 +25,12 @@ mod flat_face;
 mod floating;
 #[path = "shared/joined_dimension.rs"]
 mod joined_dimension;
+#[path = "shared/joint_lines.rs"]
 mod joint_lines;
+#[path = "shared/joints.rs"]
 mod joints;
+#[path = "shared/loose_joint.rs"]
+mod loose_joint;
 #[path = "shared/margin_cast.rs"]
 mod margin_cast;
 #[path = "shared/near_part.rs"]
@@ -59,6 +63,8 @@ mod collider_colour_tests;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+mod deep_overlap_tests;
+#[cfg(test)]
 #[path = "shared/excepted_character_tests.rs"]
 mod excepted_character_tests;
 #[cfg(test)]
@@ -75,6 +81,21 @@ mod gravity_tests;
 mod impulse_point_tests;
 #[cfg(test)]
 mod joined_dimension_tests;
+#[cfg(test)]
+mod joint_debug_tests;
+#[cfg(test)]
+mod joint_doll;
+#[cfg(test)]
+mod joint_doll_tests;
+#[cfg(test)]
+mod joint_panel;
+#[cfg(test)]
+#[path = "shared/joint_scene.rs"]
+mod joint_scene;
+#[cfg(test)]
+mod joint_teleport_tests;
+#[cfg(test)]
+mod joint_tests;
 #[cfg(test)]
 mod kinematic_tests;
 #[cfg(test)]
