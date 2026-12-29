@@ -156,9 +156,12 @@ impl PhysicsBody {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
+        let carried = !input.is_character
+            && input.settings.kind == BodyKind::Dynamic
+            && teleports.takes_joined(self.entity);
         // A character does not go with its parent. A body that leaves its parent in the phase of the
         // teleport was below it, so the old parent counts too.
-        self.is_teleported |= if input.is_character {
+        let reached = if input.is_character {
             teleports.has(self.entity)
         } else {
             teleports.reach(self.entity)
@@ -166,6 +169,7 @@ impl PhysicsBody {
                     .parent
                     .is_some_and(|parent| teleports.reach(parent.entity))
         };
+        self.is_teleported |= carried || reached;
         let teleport = self.is_teleported;
         let same_parent =
             self.parent.map(|parent| parent.entity) == input.parent.map(|parent| parent.entity);
@@ -191,7 +195,8 @@ impl PhysicsBody {
             // velocity moves it, so the motion of the parent must not move it too.
             motion == KinematicSync::Move && !teleport
         } else {
-            same_role && (input.settings.kind == BodyKind::Dynamic || input.is_character)
+            same_role
+                && ((input.settings.kind == BodyKind::Dynamic && !carried) || input.is_character)
         };
         if same_parent && keeps_world_pose {
             // A parent edit is not an edit of a dynamic or character body's world pose.

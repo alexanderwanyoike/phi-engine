@@ -1,5 +1,5 @@
 use phi_core::{Entity, World};
-use phi_scene::ancestors;
+use phi_scene::{ancestors, joined_body, Body, BodyKind, CharacterBody, Joint};
 
 use super::dim::PhysicsTeleport;
 
@@ -27,5 +27,39 @@ impl<'a> Teleports<'a> {
         // Most steps have no teleport, so they do not look at the parents of each body.
         !self.entities.is_empty()
             && (self.has(entity) || ancestors(self.world, entity).any(|above| self.has(above)))
+    }
+
+    /// If a teleport takes the body of `entity` with the body that its enabled joint joins. A chain
+    /// of joints counts, so a panel on a panel of a drone goes with the drone. Without this, the
+    /// joint pulls the body to the new place at a very high speed.
+    pub fn takes_joined(&self, entity: Entity) -> bool {
+        if self.entities.is_empty() {
+            return false;
+        }
+        let mut current = entity;
+        loop {
+            let enabled = self
+                .world
+                .get_component::<Joint>(current)
+                .is_some_and(|joint| joint.enabled);
+            let Some(other) = joined_body(self.world, current).filter(|_| enabled) else {
+                return false;
+            };
+            if self.world.get_component::<CharacterBody>(other).is_some() {
+                return self.has(other);
+            }
+            if !self.reach(other) {
+                return false;
+            }
+            match self
+                .world
+                .get_component::<Body>(other)
+                .map(|body| body.kind)
+            {
+                Some(BodyKind::Kinematic) => return true,
+                Some(BodyKind::Dynamic) => current = other,
+                _ => return false,
+            }
+        }
     }
 }
