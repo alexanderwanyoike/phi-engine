@@ -25,7 +25,8 @@ export class Enemy extends Component {
   hit(hit: RayHit, push: Vector3, lethal: boolean): void {
     const rig = this.rig();
     if (!rig) return;
-    if (lethal) {
+    // A later hit on a dead enemy only pushes the body.
+    if (lethal || this.isDead) {
       rig.startRagdoll();
       this.recover = 0; // Or the dead enemy gets up again.
       this.isDead = true;
