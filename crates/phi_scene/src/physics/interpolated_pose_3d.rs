@@ -1,7 +1,7 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 
 use super::blend_axis::blend_axis;
-use super::interpolated_body::has_interpolated_body_3d;
+use super::interpolated_body::{can_teleport_3d, has_interpolated_body_3d};
 
 /// Marks an explicit teleport until physics consumes the new pose.
 #[derive(Debug, Clone, Copy)]
@@ -53,14 +53,16 @@ impl InterpolatedPose3D {
 }
 
 pub(crate) fn reset_interpolation_3d(world: &mut World, entity: Entity) -> bool {
-    if !has_interpolated_body_3d(world, entity) {
+    if !can_teleport_3d(world, entity) {
         return false;
     }
-    let transform = world
-        .get_component::<Transform3D>(entity)
-        .copied()
-        .unwrap_or_default();
-    world.insert_component(entity, InterpolatedPose3D::new(transform));
+    if has_interpolated_body_3d(world, entity) {
+        let transform = world
+            .get_component::<Transform3D>(entity)
+            .copied()
+            .unwrap_or_default();
+        world.insert_component(entity, InterpolatedPose3D::new(transform));
+    }
     world.insert_component(entity, PhysicsTeleport3D);
     true
 }
