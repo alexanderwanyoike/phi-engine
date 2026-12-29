@@ -172,3 +172,32 @@ fn update_entity_adds_and_removes_hidden() {
     update(&mut world, false);
     assert!(!hidden(&world, "Lamp"));
 }
+
+/// An agent reads why an entity is not in the picture. The listing has only the field of the
+/// file, not the result of the walk.
+#[test]
+fn the_listing_shows_hidden_on_the_hidden_entity() {
+    let mut world = World::new();
+    load_scene_into_world(
+        &mut world,
+        &scene(
+            json!([{ "name": "Lamp", "hidden": true, "transform3d": origin(), "children": [
+            { "name": "Bulb", "transform3d": origin() }
+        ] }]),
+        ),
+    )
+    .unwrap();
+    propagate_transforms(&mut world);
+    let listing = serde_json::to_value(phi_scene::snapshot_entities(&world).unwrap()).unwrap();
+    let entry = |name: &str| {
+        listing
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["name"] == name)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(entry("Lamp")["hidden"], true);
+    assert!(entry("Bulb").get("hidden").is_none());
+}
