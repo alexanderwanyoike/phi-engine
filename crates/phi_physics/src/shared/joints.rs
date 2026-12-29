@@ -10,7 +10,8 @@ use super::body::PhysicsBody;
 use super::compound_colliders::explicit_body;
 use super::dim::rapier::dynamics::{ImpulseJointHandle, RigidBodyHandle};
 use super::dim::rapier::math::Pose;
-use super::dim::{self, body_stretch, rapier_math, RapierWorld, Transform, Vect};
+use super::dim::{self, body_stretch, RapierWorld, Transform, Vect};
+use super::drives::{pose_in_joined_body, same_pose_bits};
 use super::loose_joint::loose_joint_warning;
 
 /// Chains of light and heavy bodies need them. The number comes from tests with the joints of a
@@ -226,24 +227,20 @@ impl MadeJoint {
     fn update(&mut self, world: &World, source: JointSource, rapier: &mut RapierWorld) {
         let own_frame = self.frames[1];
         let drive = world.get_component::<JointDrive3D>(source.entity);
+        let was_driven = std::mem::replace(&mut self.is_driven, drive.is_some());
         let wanted = match drive.and_then(|drive| driven(world, &source, own_frame, drive)) {
             Some(driven) => Some(driven),
-            None if self.is_driven => {
+            None if was_driven => {
                 let now = pose_in_other(&source, rapier);
                 locked_frame(world, &source, own_frame, now).map(|frame| (frame, source.joint.kind))
             }
             None => Some((self.frames[0], source.joint.kind)),
         };
-        self.is_driven = drive.is_some();
         self.source = source;
         let Some((frame, kind)) = wanted else {
             return;
         };
-        // Rapier wakes the sleeping bodies of a joint after each `get_mut`. So equal bits must not
-        // reach it, and a powered rig with a still clip can sleep.
-        if rapier_math::pose_bits(frame) == rapier_math::pose_bits(self.frames[0])
-            && kind == self.kind
-        {
+        if same_pose_bits(frame, self.frames[0]) && kind == self.kind {
             return;
         }
         self.frames[0] = frame;
@@ -279,11 +276,7 @@ fn driven(
     own_frame: Pose,
     drive: &JointDrive3D,
 ) -> Option<(Pose, JointKind)> {
-    let target = JointPose::In3D {
-        position: drive.position,
-        rotation: drive.rotation,
-    };
-    let target = dim::joined_pose(target, body_stretch(world, source.other))?;
+    let target = pose_in_joined_body(world, source.other, drive)?;
     let frame = locked_frame(world, source, own_frame, target)?;
     let relative = frame.rotation.inverse() * (target * own_frame).rotation;
     Some((frame, dim::widened(&source.joint.kind, relative)))

@@ -6,7 +6,7 @@ use phi_scene::{joined_body, physics_dimension, Joint, JointDrive3D, JointPose};
 use super::body::PhysicsBody;
 use super::dim::rapier::dynamics::{ImpulseJointHandle, RigidBodyBuilder, RigidBodyHandle};
 use super::dim::rapier::math::Pose;
-use super::dim::{self, body_stretch, RapierWorld};
+use super::dim::{self, body_stretch, rapier_math, RapierWorld};
 
 /// The second Rapier joint of each dynamic body with a `JointDrive3D`. A drive in the world pulls
 /// toward a hidden kinematic body with no collider, which follows the pose of the drive.
@@ -49,7 +49,6 @@ impl Drives {
             }
             keep
         });
-        // Rapier determinism needs the same insertion order on each target.
         for (index, wanted) in wanted {
             match self.made.get_mut(&index) {
                 Some(made) => made.update(world, &wanted, rapier),
@@ -124,9 +123,6 @@ impl MadeDrive {
     }
 
     fn update(&mut self, world: &World, wanted: &WantedDrive, rapier: &mut RapierWorld) {
-        // Rapier wakes the sleeping bodies of a joint after each `get_mut`, and a kinematic body
-        // for each next position. So a drive with the same bits must not reach Rapier, and a
-        // powered rig with a still clip can sleep.
         if same_bits(&self.drive, &wanted.drive) {
             return;
         }
@@ -161,22 +157,36 @@ impl MadeDrive {
 }
 
 fn joint_data(world: &World, wanted: &WantedDrive) -> Option<dim::rapier::dynamics::GenericJoint> {
-    let drive = wanted.drive;
+    let drive = &wanted.drive;
     let frame1 = match wanted.other {
-        Some((other, _)) => {
-            let pose = JointPose::In3D {
-                position: drive.position,
-                rotation: drive.rotation,
-            };
-            dim::joined_pose(pose, body_stretch(world, other))?
-        }
+        Some((other, _)) => pose_in_joined_body(world, other, drive)?,
         None => Pose::IDENTITY,
     };
     dim::drive_joint(frame1, drive.frequency, wanted.other.is_none())
 }
 
+/// The pose of a drive in the joined body `other`, which has no scale in Rapier.
+pub(super) fn pose_in_joined_body(
+    world: &World,
+    other: Entity,
+    drive: &JointDrive3D,
+) -> Option<Pose> {
+    let pose = JointPose::In3D {
+        position: drive.position,
+        rotation: drive.rotation,
+    };
+    dim::joined_pose(pose, body_stretch(world, other))
+}
+
 fn same_bits(old: &JointDrive3D, new: &JointDrive3D) -> bool {
-    old.position.to_array().map(f32::to_bits) == new.position.to_array().map(f32::to_bits)
-        && old.rotation.to_array().map(f32::to_bits) == new.rotation.to_array().map(f32::to_bits)
+    let poses = dim::world_pose(old).zip(dim::world_pose(new));
+    poses.is_none_or(|(old, new)| same_pose_bits(old, new))
         && old.frequency.to_bits() == new.frequency.to_bits()
+}
+
+/// Rapier wakes the sleeping bodies of a joint after each `get_mut`, and a kinematic body for each
+/// next position. So a pose with the same bits must not reach Rapier, and a powered rig with a
+/// still clip can sleep.
+pub(super) fn same_pose_bits(old: Pose, new: Pose) -> bool {
+    rapier_math::pose_bits(old) == rapier_math::pose_bits(new)
 }
