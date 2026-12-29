@@ -18,10 +18,8 @@ pub(crate) fn write_pose(transform: &mut Transform3D, pose: &Pose) {
 }
 
 /// The bits of each number of the pose.
-pub(crate) fn pose_bits(pose: Pose) -> Vec<u32> {
-    let numbers = pose.translation.to_array().into_iter();
-    numbers
-        .chain(pose.rotation.to_array())
-        .map(f32::to_bits)
-        .collect()
+pub(crate) fn pose_bits(pose: Pose) -> [u32; 7] {
+    let [x, y, z] = pose.translation.to_array();
+    let [i, j, k, w] = pose.rotation.to_array();
+    [x, y, z, i, j, k, w].map(f32::to_bits)
 }
