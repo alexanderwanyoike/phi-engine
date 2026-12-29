@@ -4,6 +4,7 @@ use phi_core::{Entity, World};
 use phi_scene::{joined_body, physics_dimension, CollisionExceptions, Joint};
 
 use super::body::PhysicsBody;
+use super::compound_colliders::explicit_body;
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyHandle};
 use super::dim::rapier::geometry::{ColliderHandle, SolverFlags};
 use super::dim::rapier::pipeline::{ActiveHooks, PairFilterContext, PhysicsHooks};
@@ -91,7 +92,8 @@ impl PhysicsHooks for ExceptedPairs {
 fn read_pairs(world: &World) -> BTreeSet<Pair> {
     let joints = world.query::<Joint>().into_iter();
     let joined = joints.filter_map(|(entity, joint)| {
-        let is_here = physics_dimension(world, entity) == Some(dim::DIMENSION);
+        let is_here = physics_dimension(world, entity) == Some(dim::DIMENSION)
+            && explicit_body(world, entity);
         let other = (joint.enabled && is_here).then(|| joined_body(world, entity))??;
         Some(pair(entity.to_u64(), other.to_u64()))
     });
