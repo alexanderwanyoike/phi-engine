@@ -18,7 +18,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
-| `phi_ragdoll` | `phi_core` |
+| `phi_ragdoll` | `phi_core`, `phi_scene` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -288,6 +288,48 @@ Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): t
 * `moveAndSlide()` does not see the other body of a pair. It is no wall, no floor and no platform for the character.
 * Rays, shape casts, overlaps and sensors find both bodies.
 
+### Physics rigs
+
+A model placement in a scene or a prefab can have a `physics_rig` field. It gives bodies with joints on the bones of the model, for hit boxes and ragdolls. Phi reads, checks and exports the field today. No part has a body in the physics world yet. Each prefab has its own copy of its rig for now.
+
+```json
+{
+  "name": "Body",
+  "model": "assets/models/characters/harrow.glb",
+  "physics_rig": {
+    "layers": ["enemy_parts"],
+    "mask": ["world", "enemy_parts"],
+    "parts": [
+      { "bone": "Hips", "shape": { "capsule": { "radius": 0.16, "height": 0.44 } }, "mass": 14 },
+      {
+        "bone": "LeftArm",
+        "shape": { "capsule": { "radius": 0.06, "height": 0.4 } },
+        "offset": [0, 0.2, 0],
+        "mass": 2.5,
+        "joint": { "kind": "ball", "swing_degrees": 105, "twist_degrees": [-125, 15] }
+      }
+    ]
+  }
+}
+```
+
+| Field | Value | Default |
+| --- | --- | --- |
+| `layers` | The collision layers of the parts, one or more | Required |
+| `mask` | The layers that the parts touch. It can be empty. | Required |
+| `linear_damping` | 0 or more | 0.4 |
+| `angular_damping` | 0 or more | 1.7 |
+| `parts` | The list of parts. It can be empty. | Required |
+| `parts[].bone` | The name of a node of the model | Required |
+| `parts[].shape` | A shape of `collider3d` | Required |
+| `parts[].offset` | The centre of the shape in the space of the bone | `[0, 0, 0]` |
+| `parts[].mass` | More than 0, in kilograms | Required |
+| `parts[].joint` | A 3D `joint` with no `rest` and not broken. It joins the part to the nearest bone above it that has a part. | None |
+
+A bone name selects the first node of the model with that name in depth-first order, as a bone attachment does. A heavy robot and a rag need different damping, so the damping values are fields.
+
+The load of a scene, the spawn of a prefab and `spawn_model` check the field with the loaded model, before an entity of the scene or the prefab exists. An error gives the path of the field, such as `prefab prefabs/enemies/harrow.pfb: root.children[0].physics_rig.parts[3].bone: assets/models/characters/harrow.glb has no bone LeftArn. Did you mean LeftArm?`. Two parts on one bone, a joint on a part with no part above it, a mass of 0, a wrong shape or joint, no layers and an unknown layer are errors too. A rig with parts needs `ragdoll = true` in `[plugins]` of `phi.toml`, because `RagdollPlugin` inserts the resource `RagdollsEnabled` that the checks read. The field needs scene version 24. The model root keeps the field and the file and JSON path of its placement in the component `PhysicsRig`, and `scene.export` writes it back.
+
 ## Fixed-Step Physics (`phi_physics`)
 
 The files in `src/shared` have no dimension. They use the neutral names of a module `dim`, for example `Vect` and `Collider`, and never name a Rapier crate or a type of one dimension. `src/dim/dim_2d.rs` and `src/dim/dim_3d.rs` are this module for each dimension. They have all that differs between 2D and 3D: the types, the Rapier crate (`rapier2d` or `rapier3d`), the shapes, the maths of the transform chain, and the name of the character call in errors. `src/dim2.rs` and `src/dim3.rs` compile the shared files with their `dim` and have the unit tests of their dimension. The project settings are one file for the crate. `lib.rs` gives the public types the names of their dimension, for example `PhysicsWorld2D` and `PhysicsWorld3D`. The 3D errors `PhysicsQueryError` and `CharacterMoveError` have no dimension in their names. The 2D errors are `PhysicsQueryError2D` and `CharacterMoveError2D`.
@@ -451,7 +493,7 @@ Most games need no ragdolls, so a game turns the plugin on in the `[plugins]` ta
 ragdoll = true
 ```
 
-The default of each key is `false`. An unknown key stops the load with the line, as for each other table. The project loader adds `RagdollPlugin` of `phi_ragdoll` after `AnimationPlugin` only if `ragdoll` is `true`. Without it, the app has none of the systems of the crate. The `phi` binary and the web engine contain the crate in both cases. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
+The default of each key is `false`. An unknown key stops the load with the line, as for each other table. The project loader adds `RagdollPlugin` of `phi_ragdoll` after `AnimationPlugin` only if `ragdoll` is `true`. Without it, the app has none of the systems of the crate, and a `physics_rig` with parts is a load error (see [Physics rigs](#physics-rigs)). The `phi` binary and the web engine contain the crate in both cases. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
 
 ## Projects in Memory
 

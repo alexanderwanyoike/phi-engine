@@ -1,0 +1,140 @@
+use phi_core::Vec3;
+use serde::{Deserialize, Serialize};
+
+use super::validation::{check_layers, validate_shape_3d};
+use super::{ColliderShape3D, CollisionLayerNames, JointFile, PhysicsDimension, ScenePhysicsError};
+
+/// The `physics_rig` field of a model placement: bodies with joints on the bones of the model.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PhysicsRigFile {
+    pub layers: Vec<String>,
+    pub mask: Vec<String>,
+    #[serde(default = "default_linear_damping")]
+    pub linear_damping: f32,
+    #[serde(default = "default_angular_damping")]
+    pub angular_damping: f32,
+    pub parts: Vec<RigPartFile>,
+}
+
+/// One body of a rig, on the bone with the name `bone`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RigPartFile {
+    pub bone: String,
+    pub shape: ColliderShape3D,
+    /// The centre of the shape in the space of the bone.
+    #[serde(default, skip_serializing_if = "is_origin")]
+    pub offset: Vec3,
+    /// In kilograms.
+    pub mass: f32,
+    /// Joins the part to the nearest bone above it that has a part.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint: Option<JointFile>,
+}
+
+pub(crate) const RIG_FIELD: &str = "physics_rig";
+
+fn default_linear_damping() -> f32 {
+    0.4
+}
+
+fn default_angular_damping() -> f32 {
+    1.7
+}
+
+fn is_origin(offset: &Vec3) -> bool {
+    *offset == Vec3::ZERO
+}
+
+/// The JSON path of a field of the rig, from the model placement.
+pub(crate) fn rig_field(rest: impl std::fmt::Display) -> String {
+    format!("{RIG_FIELD}.{rest}")
+}
+
+fn error(
+    path: &str,
+    field: impl std::fmt::Display,
+    message: impl Into<String>,
+) -> ScenePhysicsError {
+    ScenePhysicsError::new(path, rig_field(field), message)
+}
+
+impl PhysicsRigFile {
+    /// Checks the fields that need no model. `path` is the JSON path of the model placement.
+    pub(crate) fn check_fields(
+        &self,
+        path: &str,
+        layers: &CollisionLayerNames,
+    ) -> Result<(), ScenePhysicsError> {
+        if self.layers.is_empty() {
+            return Err(error(
+                path,
+                "layers",
+                "needs one or more collision layers, such as [\"enemy_parts\"]",
+            ));
+        }
+        check_layers(path, &rig_field("layers"), &self.layers, layers)?;
+        check_layers(path, &rig_field("mask"), &self.mask, layers)?;
+        for (field, damping) in [
+            ("linear_damping", self.linear_damping),
+            ("angular_damping", self.angular_damping),
+        ] {
+            if !(damping.is_finite() && damping >= 0.0) {
+                return Err(error(
+                    path,
+                    field,
+                    format!("needs a damping of 0 or more. It got {damping}"),
+                ));
+            }
+        }
+        for (index, part) in self.parts.iter().enumerate() {
+            part.check_fields(path, &format!("parts[{index}]"))?;
+        }
+        Ok(())
+    }
+}
+
+impl RigPartFile {
+    fn check_fields(&self, path: &str, part: &str) -> Result<(), ScenePhysicsError> {
+        if !(self.mass.is_finite() && self.mass > 0.0) {
+            return Err(error(
+                path,
+                format_args!("{part}.mass"),
+                format!("needs a mass above 0 in kilograms. It got {}", self.mass),
+            ));
+        }
+        validate_shape_3d(path, &rig_field(format_args!("{part}.shape")), &self.shape)?;
+        if !self.offset.is_finite() {
+            return Err(error(
+                path,
+                format_args!("{part}.offset"),
+                "needs 3 finite numbers",
+            ));
+        }
+        let Some(joint) = &self.joint else {
+            return Ok(());
+        };
+        if joint.rest.is_some() {
+            return Err(error(
+                path,
+                format_args!("{part}.joint.rest"),
+                "the joint of a part has no rest. The rest pose of the model is its rest.",
+            ));
+        }
+        if !joint.enabled {
+            return Err(error(
+                path,
+                format_args!("{part}.joint.enabled"),
+                "the joint of a part is always enabled",
+            ));
+        }
+        joint.check(PhysicsDimension::Three).map_err(|joint| {
+            error(
+                path,
+                format_args!("{part}.joint.{}", joint.field),
+                joint.message,
+            )
+        })
+    }
+}
