@@ -2,6 +2,7 @@ import { Vector3 } from '../math/Vector3';
 import type { Joint3DOptions, JointKind, JointLimits } from './JointOptions';
 import { JointSettings, type JointSpace } from './JointSettings';
 import { jointAngles, jointSwing } from './JointValidation';
+import { wrongVector } from './wrongVector';
 import { physicsVector3 } from './PhysicsValidation';
 
 const fields = [
@@ -21,6 +22,7 @@ const space: JointSpace<Vector3> = {
   axisExamples: { hinge: 'new Vector3(0, 0, 1)', slider: 'new Vector3(1, 0, 0)' },
   ballAxis: Vector3.Up,
   copyVector(value, field) {
+    if (!(value instanceof Vector3)) throw wrongVector(value, field, 'new Vector3(0.5, 0, 0)');
     physicsVector3(value, field, 'finite');
     return Object.freeze(value.clone());
   },
