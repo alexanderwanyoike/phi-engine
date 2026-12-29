@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use phi_core::{Entity, Transform3D, World};
 use phi_scene::{
-    AnimationClip, AnimationTarget, Animator, BoneTrack, Playback, PlayingClip, RenderPose3D,
+    AnimationClip, AnimationTarget, Animator, BoneTrack, ClipPose, Playback, PlayingClip,
+    RenderPose3D,
 };
 
 use crate::{
@@ -206,10 +207,20 @@ fn apply_poses(world: &mut World, fraction: Option<f32>) -> BTreeMap<u64, PoseEr
     let batch = collect(world, fraction);
     clear_render_poses(world);
     for (animator, entity, pose) in batch.poses {
-        if !batch.failures.contains_key(&animator.to_u64()) {
-            if fraction.is_some() {
+        if batch.failures.contains_key(&animator.to_u64()) {
+            continue;
+        }
+        // Physics owns the transform and the smooth pose of a bone with a clip pose.
+        let has_clip_pose = world.get_component::<ClipPose>(entity).is_some();
+        match (fraction, has_clip_pose) {
+            (Some(_), true) => {}
+            (Some(_), false) => {
                 world.insert_component(entity, RenderPose3D(pose));
-            } else {
+            }
+            (None, true) => {
+                world.insert_component(entity, ClipPose(pose));
+            }
+            (None, false) => {
                 world.insert_component(entity, pose);
             }
         }
