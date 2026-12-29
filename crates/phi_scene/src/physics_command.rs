@@ -22,20 +22,7 @@ pub(crate) fn set_component<T: Clone + 'static>(
     }
     let mut node = EntityNode::from_entity(world, entity)?;
     patch_node(&mut node, component.clone());
-    validate_physics_entity(&node, "entities[0]")
-        .and_then(|()| validate_joint_fields(&NodeParts::new(&node), "entities[0]"))
-        .map_err(|error| error.at_entity(id))?;
-    world
-        .get_resource::<CollisionLayerNames>()
-        .map_or_else(
-            || validate_entity_layers(&node, "entities[0]", &CollisionLayerNames::default()),
-            |layers| validate_entity_layers(&node, "entities[0]", layers),
-        )
-        .map_err(|error| error.at_entity(id))?;
-    if component.is_some() {
-        check_live_model(world, entity, &node)?;
-    }
-    check_live_joined_bodies(world, entity, &node)?;
+    check_change(world, entity, &node, component.is_some())?;
     if let Some(component) = component {
         world.insert_component(entity, component);
     } else {
@@ -43,4 +30,28 @@ pub(crate) fn set_component<T: Clone + 'static>(
     }
     remove_unused_poses(world, entity);
     Ok(SceneCommandResult::Updated { id })
+}
+
+/// Checks `changed`, the entity after the change, with the rules of the scene loader.
+fn check_change(
+    world: &World,
+    entity: Entity,
+    changed: &EntityNode,
+    has_component: bool,
+) -> Result<(), SceneError> {
+    let id = entity.to_u64();
+    validate_physics_entity(changed, "entities[0]")
+        .and_then(|()| validate_joint_fields(&NodeParts::new(changed), "entities[0]"))
+        .map_err(|error| error.at_entity(id))?;
+    world
+        .get_resource::<CollisionLayerNames>()
+        .map_or_else(
+            || validate_entity_layers(changed, "entities[0]", &CollisionLayerNames::default()),
+            |layers| validate_entity_layers(changed, "entities[0]", layers),
+        )
+        .map_err(|error| error.at_entity(id))?;
+    if has_component {
+        check_live_model(world, entity, changed)?;
+    }
+    check_live_joined_bodies(world, entity, changed)
 }
