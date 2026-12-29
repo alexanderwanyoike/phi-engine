@@ -26,6 +26,8 @@ const MODEL: &str = "assets/models/rig.glb";
 const DT: f32 = 1.0 / 60.0;
 const RADIUS: f32 = 0.1;
 const MASS: f32 = 2.0;
+const MOUNT_HALF_EXTENT: f32 = 0.05;
+const MOUNT_DENSITY: f32 = 2000.0;
 /// Each part and the position of its bone at scale 1.
 const PARTS: [(&str, [f32; 2]); 5] = [
     ("Hips", [0.0, 1.0]),
@@ -64,7 +66,8 @@ fn mount(name: &str, bone: &str) -> Value {
         "bone_attachment": { "model": "Body", "bone": bone },
         "transform3d": { "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
         "collider3d": {
-            "shape": { "box": { "half_extents": [0.02, 0.02, 0.02] } },
+            "shape": { "box": { "half_extents": [MOUNT_HALF_EXTENT, MOUNT_HALF_EXTENT, MOUNT_HALF_EXTENT] } },
+            "density": MOUNT_DENSITY,
             "layers": ["world"]
         }
     })
@@ -167,14 +170,37 @@ fn a_part_has_its_bone_for_a_ray_and_its_mass_at_scale_one_a_hundredth_and_two()
             "scale {scale}"
         );
         let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
-        for bone in ["Hips", "LeftArm", "LeftUpLeg"] {
+        // The helmet on Chest and the glove on Hand keep their density, so their mass follows
+        // the scale.
+        let mount = MOUNT_DENSITY * 8.0 * (MOUNT_HALF_EXTENT * scale).powi(3);
+        for (bone, expected) in [
+            ("Hips", MASS),
+            ("LeftArm", MASS),
+            ("LeftUpLeg", MASS),
+            ("Chest", MASS + mount),
+            ("Hand", MASS + mount),
+        ] {
             let mass = physics.body(named(&app, bone)).unwrap().mass();
             assert!(
-                (mass - MASS).abs() < 1e-3 * MASS,
-                "{bone} at scale {scale}: {mass}"
+                (mass - expected).abs() < 1e-3 * expected,
+                "{bone} at scale {scale}: {mass}, not {expected}"
             );
         }
     }
+}
+
+#[test]
+fn the_inertia_of_a_part_follows_its_mass_and_its_scaled_shape() {
+    let mut app = build(json!([enemy(2.0)]));
+    step(&mut app, 1);
+    let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+    let body = physics.body(named(&app, "Hips")).unwrap();
+    let inertia = body.mass_properties().local_mprops.principal_inertia();
+    let ball = 0.4 * MASS * (RADIUS * 2.0).powi(2);
+    assert!(
+        (inertia.x - ball).abs() < 1e-3 * ball,
+        "{inertia:?}, not {ball}"
+    );
 }
 
 #[test]
