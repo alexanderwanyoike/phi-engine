@@ -204,7 +204,7 @@ fn relative(snapshot: &Snapshot, part: &str, above: &str) -> (Quat, Vec3) {
 }
 
 /// Each part is half way from its pose after the physics step `kept` to its clip, in the space of
-/// the part above, after the step `step`.
+/// the part above, or of the root node of the model for the hips, after the step `step`.
 fn assert_half_way(app: &App, kept: u32, step: u32) {
     let plain = run(Script::default(), step);
     let pairs = [
@@ -328,8 +328,9 @@ fn a_stop_in_on_trigger_enter_starts_at_the_pose_of_its_step() {
     script.fixed.insert(START, vec![start()]);
     script.physics.insert(stop_at, vec![stop(2.0 * DT)]);
     let app = run(script, stop_at + 1);
-    let fell = largest_move(&app, stop_at);
-    assert!(fell > 0.01, "a bone moves only {fell} m in the fall");
+    let hips = |step: u32| after(&app, step).bones["Hips"].world.position;
+    let fell = hips(stop_at).distance(hips(stop_at - 1));
+    assert!(fell > 0.01, "the hips move only {fell} m in the fall");
     assert_half_way(&app, stop_at, stop_at + 1);
     assert_smooth_picture(&app, stop_at + 1);
 }
@@ -339,14 +340,19 @@ fn a_shorter_stop_in_a_blend_gives_no_jump() {
     let mut script = Script::default();
     script.fixed.insert(START, vec![start()]);
     script.fixed.insert(STOP, vec![stop(BLEND)]);
-    script.fixed.insert(STOP + 10, vec![stop(0.2)]);
-    let app = run(script, STOP + 22);
+    // At STOP + 10, the blend has 20 of its 30 steps left, so 12 steps is shorter.
+    const SHORTER: u32 = 12;
+    let end = STOP + 10 + SHORTER;
+    script
+        .fixed
+        .insert(STOP + 10, vec![stop(SHORTER as f32 * DT)]);
+    let app = run(script, end);
     let limit = step_limit(&app);
-    for step in STOP + 10..=STOP + 22 {
+    for step in STOP + 10..=end {
         let moved = largest_move(&app, step);
         assert!(moved < limit, "step {step}: a bone moves {moved} m");
     }
-    assert_clip(&app, STOP + 22);
+    assert_clip(&app, end);
 }
 
 #[test]
