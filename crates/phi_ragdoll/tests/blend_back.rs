@@ -2,12 +2,12 @@
 
 mod support;
 
-use phi_core::{App, Mat4, Quat, Transform3D, Vec3, World};
+use phi_core::{App, Quat, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{BlendBack, Body, BodyKind, ClipPose, InterpolatedPose3D};
 use serde_json::json;
 use support::figure_scene::{ball, floor, hero, PARTS};
-use support::probes::{drawn, probes, Snapshot};
+use support::probes::{drawn, probes, relative, Snapshot};
 use support::ragdoll_app::{app, command, named, start, stop, Action, Script, DT};
 
 const START: u32 = 20;
@@ -190,17 +190,6 @@ fn the_limbs_keep_their_length_in_the_blend() {
         let rest = Vec3::new(0.15, -0.1, 0.0).length();
         assert!((leg - rest).abs() < 1e-3, "step {step}: the leg is {leg} m");
     }
-}
-
-/// The pose of `part` in the space of `above`, in the world of `snapshot`.
-fn relative(snapshot: &Snapshot, part: &str, above: &str) -> (Quat, Vec3) {
-    let world = |bone: &str| {
-        let pose = snapshot.bones[bone].world;
-        Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position)
-    };
-    let (_, rotation, position) =
-        (world(above).inverse() * world(part)).to_scale_rotation_translation();
-    (rotation, position)
 }
 
 /// Each part is half way from its pose after the physics step `kept` to its clip, in the space of
