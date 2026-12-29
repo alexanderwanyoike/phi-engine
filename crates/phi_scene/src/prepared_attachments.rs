@@ -2,7 +2,7 @@ use phi_core::{Entity, Transform3D, World};
 use thiserror::Error;
 
 use crate::attachment_origin::AttachmentOrigin;
-use crate::model_placement_node::model_placement_nodes;
+use crate::model_placement_node::{first_bone, model_placement_nodes};
 use crate::prepared_models::PreparedModels;
 use crate::{descendants, set_parent, ChildOf, KeepTransform, SceneNode};
 
@@ -127,16 +127,14 @@ impl PreparedAttachments {
                     model: attachment.model.clone(),
                 });
             }
-            let bone = model_placement_nodes(models.get(&instance.model), instance, None)
-                .iter()
-                .position(|node| {
-                    node.source_node && node.name.as_deref() == Some(attachment.bone.as_str())
-                })
-                .ok_or_else(|| BoneAttachmentError::MissingBone {
+            let nodes = model_placement_nodes(models.get(&instance.model), instance, None);
+            let bone = first_bone(&nodes, &attachment.bone).ok_or_else(|| {
+                BoneAttachmentError::MissingBone {
                     path,
                     model: attachment.model.clone(),
                     bone: attachment.bone.clone(),
-                })?;
+                }
+            })?;
             links.push(AttachmentLink {
                 mount,
                 model,

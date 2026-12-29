@@ -42,7 +42,7 @@ phi_audio        phi_core, phi_asset, phi_names
 phi_animation    phi_core, phi_asset, phi_scene
 phi_physics      phi_core, phi_scene (one plugin for 2D with rapier2d, one for 3D with rapier3d)
 phi_particles    phi_core, phi_asset, phi_scene (only phi_engine depends on it; phi_render_wgpu uses it in tests)
-phi_ragdoll      phi_core (only phi_engine depends on it; a game turns it on in [plugins], ADR 0025)
+phi_ragdoll      phi_core, phi_scene (only phi_engine depends on it; a game turns it on in [plugins], ADR 0025)
 phi_ui           phi_core, phi_input, phi_names, phi_scene
 phi_render       phi_core, phi_asset, phi_scene, phi_ui (no GPU backend)
 phi_render_wgpu  phi_core, phi_asset, phi_scene, phi_ui, phi_render
