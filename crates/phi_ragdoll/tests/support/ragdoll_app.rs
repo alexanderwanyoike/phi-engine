@@ -131,6 +131,17 @@ pub fn start_from(bone: &'static str) -> Action {
     })
 }
 
+/// An action that starts the ragdoll of `Body` with `strength`.
+pub fn start_powered(strength: f32) -> Action {
+    Box::new(move |world| {
+        let id = named(world, "Body").to_u64();
+        command(
+            world,
+            json!({ "type": "start_ragdoll", "id": id, "strength": strength }),
+        );
+    })
+}
+
 pub fn stop_ragdoll(world: &mut World, blend: f32) {
     let id = named(world, "Body").to_u64();
     command(
