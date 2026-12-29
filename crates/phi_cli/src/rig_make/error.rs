@@ -1,0 +1,71 @@
+use std::io;
+use std::path::PathBuf;
+
+use phi_engine::asset::{AssetPathError, WaitError};
+use phi_engine::scene::ScenePhysicsError;
+use phi_engine::ProjectError;
+use thiserror::Error;
+
+/// Each reason that `phi rig make` writes no rig. The prefab file stays as it was.
+#[derive(Debug, Error)]
+pub enum RigMakeError {
+    #[error("{0}")]
+    Arguments(String),
+    #[error("cannot read {path}: {source}")]
+    Io {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{0} is not in a project folder with a phi.toml")]
+    NoProject(PathBuf),
+    #[error(transparent)]
+    Project(#[from] ProjectError),
+    #[error("ragdolls are off. Set ragdoll = true in [plugins] of phi.toml.")]
+    RagdollsOff,
+    #[error("the project has no prefab {0}")]
+    NoPrefab(String),
+    #[error("prefab {prefab}: {cause}")]
+    Prefab { prefab: String, cause: String },
+    #[error("{0} has no model node")]
+    NoModelNode(String),
+    #[error("{prefab} has more than one model node: {names}. Give one with --node.")]
+    ModelNodes { prefab: String, names: String },
+    #[error("{prefab} has no model node {name}.{hint}")]
+    UnknownNode {
+        prefab: String,
+        name: String,
+        hint: String,
+    },
+    #[error("{node} in {prefab} already has a physics_rig. phi rig make does not write over it.")]
+    HasRig { node: String, prefab: String },
+    #[error(transparent)]
+    AssetPath(#[from] AssetPathError),
+    #[error(transparent)]
+    Asset(#[from] WaitError),
+    #[error("{model} has no bone {name}.{hint}")]
+    UnknownBone {
+        model: String,
+        name: String,
+        hint: String,
+    },
+    #[error("--bones has {0} two times")]
+    RepeatedBone(String),
+    #[error("{0} has no child bone along +Y, so its length is not known. Add its part by hand.")]
+    NoChildAlongY(String),
+    #[error(transparent)]
+    Rig(#[from] ScenePhysicsError),
+    #[error("cannot write {path}: {source}")]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+}
+
+/// The ` Did you mean ...?` after an unknown name, or nothing.
+pub(super) fn hint(nearest: Option<&str>) -> String {
+    nearest
+        .map(|name| format!(" Did you mean {name}?"))
+        .unwrap_or_default()
+}
