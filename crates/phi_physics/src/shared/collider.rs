@@ -7,10 +7,12 @@ use super::dim::rapier::geometry::{
 use super::dim::rapier::pipeline::ActiveEvents;
 use super::dim::{self, Collider, Vect};
 
-/// `None` if the shape does not exist at this scale. The entity then has no collider.
+/// `None` if the shape does not exist at this scale. The entity then has no collider. A `mass`
+/// replaces `data.density`.
 pub(crate) fn collider(
     entity: Entity,
     data: &Collider,
+    mass: Option<f32>,
     scale: Vect,
     layers: &CollisionLayerNames,
 ) -> Option<ColliderBuilder> {
@@ -26,7 +28,6 @@ pub(crate) fn collider(
         .sensor(data.sensor)
         .friction(data.friction)
         .restitution(data.restitution)
-        .density(data.density)
         .collision_groups(match collision_groups(data, layers) {
             Ok(groups) => groups,
             Err(name) => {
@@ -36,7 +37,10 @@ pub(crate) fn collider(
         })
         // The entity link follows bevy_rapier (Apache-2.0).
         .user_data(u128::from(entity.to_u64()));
-    Some(collider)
+    Some(match mass {
+        Some(mass) => collider.mass(mass),
+        None => collider.density(data.density),
+    })
 }
 
 fn collision_groups<'a>(

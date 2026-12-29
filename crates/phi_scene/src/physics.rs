@@ -30,6 +30,7 @@ mod node_parts;
 mod physics_rig;
 mod physics_rig_file;
 mod ragdolls_enabled;
+mod rig_part;
 mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
 
@@ -74,6 +75,8 @@ pub use physics_rig::PhysicsRig;
 pub(crate) use physics_rig_file::{rig_field, RIG_FIELD};
 pub use physics_rig_file::{PhysicsRigFile, RigPartFile};
 pub use ragdolls_enabled::RagdollsEnabled;
+pub(crate) use rig_part::refuse_part_change;
+pub use rig_part::RigPart;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
     validate_attachment_body, validate_collision_layers, validate_entity_layers,

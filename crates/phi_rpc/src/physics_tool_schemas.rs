@@ -5,7 +5,7 @@ const HIT: &str =
 const SYNC: &str =
     "The query sees the scene as it is now, also in a paused game, and runs no physics step.";
 
-const COMPONENT: &str = "A field that you do not give keeps its value, or gets the default of a scene file in a new component. null removes the component. The checks are those of a scene file, and a refused change changes nothing.";
+const COMPONENT: &str = "A field that you do not give keeps its value, or gets the default of a scene file in a new component. null removes the component. The checks are those of a scene file, and a refused change changes nothing. A bone with a part of a physics rig refuses a change. Change the physics_rig field of its model.";
 
 pub(crate) fn physics_tool_definitions() -> Vec<Value> {
     let mut shape_cast = ray();
