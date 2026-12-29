@@ -34,9 +34,13 @@ fn world() -> World {
     world
 }
 
-/// Draws the world with one white square particle and gives the red value of the pixels in the
-/// middle column.
-fn draw(mut world: World, quad: ParticleQuadKind, particle: ParticleInstance) -> Vec<u8> {
+/// Draws the world with one white particle and gives the red value of each pixel.
+fn picture(
+    mut world: World,
+    shape: Shape2D,
+    quad: ParticleQuadKind,
+    particle: ParticleInstance,
+) -> Vec<u8> {
     let entity = world.spawn();
     let mut frame = FrameDesc::extract(&world);
     // Bloom gives light to the pixels around the quad.
@@ -51,7 +55,7 @@ fn draw(mut world: World, quad: ParticleQuadKind, particle: ParticleInstance) ->
         emitter: 0,
         place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
         blend: ParticleBlend::Alpha,
-        look: ParticleLook::Shape(Shape2D::Quad),
+        look: ParticleLook::Shape(shape),
         quad,
         flipbook: None,
         emissive: 1.0,
@@ -60,8 +64,21 @@ fn draw(mut world: World, quad: ParticleQuadKind, particle: ParticleInstance) ->
     }];
     let mut renderer = CpuRenderer::new(SIZE, SIZE).expect("CPU renderer");
     renderer.render(&frame, None).expect("draw the particle");
-    (0..SIZE)
-        .map(|row| renderer.rgba()[4 * (row * SIZE + SIZE / 2) as usize])
+    renderer
+        .rgba()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|pixel| pixel[0])
+        .collect()
+}
+
+/// The middle column of the picture of a square particle.
+fn draw(world: World, quad: ParticleQuadKind, particle: ParticleInstance) -> Vec<u8> {
+    picture(world, Shape2D::Quad, quad, particle)
+        .into_iter()
+        .skip(SIZE as usize / 2)
+        .step_by(SIZE as usize)
         .collect()
 }
 
@@ -107,4 +124,26 @@ fn fog_hides_the_far_part_of_a_flat_quad_more_than_its_near_part() {
     let column = draw(world, FLOOR, floor);
     let (near, far) = (column[SIZE as usize - 8], column[76]);
     assert!(near > far + 60 && far > 0, "near {near}, far {far}");
+}
+
+/// A ring looks the same from each angle, so its turn must not change the picture.
+#[test]
+fn a_flat_ring_keeps_its_edges_when_it_turns() {
+    let ring = |turn: f32| {
+        let particle = ParticleInstance {
+            position_size: [0.0, -1.8, 0.0, 5.0],
+            axis_rotation: [0.0, 0.0, 0.0, turn],
+            ..Default::default()
+        };
+        picture(world(), Shape2D::Ring, FLOOR, particle)
+    };
+    let (straight, turned) = (ring(0.0), ring(std::f32::consts::FRAC_PI_4));
+    assert!(straight.iter().any(|&red| red > 200), "the ring draws");
+    let change = straight
+        .iter()
+        .zip(&turned)
+        .map(|(a, b)| a.abs_diff(*b))
+        .max()
+        .unwrap();
+    assert!(change < 8, "a pixel changes by {change}");
 }
