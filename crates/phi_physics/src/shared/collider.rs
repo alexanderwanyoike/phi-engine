@@ -21,6 +21,8 @@ pub(crate) fn collider(
         shape
             .active_collision_types(ActiveCollisionTypes::all())
             .active_events(ActiveEvents::COLLISION_EVENTS)
+    } else if data.contact_events {
+        shape.active_events(ActiveEvents::COLLISION_EVENTS)
     } else {
         shape
     };

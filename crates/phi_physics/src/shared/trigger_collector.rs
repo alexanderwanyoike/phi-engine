@@ -47,9 +47,6 @@ impl TriggerCollector {
         );
         physics.step_with_events(hooks, &self.handler);
         let changes = self.receiver.try_iter().filter_map(|event| {
-            if !event.sensor() {
-                return None;
-            }
             let mut first = *self.known.get(&event.collider1())?;
             let mut second = *self.known.get(&event.collider2())?;
             if !world.is_alive(first) || !world.is_alive(second) {
@@ -59,7 +56,11 @@ impl TriggerCollector {
                 std::mem::swap(&mut first, &mut second);
             }
             Some(Change {
-                pair: Pair { first, second },
+                pair: Pair {
+                    sensor: event.sensor(),
+                    first,
+                    second,
+                },
                 started: event.started(),
                 removed: event.removed(),
             })
@@ -84,6 +85,8 @@ impl TriggerCollector {
 /// The entities of two colliders, in index order.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Pair {
+    /// One of the colliders is a sensor, so the event is a trigger event and not a contact event.
+    sensor: bool,
     first: Entity,
     second: Entity,
 }
@@ -98,10 +101,11 @@ struct Change {
 impl Change {
     fn event(self) -> PhysicsEvent {
         PhysicsEvent {
-            kind: if self.started {
-                PhysicsEventKind::TriggerEnter
-            } else {
-                PhysicsEventKind::TriggerExit
+            kind: match (self.pair.sensor, self.started) {
+                (true, true) => PhysicsEventKind::TriggerEnter,
+                (true, false) => PhysicsEventKind::TriggerExit,
+                (false, true) => PhysicsEventKind::ContactEnter,
+                (false, false) => PhysicsEventKind::ContactExit,
             },
             first: self.pair.first,
             second: self.pair.second,
