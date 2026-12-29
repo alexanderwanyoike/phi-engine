@@ -3,8 +3,8 @@
 mod ragdoll_fixture;
 
 use phi_scene::{
-    export_scene, ragdoll_state, BlendBack, Collider3D, ColliderShape3D, Joint, NewRig, PhysicsRig,
-    PoweredPart, RagdollState, RigPart,
+    export_scene, ragdoll_state, BlendBack, BodyImpulse3D, BodyImpulses3D, Collider3D,
+    ColliderShape3D, Joint, NewRig, PhysicsRig, PoweredPart, RagdollState, RigPart,
 };
 use ragdoll_fixture::{
     clip_pose, command, full_rig, kind, load, named, part, rig_of, start, world, PARTS,
@@ -161,4 +161,21 @@ fn a_new_rig_gives_the_old_parts_their_clip_pose_back() {
     world.insert_component(chest, fallen);
     assert_eq!(set_rig(&mut world, model, new_rig()), Ok(()));
     assert_eq!(ragdoll_fixture::transform(&world, "Chest"), pose);
+}
+
+#[test]
+fn a_new_rig_drops_the_impulses_of_the_old_parts() {
+    let mut world = world(true);
+    let model = load(&mut world, Some(full_rig()));
+    start(&mut world, model).unwrap();
+    let impulse = |entity| BodyImpulse3D {
+        entity,
+        impulse: phi_core::Vec3::new(0.0, 0.0, 1.0),
+        at: None,
+    };
+    let (chest, hips) = (named(&world, "Chest"), named(&world, "Hips"));
+    world.insert_resource(BodyImpulses3D(vec![impulse(chest), impulse(hips)]));
+    assert_eq!(set_rig(&mut world, model, new_rig()), Ok(()));
+    let impulses = &world.get_resource::<BodyImpulses3D>().unwrap().0;
+    assert!(impulses.is_empty(), "{impulses:?}");
 }
