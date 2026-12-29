@@ -1,10 +1,12 @@
 use phi_core::{Entity, World};
 
 use crate::physics::{
-    check_live_joined_bodies, check_live_model, remove_unused_poses, validate_entity_layers,
-    validate_joint_fields, validate_physics_entity, NodeParts,
+    check_live_joined_bodies, check_live_model, insert_joint, remove_unused_poses,
+    validate_entity_layers, validate_joint_fields, validate_physics_entity, NodeParts,
 };
-use crate::{CollisionLayerNames, EntityNode, SceneCommandResult, SceneError};
+use crate::{
+    CollisionLayerNames, EntityNode, Joint, JointFile, JointRest, SceneCommandResult, SceneError,
+};
 
 /// Adds, changes or removes one physics component, with the checks of the scene loader.
 pub(crate) fn set_component<T: Clone + 'static>(
@@ -27,6 +29,29 @@ pub(crate) fn set_component<T: Clone + 'static>(
         world.insert_component(entity, component);
     } else {
         world.remove_component::<T>(entity);
+    }
+    remove_unused_poses(world, entity);
+    Ok(SceneCommandResult::Updated { id })
+}
+
+/// Adds, changes or removes the joint, with the checks of the scene loader.
+pub(crate) fn set_joint(
+    world: &mut World,
+    id: u64,
+    joint: Option<Box<JointFile>>,
+) -> Result<SceneCommandResult, SceneError> {
+    let entity = Entity::from_u64(id);
+    if !world.is_alive(entity) {
+        return Err(SceneError::EntityNotFound(id));
+    }
+    if let Some(joint) = joint {
+        let mut node = EntityNode::from_entity(world, entity)?;
+        node.joint = Some(*joint.clone());
+        check_change(world, entity, &node, true)?;
+        insert_joint(world, entity, &joint);
+    } else {
+        world.remove_component::<Joint>(entity);
+        world.remove_component::<JointRest>(entity);
     }
     remove_unused_poses(world, entity);
     Ok(SceneCommandResult::Updated { id })

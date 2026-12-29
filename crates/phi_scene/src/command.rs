@@ -14,7 +14,7 @@ use crate::{
     particles_command, physics_command, physics_dimension, set_parent, set_world_position_2d,
     set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body,
     BurstParticlesArgs, CharacterBody, Collider2D, Collider3D, Environment, EnvironmentPatch,
-    KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields, PlayAnimationArgs,
+    JointFile, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields, PlayAnimationArgs,
     ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
     SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
     Tonemap, WorldPosition,
@@ -217,6 +217,12 @@ pub enum SceneCommand {
     SetCharacterBody {
         id: u64,
         character_body: Option<CharacterBody>,
+    },
+    /// Adds, changes or removes the joint of a body. A new joint rests in the pose of this moment. A
+    /// changed joint keeps its rest pose if `joint` gives no other.
+    SetJoint {
+        id: u64,
+        joint: Option<Box<JointFile>>,
     },
     UpdateEntity(UpdateEntityArgs),
     SetShadowMarkers {
@@ -475,6 +481,7 @@ pub fn apply_scene_command(
                 node.collider3d = collider
             })
         }
+        SceneCommand::SetJoint { id, joint } => physics_command::set_joint(world, id, joint),
         SceneCommand::SpawnEntity(args) => {
             let sprite = Sprite2D {
                 color: Color::rgba(args.color[0], args.color[1], args.color[2], args.color[3]),

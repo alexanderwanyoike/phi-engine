@@ -12,6 +12,20 @@ pub(crate) fn live_joint_file(world: &World, entity: Entity) -> Option<JointFile
     Some(joint.to_file(dimension, moved_from_rest(world, entity)))
 }
 
+/// Gives a live entity the joint of a checked `file`. A new joint rests in the pose of this moment,
+/// and a changed joint keeps its rest pose, if the file gives no other.
+pub(crate) fn insert_joint(world: &mut World, entity: Entity, file: &JointFile) {
+    let is_new = world.get_component::<Joint>(entity).is_none();
+    world.insert_component(entity, file.to_joint());
+    if let Some(pose) = file.rest {
+        let pose = pose.normalized();
+        world.insert_component(entity, JointRest { pose, body: None });
+    } else if is_new {
+        world.remove_component::<JointRest>(entity);
+    }
+    set_joint_rests(world, &[entity]);
+}
+
 /// The rest pose, if the entity still joins the same body and is not in this pose.
 fn moved_from_rest(world: &World, entity: Entity) -> Option<JointPose> {
     let rest = world.get_component::<JointRest>(entity)?;
