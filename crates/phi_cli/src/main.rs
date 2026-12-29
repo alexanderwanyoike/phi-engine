@@ -38,7 +38,7 @@ use std::path::{Path, PathBuf};
 
 use arguments::Arguments;
 use flag::Flag;
-use flags::{split_words, value_of, Flags, Word, Words};
+use flags::{split_words, value_of, Flags, Word};
 use lexopt::Parser;
 use phi_engine::render::RenderPreference;
 use phi_engine::{
@@ -450,8 +450,8 @@ fn main() {
         "build" => handle_build(&mut parser),
         "types" => handle_types(&mut parser),
         "asset" => {
-            refuse_unknown_flags(asset_inspect::FLAGS.check("asset inspect", &words));
-            if let Err(error) = asset_inspect::run(&words) {
+            let args = read_arguments("asset inspect", asset_inspect::FLAGS, &mut parser);
+            if let Err(error) = asset_inspect::run(&args) {
                 eprintln!("{error}");
                 std::process::exit(1);
             }
