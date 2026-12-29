@@ -1,12 +1,15 @@
+use phi_core::Entity;
 use phi_core::{Color, Vec3, World};
-use phi_scene::{joined_body, world_transform_3d, DebugLine3D, DebugLines, Joint, JointKind};
+use phi_scene::{
+    joined_body, world_transform_3d, Body, BodyKind, DebugLine3D, DebugLines, Joint, JointKind,
+};
 
 use super::compound_colliders::explicit_body;
 
 /// Half the length of the line along the axis of a joint, in metres.
 const AXIS_HALF_LENGTH: f32 = 0.15;
 
-/// For each enabled joint, a line from the centre of each of its two bodies to the anchor, and a
+/// For each enabled joint that physics makes, a line from the centre of each of its two bodies to the anchor, and a
 /// line along its free axis through the anchor.
 pub(crate) fn add_joint_lines(world: &World, lines: &mut DebugLines, color: Color) {
     for (entity, joint) in world.query::<Joint>() {
@@ -16,6 +19,9 @@ pub(crate) fn add_joint_lines(world: &World, lines: &mut DebugLines, color: Colo
         let Some(other) = joined_body(world, entity) else {
             continue;
         };
+        if !is_dynamic(world, entity) && !is_dynamic(world, other) {
+            continue;
+        }
         let (Some(own), Some(other)) = (
             world_transform_3d(world, entity),
             world_transform_3d(world, other),
@@ -41,4 +47,10 @@ pub(crate) fn add_joint_lines(world: &World, lines: &mut DebugLines, color: Colo
             );
         }
     }
+}
+
+fn is_dynamic(world: &World, entity: Entity) -> bool {
+    world
+        .get_component::<Body>(entity)
+        .is_some_and(|body| body.kind == BodyKind::Dynamic)
 }
