@@ -22,6 +22,8 @@ pub enum RagdollError {
         /// The bones of the parts, in the order of the rig.
         parts: Vec<String>,
     },
+    #[error("StartRagdoll needs a finite strength from 0 to 1. It got {0}.")]
+    Strength(f32),
     #[error("StopRagdoll needs a finite blend time of 0 or more seconds. It got {0}.")]
     BlendTime(f32),
 }
