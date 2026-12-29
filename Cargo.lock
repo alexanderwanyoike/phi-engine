@@ -2962,9 +2962,13 @@ dependencies = [
 name = "phi_ragdoll"
 version = "0.15.0"
 dependencies = [
+ "gltf-json",
+ "phi_animation",
+ "phi_asset",
  "phi_core",
  "phi_physics",
  "phi_scene",
+ "serde_json",
 ]
 
 [[package]]

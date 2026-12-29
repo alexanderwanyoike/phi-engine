@@ -2,11 +2,11 @@ use std::collections::{btree_map::Entry, BTreeMap, HashSet};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    ancestors, update_joint_rests, Body, CharacterBody, CollisionLayerNames, PhysicsEvents,
-    SceneRevision,
+    ancestors, joined_body, update_joint_rests, Body, CharacterBody, CollisionLayerNames,
+    PhysicsEvents, SceneRevision,
 };
 
-use super::body::{BodyInput, KinematicSync, PhysicsBody};
+use super::body::{BodyInput, KinematicSync, PhysicsBody, TeleportShift};
 use super::compound_colliders::collect_parts;
 use super::dim::rapier::dynamics::RigidBody;
 use super::dim::rapier::parry::partitioning::Bvh;
@@ -176,6 +176,7 @@ impl PhysicsWorld {
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
+        let left = self.left_by_teleports(world);
         let teleports = world
             .query::<PhysicsTeleport>()
             .into_iter()
@@ -262,10 +263,15 @@ impl PhysicsWorld {
                         .get_component::<InterpolatedPose>(body.entity)
                         .copied()
                         .unwrap_or_else(|| InterpolatedPose::new(body.transform()));
-                    interpolation.advance(body.transform(), settings.interpolation);
+                    if left.contains(&body.entity) {
+                        interpolation = InterpolatedPose::new(body.transform());
+                    } else {
+                        interpolation.advance(body.transform(), settings.interpolation);
+                    }
                     world.insert_component(body.entity, interpolation);
                 }
                 body.remember_inherited_motion(world);
+                body.end_step();
             }
         }
         world.insert_resource(poses);
@@ -273,6 +279,26 @@ impl PhysicsWorld {
             .resource_or_default::<PhysicsEvents>()
             .0
             .extend(events);
+    }
+
+    /// The bodies that stayed where they are while the nearest body above them moved with a
+    /// teleport. Their local poses jump, so their pose histories start again.
+    fn left_by_teleports(&self, world: &World) -> HashSet<Entity> {
+        let shift = |entity: Entity| {
+            self.bodies
+                .get(&entity.index)
+                .filter(|body| body.entity == entity)
+                .and_then(PhysicsBody::teleport_shift)
+        };
+        self.bodies
+            .values()
+            .map(|body| body.entity)
+            .filter(|&entity| {
+                shift(entity) == Some(TeleportShift::Stayed)
+                    && joined_body(world, entity)
+                        .is_some_and(|above| shift(above) == Some(TeleportShift::Moved))
+            })
+            .collect()
     }
 
     /// Rapier does not apply a new gravity to a body that sleeps, so a change wakes the bodies.
