@@ -11,8 +11,8 @@ use super::dim::rapier::pipeline::{ActiveHooks, PairFilterContext, PhysicsHooks}
 use super::dim::{self, RapierWorld, Transform};
 
 /// The pairs of bodies that never touch: the two bodies of each enabled joint, each part of a rig
-/// and the nearest body above its model, and the bodies with `CollisionExceptions`. The physics step and `moveAndSlide` read them. The queries of a game and
-/// the sensors do not.
+/// and the nearest body above its model, and the bodies with `CollisionExceptions`. The physics
+/// step and `moveAndSlide` read them. The queries of a game and the sensors do not.
 #[derive(Default)]
 pub(crate) struct ExceptedPairs(BTreeSet<Pair>);
 
@@ -100,13 +100,15 @@ fn read_pairs(world: &World) -> BTreeSet<Pair> {
     // Each sync reads the body above the model, so a script can move the model below another body.
     let parts = world.query::<RigPart>().into_iter();
     let carried = parts.filter_map(|(entity, part)| {
-        let is_here = physics_dimension(world, entity) == Some(dim::DIMENSION)
-            && explicit_body(world, entity);
+        if physics_dimension(world, entity) != Some(dim::DIMENSION) || !explicit_body(world, entity)
+        {
+            return None;
+        }
         // The model root has no physics, so `joined_body` cannot start at it.
         let holder = ancestors(world, part.model)
             .take_while(|&above| world.get_component::<Transform>(above).is_some())
             .find(|&above| explicit_body(world, above))
-            .filter(|&above| is_here && physics_dimension(world, above) == Some(dim::DIMENSION))?;
+            .filter(|&above| physics_dimension(world, above) == Some(dim::DIMENSION))?;
         Some(pair(entity.to_u64(), holder.to_u64()))
     });
     let lists = world.query::<CollisionExceptions>().into_iter();

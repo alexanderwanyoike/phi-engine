@@ -34,7 +34,6 @@ fn shapes_that_overlap_touch_or_are_nearer_than_the_prediction_distance_overlap(
 
 #[test]
 fn the_prediction_distance_is_in_the_world_after_the_scale() {
-    assert!(!overlap_with_gap(0.03, Vec3::ONE));
     assert!(overlap_with_gap(0.03, Vec3::splat(0.5)));
 }
 

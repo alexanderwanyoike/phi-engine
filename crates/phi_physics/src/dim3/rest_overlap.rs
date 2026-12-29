@@ -16,7 +16,8 @@ pub fn colliders_overlap(
     first: (&Collider3D, &[Transform3D]),
     second: (&Collider3D, &[Transform3D]),
 ) -> bool {
-    // Rapier makes contacts for shapes nearer than this distance, so these push in the first step.
+    // Rapier makes contacts for shapes nearer than this distance, so these act from the first step
+    // when the parts move toward each other.
     let near = IntegrationParameters::default().prediction_distance();
     let placed = |(data, chain): (&Collider3D, &[Transform3D])| {
         let transform = chain_transform(chain.iter().copied());
