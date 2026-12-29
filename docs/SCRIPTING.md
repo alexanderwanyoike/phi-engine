@@ -2247,7 +2247,7 @@ export class Bottle extends Component {
 
 These rules are the same for both kinds of events.
 
-- After the fixed step, Phi calls the hook of both entities. Each hook receives the other entity. Phi skips an entity that is destroyed before its callback. If the first of the two destroys itself, the second still gets its call, and `other.isAlive` is then `false`. A step with no events calls no physics script phase.
+- After the fixed step, Phi calls the hook of both entities. Each hook receives the other entity. Phi skips an entity that is destroyed before its callback. If the first of the two destroys itself, the second still gets its call, and `other.isAlive` is `false` at the latest after the step. A step with no events calls no physics script phase.
 - The layers and masks of the two colliders must match.
 - An event goes to the entities that have the colliders. A child collider thus gives its own events, and the body above it gets none for it. The colliders of one body give no events to each other. A child that goes to the body that it touches gives an exit.
 - Phi sorts the events of each dimension in a step by kind (trigger enter, trigger exit, contact enter, contact exit), then by the entity indices.
