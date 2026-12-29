@@ -10,12 +10,12 @@ mod rig;
 use std::collections::BTreeMap;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_core::{Entity, Name, Vec3, World};
+use phi_core::{Entity, Name, Quat, Vec3, World};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, spawn_model, spawn_prefab, Body,
-    BodyKind, Collider3D, ColliderShape3D, CollisionLayerNames, GltfLoader, Joint, JointKind,
-    Model, ModelInstanceNode, PhysicsFields, PrefabDocument, PrefabInstanceNode, PrefabLibrary,
-    RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
+    BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames, GltfLoader, Joint,
+    JointKind, JointPose, JointRest, Model, ModelInstanceNode, PhysicsFields, PrefabDocument,
+    PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -168,6 +168,28 @@ fn assert_parts(world: &World) {
         world.get_component::<Joint>(arm).map(|joint| joint.kind),
         Some(JointKind::Hinge { .. })
     ));
+
+    // The rest of a joint is the pose of the model in the space of the part above.
+    for (part, above, position) in [
+        (chest, hips, Vec3::new(0.0, 0.6, 0.0)),
+        (arm, chest, Vec3::new(0.4, 0.0, 0.0)),
+    ] {
+        let rest = world.get_component::<JointRest>(part).copied();
+        let Some(JointRest {
+            pose:
+                JointPose::In3D {
+                    position: found,
+                    rotation,
+                },
+            body: Some(body),
+        }) = rest
+        else {
+            panic!("no 3D rest: {rest:?}");
+        };
+        assert_eq!(body, above);
+        assert!(found.abs_diff_eq(position, 1e-5), "{found}");
+        assert!(rotation.abs_diff_eq(Quat::IDENTITY, 1e-5), "{rotation}");
+    }
 
     for (part, mass) in [(hips, HIPS_MASS), (chest, 4.0), (arm, 1.0)] {
         assert_eq!(
@@ -329,4 +351,44 @@ fn the_export_has_the_rig_and_no_component_of_a_part() {
     for field in ["body", "collider3d", "joint", "children"] {
         assert!(model.get(field).is_none(), "{field} in {model}");
     }
+}
+
+#[test]
+fn a_part_goes_on_the_first_bone_with_its_name_in_depth_first_order() {
+    let rig = json!({
+        "layers": ["parts"],
+        "mask": [],
+        "parts": [{ "bone": "Spine", "shape": { "sphere": { "radius": 0.1 } }, "mass": 1 }]
+    });
+    let node = json!({ "name": "Body", "model": MODEL, "physics_rig": rig });
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": VERSION,
+        "root": { "name": "Enemy", "children": [node] }
+    }))
+    .unwrap();
+    let mut world = world();
+    let expanded = prefab.expanded_nodes(&mut world).unwrap();
+    let spines: Vec<bool> = expanded
+        .iter()
+        .filter(|node| node.entity.name.as_deref() == Some("Spine"))
+        .map(|node| node.entity.body.is_some())
+        .collect();
+    assert_eq!(spines, [true, false]);
+
+    let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap();
+    let instance: PrefabInstanceNode = serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
+    spawn_prefab(&mut world, &library, &instance, None).unwrap();
+    let hips = named(&world, "Hips");
+    let spines: Vec<(bool, bool)> = world
+        .query::<Name>()
+        .into_iter()
+        .filter(|(_, name)| name.0 == "Spine")
+        .map(|(entity, _)| {
+            let parent = world.get_component::<ChildOf>(entity).map(ChildOf::parent);
+            let below_hips = parent == Some(hips);
+            (below_hips, world.get_component::<RigPart>(entity).is_some())
+        })
+        .collect();
+    assert!(spines.contains(&(true, true)), "{spines:?}");
+    assert!(spines.contains(&(false, false)), "{spines:?}");
 }
