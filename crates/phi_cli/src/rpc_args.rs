@@ -69,14 +69,6 @@ fn rpc_flags(cmd: &str) -> Flags {
             values: &[],
             switches: &[display_rpc::KEEP],
         },
-        "saves-read" | "saves-delete" => Flags {
-            values: &["--slot"],
-            switches: &[],
-        },
-        "saves-write" => Flags {
-            values: &["--version", "--data", "--slot"],
-            switches: &[],
-        },
         "settings-set" => Flags {
             values: &["--text-scale", "--vibration"],
             switches: &[],
@@ -253,6 +245,9 @@ pub(crate) fn rpc_command(
         | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, line),
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, line),
+        "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
+            saves_rpc::request(command, line)
+        }
         _ => {
             let rest = line.rest()?;
             let mut words = vec![Word::Value(command)];
@@ -272,9 +267,6 @@ fn word_command(
     args: &[Word],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     match command {
-        "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
-            saves_rpc::request(command, args)
-        }
         "settings-state" | "settings-set" | "settings-save" | "settings-reset" => {
             settings_rpc::request(command, args)
         }

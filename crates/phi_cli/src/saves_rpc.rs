@@ -3,40 +3,35 @@ use std::num::NonZeroU32;
 use phi_engine::storage::SaveName;
 use serde_json::{json, Value};
 
-use crate::flags::{Word, Words};
-use crate::rpc_params::set_once;
+use crate::rpc_flag::RpcFlag;
+use crate::rpc_line::RpcLine;
 use crate::rpc_request_error::RpcRequestError;
+
+const SLOT: RpcFlag = RpcFlag::value("--slot", "slot", name);
+const VERSION: RpcFlag = RpcFlag::value("--version", "version", version);
+const DATA: RpcFlag = RpcFlag::value("--data", "data", data);
 
 /// The commands of the save tools, with the checks of the names and the JSON before a connection.
 pub(crate) fn request(
     command: &str,
-    args: &[Word],
+    line: &mut RpcLine,
 ) -> Result<(&'static str, Value), RpcRequestError> {
-    use RpcRequestError::InvalidArguments;
-    let (method, file, options) = match (command, args) {
-        ("saves-list", []) => return Ok(("saves.list", json!({}))),
-        ("saves-read", [Word::Value(file), options @ ..]) => ("saves.read", file, options),
-        ("saves-write", [Word::Value(file), options @ ..]) => ("saves.write", file, options),
-        ("saves-delete", [Word::Value(file), options @ ..]) => ("saves.delete", file, options),
-        _ => return Err(InvalidArguments),
+    let flags: &[RpcFlag] = match command {
+        "saves-read" | "saves-delete" => &[SLOT],
+        "saves-write" => &[SLOT, VERSION, DATA],
+        _ => &[],
     };
-    let writes = method == "saves.write";
-    let mut params = json!({ "file": name(file)? });
-    let mut options = Words::new(options);
-    while let Some(option) = options.next() {
-        let value = options.value().ok_or(InvalidArguments)?;
-        let (field, value) = match option {
-            Word::Flag("--slot") => ("slot", name(value)?),
-            Word::Flag("--version") if writes => ("version", version(value)?),
-            Word::Flag("--data") if writes => ("data", data(value)?),
-            _ => return Err(InvalidArguments),
-        };
-        set_once(&mut params, field, value)?;
-    }
-    if writes && (params.get("version").is_none() || params.get("data").is_none()) {
-        return Err(InvalidArguments);
-    }
-    Ok((method, params))
+    let args = line.read(command, flags)?;
+    let (method, fields) = match (command, args.values().as_slice()) {
+        ("saves-list", []) => ("saves.list", json!({})),
+        ("saves-read", [file]) => ("saves.read", json!({ "file": name(file)? })),
+        ("saves-write", [file]) if args.field(VERSION).is_some() && args.field(DATA).is_some() => {
+            ("saves.write", json!({ "file": name(file)? }))
+        }
+        ("saves-delete", [file]) => ("saves.delete", json!({ "file": name(file)? })),
+        _ => return Err(RpcRequestError::InvalidArguments),
+    };
+    Ok((method, args.params(fields)))
 }
 
 fn name(name: &str) -> Result<Value, RpcRequestError> {
