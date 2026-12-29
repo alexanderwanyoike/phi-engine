@@ -75,6 +75,7 @@ fn step(
         animation_models: None,
         animator_updates: updates,
         particles_updates: Vec::new(),
+        rig_updates: Vec::new(),
         world_links: &[],
         local_transforms: &[],
         entity_updates: Vec::new(),
@@ -170,6 +171,7 @@ fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
         entity: EntityNode::default(),
         animator: Some(AnimatorState::idle(&path)),
         animator_targets: Vec::new(),
+        rig: None,
     };
     let prefab = serde_json::to_value(WirePrefabNode::from(&expanded)).unwrap();
     for value in [live, prefab] {

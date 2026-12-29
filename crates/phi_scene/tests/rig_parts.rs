@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, Name, Quat, Vec3, World};
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, spawn_model, spawn_prefab, Body,
-    BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames, GltfLoader, Joint,
-    JointKind, JointPose, JointRest, Model, ModelInstanceNode, NewRig, PhysicsFields,
-    PrefabDocument, PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigPart, SceneCommand,
-    SceneDocument,
+    apply_scene_command, export_scene, load_scene_into_world, rig_part_bones, spawn_model,
+    spawn_prefab, Body, BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames,
+    GltfLoader, Joint, JointKind, JointPose, JointRest, Model, ModelInstanceNode, ModelPath,
+    NewRig, PhysicsFields, PrefabDocument, PrefabInstanceNode, PrefabLibrary, PrefabRig,
+    PrefabRigPart, RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -450,4 +450,74 @@ fn a_part_goes_on_the_first_bone_with_its_name_in_depth_first_order() {
         .collect();
     assert!(spines.contains(&(true, true)), "{spines:?}");
     assert!(spines.contains(&(false, false)), "{spines:?}");
+}
+
+#[test]
+fn the_model_node_of_a_prefab_lists_the_parts_of_the_spawned_rig() {
+    let mut world = world();
+    let expanded = prefab().expanded_nodes(&mut world).unwrap();
+    let index = |name: &str| {
+        expanded
+            .iter()
+            .position(|node| node.entity.name.as_deref() == Some(name))
+            .unwrap()
+    };
+    let part = |bone: &str, above: Option<usize>| PrefabRigPart {
+        node: index(bone),
+        bone: bone.to_owned(),
+        above,
+    };
+    let parts = vec![
+        part("Hips", None),
+        part("Chest", Some(0)),
+        part("LeftArm", Some(1)),
+    ];
+    let rig = PrefabRig {
+        model: ModelPath::new(MODEL).unwrap(),
+        parts,
+    };
+    assert_eq!(expanded[index("Body")].rig, Some(rig));
+    assert!(expanded
+        .iter()
+        .enumerate()
+        .all(|(node, found)| node == index("Body") || found.rig.is_none()));
+    spawn(&mut world);
+    let bones: Vec<&str> = rig_part_bones(&world, named(&world, "Body"))
+        .into_iter()
+        .map(|(_, bone)| bone)
+        .collect();
+    assert_eq!(bones, ["Hips", "Chest", "LeftArm"]);
+}
+
+#[test]
+fn the_rig_of_a_prefab_names_the_part_nodes_after_a_bone_attachment_moves_the_nodes() {
+    let mut world = world();
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": VERSION,
+        "root": { "name": "Enemy", "children": [
+            { "name": "Mount", "bone_attachment": { "model": "Body", "bone": "Chest" } },
+            model_node()
+        ] }
+    }))
+    .unwrap();
+    let expanded = prefab.expanded_nodes(&mut world).unwrap();
+    let name = |index: usize| expanded[index].entity.name.as_deref();
+    let mount = (0..expanded.len())
+        .find(|&i| name(i) == Some("Mount"))
+        .unwrap();
+    assert_eq!(expanded[mount].parent_index.and_then(name), Some("Chest"));
+    let rig = expanded.iter().find_map(|node| node.rig.as_ref()).unwrap();
+    let parts: Vec<(Option<&str>, &str, Option<usize>)> = rig
+        .parts
+        .iter()
+        .map(|part| (name(part.node), part.bone.as_str(), part.above))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            (Some("Hips"), "Hips", None),
+            (Some("Chest"), "Chest", Some(0)),
+            (Some("LeftArm"), "LeftArm", Some(1))
+        ]
+    );
 }

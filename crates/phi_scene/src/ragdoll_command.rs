@@ -2,7 +2,7 @@ use phi_core::{Entity, Transform3D, World};
 
 use crate::imported_model_node::ImportedModelNode;
 use crate::{
-    ancestors, descendants, drive_pose, BlendBack, BlendFrom, Body, BodyImpulses3D, BodyKind,
+    ancestors, drive_pose, rig_part_bones, BlendBack, BlendFrom, Body, BodyImpulses3D, BodyKind,
     ClipPose, InterpolatedPose3D, Joint, ModelInstance, PhysicsRig, PoseOffset, PoweredPart,
     RagdollError, RagdollsEnabled, RigPart, SceneCommandResult, SceneError,
 };
@@ -152,9 +152,9 @@ fn rig_parts(world: &World, id: u64) -> Result<(Entity, Vec<Entity>), SceneError
 }
 
 fn parts(world: &World, model: Entity) -> Vec<Entity> {
-    descendants(world, model)
+    rig_part_bones(world, model)
         .into_iter()
-        .filter(|&entity| is_part_of(world, entity, model))
+        .map(|(part, _)| part)
         .collect()
 }
 

@@ -38,6 +38,11 @@ export const createLayer = Symbol('createLayer');
 export const declareLayers = Symbol('declareLayers');
 export const layerBones = Symbol('layerBones');
 
+export const createRig = Symbol('createRig');
+export const updateRig = Symbol('updateRig');
+export const syncRig = Symbol('syncRig');
+export const startedRigPart = Symbol('startedRigPart');
+
 export const particlesKey = Symbol('particlesKey');
 export const createParticles = Symbol('createParticles');
 export const updateParticles = Symbol('updateParticles');

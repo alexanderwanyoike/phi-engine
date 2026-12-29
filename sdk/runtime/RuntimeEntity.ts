@@ -11,6 +11,9 @@ import type { ParticlesBus } from '../particles/ParticlesBus';
 import { isParticlesKey, type ParticlesKey } from '../particles/ParticlesKey';
 import type { AnimatorWire } from './AnimationWire';
 import type { ParticlesWire } from './ParticlesWire';
+import type { RigWire } from './RigWire';
+import { PhysicsRig } from '../physics/PhysicsRig';
+import type { RigHost } from '../physics/RigHost';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
@@ -113,6 +116,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
   private animator: Animator | null = null;
 
   private particles: Particles | null = null;
+
+  private rig: PhysicsRig | null = null;
+
+  /** A part of a rig that a start made free of the clip, up to the end of its blend. */
+  [internal.startedRigPart] = false;
 
   private readonly componentNames = new WeakMap<Component, string>();
 
@@ -325,6 +333,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
   [internal.syncAnimator](state: AnimatorWire, bus: AnimationBus): void {
     if (this.animator) this.animator[internal.updateAnimator](state);
     else this.animator = Animator[internal.createAnimator](this, state, bus, this.world);
+  }
+
+  [internal.syncRig](state: RigWire, host: RigHost): void {
+    if (this.rig) this.rig[internal.updateRig](state);
+    else this.rig = PhysicsRig[internal.createRig](state, host);
   }
 
   [internal.syncParticles](state: ParticlesWire | null, bus: ParticlesBus): void {

@@ -69,6 +69,17 @@ pub enum RuntimeCommand {
         #[serde(default)]
         at: Option<[f32; 2]>,
     },
+    StartRagdoll {
+        id: i64,
+        #[serde(default)]
+        from: Option<String>,
+        #[serde(default)]
+        strength: f32,
+    },
+    StopRagdoll {
+        id: i64,
+        blend: f32,
+    },
     Despawn {
         id: i64,
     },
@@ -196,6 +207,15 @@ impl RuntimeCommand {
                 | Self::SetBus(_)
                 | Self::StopBus(_)
         )
+    }
+
+    /// The model of a start or a stop. The scripts change their copy of the rig at the call, so
+    /// Rust sends the rig again after the step, also when it refused the command.
+    pub(crate) fn rig_id(&self) -> Option<i64> {
+        match self {
+            Self::StartRagdoll { id, .. } | Self::StopRagdoll { id, .. } => Some(*id),
+            _ => None,
+        }
     }
 
     /// The script ids of the entities that this command spawns.
