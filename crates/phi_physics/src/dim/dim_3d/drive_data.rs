@@ -41,13 +41,29 @@ pub(crate) fn drive_joint(motors: &Motors, in_world: bool) -> Option<GenericJoin
     }
     if in_world {
         let (stiffness, damping) = spring(motors.carried.mass);
-        for axis in [JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ] {
+        let moves = [JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ];
+        for (axis, lift) in moves.into_iter().zip(motors.lift.to_array()) {
             joint = joint
-                .motor_position(axis, 0.0, stiffness, damping)
+                .motor_position(axis, lift, stiffness, damping)
                 .motor_model(axis, MotorModel::ForceBased);
         }
     }
     Some(joint.build())
+}
+
+/// The target of the linear motors of a drive in the world, in the axes of its pose.
+pub(crate) fn drive_lift(drive: &JointDrive3D, gravity: Vec3) -> Vec3 {
+    // A spring of stiffness m * w^2 sags g / w^2 under the weight of the carried mass, and a
+    // soft drive then lets the feet press the floor and the body lean. A target this far up holds
+    // the weight. For a strength near the smallest f32 the target is too large for an f32, and
+    // such a drive holds nothing.
+    let omega = TAU * drive.frequency;
+    let lift = drive.rotation.inverse() * (-gravity / (omega * omega));
+    if lift.is_finite() {
+        lift
+    } else {
+        Vec3::ZERO
+    }
 }
 
 /// The turn speed from `old` to `new` in the axes of `new`, in radians per second.

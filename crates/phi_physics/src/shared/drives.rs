@@ -3,10 +3,12 @@ use std::collections::BTreeMap;
 use phi_core::{Entity, Time, Vec3, World};
 use phi_scene::{physics_dimension, DriveSpace, JointDrive3D, JointPose};
 
+use crate::PhysicsSettings;
+
 use super::body::PhysicsBody;
 use super::dim::rapier::dynamics::{ImpulseJointHandle, RigidBodyBuilder, RigidBodyHandle};
 use super::dim::rapier::math::Pose;
-use super::dim::{self, body_stretch, rapier_math, RapierWorld};
+use super::dim::{self, body_stretch, rapier_math, RapierWorld, Vect};
 
 /// The second Rapier joint of each dynamic body with a `JointDrive3D`. A drive in the world pulls
 /// toward a hidden kinematic body with no collider, which follows the pose of the drive.
@@ -34,6 +36,8 @@ pub(super) struct Motors {
     /// The turn speed of the drive pose in the axes of `frame1`. With it, a moving clip gives no
     /// lag, and a still clip gives 0.
     pub(super) spin: Vec3,
+    /// The target of the linear motors in the axes of `frame1`.
+    pub(super) lift: Vec3,
 }
 
 /// The mass of the driven part and of each driven part below it, and the largest principal value
@@ -48,6 +52,7 @@ pub(super) struct Carried {
 #[derive(Clone, Copy)]
 struct ThisStep {
     dt: f32,
+    gravity: Vect,
 }
 
 struct WantedDrive {
@@ -92,13 +97,19 @@ impl Drives {
             dt: world
                 .get_resource::<Time>()
                 .map_or(0.0, |time| time.fixed_dt),
+            gravity: dim::gravity(
+                &world
+                    .get_resource::<PhysicsSettings>()
+                    .cloned()
+                    .unwrap_or_default(),
+            ),
         };
         for (index, wanted) in wanted {
             let carried = carried.get(&index).copied().unwrap_or_default();
             match self.made.get_mut(&index) {
                 Some(made) => made.update(world, &wanted, carried, step, rapier),
                 None => {
-                    if let Some(made) = MadeDrive::new(world, &wanted, carried, rapier) {
+                    if let Some(made) = MadeDrive::new(world, &wanted, carried, step, rapier) {
                         self.made.insert(index, made);
                     }
                 }
@@ -194,9 +205,10 @@ impl MadeDrive {
         world: &World,
         wanted: &WantedDrive,
         carried: Carried,
+        step: ThisStep,
         rapier: &mut RapierWorld,
     ) -> Option<Self> {
-        let motors = motors(world, wanted, carried)?;
+        let motors = motors(world, wanted, carried, step)?;
         let data = dim::drive_joint(&motors, wanted.other.is_none())?;
         let (other, hidden) = match wanted.other {
             Some((_, other)) => (other, None),
@@ -233,7 +245,7 @@ impl MadeDrive {
             }
         }
         self.drive = wanted.drive;
-        let Some(mut motors) = motors(world, wanted, carried) else {
+        let Some(mut motors) = motors(world, wanted, carried, step) else {
             return;
         };
         // The hidden body of a drive in the world has the speed of its moves already.
@@ -260,16 +272,20 @@ impl MadeDrive {
 }
 
 /// The motors of a drive that does not turn.
-fn motors(world: &World, wanted: &WantedDrive, carried: Carried) -> Option<Motors> {
-    let frame1 = match wanted.other {
-        Some((other, _)) => pose_in_joined_body(world, other, &wanted.drive)?,
-        None => Pose::IDENTITY,
+fn motors(world: &World, wanted: &WantedDrive, carried: Carried, step: ThisStep) -> Option<Motors> {
+    let (frame1, lift) = match wanted.other {
+        Some((other, _)) => (
+            pose_in_joined_body(world, other, &wanted.drive)?,
+            Vec3::ZERO,
+        ),
+        None => (Pose::IDENTITY, dim::drive_lift(&wanted.drive, step.gravity)),
     };
     Some(Motors {
         frame1,
         frequency: wanted.drive.frequency,
         carried,
         spin: Vec3::ZERO,
+        lift,
     })
 }
 
@@ -293,8 +309,11 @@ fn same_motor_bits(old: &Motors, new: &Motors) -> bool {
             motors.carried.mass,
             motors.carried.inertia,
         ];
-        let spin = motors.spin.to_array();
-        (numbers.map(f32::to_bits), spin.map(f32::to_bits))
+        let turn_and_lift = [motors.spin.to_array(), motors.lift.to_array()];
+        (
+            numbers.map(f32::to_bits),
+            turn_and_lift.map(|three| three.map(f32::to_bits)),
+        )
     };
     same_pose_bits(old.frame1, new.frame1) && bits(old) == bits(new)
 }

@@ -17,6 +17,11 @@ pub(crate) fn drive_joint(_motors: &Motors, _in_world: bool) -> Option<GenericJo
 }
 
 /// A 2D body has no drive.
+pub(crate) fn drive_lift(_drive: &JointDrive3D, _gravity: phi_core::Vec2) -> Vec3 {
+    Vec3::ZERO
+}
+
+/// A 2D body has no drive.
 pub(crate) fn drive_spin(_old: Pose, _new: Pose, _dt: f32) -> Vec3 {
     Vec3::ZERO
 }

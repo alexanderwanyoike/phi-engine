@@ -23,7 +23,7 @@ pub(crate) mod rapier_math;
 mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
-pub(crate) use drive_data::{carried, drive_joint, drive_spin, world_pose};
+pub(crate) use drive_data::{carried, drive_joint, drive_lift, drive_spin, world_pose};
 pub(crate) use joint_data::{
     joined_pose, limit_unit, locked_frame, own_frame, rapier_joint, widened,
 };
