@@ -5,6 +5,7 @@ use phi_scene::{set_parent, BodyKind, KeepTransform, PhysicsEventKind};
 
 use super::contact_scene::{enter, exit, ContactScene, Event};
 use super::dim::{Collider, PhysicsTeleport, Vect};
+use crate::PhysicsSettings;
 
 /// The events of the steps after `edit` changed two boxes that touch.
 fn events_after(edit: impl Fn(&mut ContactScene, [Entity; 2])) -> (Vec<Event>, [Entity; 2]) {
@@ -59,8 +60,21 @@ fn a_new_kind_of_body_ends_and_starts_a_touch() {
         scene.set_body(body, kind);
         assert_eq!(scene.steps(3), [exit(wall, body)], "{kind:?}");
         scene.set_body(body, BodyKind::Dynamic);
+        scene.collider(wall).friction = 0.9;
         assert_eq!(scene.steps(3), [enter(wall, body)], "{kind:?}");
     }
+}
+
+#[test]
+fn an_edit_of_the_floor_below_a_body_that_sleeps_gives_no_event() {
+    let mut scene = ContactScene::new();
+    scene.ride.world.insert_resource(PhysicsSettings::default());
+    let floor = scene.body(Vect::ZERO, BodyKind::Static);
+    let body = scene.body(Vect::Y, BodyKind::Dynamic);
+    assert_eq!(scene.steps(300), [enter(floor, body)]);
+    assert!(scene.ride.physics.body(body).unwrap().is_sleeping());
+    scene.collider(floor).friction = 0.9;
+    assert_eq!(scene.steps(5), []);
 }
 
 /// In one step, the pair leaves the sensor and touches.
@@ -129,4 +143,16 @@ fn a_removed_collider_gives_an_exit_and_a_removed_entity_gives_none() {
         scene.ride.world.despawn(body);
     });
     assert_eq!(events, []);
+}
+
+/// The new entity gets the index of the old one.
+#[test]
+fn a_new_entity_in_the_place_of_a_removed_one_gives_its_own_enter() {
+    let mut scene = ContactScene::new();
+    let [wall, old] = scene.touching_pair();
+    scene.step();
+    scene.ride.world.despawn(old);
+    let new = scene.body(Vect::X, BodyKind::Dynamic);
+    assert_eq!(new.index, old.index);
+    assert_eq!(scene.steps(3), [enter(wall, new)]);
 }
