@@ -8,11 +8,14 @@
 //!   phi --version | phi -V
 
 mod animation_rpc;
+mod arguments;
 mod asset_inspect;
 mod asset_report_text;
 mod audio_rpc;
 mod capture_rpc;
 mod display_rpc;
+mod flag;
+mod flag_error;
 mod flags;
 mod names_file_error;
 mod new_project_error;
@@ -33,7 +36,10 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
+use arguments::Arguments;
+use flag::Flag;
 use flags::{split_words, value_of, Flags, Word, Words};
+use lexopt::Parser;
 use phi_engine::render::RenderPreference;
 use phi_engine::{
     check_names_file, run_project_with_options, write_names_file, NamesFileState, RunMode,
@@ -133,6 +139,15 @@ fn refuse_unknown_flags(check: Result<(), String>) {
         eprintln!("{line}");
         std::process::exit(1);
     }
+}
+
+/// Reads the arguments of a command. A wrong flag prints its line and exits, with no usage, as an
+/// unknown command does.
+fn read_arguments(command: &str, flags: &[Flag], parser: &mut Parser) -> Arguments {
+    Arguments::read(command, flags, parser).unwrap_or_else(|error| {
+        eprintln!("{error}");
+        std::process::exit(1);
+    })
 }
 
 fn print_usage() {
@@ -388,9 +403,9 @@ fn handle_build(args: &[Word]) {
     }
 }
 
-fn handle_types(args: &[Word]) {
-    refuse_unknown_flags(TypesArgs::FLAGS.check("types", args));
-    let args = TypesArgs::parse(args).unwrap_or_else(|message| {
+fn handle_types(parser: &mut Parser) {
+    let args = read_arguments("types", TypesArgs::FLAGS, parser);
+    let args = TypesArgs::parse(&args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
         std::process::exit(1);
     });
@@ -444,12 +459,13 @@ fn main() {
     };
 
     let words = split_words(&args[1..]);
+    let mut parser = Parser::from_args(args[1..].to_vec());
     match sub {
         "run" => handle_run(&words),
         "new" => handle_new(&words),
         "rpc" => handle_rpc(&words),
         "build" => handle_build(&words),
-        "types" => handle_types(&words),
+        "types" => handle_types(&mut parser),
         "asset" => {
             refuse_unknown_flags(asset_inspect::FLAGS.check("asset inspect", &words));
             if let Err(error) = asset_inspect::run(&words) {
