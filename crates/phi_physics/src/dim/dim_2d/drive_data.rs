@@ -40,3 +40,15 @@ pub(crate) fn carried(
 ) -> Carried {
     Carried::default()
 }
+
+/// A 2D body has no drive.
+pub(crate) fn weight_turn(
+    _rapier: &RapierWorld,
+    _parts: &[(RigidBodyHandle, Pose)],
+    _own_frame: Pose,
+    _carried: Carried,
+    _frequency: f32,
+    _gravity: Vect,
+) -> Pose {
+    Pose::IDENTITY
+}
