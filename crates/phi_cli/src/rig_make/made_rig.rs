@@ -74,7 +74,8 @@ impl MadeRig {
 
     /// The angles of each joint, so that a person can change a ball into a hinge.
     pub fn angle_text(&self) -> String {
-        if self.no_clips {
+        let has_joint = self.file.parts.iter().any(|part| part.joint.is_some());
+        if self.no_clips && has_joint {
             let [low, high] = DEFAULT_TWIST_DEGREES;
             return format!(
                 "The model has no clips, so each ball has swing_degrees {DEFAULT_SWING_DEGREES} \
