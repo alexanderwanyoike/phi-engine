@@ -4,6 +4,6 @@ pub struct PrefabRigPart {
     /// The index of the node of the part in the expanded nodes.
     pub node: usize,
     pub bone: String,
-    /// The index of the nearest part above it in the parts of the rig.
+    /// The index of the nearest part above it in `PrefabRig::parts`.
     pub above: Option<usize>,
 }

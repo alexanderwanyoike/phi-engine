@@ -5,8 +5,12 @@ use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacem
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
 use crate::{
-    AnimatorState, BonePathId, EntityNode, PrefabDocument, PrefabRigPart, SceneError, SceneNode,
+    AnimatorState, BonePathId, EntityNode, ModelPath, PrefabDocument, PrefabRig, PrefabRigPart,
+    SceneError, SceneNode,
 };
+
+/// The expanded index and the bone of each part of one rig, in the order of the rig file.
+type RigNodes<'a> = Vec<(usize, &'a str)>;
 
 /// One entity of the prefab, after all ready model nodes have been expanded.
 pub struct ExpandedPrefabNode {
@@ -14,8 +18,8 @@ pub struct ExpandedPrefabNode {
     pub entity: EntityNode,
     pub animator: Option<AnimatorState>,
     pub animator_targets: Vec<BonePathId>,
-    /// The parts of the rig of a model node, in tree order. Empty for each other node.
-    pub rig_parts: Vec<PrefabRigPart>,
+    /// The rig of a model node with a `physics_rig`.
+    pub rig: Option<PrefabRig>,
 }
 
 impl PrefabDocument {
@@ -60,7 +64,7 @@ impl PrefabDocument {
                         entity: flat_entity(entity),
                         animator: None,
                         animator_targets: Vec::new(),
-                        rig_parts: Vec::new(),
+                        rig: None,
                     });
                 }
                 SceneNode::Model(instance) => {
@@ -72,7 +76,7 @@ impl PrefabDocument {
                         // An unknown bone gives its error when a script spawns the prefab.
                         parts.extend(rig.parts.iter().filter_map(|part| {
                             let bone = first_bone(&nodes, &part.bone)?;
-                            Some((start, start + bone, rig, part))
+                            Some((start, &instance.model, start + bone, rig, part))
                         }));
                     }
                     for node in nodes {
@@ -90,31 +94,30 @@ impl PrefabDocument {
                             } else {
                                 Vec::new()
                             },
-                            rig_parts: Vec::new(),
+                            rig: None,
                         });
                     }
                 }
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
         }
-        for &(_, index, rig, part) in &parts {
+        for &(_, _, index, rig, part) in &parts {
             let entity = &mut expanded[index].entity;
             entity.body = Some(rig.part_body());
             entity.collider3d = Some(rig.part_collider(part));
             entity.joint = part.joint.clone();
         }
         let (mut expanded, new_index) = attach_expanded(expanded, &attachments, &indices);
-        let mut rigs: Vec<(usize, Vec<(usize, &str)>)> = Vec::new();
-        for (model, part, _, file) in parts {
+        let mut rigs: Vec<(usize, &ModelPath, RigNodes)> = Vec::new();
+        for (model, path, part, _, file) in parts {
             let (model, part) = (new_index[model], new_index[part]);
-            match rigs.iter_mut().find(|(found, _)| *found == model) {
-                Some((_, rig)) => rig.push((part, &file.bone)),
-                None => rigs.push((model, vec![(part, &file.bone)])),
+            match rigs.iter_mut().find(|(found, _, _)| *found == model) {
+                Some((_, _, rig)) => rig.push((part, &file.bone)),
+                None => rigs.push((model, path, vec![(part, &file.bone)])),
             }
         }
-        for (model, mut rig) in rigs {
-            rig.sort_unstable();
-            let rig_parts = rig
+        for (model, path, rig) in rigs {
+            let parts = rig
                 .iter()
                 .map(|&(node, bone)| PrefabRigPart {
                     node,
@@ -122,7 +125,10 @@ impl PrefabDocument {
                     above: part_above(&expanded, &rig, node, model),
                 })
                 .collect();
-            expanded[model].rig_parts = rig_parts;
+            expanded[model].rig = Some(PrefabRig {
+                model: path.clone(),
+                parts,
+            });
         }
         Ok(expanded)
     }

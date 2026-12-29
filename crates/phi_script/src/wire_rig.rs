@@ -2,15 +2,17 @@ use phi_core::{Entity, EntityHashMap, World};
 use phi_physics::PhysicsWorld3D;
 use phi_ragdoll::is_settled;
 use phi_scene::{
-    ancestors, ragdoll_state, rig_part_bones, Body, BodyKind, ClipPose, PhysicsRig, RagdollState,
+    ancestors, ragdoll_state, rig_part_bones, Body, BodyKind, ClipPose, ModelInstance, PhysicsRig,
+    RagdollState,
 };
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct WireRig {
+    model: String,
     state: RagdollState,
     settled: bool,
-    /// In tree order.
+    /// In the order of the rig file, as the errors of Rust list them.
     parts: Vec<WireRigPart>,
 }
 
@@ -31,7 +33,13 @@ impl WireRig {
         ids: &EntityHashMap<i64>,
         model: Entity,
     ) -> Option<Self> {
-        let bones = rig_part_bones(world, model);
+        let rig = world.get_component::<PhysicsRig>(model)?;
+        let path = world
+            .get_component::<ModelInstance>(model)?
+            .path
+            .to_string();
+        let mut bones = rig_part_bones(world, model);
+        bones.sort_by_key(|&(_, bone)| rig.file.parts.iter().position(|part| part.bone == bone));
         let entities: Vec<Entity> = bones.iter().map(|&(part, _)| part).collect();
         let parts = bones
             .iter()
@@ -50,6 +58,7 @@ impl WireRig {
             })
             .collect::<Option<_>>()?;
         Some(Self {
+            model: path,
             state: ragdoll_state(world, model),
             settled: physics.is_some_and(|physics| is_settled(world, physics, model)),
             parts,
