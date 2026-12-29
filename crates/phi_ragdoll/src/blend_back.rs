@@ -1,4 +1,4 @@
-use phi_core::{Entity, Mat4, Time, Transform3D, World};
+use phi_core::{Entity, Mat4, Time, Transform3D, Vec3, World};
 use phi_scene::{ancestors, world_transform_3d, BlendBack, BlendFrom, ClipPose, RigPart};
 
 use crate::limp_pose::LimpPose;
@@ -20,69 +20,103 @@ pub(crate) fn blend_back(world: &mut World) {
         .into_iter()
         .map(|(part, blend)| (part, *blend))
         .collect();
+    // All kept poses come before the first write, because a part keeps its pose in the space of
+    // the part above as the last physics step left it.
+    let steps: Vec<BlendStep> = parts
+        .into_iter()
+        .filter_map(|(part, blend)| BlendStep::of(world, part, blend, dt))
+        .collect();
     let mut first_steps = Vec::new();
-    for (part, mut blend) in parts {
-        let Some(ClipPose(clip)) = world.get_component::<ClipPose>(part).copied() else {
-            world.remove_component::<BlendBack>(part);
+    for step in steps {
+        world.remove_component::<LimpPose>(step.part);
+        let Some(kept) = step.kept else {
+            world.insert_component(step.part, step.clip);
+            world.remove_component::<ClipPose>(step.part);
+            world.remove_component::<BlendBack>(step.part);
             continue;
         };
-        let Some(local) = world.get_component::<Transform3D>(part).copied() else {
-            continue;
-        };
-        let weight = if blend.duration > 0.0 {
-            ((blend.elapsed + dt) / blend.duration).min(1.0)
-        } else {
-            1.0
-        };
-        if weight >= 1.0 {
-            world.insert_component(part, clip);
-            world.remove_component::<ClipPose>(part);
-            world.remove_component::<BlendBack>(part);
-            world.remove_component::<LimpPose>(part);
-            continue;
+        if let Some(shown) = step.shown {
+            first_steps.push((step.part, shown));
         }
-        let space = BlendSpace::of(world, part);
-        let kept = match blend.from {
-            BlendFrom::Kept(kept) => matrix(kept),
-            BlendFrom::Physics => match space.kept_from_physics(world, part) {
-                Some((kept, world_pose)) => {
-                    if space.above.is_none() {
-                        first_steps.push((part, world_pose));
-                    }
-                    kept
-                }
-                None => space.chain * matrix(local),
-            },
-            BlendFrom::Now => space.chain * matrix(local),
-        };
-        world.remove_component::<LimpPose>(part);
         let (_, kept_rotation, kept_position) = kept.to_scale_rotation_translation();
         let (clip_scale, clip_rotation, clip_position) =
-            (space.chain * matrix(clip)).to_scale_rotation_translation();
+            (step.chain * matrix(step.clip)).to_scale_rotation_translation();
         let mixed = Mat4::from_scale_rotation_translation(
             clip_scale,
-            kept_rotation.slerp(clip_rotation, weight),
-            kept_position.lerp(clip_position, weight),
+            kept_rotation.slerp(clip_rotation, step.weight),
+            kept_position.lerp(clip_position, step.weight),
         );
         let (_, rotation, position) =
-            (space.chain.inverse() * mixed).to_scale_rotation_translation();
+            (step.chain.inverse() * mixed).to_scale_rotation_translation();
         world.insert_component(
-            part,
+            step.part,
             Transform3D {
                 position,
                 rotation: rotation.normalize(),
-                scale: local.scale,
+                scale: step.scale,
             },
         );
-        blend.elapsed += dt;
-        blend.from = BlendFrom::Kept(transform(kept));
-        world.insert_component(part, blend);
+        let blend = BlendBack {
+            elapsed: step.blend.elapsed + dt,
+            from: BlendFrom::Kept(transform(kept)),
+            ..step.blend
+        };
+        world.insert_component(step.part, blend);
     }
     if !first_steps.is_empty() {
         world
             .resource_or_default::<FirstBlendSteps>()
             .0
             .extend(first_steps);
+    }
+}
+
+/// One step of the blend of a part.
+struct BlendStep {
+    part: Entity,
+    blend: BlendBack,
+    clip: Transform3D,
+    scale: Vec3,
+    chain: Mat4,
+    weight: f32,
+    /// The pose to blend from, in the space of the blend. `None` at the end of the blend.
+    kept: Option<Mat4>,
+    /// The world pose from physics of a part with no part above, in its first blend step.
+    shown: Option<Transform3D>,
+}
+
+impl BlendStep {
+    fn of(world: &World, part: Entity, blend: BlendBack, dt: f32) -> Option<Self> {
+        let ClipPose(clip) = *world.get_component::<ClipPose>(part)?;
+        let local = *world.get_component::<Transform3D>(part)?;
+        let weight = if blend.duration > 0.0 {
+            ((blend.elapsed + dt) / blend.duration).min(1.0)
+        } else {
+            1.0
+        };
+        let space = BlendSpace::of(world, part);
+        let mut shown = None;
+        let kept = (weight < 1.0).then(|| match blend.from {
+            BlendFrom::Kept(kept) => matrix(kept),
+            BlendFrom::Physics => match space.kept_from_physics(world, part) {
+                Some((kept, world_pose)) => {
+                    shown = space.above.is_none().then_some(world_pose);
+                    kept
+                }
+                None => space.chain * matrix(local),
+            },
+            BlendFrom::Now => space.chain * matrix(local),
+        });
+        Some(Self {
+            part,
+            blend,
+            clip,
+            scale: local.scale,
+            chain: space.chain,
+            weight,
+            kept,
+            shown,
+        })
     }
 }
 
