@@ -105,3 +105,23 @@ fn a_word_that_the_command_does_not_take_is_refused() {
         );
     }
 }
+
+#[test]
+fn a_wrong_number_gives_one_line_and_no_usage() {
+    for (args, line) in [
+        (
+            &["bloom"][..],
+            "bloom needs a finite number, such as 0.5. It got no number.\n",
+        ),
+        (
+            &["step", "many"],
+            "step needs a whole number of steps, such as 6. It got many.\n",
+        ),
+        (
+            &["sky-turn", "east"],
+            "sky-turn needs a finite number of radians, such as 1.5. It got east.\n",
+        ),
+    ] {
+        assert_eq!(stderr(args), line, "{args:?}");
+    }
+}
