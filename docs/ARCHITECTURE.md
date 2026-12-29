@@ -276,7 +276,7 @@ Each physics step first sets the rest poses, then the joints (`phi_physics/src/s
 * A new joint holds the two bodies where they are at that moment, so it gives them no speed. The rest pose gives only the zero of the free angles and distances. The same is true for a joint that a game sets to `enabled: false` and on again: it does not pull the bodies together. If the pose is outside a limit, the joint moves the bodies back to the limit in some steps.
 * A new limit changes the joint and keeps its place. A new kind, anchor, axis, other body or scale makes a new joint, and the two bodies keep their poses.
 * A change wakes the two bodies. A joint with no change lets them sleep.
-* The anchor, the axis and the limits are in the space of the entity, so they include its scale and its mirror. A 2D hinge has no axis. Its positive direction is the direction of a positive `rotation`, and a mirror turns this around, as it does for a 3D hinge with the axis `[0, 0, 1]`.
+* The anchor, the axis and the limits are in the space of the entity, so they include its scale and its mirror. A 2D hinge has no axis and is equal to a 3D hinge with the axis `[0, 0, 1]`. A mirror above the entity changes the side of the limits and of its `rotation` together, so the same limits stay correct. A mirror on the entity itself changes only the side of its limits.
 * One of the two bodies must be dynamic. Two bodies that physics does not move get no Rapier joint.
 * Joined bodies never touch each other (see below).
 * Each body with a joint gets 4 more solver iterations, because a chain of light and heavy bodies needs them.
