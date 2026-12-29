@@ -79,7 +79,7 @@ fn the_enemy_of_the_guide_takes_a_hit_dies_and_comes_back() {
     let walked = world_position(&app, "Enemy").z;
     assert!(walked > 0.3, "the enemy walks {walked} m");
 
-    step_to(&mut app, &mut done, 31);
+    step_to(&mut app, &mut done, 32);
     assert_eq!(rig(&app), RagdollState::Powered, "the first shot");
     step_to(&mut app, &mut done, 50);
     assert!(
@@ -89,7 +89,7 @@ fn the_enemy_of_the_guide_takes_a_hit_dies_and_comes_back() {
     step_to(&mut app, &mut done, 85);
     assert_eq!(rig(&app), RagdollState::Off, "the enemy does not recover");
 
-    step_to(&mut app, &mut done, 91);
+    step_to(&mut app, &mut done, 92);
     assert_eq!(rig(&app), RagdollState::Limp, "the lethal shot");
     assert_eq!(clip_speed(&app), 0.0, "the clip of a dead enemy plays on");
     step_to(&mut app, &mut done, 230);
@@ -129,7 +129,7 @@ fn the_doors_of_the_guide_turn_on_their_hinges_up_to_their_limits() {
         &mut app,
         SceneCommand::ApplyImpulse {
             id: door,
-            impulse: Vec3::new(0.0, 0.0, 200.0),
+            impulse: Vec3::new(0.0, 0.0, 0.3),
             at: Some(Vec3::new(3.9, 1.0, 0.0)),
         },
     );
@@ -137,7 +137,7 @@ fn the_doors_of_the_guide_turn_on_their_hinges_up_to_their_limits() {
         &mut app,
         SceneCommand::ApplyImpulse2D {
             id: door_2d,
-            impulse: Vec2::new(10.0, 0.0),
+            impulse: Vec2::new(0.1, 0.0),
             at: Some(Vec2::new(0.0, 0.1)),
         },
     );
@@ -151,6 +151,12 @@ fn the_doors_of_the_guide_turn_on_their_hinges_up_to_their_limits() {
             .rotation
             * Vec3::X;
         let turn = (-along.z).atan2(along.x).to_degrees();
+        let door_centre = world_position(&app, "Door");
+        let hinge = door_centre - along * 0.5;
+        assert!(
+            (hinge - Vec3::new(3.0, 1.0, 0.0)).length() < 0.05,
+            "the hinge of the door moves to {hinge}"
+        );
         let turn_2d = app
             .world
             .get_component::<Transform2D>(named(&app, "Door 2D"))
@@ -163,8 +169,8 @@ fn the_doors_of_the_guide_turn_on_their_hinges_up_to_their_limits() {
         }
     }
     assert!(
-        largest[0] > 30.0,
-        "the 3D door turns only {} degrees",
+        largest[0] > 98.0,
+        "the 3D door stops at {} degrees, before its limit",
         largest[0]
     );
     assert!(
