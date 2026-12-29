@@ -1,7 +1,9 @@
 use phi_core::{Entity, World};
 
 use super::dimension::{has_body, physics_dimension, PhysicsDimension};
-use crate::{Body, BodyKind, CharacterBody, ChildOf, InterpolatedPose2D, InterpolatedPose3D};
+use crate::{
+    Body, BodyKind, CharacterBody, ChildOf, InterpolatedPose2D, InterpolatedPose3D, Joint,
+};
 
 /// Root 2D physics bodies, including ones that scripts can change to a moving kind.
 pub fn has_root_body_2d(world: &World, entity: Entity) -> bool {
@@ -13,14 +15,14 @@ pub fn has_root_body_3d(world: &World, entity: Entity) -> bool {
     has_root_body(world, entity, PhysicsDimension::Three)
 }
 
-/// The root bodies that the 2D physics plugin can interpolate.
+/// The 2D bodies that the physics plugin interpolates: root bodies and joined bodies.
 pub fn has_interpolated_body_2d(world: &World, entity: Entity) -> bool {
-    is_root(world, entity) && can_render_interpolated_body_2d(world, entity)
+    is_free(world, entity) && can_render_interpolated_body_2d(world, entity)
 }
 
-/// The root bodies that the current 3D physics plugin can interpolate.
+/// The 3D bodies that the physics plugin interpolates: root bodies and joined bodies.
 pub fn has_interpolated_body_3d(world: &World, entity: Entity) -> bool {
-    is_root(world, entity) && can_render_interpolated_body_3d(world, entity)
+    is_free(world, entity) && can_render_interpolated_body_3d(world, entity)
 }
 
 pub(crate) fn can_render_interpolated_body_3d(world: &World, entity: Entity) -> bool {
@@ -49,6 +51,18 @@ fn has_root_body(world: &World, entity: Entity, dimension: PhysicsDimension) -> 
 
 fn is_root(world: &World, entity: Entity) -> bool {
     world.get_component::<ChildOf>(entity).is_none()
+}
+
+/// A body that the physics moves on its own: a root body, or a dynamic body on an enabled joint.
+/// The pose history of a body with a parent is local, so the parent blends first.
+fn is_free(world: &World, entity: Entity) -> bool {
+    is_root(world, entity)
+        || (world
+            .get_component::<Body>(entity)
+            .is_some_and(|body| body.kind == BodyKind::Dynamic)
+            && world
+                .get_component::<Joint>(entity)
+                .is_some_and(|joint| joint.enabled))
 }
 
 fn has_moving_body(world: &World, entity: Entity, dimension: PhysicsDimension) -> bool {
