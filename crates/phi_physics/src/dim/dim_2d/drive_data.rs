@@ -5,6 +5,7 @@ use rapier2d::math::Pose;
 use rapier2d::pipeline::PhysicsWorld as RapierWorld;
 
 use super::super::drives::{Carried, Motors};
+use super::Vect;
 
 /// A 2D body has no drive.
 pub(crate) fn world_pose(_drive: &JointDrive3D) -> Option<Pose> {
@@ -17,7 +18,7 @@ pub(crate) fn drive_joint(_motors: &Motors, _in_world: bool) -> Option<GenericJo
 }
 
 /// A 2D body has no drive.
-pub(crate) fn drive_lift(_drive: &JointDrive3D, _gravity: phi_core::Vec2) -> Vec3 {
+pub(crate) fn drive_lift(_drive: &JointDrive3D, _gravity: Vect) -> Vec3 {
     Vec3::ZERO
 }
 
