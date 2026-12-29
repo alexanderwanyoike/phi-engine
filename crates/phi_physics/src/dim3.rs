@@ -66,6 +66,15 @@ mod collider_debug_tests;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+#[path = "shared/contact_change_tests.rs"]
+mod contact_change_tests;
+#[cfg(test)]
+#[path = "shared/contact_event_tests.rs"]
+mod contact_event_tests;
+#[cfg(test)]
+#[path = "shared/contact_scene.rs"]
+mod contact_scene;
+#[cfg(test)]
 mod dimension_tests;
 #[cfg(test)]
 mod event_tests;
