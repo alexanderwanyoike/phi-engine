@@ -5,7 +5,8 @@ use phi_scene::{set_parent, KeepTransform, RigPart};
 use serde_json::json;
 
 use super::dim::rapier::pipeline::ActiveHooks;
-use super::joint_scene::{at, JointScene};
+use super::joint_panel::at;
+use super::joint_scene::JointScene;
 
 fn holder(name: &str, x: f32, children: serde_json::Value) -> serde_json::Value {
     json!({
