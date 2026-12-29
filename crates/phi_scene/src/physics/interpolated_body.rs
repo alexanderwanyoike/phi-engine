@@ -72,3 +72,76 @@ fn has_moving_body(world: &World, entity: Entity, dimension: PhysicsDimension) -
         || world.get_component::<CharacterBody>(entity).is_some();
     moves && physics_dimension(world, entity) == Some(dimension)
 }
+
+#[cfg(test)]
+mod tests {
+    use phi_core::{Transform2D, Transform3D, Vec3};
+
+    use super::*;
+    use crate::{set_parent, JointKind, KeepTransform};
+
+    fn body(kind: BodyKind) -> Body {
+        Body {
+            kind,
+            ..Body::default()
+        }
+    }
+
+    fn joint(enabled: bool) -> Joint {
+        Joint {
+            enabled,
+            anchor: Vec3::ZERO,
+            kind: JointKind::Fixed,
+        }
+    }
+
+    /// A child 2D body below a kinematic 2D body.
+    fn child_2d(kind: BodyKind, joint: Option<Joint>) -> (World, Entity) {
+        let mut world = World::new();
+        let parent = world.spawn();
+        world.insert_component(parent, Transform2D::default());
+        world.insert_component(parent, body(BodyKind::Kinematic));
+        let child = world.spawn();
+        world.insert_component(child, Transform2D::default());
+        world.insert_component(child, body(kind));
+        if let Some(joint) = joint {
+            world.insert_component(child, joint);
+        }
+        set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+        (world, child)
+    }
+
+    #[test]
+    fn a_dynamic_2d_body_with_a_parent_has_a_pose_history_only_on_an_enabled_joint() {
+        let cases = [
+            (BodyKind::Dynamic, Some(joint(true)), true),
+            (BodyKind::Dynamic, Some(joint(false)), false),
+            (BodyKind::Dynamic, None, false),
+            (BodyKind::Kinematic, Some(joint(true)), false),
+        ];
+        for (kind, joint, expected) in cases {
+            let (world, child) = child_2d(kind, joint);
+            assert_eq!(
+                has_interpolated_body_2d(&world, child),
+                expected,
+                "{kind:?} {joint:?}"
+            );
+            assert!(!has_interpolated_body_3d(&world, child));
+        }
+    }
+
+    #[test]
+    fn a_dynamic_3d_body_on_an_enabled_joint_has_a_pose_history() {
+        let mut world = World::new();
+        let parent = world.spawn();
+        world.insert_component(parent, Transform3D::default());
+        world.insert_component(parent, body(BodyKind::Kinematic));
+        let child = world.spawn();
+        world.insert_component(child, Transform3D::default());
+        world.insert_component(child, body(BodyKind::Dynamic));
+        world.insert_component(child, joint(true));
+        set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+        assert!(has_interpolated_body_3d(&world, child));
+        assert!(!has_interpolated_body_2d(&world, child));
+    }
+}
