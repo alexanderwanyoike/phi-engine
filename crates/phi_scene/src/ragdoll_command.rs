@@ -2,8 +2,8 @@ use phi_core::{Entity, Transform3D, World};
 
 use crate::imported_model_node::ImportedModelNode;
 use crate::{
-    ancestors, descendants, Body, BodyKind, ClipPose, Joint, PhysicsRig, RagdollError,
-    RagdollsEnabled, RigPart, SceneCommandResult, SceneError,
+    ancestors, descendants, Body, BodyKind, ClipPose, InterpolatedPose3D, Joint, PhysicsRig,
+    RagdollError, RagdollsEnabled, RigPart, SceneCommandResult, SceneError,
 };
 
 /// Makes each part of the rig of `id` dynamic. The pose of the bone stays, and becomes its clip
@@ -41,6 +41,9 @@ pub(crate) fn start(world: &mut World, id: u64) -> Result<SceneCommandResult, Sc
             body.kind = BodyKind::Dynamic;
         }
         world.insert_component(part, ClipPose(pose));
+        // A start in a fixed step comes after the physics prepare, which gives a new body its
+        // history. The first blend must start at the pose before the first dynamic step.
+        world.insert_component(part, InterpolatedPose3D::new(pose));
     }
     Ok(SceneCommandResult::Updated { id })
 }

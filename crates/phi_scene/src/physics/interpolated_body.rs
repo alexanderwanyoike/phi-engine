@@ -2,7 +2,7 @@ use phi_core::{Entity, World};
 
 use super::dimension::{has_body, physics_dimension, PhysicsDimension};
 use crate::{
-    Body, BodyKind, CharacterBody, ChildOf, InterpolatedPose2D, InterpolatedPose3D, Joint,
+    Body, BodyKind, CharacterBody, ChildOf, ClipPose, InterpolatedPose2D, InterpolatedPose3D, Joint,
 };
 
 /// Root 2D physics bodies, including ones that scripts can change to a moving kind.
@@ -53,10 +53,12 @@ fn is_root(world: &World, entity: Entity) -> bool {
     world.get_component::<ChildOf>(entity).is_none()
 }
 
-/// A body that the physics moves on its own: a root body, or a dynamic body on an enabled joint.
-/// The pose history of a body with a parent is local, so the parent blends first.
+/// A body that the physics moves on its own: a root body, a limp part of a rig, or a dynamic body
+/// on an enabled joint. The pose history of a body with a parent is local, so the parent blends
+/// first.
 fn is_free(world: &World, entity: Entity) -> bool {
     is_root(world, entity)
+        || world.get_component::<ClipPose>(entity).is_some()
         || (world
             .get_component::<Body>(entity)
             .is_some_and(|body| body.kind == BodyKind::Dynamic)
