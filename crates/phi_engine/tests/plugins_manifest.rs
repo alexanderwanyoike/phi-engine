@@ -106,3 +106,21 @@ fn only_the_ragdoll_plugin_tells_the_scene_checks_that_ragdolls_are_on() {
         );
     }
 }
+
+#[test]
+fn only_the_cloth_plugin_tells_the_scene_checks_that_cloth_is_on() {
+    for (settings, enabled) in [
+        ("[plugins]\ncloth = true\n", true),
+        ("[plugins]\nragdoll = true\n", false),
+        ("", false),
+    ] {
+        let app = load(settings).unwrap().build_app(true).unwrap();
+        assert_eq!(
+            app.world
+                .get_resource::<phi_scene::ClothEnabled>()
+                .is_some(),
+            enabled,
+            "{settings:?}"
+        );
+    }
+}
