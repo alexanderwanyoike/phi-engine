@@ -11,7 +11,8 @@ const SHADOW_CASTER_LAYERS_SCENE_VERSION: u32 = 24;
 const SKY_TURN_SCENE_VERSION: u32 = 24;
 const SHAPE_HALF_SIZE_SCENE_VERSION: u32 = 24;
 const JOINT_SCENE_VERSION: u32 = 24;
-const PHYSICS_RIG_SCENE_VERSION: u32 = 24;
+/// The first scene and prefab version with the `physics_rig` field of a model node.
+pub const PHYSICS_RIG_SCENE_VERSION: u32 = 24;
 /// The half size that each shape sprite drew at before the files had `shape_half_size`.
 const OLD_SHAPE_HALF_SIZE: f64 = 0.82;
 
