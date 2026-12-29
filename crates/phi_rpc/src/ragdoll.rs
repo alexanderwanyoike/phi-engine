@@ -60,8 +60,11 @@ pub(crate) fn state(world: &World, params: Value) -> Result<Value, RpcErrorObjec
     report(world, id)
 }
 
+/// An error in the rig names the field, such as `rig.parts[0].mass`, as a scene load does.
 fn args<T: for<'de> Deserialize<'de>>(params: Value) -> Result<T, RpcErrorObject> {
-    serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)
+    serde_path_to_error::deserialize(params).map_err(|error| {
+        RpcErrorObject::invalid_params(phi_json::error_at(error.path(), error.inner()))
+    })
 }
 
 /// Each command gives the state after it, as `animation.play` does.
