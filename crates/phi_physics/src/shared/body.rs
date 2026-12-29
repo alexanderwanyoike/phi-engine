@@ -87,11 +87,24 @@ pub(crate) struct PhysicsBody {
     is_released: bool,
     /// The body teleported after the last physics step.
     is_teleported: bool,
+    /// A teleport reached the body after the last physics step. Only `end_step` clears it.
+    teleport_since_step: bool,
+    /// The world pose after the last physics step.
+    stepped_pose: Transform,
     inherited_target: Option<Transform>,
     /// The transforms gave the pose after the last physics step, and not Rapier. The pose is then
     /// below the transforms of the bodies above, which can be one step before their Rapier poses.
     pub is_placed: bool,
     colliders: ColliderBindings,
+}
+
+/// What a teleport did to the world pose of a body since the last physics step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TeleportShift {
+    /// The body is at a new place in the world.
+    Moved,
+    /// The body is where the last physics step put it.
+    Stayed,
 }
 
 #[derive(Clone, Copy)]
@@ -135,6 +148,8 @@ impl PhysicsBody {
             has_old_velocity: false,
             is_released: false,
             is_teleported: false,
+            teleport_since_step: false,
+            stepped_pose: input.world_pose,
             inherited_target: None,
             is_placed: true,
             settings: input.settings,
@@ -267,6 +282,7 @@ impl PhysicsBody {
                 self.has_old_velocity = motion == KinematicSync::Teleport;
             }
         }
+        self.teleport_since_step |= teleport;
         self.world_pose = target;
         self.local = input.local;
         self.parent = input.parent;
@@ -323,6 +339,21 @@ impl PhysicsBody {
             }
             Ok(_) => {}
         }
+    }
+
+    pub fn teleport_shift(&self) -> Option<TeleportShift> {
+        let pose = (self.world_pose.position, self.world_pose.rotation);
+        let stepped = (self.stepped_pose.position, self.stepped_pose.rotation);
+        match (self.teleport_since_step, pose == stepped) {
+            (false, _) => None,
+            (true, true) => Some(TeleportShift::Stayed),
+            (true, false) => Some(TeleportShift::Moved),
+        }
+    }
+
+    pub fn end_step(&mut self) {
+        self.teleport_since_step = false;
+        self.stepped_pose = self.world_pose;
     }
 
     pub fn transform(&self) -> Transform {
