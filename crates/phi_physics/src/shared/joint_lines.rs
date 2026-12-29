@@ -8,8 +8,8 @@ use super::dim::{self, Vect};
 /// Half the length of the line along the axis of a joint, in metres.
 const AXIS_HALF_LENGTH: f32 = 0.15;
 
-/// For each enabled joint that physics makes, a line from the centre of each of its two bodies to the anchor, and a
-/// line along its free axis through the anchor.
+/// For each enabled joint that physics makes, a line from the centre of each of its two bodies to
+/// the anchor, and a line along its free axis through the anchor.
 pub(crate) fn add_joint_lines(world: &World, lines: &mut DebugLines, color: Color) {
     for (entity, joint) in world.query::<Joint>() {
         if !joint.enabled || !explicit_body(world, entity) {
