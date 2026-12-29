@@ -42,3 +42,23 @@ impl PoseOffset {
         (elapsed < Self::FADE).then_some(Self { elapsed, ..self })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use phi_core::{Quat, Vec3};
+
+    use super::PoseOffset;
+
+    #[test]
+    fn the_difference_fades_in_straight_and_spherical_steps() {
+        let offset = PoseOffset {
+            position: Vec3::new(0.2, 0.0, 0.0),
+            rotation: Quat::from_rotation_z(1.0),
+            elapsed: PoseOffset::FADE / 2.0,
+        };
+        let (position, rotation) = offset.apply((Vec3::ZERO, Quat::IDENTITY));
+        assert!(position.distance(Vec3::new(0.1, 0.0, 0.0)) < 1e-6);
+        assert!(rotation.angle_between(Quat::from_rotation_z(0.5)) < 1e-5);
+        assert_eq!(offset.after(PoseOffset::FADE / 2.0), None);
+    }
+}
