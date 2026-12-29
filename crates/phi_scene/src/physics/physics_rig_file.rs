@@ -64,8 +64,19 @@ fn error(
 }
 
 impl PhysicsRigFile {
+    /// A rig with the default damping.
+    pub fn new(layers: Vec<String>, mask: Vec<String>, parts: Vec<RigPartFile>) -> Self {
+        Self {
+            layers,
+            mask,
+            linear_damping: default_linear_damping(),
+            angular_damping: default_angular_damping(),
+            parts,
+        }
+    }
+
     /// Checks the fields that need no model. `path` is the JSON path of the model placement.
-    pub(crate) fn check_fields(
+    pub fn check_fields(
         &self,
         path: &str,
         layers: &CollisionLayerNames,
