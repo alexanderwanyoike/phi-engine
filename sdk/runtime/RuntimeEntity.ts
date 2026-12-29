@@ -14,6 +14,7 @@ import type { ParticlesWire } from './ParticlesWire';
 import type { RigWire } from './RigWire';
 import { PhysicsRig } from '../physics/PhysicsRig';
 import type { RigHost } from '../physics/RigHost';
+import { isPhysicsRigKey, type PhysicsRigKey } from '../physics/PhysicsRigKey';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
@@ -337,7 +338,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   [internal.syncRig](state: RigWire, host: RigHost): void {
     if (this.rig) this.rig[internal.updateRig](state);
-    else this.rig = PhysicsRig[internal.createRig](state, host);
+    else this.rig = PhysicsRig[internal.createRig](this.id, state, host);
   }
 
   [internal.syncParticles](state: ParticlesWire | null, bus: ParticlesBus): void {
@@ -350,13 +351,22 @@ export class RuntimeEntity implements Entity, TransformOwner {
     type: AnimatorKey<M, L>,
   ): Animator<M, L> | null;
   get<E extends EffectPath>(type: ParticlesKey<E>): Particles<E> | null;
+  get<M extends ModelPath>(type: PhysicsRigKey<M>): PhysicsRig<M> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
-  get(type: EngineDataClass<EngineData> | AnimatorKey<string> | ParticlesKey<string>): unknown {
+  get(
+    type:
+      | EngineDataClass<EngineData>
+      | AnimatorKey<string>
+      | ParticlesKey<string>
+      | PhysicsRigKey<string>,
+  ): unknown {
     if (typeof type !== 'function') {
       if (isParticlesKey(type)) return this.#particlesOf(type);
+      if (isPhysicsRigKey(type)) return this.#rigOf(type);
       if (!type || type[internal.animatorKey] !== true) {
         throw new TypeError(
-          'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+          'get() needs a data class, Animator.of(model), Particles.of(effect) or ' +
+            'PhysicsRig.of(model).',
         );
       }
       const { animator } = this;
@@ -373,6 +383,14 @@ export class RuntimeEntity implements Entity, TransformOwner {
     // The script can change the data at any time, so flush compares it from now on.
     if (data) this.world[internal.watchEntity](this);
     return data;
+  }
+
+  #rigOf(key: PhysicsRigKey<string>): PhysicsRig | null {
+    const { rig } = this;
+    if (!rig || rig.model === key.model) return rig;
+    throw new Error(
+      `get(PhysicsRig.of('${key.model}')) found the PhysicsRig of ${String(rig.model)}.`,
+    );
   }
 
   #particlesOf(key: ParticlesKey<string>): Particles | null {

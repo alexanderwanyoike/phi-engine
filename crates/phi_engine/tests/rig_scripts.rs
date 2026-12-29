@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name};
 use phi_engine::LoadedProject;
-use phi_scene::{apply_scene_command, SceneCommand};
+use phi_scene::{apply_scene_command, ragdoll_state, Body, BodyKind, RagdollState, SceneCommand};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -63,6 +63,9 @@ fn build(entities: Value) -> App {
 
 /// A project with the entities and the scripts of the entry file.
 fn build_with(entities: Value, scripts: PathBuf) -> App {
+    let prefab = json!({ "version": 24, "root": { "name": "Enemy", "children": [
+        { "name": "Body", "model": MODEL, "physics_rig": rig() }
+    ] } });
     let scene = json!({ "version": 24, "entities": entities });
     let reader = MemoryReader::default();
     let (root, bytes) = rig::rig();
@@ -71,7 +74,7 @@ fn build_with(entities: Value, scripts: PathBuf) -> App {
         "[project]\nname = 'Rig scripts'\n[plugins]\nragdoll = true\n[physics]\nlayers = ['parts', \
          'world']\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
-        BTreeMap::new(),
+        BTreeMap::from([("prefabs/enemy.pfb".to_owned(), prefab.to_string())]),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
@@ -191,5 +194,183 @@ fn rust_sends_a_rig_again_after_a_refused_start_and_after_a_failed_step() {
     assert!(
         error.contains("StartRagdoll needs a finite strength from 0 to 1. It got 2."),
         "{error}"
+    );
+}
+
+/// The reports of the scripts with the test name, in spawn order.
+fn reports(app: &App, test: &str) -> Vec<Value> {
+    let mut found: Vec<(u64, Value)> = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .filter_map(|(entity, name)| {
+            let report: Value = serde_json::from_str(&name.0).ok()?;
+            (report["test"] == test).then_some((entity.to_u64(), report))
+        })
+        .collect();
+    found.sort_unstable_by_key(|(id, _)| *id);
+    found.into_iter().map(|(_, report)| report).collect()
+}
+
+fn spawner(script: &str) -> Value {
+    json!({ "name": "Spawner", "scripts": [{ "component": script, "props": {} }] })
+}
+
+#[test]
+fn a_script_starts_the_rig_of_a_new_prefab_and_pushes_a_part_in_the_same_phase() {
+    let mut app = build(json!([floor(), spawner("SpawnHit")]));
+    step(&mut app, 20);
+    let hit = reports(&app, "spawn hit");
+    assert_eq!(hit.len(), 1, "{hit:?}");
+    assert_eq!(hit[0]["before"], "off");
+    assert_eq!(hit[0]["chest"], "dynamic");
+    let later = reports(&app, "spawn hit later");
+    assert!(later.len() > 2, "{later:?}");
+    assert!(
+        later.iter().all(|report| report["ragdoll"] == "powered"),
+        "{later:?}"
+    );
+    // The drive pulls the chest back to the clip, so the push shows in the first steps.
+    let pushed = later
+        .iter()
+        .filter_map(|report| report["z"].as_f64())
+        .fold(0.0, f64::max);
+    assert!(pushed > 0.02, "the push did not move the chest: {later:?}");
+    assert_eq!(
+        ragdoll_state(&app.world, named(&app, "Body")),
+        RagdollState::Powered
+    );
+}
+
+#[test]
+fn a_start_in_a_step_that_throws_leaves_the_rig_off_with_kinematic_parts() {
+    let mut app = build(json!([floor(), enemy("StartAndThrow")]));
+    app.step_frames(6, DT);
+    let error = script_error(&app).unwrap();
+    assert!(error.contains("this step fails"), "{error}");
+    let after = reports(&app, "after the throw");
+    assert_eq!(
+        after,
+        [json!({ "test": "after the throw", "ragdoll": "off", "hips": "kinematic" })]
+    );
+    assert_eq!(
+        ragdoll_state(&app.world, named(&app, "Body")),
+        RagdollState::Off
+    );
+}
+
+#[test]
+fn a_wrong_call_of_a_rig_throws_and_changes_nothing() {
+    let mut stiff_rig = rig();
+    stiff_rig["parts"][1] = part("Chest", false);
+    let stiff = json!({
+        "name": "Stiff",
+        "children": [{ "name": "Body", "model": MODEL, "physics_rig": stiff_rig }]
+    });
+    let mut app = build(json!([floor(), enemy("RigErrors"), stiff]));
+    step(&mut app, 4);
+    let errors = reports(&app, "errors");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    let option = errors[0]["option"].as_str().unwrap().to_owned();
+    assert!(
+        option.starts_with("TypeError: PhysicsRig.stopRagdoll") && option.contains("time"),
+        "{option}"
+    );
+    let mut errors = errors[0].clone();
+    errors.as_object_mut().unwrap().remove("option");
+    assert_eq!(
+        errors,
+        json!({
+            "test": "errors",
+            "strength": "RangeError: PhysicsRig.startRagdoll needs a strength from 0 to 1. It got 2.",
+            "strengthNull":
+                "RangeError: PhysicsRig.startRagdoll needs a strength from 0 to 1. It got null.",
+            "strengthNaN": "RangeError: PhysicsRig.startRagdoll needs a strength from 0 to 1. It got NaN.",
+            "fromNull": "RangeError: The rig of assets/models/rig.glb has no part on null. It has Hips, \
+                         Chest, LeftArm.",
+            "blendNull": "RangeError: PhysicsRig.stopRagdoll needs a finite blend time of 0 or more \
+                          seconds. It got null.",
+            "blendInfinity": "RangeError: PhysicsRig.stopRagdoll needs a finite blend time of 0 or \
+                              more seconds. It got Infinity.",
+            "from": "RangeError: The rig of assets/models/rig.glb has no part on Spine. It has Hips, \
+                     Chest, LeftArm.",
+            "joint": "Error: The part Chest has no joint, so this rig cannot start a ragdoll. Add a \
+                      joint to its part in physics_rig.",
+            "blend": "RangeError: PhysicsRig.stopRagdoll needs a finite blend time of 0 or more \
+                      seconds. It got -1.",
+            "other": "Error: get(PhysicsRig.of('assets/models/other.glb')) found the PhysicsRig of \
+                      assets/models/rig.glb.",
+            "none": null,
+            "ragdoll": "off"
+        })
+    );
+    let bodies: Vec<Entity> = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .filter(|(_, name)| name.0 == "Body")
+        .map(|(entity, _)| entity)
+        .collect();
+    assert_eq!(bodies.len(), 2);
+    for body in bodies {
+        assert_eq!(ragdoll_state(&app.world, body), RagdollState::Off);
+    }
+}
+
+#[test]
+fn the_harrow_example_hits_kills_settles_and_gets_up() {
+    let mut app = build(json!([floor(), enemy("HarrowHits")]));
+    step(&mut app, 900);
+    assert_eq!(
+        reports(&app, "harrow hit"),
+        [json!({ "test": "harrow hit", "ragdoll": "powered" })]
+    );
+    let settled = reports(&app, "harrow settled");
+    assert_eq!(settled.len(), 1, "the rig did not settle");
+    assert_eq!(settled[0]["ragdoll"], "limp");
+    assert_eq!(
+        reports(&app, "harrow stopped"),
+        [json!({ "test": "harrow stopped", "ragdoll": "blending" })]
+    );
+    assert_eq!(
+        ragdoll_state(&app.world, named(&app, "Body")),
+        RagdollState::Off
+    );
+}
+
+#[test]
+fn a_start_from_a_bone_frees_that_part_and_the_parts_below_it_and_a_stop_and_a_start_make_it_limp()
+{
+    let mut app = build(json!([floor(), enemy("StartFrom")]));
+    step(&mut app, 6);
+    let kinds = json!({ "hips": "kinematic", "chest": "dynamic", "arm": "dynamic" });
+    let with = |test: &str, ragdoll: Option<&str>| {
+        let mut report = kinds.clone();
+        report["test"] = json!(test);
+        if let Some(ragdoll) = ragdoll {
+            report["ragdoll"] = json!(ragdoll);
+        }
+        report
+    };
+    for (test, ragdoll) in [
+        ("from start", Some("off")),
+        ("from next", Some("limp")),
+        ("from stop and start", None),
+        ("from after", Some("limp")),
+    ] {
+        assert_eq!(reports(&app, test), [with(test, ragdoll)], "{test}");
+    }
+    let kind = |name: &str| {
+        app.world
+            .get_component::<Body>(named(&app, name))
+            .unwrap()
+            .kind
+    };
+    assert_eq!(kind("Hips"), BodyKind::Kinematic);
+    assert_eq!(kind("Chest"), BodyKind::Dynamic);
+    assert_eq!(kind("LeftArm"), BodyKind::Dynamic);
+    assert_eq!(
+        ragdoll_state(&app.world, named(&app, "Body")),
+        RagdollState::Limp
     );
 }

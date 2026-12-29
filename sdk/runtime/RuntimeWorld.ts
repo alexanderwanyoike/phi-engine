@@ -25,6 +25,7 @@ import {
   queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
+  engineData,
   setUseWorldSnapshot,
   startedRigPart,
   syncAnimator,
@@ -469,6 +470,18 @@ export class RuntimeWorld implements EntityWorld, RigHost {
     if (!entity) return;
     this.sync.setRustBodyKind(entity, kind);
     entity[startedRigPart] = started;
+  }
+
+  hasJoint(id: number): boolean {
+    return this.sync.entities.get(id)?.[engineData].joint != null;
+  }
+
+  startRagdoll(id: number, from: string | null, strength: number): void {
+    this.output.pendingCommands.push({ op: 'start_ragdoll', id, from, strength });
+  }
+
+  stopRagdoll(id: number, blend: number): void {
+    this.output.pendingCommands.push({ op: 'stop_ragdoll', id, blend });
   }
 
   /** The rig of a new model of a prefab is off, with kinematic parts. */

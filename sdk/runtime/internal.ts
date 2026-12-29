@@ -42,6 +42,7 @@ export const createRig = Symbol('createRig');
 export const updateRig = Symbol('updateRig');
 export const syncRig = Symbol('syncRig');
 export const startedRigPart = Symbol('startedRigPart');
+export const physicsRigKey = Symbol('physicsRigKey');
 
 export const particlesKey = Symbol('particlesKey');
 export const createParticles = Symbol('createParticles');
