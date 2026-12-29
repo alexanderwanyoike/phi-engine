@@ -52,6 +52,7 @@ fn step<'a>(
         animation_models: None,
         animator_updates: Vec::new(),
         particles_updates: Vec::new(),
+        rig_updates: Vec::new(),
         new_entities,
         body_poses: poses.three,
         body_poses_2d: poses.two,

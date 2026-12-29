@@ -75,6 +75,7 @@ fn step(
         animation_models: None,
         animator_updates: updates,
         particles_updates: Vec::new(),
+        rig_updates: Vec::new(),
         world_links: &[],
         local_transforms: &[],
         entity_updates: Vec::new(),
