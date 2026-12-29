@@ -66,3 +66,66 @@ pub(crate) fn blend_world_quad(
         });
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use phi_scene::{ParticleBlend, Shape2D};
+
+    use super::*;
+    use crate::particle_quad::QuadLook;
+
+    const SIZE: u32 = 32;
+
+    /// A camera at the origin that looks along -Z.
+    fn camera() -> Mat4 {
+        Mat4::perspective_rh(1.0, 1.0, 0.1, 100.0)
+    }
+
+    fn quad(centre: Vec3, axes: [Vec3; 2]) -> WorldQuad {
+        WorldQuad {
+            centre,
+            axes,
+            color: Vec4::ONE,
+            frame: 0.0,
+        }
+    }
+
+    /// Adds the quad to a black scene. A pixel that blends two times is brighter than 1.
+    fn draw(quad: &WorldQuad) -> Vec<Vec3> {
+        let mut scene = HdrImage::new(SIZE, SIZE).unwrap();
+        let draw = QuadDraw {
+            look: QuadLook::Shape(Shape2D::Quad),
+            blend: ParticleBlend::Add,
+            fog_color: Vec3::ZERO,
+        };
+        blend_world_quad(&mut scene, camera(), quad, &draw, |_| 0.0, |_, _, _| true);
+        scene.pixels
+    }
+
+    #[test]
+    fn a_quad_blends_each_pixel_once_also_where_the_view_cuts_it() {
+        let inside = quad(Vec3::new(0.0, 0.0, -5.0), [Vec3::X * 2.0, Vec3::Y * 2.0]);
+        let cut = quad(Vec3::new(0.3, -0.5, -1.0), [Vec3::X * 9.0, Vec3::Z * 9.0]);
+        for quad in [inside, cut] {
+            let pixels = draw(&quad);
+            assert!(pixels.contains(&Vec3::ONE), "the quad draws");
+            assert!(pixels.iter().all(|pixel| pixel.max_element() <= 1.0));
+        }
+    }
+
+    #[test]
+    fn a_quad_from_its_side_or_with_a_bad_size_gives_no_bad_pixel() {
+        let ahead = Vec3::new(0.0, 0.0, -5.0);
+        let bad = [
+            quad(ahead, [Vec3::X, Vec3::Z]),
+            quad(ahead, [Vec3::X, Vec3::new(0.0, 1e-20, 1.0)]),
+            quad(ahead, [Vec3::ZERO, Vec3::Y]),
+            quad(ahead, [Vec3::X * f32::MAX, Vec3::Y * f32::MAX]),
+            quad(ahead, [Vec3::X * f32::NAN, Vec3::Y]),
+            quad(Vec3::Z * 5.0, [Vec3::X, Vec3::Y]),
+        ];
+        for quad in &bad {
+            assert!(draw(quad).iter().all(|&pixel| pixel == Vec3::ZERO));
+        }
+    }
+}
