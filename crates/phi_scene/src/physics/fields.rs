@@ -2,7 +2,7 @@ use phi_core::{Entity, World};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames, EntityNode, JointFile,
+    Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames, EntityNode, Joint, JointFile,
     SceneError,
 };
 
@@ -83,7 +83,7 @@ impl PhysicsFields {
                 |layers| validate_entity_layers(&node, "entities[0]", layers),
             )
             .map_err(|error| error.at_entity(entity.to_u64()))?;
-        if self.joint.is_some() {
+        if self.joint.is_some() && world.get_component::<Joint>(entity).is_none() {
             check_live_joined_bodies(world, entity, &node)?;
         }
         if let Some(body) = self.body {
