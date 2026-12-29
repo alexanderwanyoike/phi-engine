@@ -142,7 +142,7 @@ struct Load {
 }
 
 /// The world pose of each driven part in the clip, from the drive poses up to a drive in the
-/// world or to a part with no drive. A hit or a sag does not change it, and a still clip gives
+/// world or to a kinematic or fixed part with no drive. A hit or a sag does not change it, and a still clip gives
 /// the same bits in each step, so the rig can sleep.
 #[derive(Default)]
 struct ClipPoses(BTreeMap<u32, Option<Pose>>);
@@ -164,7 +164,12 @@ impl ClipPoses {
             Some((other, body)) => {
                 let above = match wanted.get(&other.index).filter(|above| above.own == body) {
                     Some(_) => self.of(other.index, world, wanted, rapier),
-                    None => Some(*rapier.bodies[body].position()),
+                    // A dynamic body above with no drive has no clip pose, only the pose of
+                    // the simulation, which a hit moves.
+                    None => {
+                        let body = &rapier.bodies[body];
+                        (!body.is_dynamic()).then(|| *body.position())
+                    }
                 };
                 above
                     .zip(pose_in_joined_body(world, other, &drive.drive))
