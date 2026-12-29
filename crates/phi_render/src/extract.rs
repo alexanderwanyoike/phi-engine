@@ -3,9 +3,10 @@ use std::{collections::HashMap, sync::Arc};
 use phi_core::{Entity, Mat4, Name, Time, Transform2D, Vec2, Vec3, World};
 use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
-    render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
-    GlobalTransform2D, GlobalTransform3D, Mesh3D, MeshSource3D, NotShadowCaster, NotShadowReceiver,
-    ParticleDraws, PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
+    render_world_transform_3d, visible_in_tree, visible_in_tree_now, Camera2D, Camera3D,
+    DebugLines, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D,
+    MeshSource3D, NotShadowCaster, NotShadowReceiver, ParticleDraws, PointLight,
+    PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -17,12 +18,38 @@ use crate::{
 };
 
 type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
+type VisibleLookup = fn(&World, Entity) -> bool;
+
+/// The extract of a frame, and the rule for `Hidden` that its particle draws use.
+#[derive(Clone, Copy)]
+pub(crate) struct Extract {
+    pub(crate) frame: fn(&World) -> FrameDesc,
+    pub(crate) visible: VisibleLookup,
+}
+
+impl Extract {
+    /// For a world with no transform walk.
+    pub(crate) const NOW: Self = Self {
+        frame: FrameDesc::extract,
+        visible: visible_in_tree_now,
+    };
+    /// After `propagate_transforms`.
+    pub(crate) const PROPAGATED: Self = Self {
+        frame: FrameDesc::extract_propagated,
+        visible: visible_in_tree,
+    };
+}
 
 impl FrameDesc {
     /// Reads a fresh frame from the world without changing the cached transforms. It copies the
     /// `ParticleDraws` resource. Only the extract step of `RenderPlugin` takes them with no copy.
     pub fn extract(world: &World) -> Self {
-        Self::read(world, render_world_transform_2d, render_world_transform_3d)
+        Self::read(
+            world,
+            render_world_transform_2d,
+            render_world_transform_3d,
+            visible_in_tree_now,
+        )
     }
 
     pub(crate) fn extract_propagated(world: &World) -> Self {
@@ -30,6 +57,7 @@ impl FrameDesc {
             world,
             |world, entity| world.get_component::<GlobalTransform2D>(entity).copied(),
             |world, entity| world.get_component::<GlobalTransform3D>(entity).copied(),
+            visible_in_tree,
         )
     }
 
@@ -37,6 +65,7 @@ impl FrameDesc {
         world: &World,
         transform_2d: TransformLookup<GlobalTransform2D>,
         transform_3d: TransformLookup<GlobalTransform3D>,
+        visible: VisibleLookup,
     ) -> Self {
         let camera_2d = resource_or_default::<Camera2D>(world);
         let camera = resource_or_default::<Camera3D>(world);
@@ -51,11 +80,11 @@ impl FrameDesc {
         };
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
-        let (mut meshes, joint_matrices) = meshes(world, transform_3d, &assets);
+        let (mut meshes, joint_matrices) = meshes(world, transform_3d, visible, &assets);
         let material_params = resolve_materials(world, &mut meshes);
         let (views, skipped_views) =
             crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
-        let sprites = sprites(world, transform_2d);
+        let sprites = sprites(world, transform_2d, visible);
         let texture_entity_names =
             texture_entity_names(world, &views, &skipped_views, &meshes, &sprites);
         Self {
@@ -89,8 +118,8 @@ impl FrameDesc {
                 shadow_normal_bias: sun.shadow_normal_bias,
                 shadow_caster_mask: sun.shadow_caster_layers,
             },
-            point_lights: point_lights(world, transform_3d),
-            spot_lights: spot_lights(world, transform_3d),
+            point_lights: point_lights(world, transform_3d, visible),
+            spot_lights: spot_lights(world, transform_3d, visible),
             meshes,
             material_params,
             joint_matrices,
@@ -103,6 +132,7 @@ impl FrameDesc {
                     .unwrap_or_default(),
                 &camera_3d,
                 resource_or_default::<GraphicsSettings>(world).msaa,
+                visible,
             ),
             ui: ui(world),
             debug_lines: world
@@ -125,10 +155,12 @@ fn resource_or_default<R: Copy + Default + 'static>(world: &World) -> R {
 fn point_lights(
     world: &World,
     transform: TransformLookup<GlobalTransform3D>,
+    visible: VisibleLookup,
 ) -> Vec<PointLightDesc> {
     world
         .query::<PointLight>()
         .into_iter()
+        .filter(|&(entity, _)| visible(world, entity))
         .filter_map(|(entity, light)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
             Some(PointLightDesc {
@@ -145,10 +177,15 @@ fn point_lights(
         .collect()
 }
 
-fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<SpotLightDesc> {
+fn spot_lights(
+    world: &World,
+    transform: TransformLookup<GlobalTransform3D>,
+    visible: VisibleLookup,
+) -> Vec<SpotLightDesc> {
     world
         .query::<SpotLight>()
         .into_iter()
+        .filter(|&(entity, _)| visible(world, entity))
         .filter_map(|(entity, light)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
             // The cone and its range are properties of the light, independent of its own scale.
@@ -209,13 +246,14 @@ fn resolve_materials(
 fn meshes(
     world: &World,
     transform: TransformLookup<GlobalTransform3D>,
+    visible: VisibleLookup,
     assets: &RenderAssets,
 ) -> (Vec<MeshInstanceDesc>, Vec<Mat4>) {
     let mut joint_matrices = Vec::new();
     let meshes = world
         .query::<Mesh3D>()
         .into_iter()
-        .filter(|(_, mesh)| mesh.visible)
+        .filter(|&(entity, mesh)| mesh.visible && visible(world, entity))
         .filter_map(|(entity, mesh)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
             let skin = if let Some(component) = world.get_component::<SkinnedMesh3D>(entity) {
@@ -299,11 +337,15 @@ pub(crate) fn layer_bit(world: &World, entity: Entity) -> u32 {
         .bit()
 }
 
-fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<SpriteDesc> {
+fn sprites(
+    world: &World,
+    transform: TransformLookup<GlobalTransform2D>,
+    visible: VisibleLookup,
+) -> Vec<SpriteDesc> {
     let mut sprites: Vec<_> = world
         .query::<Sprite2D>()
         .into_iter()
-        .filter(|(_, sprite)| sprite.visible)
+        .filter(|&(entity, sprite)| sprite.visible && visible(world, entity))
         .filter_map(|(entity, sprite)| {
             let global = transform(world, entity)?;
             Some((
@@ -402,15 +444,19 @@ fn refresh_overlay(world: &mut World) {
     world.insert_resource(overlay);
 }
 
-pub(crate) fn extract_frame(world: &mut World, extract: fn(&World) -> FrameDesc) {
+pub(crate) fn extract_frame(world: &mut World, extract: Extract) {
     refresh_overlay(world);
     // The frame takes the draws, so that the instances are not copied each frame.
     let draws = world.remove_resource::<ParticleDraws>();
-    let mut frame = extract(world);
+    let mut frame = (extract.frame)(world);
     warn_normal_maps_without_uv0(world, &frame);
     if let Some(draws) = draws {
-        frame.particles =
-            std::mem::take(&mut frame.particles).with_draws(world, draws, &frame.camera_3d);
+        frame.particles = std::mem::take(&mut frame.particles).with_draws(
+            world,
+            draws,
+            &frame.camera_3d,
+            extract.visible,
+        );
     }
     world.insert_resource(frame);
 }

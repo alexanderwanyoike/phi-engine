@@ -1,5 +1,5 @@
 use phi_asset::{AssetPath, AssetServer};
-use phi_core::World;
+use phi_core::{Entity, World};
 use phi_scene::{
     LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleEffect, ParticleInstance,
     ParticlePlace, ParticleQuadKind, Particles,
@@ -29,6 +29,7 @@ impl ParticleFrame {
         draws: ParticleDraws,
         camera: &Camera3DDesc,
         msaa: Msaa,
+        visible: fn(&World, Entity) -> bool,
     ) -> Self {
         let (soft_effects, soft_effect_paths) = soft_effects(world, msaa != Msaa::Off);
         Self {
@@ -36,7 +37,7 @@ impl ParticleFrame {
             soft_effect_paths,
             ..Self::default()
         }
-        .with_draws(world, draws, camera)
+        .with_draws(world, draws, camera, visible)
     }
 
     pub(crate) fn with_draws(
@@ -44,7 +45,10 @@ impl ParticleFrame {
         world: &World,
         mut draws: ParticleDraws,
         camera: &Camera3DDesc,
+        visible: fn(&World, Entity) -> bool,
     ) -> Self {
+        // The instances of a hidden emitter stay in the list, unread.
+        draws.draws.retain(|draw| visible(world, draw.entity));
         sort_alpha_far_to_near(&mut draws, camera);
         let layer_bits = draws
             .draws
