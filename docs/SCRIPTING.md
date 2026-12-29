@@ -2002,7 +2002,7 @@ A body that changes from `static` to `dynamic` starts with no velocity. A body w
 
 ### Teleport a Body
 
-A position edit in `onFixedUpdate()` is a motion. Physics gives the body the speed of the jump, and a crate that touches the body at its old place then flies away. Call `Physics.resetPhysicsInterpolation()` after the edit, or the call of `Physics2D`. Physics then treats the edit as a teleport, and the crate stays where it is.
+A position edit of a kinematic body or a character in `onFixedUpdate()` is a motion. Physics gives it the speed of the jump, and a crate that touches it at the old place then flies away. Call `Physics.resetPhysicsInterpolation()` after the edit, or the call of `Physics2D`. Physics then treats the edit as a teleport, and the crate stays where it is. An edit of a dynamic body is always a teleport. Call the reset also for it, so that the picture does not show the jump as a motion and the bodies on its joints go with it.
 
 The call accepts these bodies. Each other entity gives an error:
 
