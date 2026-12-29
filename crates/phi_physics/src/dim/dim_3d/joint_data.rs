@@ -23,8 +23,8 @@ pub(crate) fn own_frame(joint: &Joint, stretch: BodyStretch) -> Pose {
     )
 }
 
-/// The length of one unit of a slider in the world.
-pub(crate) fn slide_unit(joint: &Joint, stretch: BodyStretch) -> f32 {
+/// The change of the free angle or distance in the world for one unit of its limits.
+pub(crate) fn limit_unit(joint: &Joint, stretch: BodyStretch) -> f32 {
     match joint.kind {
         JointKind::Slider { axis, .. } => stretch.direction(axis.normalize_or(Vec3::X)).length(),
         _ => 1.0,
@@ -69,7 +69,7 @@ pub(crate) fn locked_frame(kind: &JointKind, rest: Pose, now: Pose) -> Pose {
 pub(crate) fn rapier_joint(
     kind: &JointKind,
     frames: [Pose; 2],
-    slide_unit: f32,
+    limit_unit: f32,
 ) -> Option<GenericJoint> {
     let radians = |[min, max]: [f32; 2]| [min.to_radians(), max.to_radians()];
     let (locked, limits) = match *kind {
@@ -84,7 +84,7 @@ pub(crate) fn rapier_joint(
         ),
         JointKind::Slider { limits, .. } => (
             JointAxesMask::LOCKED_PRISMATIC_AXES,
-            limits.map(|limits| (JointAxis::LinX, limits.map(|limit| limit * slide_unit))),
+            limits.map(|limits| (JointAxis::LinX, limits.map(|limit| limit * limit_unit))),
         ),
     };
     let mut joint = GenericJointBuilder::new(locked)

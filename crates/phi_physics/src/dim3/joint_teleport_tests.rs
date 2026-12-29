@@ -4,7 +4,8 @@ use phi_core::{Quat, Vec3};
 use phi_scene::{set_parent, Joint, JointKind, KeepTransform, PhysicsTeleport3D};
 use serde_json::{json, Value};
 
-use super::joint_scene::{assert_near, at, on_a_base, JointScene};
+use super::joint_panel::{at, on_a_base};
+use super::joint_scene::{assert_near, JointScene};
 
 const EDGE: [f32; 3] = [-0.5, 0.0, 0.0];
 

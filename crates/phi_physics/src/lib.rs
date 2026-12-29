@@ -6,6 +6,8 @@
 mod collider_kind;
 mod dim2;
 mod dim3;
+#[cfg(test)]
+mod joint_mirror_tests;
 mod physics_settings;
 
 pub use dim2::{

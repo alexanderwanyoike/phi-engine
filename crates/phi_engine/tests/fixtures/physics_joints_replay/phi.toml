@@ -1,0 +1,5 @@
+[project]
+name = 'Joints replay'
+
+[physics]
+layers = ['world', 'doll']

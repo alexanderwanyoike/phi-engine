@@ -4,7 +4,8 @@ use phi_core::Vec3;
 use phi_scene::{Body, BodyKind, Collider3D};
 use serde_json::json;
 
-use super::joint_scene::{assert_place, at, on_a_base, panel, JointScene};
+use super::joint_panel::{assert_place, at, on_a_base, panel};
+use super::joint_scene::JointScene;
 
 const EDGE: [f32; 3] = [-0.5, 0.0, 0.0];
 

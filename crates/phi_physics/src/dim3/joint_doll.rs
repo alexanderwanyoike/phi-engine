@@ -5,7 +5,8 @@ use std::f32::consts::PI;
 use phi_core::Vec3;
 use serde_json::{json, Value};
 
-use super::joint_scene::{at, JointScene};
+use super::joint_panel::at;
+use super::joint_scene::JointScene;
 
 /// A part of the body. All places are in the world.
 struct Part {

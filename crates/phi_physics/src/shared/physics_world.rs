@@ -229,7 +229,9 @@ impl PhysicsWorld {
         if !self.bodies.is_empty() || self.triggers.has_known_colliders() {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
             self.set_gravity(dim::gravity(&settings));
-            self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
+            let parameters = &mut self.rapier.integration_parameters;
+            parameters.dt = world.resource_or_default::<Time>().fixed_dt;
+            parameters.normalized_max_corrective_velocity = dim::MAX_CORRECTION_SPEED;
             events = self
                 .triggers
                 .step(&mut self.rapier, &self.excepted_pairs, world);
