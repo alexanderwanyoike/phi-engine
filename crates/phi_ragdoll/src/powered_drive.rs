@@ -13,36 +13,41 @@ pub(crate) fn drive_powered_parts(world: &mut World) {
     let dt = world
         .get_resource::<Time>()
         .map_or(0.0, |time| time.fixed_dt);
-    let stale: Vec<Entity> = world
+    let unpowered: Vec<Entity> = world
         .query::<JointDrive3D>()
         .into_iter()
         .filter(|&(part, _)| world.get_component::<PoweredPart>(part).is_none())
         .map(|(part, _)| part)
         .collect();
-    for part in stale {
+    for part in unpowered {
         world.remove_component::<JointDrive3D>(part);
     }
-    let drives: Vec<_> = world
+    let drives: Vec<(Entity, PoweredPart, Option<JointDrive3D>)> = world
         .query::<PoweredPart>()
         .into_iter()
-        .filter_map(|(part, powered)| {
-            let ClipPose(clip) = world.get_component::<ClipPose>(part)?;
-            let pose = drive_pose(world, part, clip)?;
-            let (position, rotation) = powered.offset.map_or(pose, |offset| offset.apply(pose));
-            let drive = JointDrive3D {
-                position,
-                rotation,
-                frequency: FULL_STRENGTH_HZ * powered.strength.sqrt(),
-            };
-            let next = PoweredPart {
-                offset: powered.offset.and_then(|offset| offset.after(dt)),
-                ..*powered
-            };
-            Some((part, drive, next))
-        })
+        .map(|(part, powered)| (part, *powered, drive_of(world, part, powered)))
         .collect();
-    for (part, drive, next) in drives {
+    for (part, powered, drive) in drives {
+        let Some(drive) = drive else {
+            world.remove_component::<JointDrive3D>(part);
+            continue;
+        };
+        let next = PoweredPart {
+            offset: powered.offset.and_then(|offset| offset.after(dt)),
+            ..powered
+        };
         world.insert_component(part, drive);
         world.insert_component(part, next);
     }
+}
+
+fn drive_of(world: &World, part: Entity, powered: &PoweredPart) -> Option<JointDrive3D> {
+    let ClipPose(clip) = world.get_component::<ClipPose>(part)?;
+    let pose = drive_pose(world, part, clip)?;
+    let (position, rotation) = powered.offset.map_or(pose, |offset| offset.apply(pose));
+    Some(JointDrive3D {
+        position,
+        rotation,
+        frequency: FULL_STRENGTH_HZ * powered.strength.sqrt(),
+    })
 }
