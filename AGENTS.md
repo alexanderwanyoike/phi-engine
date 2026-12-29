@@ -18,6 +18,7 @@ Always keep these docs in sync when changing architecture or APIs:
 - `docs/ARCHITECTURE.md` — Core ECS, stages, and crate dependency graph
 - `docs/PLUGINS.md` — Plugin contract and checklist
 - `docs/RENDERING.md` — `wgpu` HDR pipeline, bloom, color grading, 2D/3D passes
+- `docs/PHYSICS_RIGS.md` — Physics rigs, ragdolls and joints for game makers
 - `docs/SCRIPTING.md` — TypeScript API surface & QuickJS / browser JS bridge
 - `docs/API_STYLE.md`: the rules for each public name of the script API. Each PRD, HLDD and review follows them.
 - `docs/RELEASING.md`: how to make a release.
