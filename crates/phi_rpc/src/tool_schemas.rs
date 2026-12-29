@@ -182,7 +182,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "prefab_export_json",
             "rpcMethod": "prefab.export",
-            "description": "Export a prefab file with the live animation markers of the model members of one of its instances. The other fields stay as they are in the file.",
+            "description": "Export a prefab file with the live animation markers and the changed physics rigs of the model members of one of its instances. The other fields stay as they are in the file.",
             "inputSchema": {
                 "type": "object",
                 "required": ["path", "id"],
