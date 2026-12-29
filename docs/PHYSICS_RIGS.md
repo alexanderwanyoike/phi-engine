@@ -60,7 +60,7 @@ A model placement in a scene or a prefab can have a `physics_rig` field. The fie
 ```json
 {
   "name": "Body",
-  "model": "assets/models/characters/harrow.glb",
+  "model": "assets/models/characters/enemy.glb",
   "physics_rig": {
     "layers": ["enemy_parts"],
     "mask": ["world", "enemy_parts"],
@@ -91,7 +91,7 @@ A model placement in a scene or a prefab can have a `physics_rig` field. The fie
 | `parts[].mass` | More than 0, in kilograms | Required |
 | `parts[].joint` | A 3D `joint` with no `rest` and not broken. It joins the part to the nearest bone above it that has a part. | None |
 
-The load, the spawn of a prefab and the agent tools check the field with the model. An error gives the path of the field and a name hint, such as `root.children[0].physics_rig.parts[3].bone: assets/models/characters/harrow.glb has no bone LeftArn. Did you mean LeftArm?`. Two parts on one bone, a joint on a part with no part above it, a mass of 0, no layers and an unknown layer are errors too. Each prefab has its own copy of its rig.
+The load, the spawn of a prefab and the agent tools check the field with the model. An error gives the path of the field and a name hint, such as `root.children[0].physics_rig.parts[3].bone: assets/models/characters/enemy.glb has no bone LeftArn. Did you mean LeftArm?`. Two parts on one bone, a joint on a part with no part above it, a mass of 0, no layers and an unknown layer are errors too. Each prefab has its own copy of its rig.
 
 ### Layers
 
@@ -117,7 +117,7 @@ The load, the spawn of a prefab and the agent tools check the field with the mod
 `phi rig make` writes the first rig onto the model node of a prefab:
 
 ```sh
-phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
+phi rig make prefabs/enemies/enemy.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
 ```
 
 - Each part is a capsule along +Y. Its height is the length of the bone to its child that is farthest along +Y, and its radius is a tenth of the height. A bone with no child along +Y is an error. Add its part by hand.
@@ -131,7 +131,7 @@ phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --laye
 ```ts
 import { PhysicsRig } from 'phi-engine/physics';
 
-const EnemyRig = PhysicsRig.of('assets/models/characters/harrow.glb');
+const EnemyRig = PhysicsRig.of('assets/models/characters/enemy.glb');
 // In a component of the enemy root:
 const rig = this.entity.findChild('Body')?.get(EnemyRig);
 rig?.startRagdoll({ strength: 0.6 });

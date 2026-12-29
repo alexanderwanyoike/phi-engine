@@ -21,7 +21,7 @@ The parts of a rig never touch the character body of their model, so you do not 
 `phi rig make` writes a `physics_rig` onto the model node of a prefab. Give the bones that get a part, the layers of the parts and the layers that the parts touch:
 
 ```sh
-phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
+phi rig make prefabs/enemies/enemy.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
 ```
 
 Each part is a capsule along its bone to its child bone, and each part below another part gets a ball joint. The limits of each ball contain the angles of all clips of the model, with 5 degrees more on each side. The command prints the angles of each part, so you can see which part turns around one axis only. Such a part, for example a knee, can be a hinge. Change it by hand.
