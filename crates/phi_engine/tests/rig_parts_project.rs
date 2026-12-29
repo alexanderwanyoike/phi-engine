@@ -190,6 +190,27 @@ fn a_part_has_its_bone_for_a_ray_and_its_mass_at_scale_one_a_hundredth_and_two()
 }
 
 #[test]
+fn a_part_keeps_its_mass_when_the_scale_of_its_model_changes() {
+    let mut app = build(json!([enemy(1.0)]));
+    step(&mut app, 1);
+    let enemy = named(&app, "Enemy");
+    app.world
+        .get_component_mut::<phi_core::Transform3D>(enemy)
+        .unwrap()
+        .scale = Vec3::splat(2.0);
+    step(&mut app, 1);
+    let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+    let hips = physics.body(named(&app, "Hips")).unwrap();
+    assert!((hips.mass() - MASS).abs() < 1e-3 * MASS, "{}", hips.mass());
+    let inertia = hips.mass_properties().local_mprops.principal_inertia().x;
+    let ball = 0.4 * MASS * (RADIUS * 2.0).powi(2);
+    assert!(
+        (inertia - ball).abs() < 1e-3 * ball,
+        "the collider has the new scale: {inertia}"
+    );
+}
+
+#[test]
 fn the_inertia_of_a_part_follows_its_mass_and_its_scaled_shape() {
     let mut app = build(json!([enemy(2.0)]));
     step(&mut app, 1);
@@ -212,9 +233,20 @@ fn a_ray_gives_the_bone_of_a_part_in_the_middle_of_the_walk_clip() {
     let leg = named(&app, "LeftUpLeg");
     let z = world_transform_3d(&app.world, leg).unwrap().0.translation.z;
     assert!(z > 0.4, "the clip moves the leg: z {z}");
-    let (entity, hit_z) = ray(&mut app, 0.2, 0.6).unwrap();
-    assert_eq!(entity, leg);
-    assert!((hit_z - (z - RADIUS)).abs() < 1e-3, "hit {hit_z}, bone {z}");
+    for (bone, [x, y]) in PARTS {
+        let part = named(&app, bone);
+        let z = world_transform_3d(&app.world, part)
+            .unwrap()
+            .0
+            .translation
+            .z;
+        let (entity, hit_z) = ray(&mut app, x, y).unwrap();
+        assert_eq!(entity, part, "{bone}");
+        assert!(
+            (hit_z - (z - RADIUS)).abs() < 1e-3,
+            "{bone}: hit {hit_z}, bone {z}"
+        );
+    }
 }
 
 #[test]
