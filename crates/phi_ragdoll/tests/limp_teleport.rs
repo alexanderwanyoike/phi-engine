@@ -160,5 +160,9 @@ fn the_picture_of_a_limp_rig_does_not_jump_with_a_teleport_of_the_character() {
             .unwrap();
         let jump = history.current_position - history.previous_position;
         assert!(jump.length() < 0.1, "{part} jumps {jump} in the picture");
+        // Only the hips have a parent that goes with the character.
+        if part != "Hips" {
+            assert!(jump.length() > 0.0, "the history of {part} starts again");
+        }
     }
 }
