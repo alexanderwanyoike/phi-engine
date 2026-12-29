@@ -84,7 +84,7 @@ A model placement in a scene or a prefab can have a `physics_rig` field. The fie
 | `mask` | The layers that the parts touch. It can be empty. | Required |
 | `linear_damping` | 0 or more | 0.4 |
 | `angular_damping` | 0 or more | 1.7 |
-| `parts` | The list of parts. It can be empty. | Required |
+| `parts` | The list of parts. It can be empty. | An empty list from version 25. Required below it |
 | `parts[].bone` | The name of a node of the model. The first node with that name in depth-first order. | Required |
 | `parts[].shape` | A shape of `collider3d` | Required |
 | `parts[].offset` | The centre of the shape in the space of the bone | `[0, 0, 0]` |
