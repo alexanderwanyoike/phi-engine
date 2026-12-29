@@ -9,16 +9,19 @@ pub fn is_settled(world: &World, model: Entity) -> bool {
     let Some(physics) = world.get_resource::<PhysicsWorld3D>() else {
         return false;
     };
-    let started: Vec<Entity> = world
-        .query::<RigPart>()
-        .into_iter()
-        .filter(|(part, rig_part)| {
-            rig_part.model == model && world.get_component::<ClipPose>(*part).is_some()
-        })
-        .map(|(part, _)| part)
-        .collect();
-    !started.is_empty()
-        && started.iter().all(|&part| {
-            world.get_component::<BlendBack>(part).is_none() && physics.is_settled(part)
-        })
+    let mut has_started_part = false;
+    // Only started parts have a clip pose, so the query is short.
+    for (part, _) in world.query::<ClipPose>() {
+        let is_of_model = world
+            .get_component::<RigPart>(part)
+            .is_some_and(|rig_part| rig_part.model == model);
+        if !is_of_model {
+            continue;
+        }
+        if world.get_component::<BlendBack>(part).is_some() || !physics.is_settled(part) {
+            return false;
+        }
+        has_started_part = true;
+    }
+    has_started_part
 }
