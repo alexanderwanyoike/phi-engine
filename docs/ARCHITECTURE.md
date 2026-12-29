@@ -283,7 +283,7 @@ Each physics step first sets the rest poses, then the joints (`phi_physics/src/d
 
 ### Physics rigs
 
-A model placement in a scene or a prefab can have a `physics_rig` field. It gives bodies with joints on the bones of the model, for hit boxes and ragdolls. Phi reads, checks and exports the field today. No part has a body in the physics world yet. Each prefab has its own copy of its rig.
+A model placement in a scene or a prefab can have a `physics_rig` field. It gives bodies with joints on the bones of the model, for hit boxes and ragdolls. Phi reads, checks and exports the field today. No part has a body in the physics world yet. Each prefab has its own copy of its rig for now.
 
 ```json
 {
