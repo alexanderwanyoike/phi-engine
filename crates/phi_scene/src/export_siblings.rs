@@ -64,7 +64,7 @@ pub(crate) fn export_siblings(
     Ok(nodes)
 }
 
-/// The file puts an attachment next to its model, so the bodies above it are those of the model.
+/// The file puts an attachment next to its model, so it has the bodies above the model.
 fn model_attachments(
     world: &World,
     root: Entity,
