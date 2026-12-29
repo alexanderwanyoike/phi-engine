@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use phi_engine::animation::SamplingError;
 use phi_engine::asset::{AssetPathError, WaitError};
-use phi_engine::scene::ScenePhysicsError;
+use phi_engine::scene::{ScenePhysicsError, PHYSICS_RIG_SCENE_VERSION};
 use phi_engine::ProjectError;
 use thiserror::Error;
 
@@ -74,12 +74,13 @@ pub enum RigMakeError {
     },
 }
 
-/// The steps to version 24 of a prefab. The command does not change the version, because the
-/// step to it changes the meaning of some fields.
+/// The steps to the version of `physics_rig` for a prefab. The command does not change the
+/// version, because the step to it changes the meaning of some fields.
 fn old_version_text(prefab: &str, version: u64) -> String {
+    let needed = PHYSICS_RIG_SCENE_VERSION;
     let mut text = format!(
-        "{prefab} has version {version}, and physics_rig needs version 24. Set \"version\": 24 in \
-         the file. A shape sprite with no image then fills a half size of 1, unless its \
+        "{prefab} has version {version}, and physics_rig needs version {needed}. Set \"version\": \
+         {needed} in the file. A shape sprite with no image then fills a half size of 1, unless its \
          shape_half_size is 0.82."
     );
     if version < 22 {

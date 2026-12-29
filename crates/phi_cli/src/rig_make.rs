@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use phi_engine::core::Vec3;
-use phi_engine::scene::{parse_prefab_json, Transform3DOverride, SCENE_VERSION};
+use phi_engine::scene::{parse_prefab_json, Transform3DOverride, PHYSICS_RIG_SCENE_VERSION};
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 use serde_json::Value;
 
@@ -39,7 +39,7 @@ pub fn run(args: &RigMakeArgs) -> Result<String, RigMakeError> {
     check_prefab(&file, text)?;
     let mut prefab: Value = serde_json::from_str(text).expect("the prefab is valid JSON");
     let version = prefab["version"].as_u64().unwrap_or(1);
-    if version < u64::from(SCENE_VERSION) {
+    if version < u64::from(PHYSICS_RIG_SCENE_VERSION) {
         return Err(RigMakeError::OldVersion {
             prefab: file,
             version,
