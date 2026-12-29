@@ -56,6 +56,7 @@ fn headless_renderers_capture_frames_on_several_threads() {
 /// The adapter of the software driver, from a new instance that sends the names to the driver.
 ///
 /// The Vulkan loader is the same for each driver. The NVIDIA driver can wait for ever in the test.
+/// Only the devices are from the software driver. Each new instance still loads all drivers.
 fn software_adapter() -> Option<wgpu::Adapter> {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::VULKAN;
