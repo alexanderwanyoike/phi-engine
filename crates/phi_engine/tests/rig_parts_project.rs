@@ -310,3 +310,45 @@ fn the_rpc_and_the_mcp_cannot_change_the_body_of_a_part() {
     let text = reply["error"]["message"].as_str().unwrap_or_default();
     assert!(text.contains(&refusal(&app, "Chest", "body")), "{text}");
 }
+
+/// The time of one fixed step with 10 models, with and without their rigs. Run it with
+/// `cargo test --release -p phi_engine --test rig_parts_project -- --ignored --nocapture`.
+#[test]
+#[ignore = "a timing, not a check"]
+fn the_cost_of_ten_rigs() {
+    const STEPS: u32 = 600;
+    let enemies = |rigged: bool| {
+        let enemies: Vec<Value> = (0..10)
+            .map(|index| {
+                let mut enemy = enemy(1.0);
+                enemy["name"] = json!(format!("Enemy{index}"));
+                enemy["transform3d"]["position"] = json!([index as f32 * 3.0, 0, 0]);
+                if !rigged {
+                    enemy["children"] = json!([{ "name": "Body", "model": MODEL }]);
+                }
+                enemy
+            })
+            .collect();
+        Value::Array(enemies)
+    };
+    for rigged in [false, true] {
+        let mut app = build(enemies(rigged));
+        step(&mut app, 60);
+        let bodies: Vec<u64> = app
+            .world
+            .query::<Name>()
+            .into_iter()
+            .filter(|(_, name)| name.0 == "Body")
+            .map(|(entity, _)| entity.to_u64())
+            .collect();
+        for id in bodies {
+            let args = json!({ "id": id, "clip": "Walk", "loop": true });
+            let args: PlayAnimationArgs = serde_json::from_value(args).unwrap();
+            apply_scene_command(&mut app.world, SceneCommand::PlayAnimation(args)).unwrap();
+        }
+        let start = std::time::Instant::now();
+        step(&mut app, STEPS);
+        let ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(STEPS);
+        println!("rigs {rigged}: {ms:.3} ms for each fixed step");
+    }
+}
