@@ -29,6 +29,12 @@ impl<'a> Teleports<'a> {
             && (self.has(entity) || ancestors(self.world, entity).any(|above| self.has(above)))
     }
 
+    /// If the character `entity` teleports together with an entity above it. Its place below that
+    /// entity is then its new place. In each other case, the character does not go with its parent.
+    pub fn takes_character(&self, entity: Entity) -> bool {
+        self.has(entity) && ancestors(self.world, entity).any(|above| self.has(above))
+    }
+
     /// If a teleport takes the body of `entity` with the body that its enabled joint joins. A chain
     /// of joints counts, so a panel on a panel of a drone goes with the drone. Without this, the
     /// joint pulls the body to the new place at a very high speed.
