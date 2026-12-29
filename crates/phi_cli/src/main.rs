@@ -344,12 +344,9 @@ fn handle_types(parser: &mut Parser) {
     }
 }
 
-fn handle_rig(args: &[flags::Word]) {
-    if let Err(line) = rig_make::RigMakeArgs::FLAGS.check("rig make", args) {
-        eprintln!("{line}");
-        std::process::exit(1);
-    }
-    let result = rig_make::RigMakeArgs::parse(args)
+fn handle_rig(parser: &mut Parser) {
+    let args = read_arguments("rig make", rig_make::RigMakeArgs::FLAGS, parser);
+    let result = rig_make::RigMakeArgs::parse(&args)
         .map_err(rig_make::RigMakeError::Arguments)
         .and_then(|args| rig_make::run(&args));
     match result {
@@ -387,7 +384,7 @@ fn main() {
         "rpc" => handle_rpc(parser),
         "build" => handle_build(&mut parser),
         "types" => handle_types(&mut parser),
-        "rig" => handle_rig(&flags::split_words(&args[1..])),
+        "rig" => handle_rig(&mut parser),
         "asset" => {
             let args = read_arguments("asset inspect", asset_inspect::FLAGS, &mut parser);
             if let Err(error) = asset_inspect::run(&args) {
