@@ -26,7 +26,8 @@ function expectOrigin(entity: Entity): void {
 export class WhichBodies extends Component {
   override onStart(): void {
     const needsMovingRoot = (entity: Entity) =>
-      'Physics2D.resetPhysicsInterpolation needs a moving root 2D body, such as a dynamic crate. ' +
+      'Physics2D.resetPhysicsInterpolation needs a moving root 2D body, a 2D character below a parent ' +
+      'or a dynamic 2D body on an enabled joint. ' +
       `It got entity ${entity.id}.`;
     const witness = find(this.scene, 'Witness');
     const still = this.scene.spawn({ transform2d: {}, body: {} });
