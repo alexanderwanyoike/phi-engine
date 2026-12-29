@@ -13,6 +13,7 @@ use super::dim::rapier::pipeline::{
     DebugRenderStyle,
 };
 use super::dim::{self, rapier_math};
+use super::joint_lines::add_joint_lines;
 use super::physics_world::PhysicsWorld;
 use crate::collider_kind::ColliderKind;
 use crate::PhysicsSettings;
@@ -75,6 +76,7 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
         &bodies,
         &colliders,
     );
+    add_joint_lines(world, &mut lines, JOINT_COLOUR);
     Some(lines)
 }
 
