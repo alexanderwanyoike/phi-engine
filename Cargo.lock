@@ -2975,6 +2975,7 @@ dependencies = [
  "phi_core",
  "phi_physics",
  "phi_scene",
+ "serde",
  "serde_json",
 ]
 

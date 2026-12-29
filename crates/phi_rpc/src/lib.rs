@@ -29,6 +29,8 @@ mod physics_tool_schemas;
 mod prefab_export;
 mod project_folder;
 mod protocol;
+mod ragdoll;
+mod ragdoll_tool_schemas;
 mod request_line;
 mod save_entry;
 mod save_tool_schemas;
