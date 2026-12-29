@@ -47,8 +47,7 @@ pub(crate) fn stop(
     blend: f32,
 ) -> Result<SceneCommandResult, SceneError> {
     let (_, parts) = rig_parts(world, id)?;
-    // NaN is not 0 or more either.
-    if !(blend >= 0.0) {
+    if !blend.is_finite() || blend < 0.0 {
         return Err(RagdollError::BlendTime(blend).into());
     }
     let started: Vec<_> = parts
@@ -58,8 +57,13 @@ pub(crate) fn stop(
     for &part in &started {
         match world.get_component::<BlendBack>(part).copied() {
             Some(running) if blend >= running.remaining() => {}
-            Some(_) => {
-                world.insert_component(part, blend_back(blend, BlendFrom::Now));
+            // Before the first blend step, the pose of physics is still the pose to blend from.
+            Some(running) => {
+                let from = match running.from {
+                    BlendFrom::Physics => BlendFrom::Physics,
+                    _ => BlendFrom::Now,
+                };
+                world.insert_component(part, blend_back(blend, from));
             }
             None => {
                 set_kind(world, part, BodyKind::Kinematic);

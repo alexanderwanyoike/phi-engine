@@ -15,6 +15,6 @@ pub enum RagdollError {
          in physics_rig."
     )]
     PartWithoutJoint(String),
-    #[error("StopRagdoll needs a blend time of 0 or more seconds. It got {0}.")]
+    #[error("StopRagdoll needs a finite blend time of 0 or more seconds. It got {0}.")]
     BlendTime(f32),
 }
