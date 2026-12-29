@@ -54,7 +54,10 @@ pub fn run(args: &RigMakeArgs) -> Result<String, RigMakeError> {
         &format!("prefab {file}: {}", at.path()),
         &sources.manifest.physics.layers,
     )?;
-    node[RIG_FIELD] = serde_json::to_value(rig).expect("a rig is JSON");
+    // The text of the f32 values keeps their short form, such as 0.4. A conversion to a JSON value
+    // goes through f64 and gives 0.4000000059604645.
+    let rig_text = serde_json::to_string(rig).expect("a rig is JSON");
+    node[RIG_FIELD] = serde_json::from_str(&rig_text).expect("the rig text is JSON");
     let mut written = serde_json::to_string_pretty(&prefab).expect("a prefab is JSON");
     written.push('\n');
     check_prefab(&file, &written)?;
