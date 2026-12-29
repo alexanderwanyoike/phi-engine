@@ -103,7 +103,7 @@ The load, the spawn of a prefab and the agent tools check the field with the mod
 ### Masses
 
 - A part keeps its mass at each scale of the model.
-- Keep each part at most 20 times as heavy as the lightest part that carries it. A heavier end on a light chain shakes and stretches the chain. The engine does not change a mass.
+- Keep each part at most 20 times as heavy as the lightest part that carries it. A heavy part on a light part makes a chain that shakes and stretches. The engine does not change a mass.
 - A collider on a bone with no part, such as a helmet, adds its mass to the body of the nearest part above it.
 
 ### Limits and clips
@@ -129,10 +129,11 @@ phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --laye
 ## Ragdolls in scripts
 
 ```ts
-import { PhysicsRig } from "phi-engine/physics";
+import { PhysicsRig } from 'phi-engine/physics';
 
-const EnemyRig = PhysicsRig.of("assets/models/characters/harrow.glb");
-const rig = this.entity.findChild("Body")?.get(EnemyRig);
+const EnemyRig = PhysicsRig.of('assets/models/characters/harrow.glb');
+// In a component of the enemy root:
+const rig = this.entity.findChild('Body')?.get(EnemyRig);
 rig?.startRagdoll({ strength: 0.6 });
 ```
 
@@ -147,7 +148,7 @@ rig?.startRagdoll({ strength: 0.6 });
 | `settled` | `true` when the rig is limp or powered and each started part sleeps |
 
 - The parts are `dynamic` in `Body3D.kind` at once, so `Physics.applyImpulse()` on a part in the same phase moves it.
-- A powered part is a little behind its clip, and more at a low strength. In a walk at full strength, the head of a game character is about 4 degrees behind its clip, and about 9 degrees at a strength of 0.25. A powered hit reaction normally lasts less than a second, so this does not show. With the clip held still, the parts stay within 1 to 3 degrees of their clip.
+- A powered part is a little behind its clip, and more at a low strength. In a walk at full strength, the head of a game character is about 4 degrees behind its clip, and about 9 degrees at a strength of 0.25. A powered hit reaction normally lasts less than a second, so this lag is acceptable. With the clip held still in a bent pose, the head stays within 1.2 degrees of its clip at full strength and 2.9 degrees at 0.25.
 - A powered part holds the weight of the parts below it, so a bent pose does not sag. A part whose chain hangs below its joint in the rest pose, such as a leg or an arm of an A-pose, does not.
 - A part on a moving lift never sleeps, so a game that removes dead bodies also needs a timer.
 - The state of a ragdoll is not in `scene.export`. The model starts animated again.
@@ -161,6 +162,6 @@ rig?.startRagdoll({ strength: 0.6 });
 
 ## Agents and saved files
 
-- `ragdoll_start`, `ragdoll_stop` and `ragdoll_get_state` start, stop and read a ragdoll. `ragdoll_set_rig` gives a model a new rig, and `prefab.export` writes the rig of a prefab instance into its prefab file. `physics_set_joint` adds, changes or removes a joint. `phi rpc ragdoll <id>` prints the state.
+- `ragdoll_start`, `ragdoll_stop` and `ragdoll_get_state` start, stop and read a ragdoll. `ragdoll_set_rig` gives a model a new rig, and `prefab_export_json` writes the rig of a prefab instance into its prefab file. `physics_set_joint` adds, changes or removes a joint. `phi rpc ragdoll <id>` prints the state.
 - On the desktop, a saved prefab or a save of the current scene changes the rigs of the running game. A bad file keeps the last good rigs, and `ragdoll_get_state` gives its error as `file_error`.
 - A new rig stops the ragdoll of its model at once.
