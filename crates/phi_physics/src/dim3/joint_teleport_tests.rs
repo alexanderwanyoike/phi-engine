@@ -116,3 +116,26 @@ fn a_teleport_of_a_drone_leaves_a_panel_with_a_broken_joint() {
     assert!(scene.speed("Outer") > 0.1);
     assert!(scene.point("Outer", [0.0; 3]).distance(outer) < 0.5);
 }
+
+/// The teleported body is dynamic itself, as the chest of a ragdoll is.
+#[test]
+fn a_teleport_of_a_dynamic_body_takes_its_joined_panel() {
+    let drone = json!([{
+        "name": "Drone",
+        "transform3d": at([0.0; 3]),
+        "body": { "kind": "dynamic" },
+        "collider3d": { "shape": { "sphere": { "radius": 0.05 } }, "density": 100 },
+        "children": [panel("Inner", hinge(), json!([]))]
+    }]);
+    let mut scene = JointScene::weightless(drone);
+    scene.step(2);
+    scene.push("Inner", Vec3::new(0.0, 3.0, 0.0), None);
+    scene.step(10);
+    assert!(scene.speed("Inner") > 0.1, "the panel does not swing");
+    let place = teleport_body(&mut scene, "Drone");
+    scene.step(1);
+    for name in ["Drone", "Inner"] {
+        assert_near(scene.speed(name), 0.0, 1.0e-3);
+    }
+    assert!(scene.point("Inner", EDGE).abs_diff_eq(place, 1.0e-3));
+}
