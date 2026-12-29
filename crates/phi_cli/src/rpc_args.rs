@@ -82,7 +82,8 @@ fn rpc_request(
     })
 }
 
-/// The commands of `phi rpc`. Each other command is unknown, and its hint names one of these.
+/// All commands of `phi rpc`. A command that is not on this list is unknown, also when a match arm
+/// below has it. The hint of an unknown command names one of these.
 pub(crate) const RPC_COMMANDS: &[&str] = &[
     "state",
     "list",

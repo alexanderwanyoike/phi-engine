@@ -122,8 +122,8 @@ pub fn next_argument(
         // phi has no short flags after a command, so the hint is for all of `-frames`.
         _ => typed.to_string_lossy().into_owned(),
     };
-    let flags = known.own.iter().chain(known.shared);
-    let Some(&flag) = flags.clone().find(|flag| flag.name == name) else {
+    let mut flags = known.own.iter().chain(known.shared);
+    let Some(&flag) = flags.find(|flag| flag.name == name) else {
         let own: Vec<&str> = known.own.iter().map(|flag| flag.name).collect();
         let line = unknown_flag_line(known.command, &name, &own);
         return Err(FlagError::Unknown(line));

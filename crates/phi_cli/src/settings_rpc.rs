@@ -3,13 +3,11 @@ use serde_json::{json, Value};
 
 use crate::rpc_flag::RpcFlag;
 use crate::rpc_line::RpcLine;
-use crate::rpc_params::finite_number;
+use crate::rpc_params::{finite_number, json_number};
 use crate::rpc_request_error::RpcRequestError;
 
 const SET_FLAGS: &[RpcFlag] = &[
-    RpcFlag::value("--text-scale", "text_scale", |text| {
-        Ok(json!(finite_number(text)?))
-    }),
+    RpcFlag::value("--text-scale", "text_scale", json_number),
     RpcFlag::value("--vibration", "vibration", strength),
 ];
 

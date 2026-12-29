@@ -3,14 +3,14 @@ use serde_json::{json, Value};
 
 use crate::rpc_flag::RpcFlag;
 use crate::rpc_line::RpcLine;
-use crate::rpc_params::finite_number;
+use crate::rpc_params::json_number;
 use crate::rpc_request_error::RpcRequestError;
 
 const PULSE_FLAGS: &[RpcFlag] = &[
-    RpcFlag::value("--strength", "strength", number),
-    RpcFlag::value("--low", "low", number),
-    RpcFlag::value("--high", "high", number),
-    RpcFlag::value("--seconds", "seconds", number),
+    RpcFlag::value("--strength", "strength", json_number),
+    RpcFlag::value("--low", "low", json_number),
+    RpcFlag::value("--high", "high", json_number),
+    RpcFlag::value("--seconds", "seconds", json_number),
 ];
 
 /// The commands of the vibration tools. A pulse goes through the check of the game before a
@@ -35,10 +35,6 @@ pub(crate) fn request(
         "stop-vibration" => ("input.stop_vibration", params),
         _ => return Err(RpcRequestError::InvalidArguments),
     })
-}
-
-fn number(text: &str) -> Result<Value, RpcRequestError> {
-    Ok(json!(finite_number(text)?))
 }
 
 fn checked_pulse(params: Value) -> Result<Value, RpcRequestError> {

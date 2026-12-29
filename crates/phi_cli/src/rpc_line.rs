@@ -95,8 +95,8 @@ impl RpcLine {
         }
         let mut fields = Map::new();
         for flag in flags.iter().filter(|flag| args.has(flag.flag)) {
-            // Two flags such as --play and --stop set one field.
             let value = flag.json(args.text_of(flag.flag)?.unwrap_or_default())?;
+            // Two flags such as --play and --stop set one field.
             if fields.insert(flag.field.to_owned(), value).is_some() {
                 return Err(RpcRequestError::InvalidArguments);
             }

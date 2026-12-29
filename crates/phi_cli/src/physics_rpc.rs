@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::rpc_flag::RpcFlag;
 use crate::rpc_line::RpcLine;
-use crate::rpc_params::{comma_names, entity_id, finite_number, json_object, on_off};
+use crate::rpc_params::{comma_names, entity_id, finite_number, json_number, json_object, on_off};
 use crate::rpc_request_error::RpcRequestError;
 
 const IMPULSE: RpcFlag = RpcFlag::value("--impulse", "impulse", |text| vector("--impulse", text));
@@ -11,17 +11,15 @@ const AT: RpcFlag = RpcFlag::value("--at", "at", |text| vector("--at", text));
 const SETTINGS_FLAGS: &[RpcFlag] = &[
     RpcFlag::value("--gravity", "gravity", finite_numbers),
     RpcFlag::value("--gravity-2d", "gravity_2d", finite_numbers),
-    RpcFlag::value("--interpolation", "interpolation", switch),
-    RpcFlag::value("--debug-view", "debug_view", switch),
+    RpcFlag::value("--interpolation", "interpolation", on_or_off),
+    RpcFlag::value("--debug-view", "debug_view", on_or_off),
 ];
 
 const SHAPE: RpcFlag = RpcFlag::value("--shape", "shape", json_object);
 const FROM: RpcFlag = RpcFlag::value("--from", "from", finite_numbers);
 const DIRECTION: RpcFlag = RpcFlag::value("--direction", "direction", finite_numbers);
 const POSITION: RpcFlag = RpcFlag::value("--position", "position", finite_numbers);
-const MAX_DISTANCE: RpcFlag = RpcFlag::value("--max-distance", "max_distance", |text| {
-    Ok(json!(finite_number(text)?))
-});
+const MAX_DISTANCE: RpcFlag = RpcFlag::value("--max-distance", "max_distance", json_number);
 
 /// The flags of each query.
 const FILTER_FLAGS: &[RpcFlag] = &[
@@ -89,7 +87,7 @@ fn vector(flag: &'static str, text: &str) -> Result<Value, RpcRequestError> {
     })
 }
 
-fn switch(text: &str) -> Result<Value, RpcRequestError> {
+fn on_or_off(text: &str) -> Result<Value, RpcRequestError> {
     Ok(json!(on_off(text)?))
 }
 

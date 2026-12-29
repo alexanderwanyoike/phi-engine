@@ -14,6 +14,11 @@ pub(crate) fn finite_number(text: &str) -> Result<f64, RpcRequestError> {
         .ok_or(RpcRequestError::InvalidArguments)
 }
 
+/// The JSON of [`finite_number`].
+pub(crate) fn json_number(text: &str) -> Result<Value, RpcRequestError> {
+    Ok(json!(finite_number(text)?))
+}
+
 pub(crate) fn on_off(text: &str) -> Result<bool, RpcRequestError> {
     match text {
         "on" => Ok(true),
