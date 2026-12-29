@@ -243,7 +243,7 @@ The loader checks each collider's layer list and mask against `CollisionLayerNam
 
 ### Joints
 
-The `joint` field joins the body of its entity to the nearest body above it, in 2D or 3D. The other body can be a `body` or a `character_body`. The search goes up the chain of transforms, as for a collider without its own body. The 3D physics makes all four kinds. The 2D physics makes no joints yet, so a 2D joint holds no body today.
+The `joint` field joins the body of its entity to the nearest body above it, in 2D or 3D. The other body can be a `body` or a `character_body`. The search goes up the chain of transforms, as for a collider without its own body. The 3D physics makes all four kinds, and the 2D physics makes `fixed`, `hinge` and `slider`.
 
 ```json
 {
@@ -268,7 +268,7 @@ The `joint` field joins the body of its entity to the nearest body above it, in 
 
 A joint without a limit moves freely. Without `rest`, the pose of the entity when it loads or spawns is the rest pose. `scene.export` writes `rest` only when the entity is not in this pose. So a door that is half open in the export keeps the zero of its limits. The rest pose does not count below another body, so an export after such a change has no `rest`. The world has the field as the components `Joint` and `JointRest` of `phi_scene`.
 
-The loader, the spawn of a prefab and the commands check the joint and the two bodies. An error gives the path of the field, such as `entities[0].children[0].joint.limits_degrees`. A prefab can have a joint with its other body above the placement. So the check of a prefab file does not ask for the other body, but each placement and each spawn does. `SceneCommand::SetBody`, `SetCharacterBody`, `SetCollider2D` and `SetCollider3D` refuse a change that takes a body away from a joint. A script, a new parent or Rust code can still take one of the two bodies away in a running game. The joint then has no effect, a 3D joint logs one warning, and `scene.export` writes a file that the loader refuses. It works again when a body comes back.
+The loader, the spawn of a prefab and the commands check the joint and the two bodies. An error gives the path of the field, such as `entities[0].children[0].joint.limits_degrees`. A prefab can have a joint with its other body above the placement. So the check of a prefab file does not ask for the other body, but each placement and each spawn does. `SceneCommand::SetBody`, `SetCharacterBody`, `SetCollider2D` and `SetCollider3D` refuse a change that takes a body away from a joint. A script, a new parent or Rust code can still take one of the two bodies away in a running game. The joint then has no effect, physics logs one warning, and `scene.export` writes a file that the loader refuses. It works again when a body comes back.
 
 Each physics step first sets the rest poses, then the joints (`phi_physics/src/shared/joints.rs`):
 
@@ -276,7 +276,7 @@ Each physics step first sets the rest poses, then the joints (`phi_physics/src/s
 * A new joint holds the two bodies where they are at that moment, so it gives them no speed. The rest pose gives only the zero of the free angles and distances. The same is true for a joint that a game sets to `enabled: false` and on again: it does not pull the bodies together. If the pose is outside a limit, the joint moves the bodies back to the limit in some steps.
 * A new limit changes the joint and keeps its place. A new kind, anchor, axis, other body or scale makes a new joint, and the two bodies keep their poses.
 * A change wakes the two bodies. A joint with no change lets them sleep.
-* The anchor, the axis and the limits of a slider are in the space of the entity, so they include its scale and its mirror.
+* The anchor, the axis and the limits are in the space of the entity, so they include its scale and its mirror. A 2D hinge has no axis. Its positive direction is the direction of a positive `rotation`, and a mirror turns this around, as it does for a 3D hinge with the axis `[0, 0, 1]`.
 * One of the two bodies must be dynamic. Two bodies that physics does not move get no Rapier joint.
 * Joined bodies never touch each other (see below).
 * Each body with a joint gets 4 more solver iterations, because a chain of light and heavy bodies needs them.
