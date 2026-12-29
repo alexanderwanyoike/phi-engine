@@ -155,3 +155,20 @@ fn the_ops_of_a_script_start_and_stop_a_ragdoll_and_name_their_rig() {
         "{error:?}"
     );
 }
+
+#[test]
+fn a_prefab_node_gives_the_scripts_the_parts_of_its_rig() {
+    let expanded = phi_scene::ExpandedPrefabNode {
+        parent_index: None,
+        entity: phi_scene::EntityNode::default(),
+        animator: None,
+        animator_targets: Vec::new(),
+        rig_parts: vec![phi_scene::PrefabRigPart {
+            node: 2,
+            bone: "Hips".to_owned(),
+            above: None,
+        }],
+    };
+    let node = serde_json::to_value(crate::wire_prefab::WirePrefabNode::from(&expanded)).unwrap();
+    assert_eq!(node["rig"], json!([{ "node": 2, "bone": "Hips", "above": null }]));
+}
