@@ -21,7 +21,9 @@ pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
             })
             .collect();
         for part in &rig.parts {
-            let bone = bones[&part.bone];
+            let bone = *bones
+                .get(&part.bone)
+                .expect("check_rig found each bone of the rig");
             world.insert_component(bone, rig.part_body());
             world.insert_component(bone, rig.part_collider(part));
             if let Some(joint) = &part.joint {

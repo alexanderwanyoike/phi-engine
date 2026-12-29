@@ -13,15 +13,14 @@ pub struct RigPart {
 }
 
 /// The rig owns the physics of its parts, and the scene file keeps only the `physics_rig` field.
-/// So scripts, RPC and MCP cannot change the physics of a part. A script sends the values of a new
-/// prefab back with no change, so only a change is an error.
+/// So scripts, RPC and MCP cannot change the physics of a part. Call it only for a change, because
+/// a script sends the values of a new prefab back with no change.
 pub(crate) fn refuse_part_change(
     world: &World,
     entity: Entity,
     field: &str,
-    changes: bool,
 ) -> Result<(), ScenePhysicsError> {
-    if !changes || world.get_component::<RigPart>(entity).is_none() {
+    if world.get_component::<RigPart>(entity).is_none() {
         return Ok(());
     }
     let bone = world

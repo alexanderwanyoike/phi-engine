@@ -8,7 +8,7 @@ use super::dim::rapier::pipeline::ActiveEvents;
 use super::dim::{self, Collider, Vect};
 
 /// `None` if the shape does not exist at this scale. The entity then has no collider. A `mass`
-/// replaces the density.
+/// replaces `data.density`.
 pub(crate) fn collider(
     entity: Entity,
     data: &Collider,

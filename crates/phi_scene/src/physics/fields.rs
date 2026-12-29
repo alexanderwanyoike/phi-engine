@@ -29,22 +29,24 @@ impl PhysicsFields {
     }
 
     pub(crate) fn apply(self, world: &mut World, entity: Entity) -> Result<(), SceneError> {
-        for (field, changes) in [
-            ("body", changes(world, entity, self.body.as_ref())),
+        for (field, is_change) in [
+            ("body", is_change(world, entity, self.body.as_ref())),
             (
                 "collider2d",
-                changes(world, entity, self.collider2d.as_deref()),
+                is_change(world, entity, self.collider2d.as_deref()),
             ),
             (
                 "collider3d",
-                changes(world, entity, self.collider3d.as_deref()),
+                is_change(world, entity, self.collider3d.as_deref()),
             ),
             (
                 "character_body",
-                changes(world, entity, self.character_body.as_ref()),
+                is_change(world, entity, self.character_body.as_ref()),
             ),
         ] {
-            refuse_part_change(world, entity, field, changes)?;
+            if is_change {
+                refuse_part_change(world, entity, field)?;
+            }
         }
         let mut node = EntityNode::from_entity(world, entity)?;
         if let Some(body) = self.body {
@@ -85,6 +87,6 @@ impl PhysicsFields {
     }
 }
 
-fn changes<T: PartialEq + 'static>(world: &World, entity: Entity, new: Option<&T>) -> bool {
+fn is_change<T: PartialEq + 'static>(world: &World, entity: Entity, new: Option<&T>) -> bool {
     new.is_some_and(|new| Some(new) != world.get_component::<T>(entity))
 }

@@ -152,7 +152,6 @@ impl PhysicsRigFile {
         }
     }
 
-    /// The collider keeps the default density, because `RigPart` gives the part its mass.
     pub(crate) fn part_collider(&self, part: &RigPartFile) -> Collider3D {
         Collider3D {
             shape: part.shape.clone(),

@@ -22,8 +22,9 @@ pub(crate) fn set_component<T: Clone + PartialEq + 'static>(
     if component.is_none() && world.get_component::<T>(entity).is_none() {
         return Ok(SceneCommandResult::Updated { id });
     }
-    let changes = component.as_ref() != world.get_component::<T>(entity);
-    refuse_part_change(world, entity, field, changes)?;
+    if component.as_ref() != world.get_component::<T>(entity) {
+        refuse_part_change(world, entity, field)?;
+    }
     let mut node = EntityNode::from_entity(world, entity)?;
     patch_node(&mut node, component.clone());
     validate_physics_entity(&node, "entities[0]")
