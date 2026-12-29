@@ -29,7 +29,7 @@ pub(crate) fn start(
     }) {
         return Err(RagdollError::PartWithoutJoint(bone_name(world, part)).into());
     }
-    let mut new = Vec::new();
+    let mut newly_started = Vec::new();
     for part in parts {
         if world.get_component::<ClipPose>(part).is_some() {
             if world.remove_component::<BlendBack>(part).is_some() {
@@ -46,13 +46,13 @@ pub(crate) fn start(
         // A start in a fixed step comes after the physics prepare, which gives a new body its
         // history. The first blend must start at the pose before the first dynamic step.
         world.insert_component(part, InterpolatedPose3D::new(pose));
-        new.push(part);
+        newly_started.push(part);
     }
     for part in all {
         let is_started = world.get_component::<ClipPose>(part).is_some()
             && world.get_component::<BlendBack>(part).is_none();
         if is_started {
-            set_strength(world, part, strength, new.contains(&part));
+            set_strength(world, part, strength, newly_started.contains(&part));
         }
     }
     Ok(SceneCommandResult::Updated { id })
