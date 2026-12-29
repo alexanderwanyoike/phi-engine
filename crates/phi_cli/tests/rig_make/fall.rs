@@ -154,6 +154,12 @@ fn the_written_rig_falls_as_a_limp_ragdoll() {
         .collect();
     let trace = fall(&project);
     let last = trace.last().unwrap();
+    // The chain falls as one, so each part can be as fast as the highest part in free fall.
+    let highest = trace[0]
+        .values()
+        .map(|part| part.centre.y)
+        .fold(0.0, f32::max);
+    let free_fall = (2.0 * GRAVITY * highest).sqrt();
     for (name, file_part) in &rig_parts {
         let radius = number(&file_part["shape"]["capsule"]["radius"]) as f32;
         let start = trace[0][name].centre.y;
@@ -162,7 +168,6 @@ fn the_written_rig_falls_as_a_limp_ragdoll() {
             start > LOWEST_START && end < radius + ON_THE_FLOOR,
             "{name} goes from {start} to {end} and does not fall to the floor"
         );
-        let free_fall = (2.0 * GRAVITY * start).sqrt();
         for (step, at_step) in trace.iter().enumerate() {
             let part = &at_step[name];
             assert!(
