@@ -17,6 +17,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_2d.rs"]
 mod dim;
+#[path = "shared/excepted_pairs.rs"]
+mod excepted_pairs;
 #[path = "shared/flat_face.rs"]
 mod flat_face;
 #[path = "shared/floating.rs"]
@@ -55,6 +57,12 @@ mod character_scene;
 mod collider_colour_tests;
 #[cfg(test)]
 mod compound_tests;
+#[cfg(test)]
+#[path = "shared/excepted_character_tests.rs"]
+mod excepted_character_tests;
+#[cfg(test)]
+#[path = "shared/excepted_pair_tests.rs"]
+mod excepted_pair_tests;
 #[cfg(test)]
 #[path = "shared/flat_wall_tests.rs"]
 mod flat_wall_tests;

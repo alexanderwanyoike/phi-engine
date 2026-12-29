@@ -278,8 +278,15 @@ Each physics step first sets the rest poses, then the joints (`phi_physics/src/d
 * A change wakes the two bodies. A joint with no change lets them sleep.
 * The anchor, the axis and the limits of a slider are in the space of the entity, so they include its scale and its mirror.
 * One of the two bodies must be dynamic. Two bodies that physics does not move get no Rapier joint.
-* Joined bodies do not collide with each other in the step.
+* Joined bodies never touch each other (see below).
 * Each body with a joint gets 4 more solver iterations, because a chain of light and heavy bodies needs them.
+
+Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): the two bodies of each enabled joint, and each body with the bodies in its `CollisionExceptions`. An engine plugin writes this component of `phi_scene`. It has no form in a scene file or in a script. The rules are:
+
+* Each sync reads the pairs, in 2D and 3D. A change of a pair wakes its bodies.
+* The physics step reads them in a contact hook of Rapier. Only the colliders of these bodies have the hook flag. The hook is also necessary for joints, because the sweep of Rapier for fast bodies does not look at a joint. Rapier calculates all contacts of these bodies again in each step. For a body of 15 parts, this costs about 0.01 ms.
+* `moveAndSlide()` does not see the other body of a pair. It is no wall, no floor and no platform for the character.
+* Rays, shape casts, overlaps and sensors find both bodies.
 
 ## Fixed-Step Physics (`phi_physics`)
 

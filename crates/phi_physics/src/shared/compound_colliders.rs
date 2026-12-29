@@ -90,7 +90,7 @@ pub(crate) fn collect_parts<'a>(
     (parts, blocked)
 }
 
-fn explicit_body(world: &World, entity: Entity) -> bool {
+pub(crate) fn explicit_body(world: &World, entity: Entity) -> bool {
     world.get_component::<Body>(entity).is_some()
         || world.get_component::<CharacterBody>(entity).is_some()
 }

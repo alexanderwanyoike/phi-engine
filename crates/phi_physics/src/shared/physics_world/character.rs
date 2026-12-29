@@ -9,7 +9,9 @@ use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
 use super::super::dim::rapier::dynamics::RigidBodyHandle;
-use super::super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, ShapeCastHit};
+use super::super::dim::rapier::geometry::{
+    Collider, ColliderHandle, ContactManifold, Shape, ShapeCastHit,
+};
 use super::super::dim::rapier::math::{Pose, Vector};
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
@@ -81,19 +83,37 @@ impl PhysicsWorld {
                 .then_some(CharacterLength::Absolute(settings.floor_snap_length)),
             ..Default::default()
         };
+        let excepted: Vec<_> = self
+            .excepted_pairs
+            .others(request.entity)
+            .filter_map(|other| {
+                let body = self.bodies.get(&other.index)?;
+                (body.entity == other).then_some(body.handle)
+            })
+            .collect();
         let carrier = body.carrier_at(request.position).and_then(|handle| {
             let platform = self.rapier.bodies.get(handle)?;
             let motion = motion_at_point(platform, foot(shape.as_ref(), &pose), request.fixed_dt);
             let entity = Entity::from_u64(platform.user_data as u64);
             let has_old_velocity = self.bodies.get(&entity.index)?.has_old_velocity();
-            (!has_old_velocity && can_carry(platform, &self.rapier.colliders))
-                .then_some((handle, motion))
+            (!has_old_velocity
+                && !excepted.contains(&handle)
+                && can_carry(platform, &self.rapier.colliders))
+            .then_some((handle, motion))
         });
         let is_first_move = !body.has_moved_in_step();
-        let filter = QueryFilter::default()
+        let can_touch = |_: ColliderHandle, collider: &Collider| {
+            collider
+                .parent()
+                .is_none_or(|parent| !excepted.contains(&parent))
+        };
+        let mut filter = QueryFilter::default()
             .exclude_sensors()
             .exclude_rigid_body(body.handle)
             .groups(collider.collision_groups());
+        if !excepted.is_empty() {
+            filter = filter.predicate(&can_touch);
+        }
         let pipeline = self.query_pipeline(filter);
         let mut output = CharacterMovement {
             position: world_position,

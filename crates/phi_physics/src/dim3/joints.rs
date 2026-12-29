@@ -7,10 +7,11 @@ use phi_scene::{
 };
 
 use super::body::PhysicsBody;
+use super::compound_colliders::explicit_body;
 use super::dim::rapier::dynamics::{ImpulseJointHandle, RigidBodyHandle};
 use super::dim::rapier::math::Pose;
 use super::dim::{self, body_stretch, RapierWorld, Transform, Vect};
-use super::loose_joint::{has_body, loose_joint_warning};
+use super::loose_joint::loose_joint_warning;
 
 /// Chains of light and heavy bodies need them. The number comes from tests with the joints of a
 /// human body.
@@ -113,7 +114,7 @@ impl Joints {
         let was_loose = std::mem::take(&mut self.loose);
         let mut sources = BTreeMap::new();
         for (entity, joint) in world.query::<Joint>() {
-            let has_body = has_body(world, entity);
+            let has_body = explicit_body(world, entity);
             // Without a body and a collider, only the transform tells the dimension.
             let is_here = physics_dimension(world, entity) == Some(dim::DIMENSION)
                 || (!has_body && world.get_component::<Transform>(entity).is_some());
