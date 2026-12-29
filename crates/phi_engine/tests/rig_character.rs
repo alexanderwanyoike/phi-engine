@@ -13,6 +13,7 @@ use std::path::Path;
 
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name, Transform3D, Vec3};
+use phi_engine::physics::PhysicsWorld3D;
 use phi_engine::LoadedProject;
 use phi_scene::{
     apply_scene_command, world_transform_3d, Body, BodyKind, CollisionExceptions,
@@ -253,6 +254,28 @@ fn a_character_with_a_rig_rides_a_turning_lift_with_the_bits_of_one_with_no_rig(
     assert!(
         end.y > 2.7 && end.z < -0.8,
         "the lift turns and lifts the character: {end}"
+    );
+}
+
+#[test]
+fn a_character_with_a_rig_teleports_with_the_bits_of_one_with_no_rig() {
+    let scene = |rig| {
+        let mut hero = hero([0.0, 1.01, 0.0], [0.0, 2.0], rig);
+        hero["scripts"][0]["props"]["teleportAt"] = json!(30);
+        vec![floor(), hero]
+    };
+    let end = assert_same_course(scene, 75);
+    assert!(end.x > 4.9, "the character teleports: {end}");
+    let mut app = build(Value::from(scene(true)), true);
+    play_walk(&mut app, "HeroBody", 0.0, true);
+    for _ in 0..30 {
+        step(&mut app);
+    }
+    let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+    let speed = physics.body(named(&app, "Hips")).unwrap().linvel().length();
+    assert!(
+        speed < 5.0,
+        "the parts teleport with the character: {speed}"
     );
 }
 

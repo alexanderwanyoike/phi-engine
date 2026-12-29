@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'phi-engine/math';
-import { CharacterBody3D } from 'phi-engine/physics';
+import { CharacterBody3D, Physics } from 'phi-engine/physics';
 import { Component, registerComponents } from 'phi-engine/scene';
 
 function character(component: Component): CharacterBody3D {
@@ -8,14 +8,23 @@ function character(component: Component): CharacterBody3D {
   return body;
 }
 
-/** Walks with a fixed speed and falls on no floor. */
+/** Walks with a fixed speed and falls on no floor. With `teleportAt`, it jumps 5 to the side in that step. */
 class Walker extends Component {
   vx = 0;
 
   vz = 0;
 
+  teleportAt = -1;
+
+  private step = 0;
+
   override onFixedUpdate(dt: number): void {
     const body = character(this);
+    this.step += 1;
+    if (this.step === this.teleportAt) {
+      this.transform3d.x += 5;
+      Physics.resetPhysicsInterpolation(this.entity);
+    }
     body.velocity.x = this.vx;
     body.velocity.z = this.vz;
     if (!body.isOnFloor()) body.velocity.y -= 24 * dt;
