@@ -154,6 +154,16 @@ fn a_new_drive_of_another_body_lets_a_turned_panel_sleep_on() {
 }
 
 #[test]
+fn a_drive_on_a_body_with_no_mass_makes_no_joint() {
+    let mut entities = a_crate();
+    entities[0]["collider3d"]["density"] = json!(0);
+    let mut scene = JointScene::new(entities);
+    drive(&mut scene, "Crate", in_the_world(Vec3::new(0.0, 2.0, 0.0)));
+    scene.step(2);
+    assert!(scene.rapier_joints().is_empty());
+}
+
+#[test]
 fn a_crate_held_with_the_same_bits_sleeps() {
     let mut scene = JointScene::new(a_crate());
     for _ in 0..600 {
