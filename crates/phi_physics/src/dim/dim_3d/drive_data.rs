@@ -143,9 +143,9 @@ pub(crate) fn weight_turn(
         .iter()
         .map(|&(part, pose)| {
             let body = &rapier.bodies[part];
-            let own = &body.mass_properties().local_mprops;
-            let centre = pose.rotation * own.local_com + pose.translation;
-            let weight = vector(gravity) * (own.mass() * body.gravity_scale());
+            let mprops = &body.mass_properties().local_mprops;
+            let centre = pose.rotation * mprops.local_com + pose.translation;
+            let weight = vector(gravity) * (mprops.mass() * body.gravity_scale());
             (centre - anchor).cross(weight)
         })
         .sum();

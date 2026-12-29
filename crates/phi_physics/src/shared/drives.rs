@@ -343,11 +343,11 @@ impl MadeDrive {
             }
         }
         self.drive = wanted.drive;
-        let Some(mut motors) = motors(world, wanted, &load, step) else {
-            self.chain = load.chain;
+        let motors = motors(world, wanted, &load, step);
+        self.chain = load.chain;
+        let Some(mut motors) = motors else {
             return;
         };
-        self.chain = load.chain;
         // The hidden body of a drive in the world has the speed of its moves already.
         if self.hidden.is_none() && !same_pose_bits(self.motors.frame1, motors.frame1) {
             motors.spin = dim::drive_spin(self.motors.frame1, motors.frame1, step.dt);
