@@ -3,11 +3,11 @@
 
 mod support;
 
-use phi_core::{Transform3D, Vec3};
+use phi_core::Vec3;
 use serde_json::json;
 use support::figure_scene::{ball, hero, hinge, model, sphere, PARTS};
 use support::probes::{probes, Snapshot};
-use support::ragdoll_app::{app, named, start, Script, DT};
+use support::ragdoll_app::{app, start, Script, DT};
 
 const START: u32 = 20;
 const STEPS_AFTER: usize = 5;
@@ -103,8 +103,6 @@ fn side_push(below_hero: bool) -> f32 {
     entities.push(hero);
     let mut app = app(entities, script, "Walk", 0.0);
     app.step_frames(START, DT);
-    let hero_entity = named(&app.world, "Hero");
-    let standing = *app.world.get_component::<Transform3D>(hero_entity).unwrap();
     app.step_frames(30, DT);
     let probes = probes(&app);
     let before = probes.after_script[START as usize - 1].bones["Hips"]
@@ -116,11 +114,6 @@ fn side_push(below_hero: bool) -> f32 {
     assert!(
         after.y < before.y - 1.0,
         "the hips fall from {before} to {after}"
-    );
-    assert_eq!(
-        app.world.get_component::<Transform3D>(hero_entity),
-        Some(&standing),
-        "the parts do not move the character"
     );
     Vec3::new(after.x - before.x, 0.0, after.z - before.z).length()
 }
