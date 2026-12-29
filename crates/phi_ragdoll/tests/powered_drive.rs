@@ -93,3 +93,12 @@ fn the_difference_of_a_limp_part_to_its_clip_fades_to_the_bits_of_the_clip() {
         );
     }
 }
+
+#[test]
+fn a_powered_part_with_no_pose_for_its_drive_has_no_drive() {
+    let mut app = run(vec![(START, start_powered(1.0))], START + 5);
+    let arm = named(&app.world, "Arm");
+    app.world.remove_component::<ClipPose>(arm);
+    app.step_frames(1, DT);
+    assert_eq!(drive(&app.world, "Arm"), None);
+}
