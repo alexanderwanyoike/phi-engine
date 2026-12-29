@@ -391,9 +391,9 @@ fn handle_rpc(args: &[Word]) {
     }
 }
 
-fn handle_build(args: &[Word]) {
-    refuse_unknown_flags(web_build::WebBuildArgs::FLAGS.check("build", args));
-    let args = web_build::WebBuildArgs::parse(args).unwrap_or_else(|message| {
+fn handle_build(parser: &mut Parser) {
+    let args = read_arguments("build", web_build::WebBuildArgs::FLAGS, parser);
+    let args = web_build::WebBuildArgs::parse(&args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi build --web <project_dir> --out <dir>");
         std::process::exit(1);
     });
@@ -439,9 +439,9 @@ fn handle_types(parser: &mut Parser) {
     }
 }
 
-fn handle_build_web_engine(args: &[Word]) {
-    refuse_unknown_flags(Flags::NONE.check("build-web-engine", args));
-    let [Word::Value(out)] = *args else {
+fn handle_build_web_engine(parser: &mut Parser) {
+    let args = read_arguments("build-web-engine", &[], parser);
+    let [out] = args.values.as_slice() else {
         eprintln!("Usage: phi build-web-engine <dir>");
         std::process::exit(1);
     };
@@ -464,7 +464,7 @@ fn main() {
         "run" => handle_run(&words),
         "new" => handle_new(&words),
         "rpc" => handle_rpc(&words),
-        "build" => handle_build(&words),
+        "build" => handle_build(&mut parser),
         "types" => handle_types(&mut parser),
         "asset" => {
             refuse_unknown_flags(asset_inspect::FLAGS.check("asset inspect", &words));
@@ -474,7 +474,7 @@ fn main() {
             }
         }
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
-        "build-web-engine" => handle_build_web_engine(&words),
+        "build-web-engine" => handle_build_web_engine(&mut parser),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),
         "--help" | "-h" => println!("{USAGE}"),
         _ => {

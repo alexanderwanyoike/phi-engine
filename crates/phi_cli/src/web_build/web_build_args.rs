@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use crate::flags::{Flags, Word, Words};
+use crate::arguments::Arguments;
+use crate::flag::Flag;
 
 /// The arguments of `phi build --web <project> --out <dir>`.
 #[derive(Debug, PartialEq, Eq)]
@@ -9,43 +10,21 @@ pub struct WebBuildArgs {
     pub out: PathBuf,
 }
 
-impl WebBuildArgs {
-    pub const FLAGS: Flags = Flags {
-        values: &["--out"],
-        switches: &["--web"],
-    };
+const WEB: Flag = Flag::switch("--web");
+const OUT: Flag = Flag::value("--out");
 
-    pub fn parse(args: &[Word]) -> Result<Self, String> {
-        let mut web = false;
-        let mut project = None;
-        let mut out = None;
-        let mut rest = Words::new(args);
-        while let Some(word) = rest.next() {
-            match word {
-                Word::Flag("--web") => web = true,
-                Word::Flag("--out") => {
-                    let dir = rest.value().ok_or("--out needs a folder")?;
-                    if out.replace(PathBuf::from(dir)).is_some() {
-                        return Err("give --out only one time".to_owned());
-                    }
-                }
-                Word::Flag(option) => return Err(format!("unknown option {option}")),
-                Word::Attached(value) => {
-                    return Err(format!("{value} follows a flag with no value"))
-                }
-                Word::Value(folder) => {
-                    if project.replace(PathBuf::from(folder)).is_some() {
-                        return Err("give only one project folder".to_owned());
-                    }
-                }
-            }
-        }
-        if !web {
+impl WebBuildArgs {
+    pub const FLAGS: &[Flag] = &[WEB, OUT];
+
+    pub fn parse(args: &Arguments) -> Result<Self, String> {
+        let project = args.project()?;
+        if !args.has(WEB) {
             return Err("phi build makes only web builds now. Give --web".to_owned());
         }
+        let out = args.value_of(OUT);
         Ok(Self {
             project: project.ok_or("give the project folder")?,
-            out: out.ok_or("give the output folder with --out")?,
+            out: out.ok_or("give the output folder with --out")?.into(),
         })
     }
 }
@@ -53,10 +32,12 @@ impl WebBuildArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flags::split_words;
+    use crate::arguments::parser_of;
 
     fn parse(args: &[&str]) -> Result<WebBuildArgs, String> {
-        WebBuildArgs::parse(&split_words(args))
+        let args = Arguments::read("build", WebBuildArgs::FLAGS, &mut parser_of(args))
+            .map_err(|error| error.to_string())?;
+        WebBuildArgs::parse(&args)
     }
 
     #[test]
