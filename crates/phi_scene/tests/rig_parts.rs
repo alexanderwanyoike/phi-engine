@@ -488,3 +488,36 @@ fn the_model_node_of_a_prefab_lists_the_parts_of_the_spawned_rig() {
         .collect();
     assert_eq!(bones, ["Hips", "Chest", "LeftArm"]);
 }
+
+#[test]
+fn the_rig_of_a_prefab_names_the_part_nodes_after_a_bone_attachment_moves_the_nodes() {
+    let mut world = world();
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": VERSION,
+        "root": { "name": "Enemy", "children": [
+            { "name": "Mount", "bone_attachment": { "model": "Body", "bone": "Chest" } },
+            model_node()
+        ] }
+    }))
+    .unwrap();
+    let expanded = prefab.expanded_nodes(&mut world).unwrap();
+    let name = |index: usize| expanded[index].entity.name.as_deref();
+    let mount = (0..expanded.len())
+        .find(|&i| name(i) == Some("Mount"))
+        .unwrap();
+    assert_eq!(expanded[mount].parent_index.and_then(name), Some("Chest"));
+    let rig = expanded.iter().find_map(|node| node.rig.as_ref()).unwrap();
+    let parts: Vec<(Option<&str>, &str, Option<usize>)> = rig
+        .parts
+        .iter()
+        .map(|part| (name(part.node), part.bone.as_str(), part.above))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            (Some("Hips"), "Hips", None),
+            (Some("Chest"), "Chest", Some(0)),
+            (Some("LeftArm"), "LeftArm", Some(1))
+        ]
+    );
+}
