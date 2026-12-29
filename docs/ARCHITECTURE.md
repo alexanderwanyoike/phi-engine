@@ -356,6 +356,7 @@ phi rig make prefabs/enemies/harrow.pfb --bones Hips,Spine02,Head,LeftArm --laye
 ```
 
 * The command finds the project folder from the prefab file and writes `physics_rig` onto the model node of the prefab. For a prefab with more than one model node, `--node Body` gives the node.
+* `physics_rig` needs prefab version 24. The command does not change the version of an older prefab, because the step to version 24 changes the meaning of a field. It gives the steps in its error. Set `"version": 24` in the file. A shape sprite with no image then fills a half size of 1, unless its `shape_half_size` is 0.82. Below version 22, also move the `clear_color` of each `texture_camera2d` into `clear`, as `"clear": { "color": [...] }`.
 * It never writes over a `physics_rig` that exists, and it never chooses a bone from a name. A wrong bone name gives the same text as the error of the load, such as `assets/models/characters/harrow.glb has no bone LeftArn. Did you mean LeftArm?`.
 * Each part is a capsule along +Y. Its height is the length of the bone to its child that is farthest along +Y, its radius is a tenth of the height, and its offset is half the height along Y. This is the rule of the Godot command "Create Physical Skeleton". A bone with no child along +Y is an error, and a person adds its part by hand.
 * The mass is 1000 kg per cubic metre of the capsule, at the scale of the model node and of the bones in the rest pose.
