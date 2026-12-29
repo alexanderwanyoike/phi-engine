@@ -1,3 +1,4 @@
+use phi_core::Vec3;
 use phi_scene::JointDrive3D;
 use rapier2d::dynamics::{GenericJoint, RigidBodyHandle};
 use rapier2d::math::Pose;
@@ -13,6 +14,11 @@ pub(crate) fn world_pose(_drive: &JointDrive3D) -> Option<Pose> {
 /// A 2D body has no drive.
 pub(crate) fn drive_joint(_motors: &Motors, _in_world: bool) -> Option<GenericJoint> {
     None
+}
+
+/// A 2D body has no drive.
+pub(crate) fn drive_spin(_old: Pose, _new: Pose, _dt: f32) -> Vec3 {
+    Vec3::ZERO
 }
 
 /// A 2D body has no drive.

@@ -1,5 +1,6 @@
 use std::f32::consts::TAU;
 
+use phi_core::Vec3;
 use phi_scene::JointDrive3D;
 use rapier3d::dynamics::{
     GenericJoint, GenericJointBuilder, JointAxesMask, JointAxis, MotorModel, RigidBodyHandle,
@@ -33,9 +34,9 @@ pub(crate) fn drive_joint(motors: &Motors, in_world: bool) -> Option<GenericJoin
         .local_frame1(motors.frame1)
         .contacts_enabled(false);
     let turns = [JointAxis::AngX, JointAxis::AngY, JointAxis::AngZ];
-    for axis in turns {
+    for (axis, spin) in turns.into_iter().zip(motors.spin.to_array()) {
         joint = joint
-            .motor_position(axis, 0.0, turn_stiffness, turn_damping)
+            .set_motor(axis, 0.0, spin, turn_stiffness, turn_damping)
             .motor_model(axis, MotorModel::ForceBased);
     }
     if in_world {
@@ -47,6 +48,17 @@ pub(crate) fn drive_joint(motors: &Motors, in_world: bool) -> Option<GenericJoin
         }
     }
     Some(joint.build())
+}
+
+/// The turn speed from `old` to `new` in the axes of `new`, in radians per second.
+pub(crate) fn drive_spin(old: Pose, new: Pose, dt: f32) -> Vec3 {
+    if dt <= 0.0 {
+        return Vec3::ZERO;
+    }
+    let turn = new.rotation * old.rotation.inverse();
+    let turn = if turn.w < 0.0 { -turn } else { turn };
+    let spin = new.rotation.inverse() * turn.to_scaled_axis() / dt;
+    Vec3::from_array(spin.to_array())
 }
 
 /// The mass of `parts`, and the largest principal value of their inertia around the point
