@@ -206,15 +206,11 @@ impl PhysicsBody {
                 && ((input.settings.kind == BodyKind::Dynamic && !carried)
                     || (input.is_character && !goes_with_parent))
         };
-        if let (true, true, Some(old), Some(new)) =
-            (goes_with_parent, same_parent, self.parent, input.parent)
-        {
-            if let Some(goal) =
-                character_target.filter(|goal| goal.local_position == input.local.position)
-            {
-                let local = old.local_position(goal.world_position - goal.carried);
-                target.position = new.world_position(local);
-            }
+        if goes_with_parent && same_parent {
+            let place = character_target
+                .filter(|goal| goal.local_position == input.local.position)
+                .and_then(|goal| self.place_without_platform_motion(goal, input));
+            target.position = place.unwrap_or(target.position);
         }
         if same_parent && keeps_world_pose {
             // A parent edit is not an edit of a dynamic or character body's world pose.
@@ -285,6 +281,18 @@ impl PhysicsBody {
             && rigid_body.is_kinematic()
             && rigid_body.next_position() != rigid_body.position();
         self.colliders.sync(rapier, self.handle, layers, parts) || pose_changed || pending_move
+    }
+
+    /// The world place of a character that moved and then teleports with its parent.
+    fn place_without_platform_motion(
+        &self,
+        goal: CharacterTarget,
+        input: &BodyInput<'_>,
+    ) -> Option<Vect> {
+        let local = self
+            .parent?
+            .local_position(goal.world_position - goal.carried);
+        Some(input.parent?.world_position(local))
     }
 
     pub fn moved_in_step(&self, rapier: &RapierWorld) -> bool {
