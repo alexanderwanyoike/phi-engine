@@ -100,6 +100,10 @@ impl Agent {
         app.world.insert_resource(server);
         let scene: SceneDocument = serde_json::from_value(json!({
             "version": 24,
+            "camera3d": {
+                "position": [0.0, 1.2, 4.0], "target": [0.0, 1.2, 0.0], "up": [0.0, 1.0, 0.0],
+                "fov_y_degrees": 50.0, "near": 0.1, "far": 100.0
+            },
             "entities": [{
                 "name": "Body", "model": MODEL, "animator": {}, "physics_rig": full_rig()
             }]
@@ -126,6 +130,24 @@ impl Agent {
             .unwrap_err();
         (error.code, error.message)
     }
+}
+
+impl Agent {
+    fn capture(&mut self) -> image::RgbaImage {
+        let answer = self.call("render.capture", json!({ "file_name": "ragdoll.png" }));
+        let path = answer["saved_path"].as_str().unwrap();
+        let image = image::open(path).unwrap().to_rgba8();
+        std::fs::remove_file(path).unwrap();
+        image
+    }
+}
+
+fn changed(before: &image::RgbaImage, after: &image::RgbaImage) -> usize {
+    before
+        .pixels()
+        .zip(after.pixels())
+        .filter(|(before, after)| before != after)
+        .count()
 }
 
 fn kinds(state: &Value) -> Vec<&str> {
@@ -256,4 +278,25 @@ fn a_wrong_call_gives_invalid_params_or_a_server_error_with_the_text_of_the_engi
     assert_ne!(code, INVALID_PARAMS);
     let (code, _) = agent.error("ragdoll.state", json!({ "id": id, "extra": 1 }));
     assert_eq!(code, INVALID_PARAMS);
+}
+
+#[test]
+fn an_agent_changes_a_rig_starts_and_stops_a_ragdoll_and_sees_it_in_a_capture() {
+    let (mut agent, id) = Agent::new();
+    agent.call("physics.set_settings", json!({ "debug_view": true }));
+    let mut large = part("Chest", Some(json!({ "kind": "ball" })));
+    large["shape"] = json!({ "sphere": { "radius": 0.25 } });
+    let rig = rig_of(vec![part("Hips", None), large]);
+    agent.call("ragdoll.set_rig", json!({ "id": id, "rig": rig }));
+    agent.call("playtest.step", json!({ "count": 1, "dt": DT }));
+    let standing = agent.capture();
+    agent.call("ragdoll.start", json!({ "id": id }));
+    agent.call("playtest.step", json!({ "count": 30, "dt": DT }));
+    let fallen = agent.capture();
+    let fall = changed(&standing, &fallen);
+    assert!(fall > 30, "{fall} pixels changed in the fall");
+    agent.call("ragdoll.stop", json!({ "id": id, "blend": 0.0 }));
+    agent.call("playtest.step", json!({ "count": 1, "dt": DT }));
+    let back = changed(&standing, &agent.capture());
+    assert_eq!(back, 0, "the stop with no blend puts the clip pose back");
 }
