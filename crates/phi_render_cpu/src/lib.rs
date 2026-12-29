@@ -22,6 +22,7 @@ mod ribbon_segment;
 mod ribbons;
 mod scene_2d;
 mod scene_3d;
+mod screen_triangle;
 mod shape_sdf;
 mod sky;
 mod sprite_placement;
