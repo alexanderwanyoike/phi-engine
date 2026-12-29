@@ -87,3 +87,27 @@ pub fn clip_model() -> (Value, Vec<u8>) {
     );
     (root, bytes)
 }
+
+/// `spine_model` with Spine turned 30 degrees around z in its rest pose. The clip `Bend` turns
+/// Spine 20 degrees more around its own x in 1 s. So Chest turns 20 degrees around x from its rest
+/// pose, but about 36 degrees from the pose with no rotation.
+pub fn bent_spine_model() -> (Value, Vec<u8>) {
+    let (mut root, mut bytes) = spine_model();
+    let rest = glam::Quat::from_rotation_z(30_f32.to_radians());
+    let bent = rest * glam::Quat::from_rotation_x(20_f32.to_radians());
+    root["nodes"][SPINE]["rotation"] = json!(rest.to_array());
+    let bend = animation::add_animation(&mut root, Some("Bend"));
+    animation::add_track(
+        &mut root,
+        &mut bytes,
+        bend,
+        animation::Track {
+            node: SPINE,
+            property: "rotation",
+            interpolation: "LINEAR",
+            times: &[0.0, 1.0],
+            values: &[rest.to_array(), bent.to_array()],
+        },
+    );
+    (root, bytes)
+}

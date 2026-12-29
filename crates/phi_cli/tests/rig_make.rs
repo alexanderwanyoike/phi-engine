@@ -191,6 +191,31 @@ fn the_limits_contain_each_key_of_each_clip_with_the_bones_between_two_parts() {
 }
 
 #[test]
+fn the_angles_start_at_the_rest_pose_of_the_bones_between_two_parts() {
+    let project = project(
+        "bent_spine",
+        spine_model::bent_spine_model(),
+        &prefab(json!([body("Body")])),
+    );
+    let text = succeeds(&rig_make(
+        &project,
+        &[
+            "--bones",
+            "Hips,Chest",
+            "--layers",
+            "enemy_parts",
+            "--mask",
+            "world",
+        ],
+    ));
+    assert!(
+        text.contains("  Chest: x 0.0 to 20.0, y 0.0 to 0.0, z 0.0 to 0.0\n"),
+        "{text}"
+    );
+    assert_ball(&written_rig(&project)["parts"][1], 25.0, [-5.0, 5.0]);
+}
+
+#[test]
 fn the_command_prints_the_angles_of_each_part_around_each_axis() {
     let project = project(
         "angles",
