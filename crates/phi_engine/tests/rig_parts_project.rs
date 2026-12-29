@@ -12,8 +12,10 @@ use std::path::Path;
 
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name, Vec3};
+#[cfg(feature = "live_tools")]
 use phi_engine::mcp::McpServer;
 use phi_engine::physics::{PhysicsWorld3D, QueryOptions3D, RayQuery3D};
+#[cfg(feature = "live_tools")]
 use phi_engine::rpc::{ProjectFolder, RpcDispatcher};
 use phi_engine::LoadedProject;
 use phi_scene::{
@@ -318,6 +320,7 @@ fn a_script_cannot_change_the_collider_of_a_part() {
     );
 }
 
+#[cfg(feature = "live_tools")]
 #[test]
 fn the_rpc_and_the_mcp_cannot_change_the_body_of_a_part() {
     let mut app = build(json!([enemy(1.0)]));
