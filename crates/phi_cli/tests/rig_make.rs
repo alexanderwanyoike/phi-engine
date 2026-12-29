@@ -1,5 +1,7 @@
 //! Tests `phi rig make`, which writes the first physics rig of a model into a prefab.
 
+#[path = "../../phi_scene/tests/gltf_fixture/animation.rs"]
+mod animation;
 #[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
 mod glb;
 #[path = "rig_make/spine_model.rs"]
@@ -168,6 +170,24 @@ fn the_capsule_of_a_bone_reaches_its_child_farthest_along_y() {
     for part in &parts[1..] {
         assert_ball(part, DEFAULT_SWING, DEFAULT_TWIST);
     }
+}
+
+#[test]
+fn the_limits_contain_each_key_of_each_clip_with_the_bones_between_two_parts() {
+    let project = project(
+        "clips",
+        spine_model::clip_model(),
+        &prefab(json!([body("Body")])),
+    );
+    succeeds(&rig_make(&project, &PARTS));
+    let rig = written_rig(&project);
+    let parts = rig["parts"].as_array().unwrap();
+    assert!(parts[0].get("joint").is_none(), "{rig}");
+    // Spine turns Chest 35 degrees from Hips at its last key, and Turn twists Chest -30 degrees.
+    // Each limit has 5 degrees more.
+    assert_ball(&parts[1], 40.0, [-35.0, 5.0]);
+    // The turn of Chest does not change the angle of Head from Chest.
+    assert_ball(&parts[2], 55.0, [-5.0, 5.0]);
 }
 
 #[test]
