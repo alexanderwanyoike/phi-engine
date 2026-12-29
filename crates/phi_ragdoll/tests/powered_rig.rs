@@ -273,7 +273,9 @@ fn a_powered_rig_that_a_walk_carries_stays_awake_and_on_its_clip() {
                 .world
                 .position
                 .distance(after(&plain, end).bones[bone].world.position);
-            assert!(gap < 0.03, "{from:?}: {bone} is {gap} m from its clip");
+            // One step of the walk is 25 mm, so the hips do not lag a step behind.
+            let limit = if bone == "Hips" { 0.01 } else { 0.03 };
+            assert!(gap < limit, "{from:?}: {bone} is {gap} m from its clip");
         }
     }
 }
