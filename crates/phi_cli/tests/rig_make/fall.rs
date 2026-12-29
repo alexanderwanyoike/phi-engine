@@ -16,6 +16,8 @@ use super::{
 };
 
 const DT: f32 = 1.0 / 60.0;
+/// In m/s. The clip holds the parts before the start.
+const STILL: f32 = 1.0e-3;
 /// The clip holds its last key before the start, so the parts start with no speed of the clip.
 const START: u32 = 30;
 /// In 6 falls of the tests of the design, all bodies slept in 2.5 to 8.4 seconds.
@@ -26,6 +28,7 @@ const ABOVE: [(&str, &str); 2] = [("Chest", "Hips"), ("Head", "Chest")];
 /// A part at the end of one step.
 #[derive(Clone, Copy)]
 struct Part {
+    origin: Vec3,
     centre: Vec3,
     rotation: Quat,
     linear: Vec3,
@@ -58,11 +61,13 @@ fn record(world: &mut World) {
         let Some(body) = physics.and_then(|physics| physics.body(entity)) else {
             continue;
         };
-        let (centre, rotation) = (body.center_of_mass(), body.rotation());
+        let (origin, centre, rotation) =
+            (body.translation(), body.center_of_mass(), body.rotation());
         let (linear, angular) = (body.linvel(), body.angvel());
         parts.insert(
             name.to_owned(),
             Part {
+                origin: Vec3::new(origin.x, origin.y, origin.z),
                 centre: Vec3::new(centre.x, centre.y, centre.z),
                 rotation: Quat::from_xyzw(rotation.x, rotation.y, rotation.z, rotation.w),
                 linear: Vec3::new(linear.x, linear.y, linear.z),
@@ -107,6 +112,14 @@ fn fall(project: &Path) -> Vec<BTreeMap<String, Part>> {
     command(&mut app.world, json!({ "type": "start_ragdoll", "id": id }));
     app.step_frames(STEPS, DT);
     let trace = app.world.remove_resource::<Trace>().unwrap().0;
+    let [before, held] = [START as usize - 2, START as usize - 1].map(|step| &trace[step]);
+    for (name, part) in held {
+        assert!(
+            part.linear.length() < STILL && part.centre.distance(before[name].centre) < STILL * DT,
+            "{name} moves at {} before the start",
+            part.linear
+        );
+    }
     trace.into_iter().skip(START as usize).collect()
 }
 
@@ -136,6 +149,11 @@ const GRAVITY: f32 = 9.81;
 const LOWEST_START: f32 = 0.9;
 /// A capsule that lies on the floor has its centre one radius above it.
 const ON_THE_FLOOR: f32 = 0.02;
+/// In the step of the hit on the floor at 2.6 m/s, the joint solver of Rapier lets Chest move 12 mm
+/// from Hips. In the next step the gap is 0.2 mm again.
+const JOINT_GAP: f32 = 0.02;
+/// A part with no joint lies away from the part above it.
+const JOINT_GAP_AT_REST: f32 = 1.0e-3;
 
 #[test]
 fn the_written_rig_falls_as_a_limp_ragdoll() {
@@ -185,6 +203,20 @@ fn the_written_rig_falls_as_a_limp_ragdoll() {
         assert!(last[name].sleeping, "{name} does not sleep in 15 seconds");
     }
     for (name, above) in ABOVE {
+        // The anchor is the origin of the part, in the space of the part above at the start.
+        let at = |step: &BTreeMap<String, Part>| (step[above], step[name]);
+        let (start_above, start_part) = at(&trace[0]);
+        let anchor = start_above.rotation.inverse() * (start_part.origin - start_above.origin);
+        let gap = |step: &BTreeMap<String, Part>| {
+            let (above, part) = at(step);
+            part.origin.distance(above.origin + above.rotation * anchor)
+        };
+        let most = trace.iter().map(gap).fold(0.0, f32::max);
+        assert!(
+            most < JOINT_GAP && gap(last) < JOINT_GAP_AT_REST,
+            "{name} goes {most} m away from {above}, and ends {} m away",
+            gap(last)
+        );
         let joint = &rig_parts[name]["joint"];
         let swing_limit = number(&joint["swing_degrees"]) as f32;
         let twist_limits = [0, 1].map(|end| number(&joint["twist_degrees"][end]) as f32);
@@ -194,6 +226,10 @@ fn the_written_rig_falls_as_a_limp_ragdoll() {
             (swing - swing_limit).max(twist_past)
         };
         let most = trace.iter().map(past).fold(f32::MIN, f32::max);
+        assert!(
+            trace.iter().all(|step| past(step).is_finite()),
+            "{name} has a turn that is not a number"
+        );
         assert!(
             most < PAST_A_LIMIT && past(last) < PAST_A_LIMIT_AT_REST,
             "{name} goes {most} degrees past a limit, and ends {} degrees past it",
