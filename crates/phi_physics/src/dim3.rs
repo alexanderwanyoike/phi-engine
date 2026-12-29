@@ -140,6 +140,8 @@ mod release_teleport_tests;
 #[path = "shared/release_tests.rs"]
 mod release_tests;
 #[cfg(test)]
+mod rest_overlap_tests;
+#[cfg(test)]
 mod rig_pair_tests;
 #[cfg(test)]
 mod shape_cast_tests;
