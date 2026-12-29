@@ -16,7 +16,7 @@ use phi_core::{App, Entity, Name, Transform3D, Vec3};
 use phi_engine::physics::PhysicsWorld3D;
 use phi_engine::LoadedProject;
 use phi_scene::{
-    apply_scene_command, world_transform_3d, Body, BodyKind, CollisionExceptions,
+    apply_scene_command, world_transform_3d, Body, BodyKind, CollisionExceptions, NewRig,
     PlayAnimationArgs, SceneCommand,
 };
 use phi_script::{ScriptRuntime, ScriptSource};
@@ -280,9 +280,10 @@ fn a_character_with_a_rig_teleports_with_the_bits_of_one_with_no_rig() {
 }
 
 /// Hero walks to Other, which stands. The hand of Other is 1.2 at the side of its capsule.
-fn walk_to_another_character(mask: Value) -> f32 {
-    let other = character("Other", [0.0, 1.01, 0.0], [0.0, 0.0], true, Value::Null);
-    let hero = character("Hero", [4.0, 1.01, 0.0], [-2.0, 0.0], true, mask);
+fn walk_to_another_character(hero_mask: Value, part_mask: Value) -> f32 {
+    let mut other = character("Other", [0.0, 1.01, 0.0], [0.0, 0.0], true, Value::Null);
+    other["children"][0]["physics_rig"]["mask"] = part_mask;
+    let hero = character("Hero", [4.0, 1.01, 0.0], [-2.0, 0.0], true, hero_mask);
     let mut app = build(json!([floor(), other, hero]), true);
     for _ in 0..120 {
         step(&mut app);
@@ -296,16 +297,21 @@ fn walk_to_another_character(mask: Value) -> f32 {
 }
 
 #[test]
-fn another_character_sees_the_parts_of_a_rig_only_with_their_layer_in_its_mask() {
-    let all = walk_to_another_character(Value::Null);
+fn another_character_sees_the_parts_of_a_rig_only_if_each_mask_has_the_layer_of_the_other() {
+    let all = walk_to_another_character(Value::Null, json!(["world"]));
     assert!(
         (all - 1.6).abs() < 0.05,
         "the hand of Other stops Hero: {all}"
     );
-    let world = walk_to_another_character(json!(["world"]));
+    let world = walk_to_another_character(json!(["world"]), json!(["world"]));
     assert!(
         (world - 0.6).abs() < 0.05,
         "only the capsule of Other stops Hero: {world}"
+    );
+    let parts = walk_to_another_character(Value::Null, json!(["parts"]));
+    assert!(
+        (parts - 0.6).abs() < 0.05,
+        "the parts of Other do not see Hero: {parts}"
     );
 }
 
@@ -336,9 +342,6 @@ fn excepted_names(app: &App) -> BTreeSet<[String; 2]> {
 
 #[test]
 fn the_parts_that_overlap_in_the_rest_pose_of_the_model_never_touch_also_in_the_middle_of_a_clip() {
-    let mut app = build(json!([model("Body", [0.0; 3], Some(overlap_rig()))]), true);
-    play_walk(&mut app, "Body", 0.9, false);
-    step(&mut app);
     let pair = |first: &str, second: &str| [first.to_owned(), second.to_owned()];
     let expected = BTreeSet::from([
         pair("Chest", "Hips"),
@@ -346,13 +349,21 @@ fn the_parts_that_overlap_in_the_rest_pose_of_the_model_never_touch_also_in_the_
         pair("Hips", "LeftArm"),
         pair("Hips", "LeftUpLeg"),
     ]);
-    assert_eq!(excepted_names(&app), expected);
-    step(&mut app);
-    assert_eq!(
-        excepted_names(&app),
-        expected,
-        "a step with no new rig changes nothing"
-    );
+    // A mirror and a scale of the model keep the pairs.
+    for scale in [[1.0, 1.0, 1.0], [-1.0, 1.0, 1.0], [2.0, 2.0, 2.0]] {
+        let mut body = model("Body", [0.0; 3], Some(overlap_rig()));
+        body["transform3d"]["scale"] = json!(scale);
+        let mut app = build(json!([body]), true);
+        play_walk(&mut app, "Body", 0.9, false);
+        step(&mut app);
+        assert_eq!(excepted_names(&app), expected, "{scale:?}");
+        assert!(
+            app.world.query::<NewRig>().is_empty(),
+            "the rig is no longer new"
+        );
+        step(&mut app);
+        assert_eq!(excepted_names(&app), expected, "{scale:?}");
+    }
 }
 
 /// Hips and LeftArm overlap by 0.18 and have no joint, and the mask of the rig has its own layer.
