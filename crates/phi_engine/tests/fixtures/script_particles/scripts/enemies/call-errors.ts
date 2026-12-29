@@ -156,17 +156,17 @@ export class CallErrors extends Component {
     expectError(
       () => this.get('x' as unknown as typeof RiftSparks),
       TypeError,
-      'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+      'get() needs a data class, Animator.of(model), Particles.of(effect) or PhysicsRig.of(model).',
     );
     expectError(
       () => this.entity.get(7 as unknown as typeof RiftSparks),
       TypeError,
-      'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+      'get() needs a data class, Animator.of(model), Particles.of(effect) or PhysicsRig.of(model).',
     );
     expectError(
       () => this.get({} as unknown as typeof RiftSparks),
       TypeError,
-      'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+      'get() needs a data class, Animator.of(model), Particles.of(effect) or PhysicsRig.of(model).',
     );
   }
 }
