@@ -387,3 +387,15 @@ fn an_unknown_field_of_a_piece_names_the_known_fields() {
         "{error}"
     );
 }
+
+#[test]
+fn a_piece_with_its_own_layers_needs_one_or_more() {
+    let mut rig = cloth_rig();
+    rig["parts"] = json!([torso()]);
+    rig["cloth"][0]["layers"] = json!([]);
+    rig["cloth"][0]["mask"] = json!(["parts"]);
+    assert_eq!(
+        rig_error(rig),
+        "physics_rig.cloth[0].layers: needs one or more collision layers, such as [\"cloth\"]"
+    );
+}
