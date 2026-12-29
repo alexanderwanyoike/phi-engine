@@ -1,5 +1,5 @@
-//! Plays the project of the website guide "Add ragdolls" without a window, so each code part of
-//! the page runs in CI.
+//! Plays the project of the website guide "Add ragdolls and joints" without a window, so each
+//! code part of the page runs in CI.
 
 use std::path::Path;
 use std::sync::Once;

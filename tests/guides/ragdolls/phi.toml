@@ -1,5 +1,5 @@
 [project]
-name = "Add ragdolls"
+name = "Add ragdolls and joints"
 entry_scene = "scenes/main.scn"
 scripts_entry = "scripts/index.ts"
 
