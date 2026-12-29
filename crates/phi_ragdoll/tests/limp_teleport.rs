@@ -27,8 +27,10 @@ fn teleport(world: &mut World) {
     );
 }
 
+const WALK: Vec3 = Vec3::new(0.0, 0.0, 2.0);
+
 fn walking() -> Script {
-    Script::walking(Vec3::new(0.0, 0.0, 2.0))
+    Script::walking(WALK)
 }
 
 fn in_script(teleport_first: bool) -> App {
@@ -79,13 +81,19 @@ fn assert_jump(app: &App) {
         let new = after.bones[part].world;
         let moved = (new.position + new.rotation * offset(part))
             - (old.position + old.rotation * offset(part));
+        // The character walks one step in the frame of the teleport, and gravity pulls a part
+        // down by less than `g dt²`.
+        let fall = -moved.y;
         assert!(
-            (moved.x - JUMP).abs() < 0.05 && moved.z.abs() < 0.05,
+            (moved.x - JUMP).abs() < 1e-3
+                && (moved.z - WALK.z * DT).abs() < 1e-3
+                && fall > 0.0
+                && fall < 9.81 * DT * DT,
             "{part} moved {moved}"
         );
         let speed = after.linear[part];
         assert!(
-            speed.distance(Vec3::new(0.0, -9.81 * DT, 0.0)) < 0.05,
+            speed.distance(Vec3::new(0.0, -9.81 * DT, 0.0)) < 1e-3,
             "{part}: {speed}"
         );
     }
