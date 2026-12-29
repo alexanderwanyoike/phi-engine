@@ -24,6 +24,8 @@ mod flat_face;
 mod floating;
 #[path = "shared/joined_dimension.rs"]
 mod joined_dimension;
+mod joints;
+mod loose_joint;
 #[path = "shared/margin_cast.rs"]
 mod margin_cast;
 #[path = "shared/near_part.rs"]
@@ -68,6 +70,18 @@ mod gravity_tests;
 mod impulse_point_tests;
 #[cfg(test)]
 mod joined_dimension_tests;
+#[cfg(test)]
+mod joint_change_tests;
+#[cfg(test)]
+mod joint_doll;
+#[cfg(test)]
+mod joint_doll_tests;
+#[cfg(test)]
+mod joint_kind_tests;
+#[cfg(test)]
+mod joint_motion_tests;
+#[cfg(test)]
+mod joint_scene;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
