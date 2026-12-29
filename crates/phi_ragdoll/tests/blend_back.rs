@@ -247,7 +247,7 @@ fn arc_of_the_step(app: &App) -> f32 {
 }
 
 #[test]
-fn the_picture_of_the_stop_step_goes_straight_when_the_character_turns_to_the_hips() {
+fn the_picture_of_the_stop_step_goes_straight_after_a_move_to_the_hips() {
     // With a turn and no reset, the render mixes the local poses, so the parts go on an arc around
     // the character for one step. A move to the hips is a teleport and needs the reset.
     type Edit = fn(&mut World);
