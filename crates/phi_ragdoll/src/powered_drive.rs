@@ -4,7 +4,7 @@ use phi_scene::{drive_pose, ClipPose, JointDrive3D, PoweredPart};
 /// At full strength, a body of 15 parts holds its pose within 2 degrees, and a hit of 30 Ns turns
 /// an arm 31 degrees. The frequency goes with the square root of the strength, so the stiffness
 /// goes with the strength (HLDD 7.3).
-const FULL_STRENGTH_HZ: f32 = 16.0;
+const FULL_STRENGTH_HZ: f32 = 4.0;
 
 /// Writes the drive of each powered part from its clip pose of this step, and advances the fade of
 /// its difference to the clip. No value comes from the physics, so a still clip gives the same

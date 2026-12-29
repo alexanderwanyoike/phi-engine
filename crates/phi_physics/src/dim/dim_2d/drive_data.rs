@@ -1,6 +1,9 @@
 use phi_scene::JointDrive3D;
-use rapier2d::dynamics::GenericJoint;
+use rapier2d::dynamics::{GenericJoint, RigidBodyHandle};
 use rapier2d::math::Pose;
+use rapier2d::pipeline::PhysicsWorld as RapierWorld;
+
+use super::super::drives::{Carried, Motors};
 
 /// A 2D body has no drive.
 pub(crate) fn world_pose(_drive: &JointDrive3D) -> Option<Pose> {
@@ -8,6 +11,15 @@ pub(crate) fn world_pose(_drive: &JointDrive3D) -> Option<Pose> {
 }
 
 /// A 2D body has no drive.
-pub(crate) fn drive_joint(_frame1: Pose, _frequency: f32, _in_world: bool) -> Option<GenericJoint> {
+pub(crate) fn drive_joint(_motors: &Motors, _in_world: bool) -> Option<GenericJoint> {
     None
+}
+
+/// A 2D body has no drive.
+pub(crate) fn carried(
+    _rapier: &mut RapierWorld,
+    _parts: &[RigidBodyHandle],
+    _own_frame: Pose,
+) -> Carried {
+    Carried::default()
 }

@@ -1,9 +1,14 @@
 use std::f32::consts::TAU;
 
 use phi_scene::JointDrive3D;
-use rapier3d::dynamics::{GenericJoint, GenericJointBuilder, JointAxesMask, JointAxis};
-use rapier3d::math::{Pose, Rotation};
+use rapier3d::dynamics::{
+    GenericJoint, GenericJointBuilder, JointAxesMask, JointAxis, MotorModel, RigidBodyHandle,
+};
+use rapier3d::math::{Matrix, Pose, Rotation, Vector};
+use rapier3d::parry::mass_properties::MassProperties;
+use rapier3d::pipeline::PhysicsWorld as RapierWorld;
 
+use super::super::drives::{Carried, Motors};
 use super::rapier_math::vector;
 
 /// The pose of a drive in the world, for its hidden body.
@@ -17,20 +22,60 @@ pub(crate) fn world_pose(drive: &JointDrive3D) -> Option<Pose> {
 /// A joint with no locked axis and a motor on each driven axis. The target is in `frame1`, so
 /// each motor goes to 0. Rapier 0.36.1 takes the angle of a motor from the parts of the
 /// quaternion on fixed axes, which is wrong far from 0.
-pub(crate) fn drive_joint(frame1: Pose, frequency: f32, in_world: bool) -> Option<GenericJoint> {
-    // The default motor model of Rapier is based on acceleration, so these give critical damping
-    // with no regard to the mass.
-    let omega = TAU * frequency;
-    let (stiffness, damping) = (omega * omega, 2.0 * omega);
-    let mut axes = vec![JointAxis::AngX, JointAxis::AngY, JointAxis::AngZ];
-    if in_world {
-        axes.extend([JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ]);
+pub(crate) fn drive_joint(motors: &Motors, in_world: bool) -> Option<GenericJoint> {
+    // A motor based on acceleration sees only the two bodies of its joint, and not the parts that
+    // hang on the driven part, so a drive of the hips was 8 times too soft and swung. With the
+    // carried mass, the frequency and the critical damping are true for the whole chain.
+    let omega = TAU * motors.frequency;
+    let spring = |carried: f32| (carried * omega * omega, 2.0 * carried * omega);
+    let (turn_stiffness, turn_damping) = spring(motors.carried.inertia);
+    let mut joint = GenericJointBuilder::new(JointAxesMask::empty())
+        .local_frame1(motors.frame1)
+        .contacts_enabled(false);
+    let turns = [JointAxis::AngX, JointAxis::AngY, JointAxis::AngZ];
+    for axis in turns {
+        joint = joint
+            .motor_position(axis, 0.0, turn_stiffness, turn_damping)
+            .motor_model(axis, MotorModel::ForceBased);
     }
-    let joint = axes.into_iter().fold(
-        GenericJointBuilder::new(JointAxesMask::empty())
-            .local_frame1(frame1)
-            .contacts_enabled(false),
-        |joint, axis| joint.motor_position(axis, 0.0, stiffness, damping),
-    );
+    if in_world {
+        let (stiffness, damping) = spring(motors.carried.mass);
+        for axis in [JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ] {
+            joint = joint
+                .motor_position(axis, 0.0, stiffness, damping)
+                .motor_model(axis, MotorModel::ForceBased);
+        }
+    }
     Some(joint.build())
+}
+
+/// The mass of `parts`, and the largest principal value of their inertia around the point
+/// `own_frame` on the first part.
+pub(crate) fn carried(
+    rapier: &mut RapierWorld,
+    parts: &[RigidBodyHandle],
+    own_frame: Pose,
+) -> Carried {
+    let total: MassProperties = parts
+        .iter()
+        .map(|&part| {
+            let body = &mut rapier.bodies[part];
+            // Rapier computes the mass of a new body only in the step, so a body of this step has
+            // none yet.
+            body.recompute_mass_properties_from_colliders(&rapier.colliders);
+            body.mass_properties()
+                .local_mprops
+                .transform_by(body.position())
+        })
+        .sum();
+    let anchor = (rapier.bodies[parts[0]].position() * own_frame).translation;
+    let offset = total.local_com - anchor;
+    let outer = Matrix::from_cols(offset * offset.x, offset * offset.y, offset * offset.z);
+    let shift = Matrix::from_diagonal(Vector::splat(offset.length_squared())) - outer;
+    let inertia = total.reconstruct_inertia_matrix() + shift * total.mass();
+    let around_anchor = MassProperties::with_inertia_matrix(anchor, total.mass(), inertia);
+    Carried {
+        mass: total.mass(),
+        inertia: around_anchor.principal_inertia().max_element(),
+    }
 }

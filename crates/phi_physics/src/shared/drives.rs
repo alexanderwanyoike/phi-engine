@@ -22,6 +22,23 @@ struct MadeDrive {
     handle: ImpulseJointHandle,
     hidden: Option<RigidBodyHandle>,
     drive: JointDrive3D,
+    motors: Motors,
+}
+
+/// What the motors of a drive pull with, as Rapier has them.
+#[derive(Clone, Copy)]
+pub(super) struct Motors {
+    pub(super) frame1: Pose,
+    pub(super) frequency: f32,
+    pub(super) carried: Carried,
+}
+
+/// The mass of the driven part and of each driven part below it, and the largest principal value
+/// of their inertia around the joint of the part.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Carried {
+    pub(super) mass: f32,
+    pub(super) inertia: f32,
 }
 
 struct WantedDrive {
@@ -39,6 +56,7 @@ impl Drives {
         rapier: &mut RapierWorld,
     ) {
         let wanted = wanted_drives(world, bodies, rapier);
+        let count = self.made.len();
         self.made.retain(|index, made| {
             let keep = rapier.impulse_joints.contains(made.handle)
                 && wanted.get(index).is_some_and(|wanted| {
@@ -49,17 +67,82 @@ impl Drives {
             }
             keep
         });
+        let is_new_set =
+            self.made.len() != count || wanted.keys().any(|index| !self.made.contains_key(index));
+        // The carried mass comes from the poses of one moment. New values in each step would
+        // change the bits of the motors, and the rig would never sleep.
+        let carried = if is_new_set {
+            let drive_joints: Vec<_> = self.made.values().map(|made| made.handle).collect();
+            carried_by(&wanted, &drive_joints, rapier)
+        } else {
+            let made = self.made.iter();
+            made.map(|(&index, made)| (index, made.motors.carried))
+                .collect()
+        };
         for (index, wanted) in wanted {
+            let carried = carried.get(&index).copied().unwrap_or_default();
             match self.made.get_mut(&index) {
-                Some(made) => made.update(world, &wanted, rapier),
+                Some(made) => made.update(world, &wanted, carried, rapier),
                 None => {
-                    if let Some(made) = MadeDrive::new(world, &wanted, rapier) {
+                    if let Some(made) = MadeDrive::new(world, &wanted, carried, rapier) {
                         self.made.insert(index, made);
                     }
                 }
             }
         }
     }
+}
+
+/// The carried mass of each drive. The parts below a part are the parts with a drive joined to
+/// it, and the parts below those.
+fn carried_by(
+    wanted: &BTreeMap<u32, WantedDrive>,
+    drive_joints: &[ImpulseJointHandle],
+    rapier: &mut RapierWorld,
+) -> BTreeMap<u32, Carried> {
+    let joined = |above: RigidBodyHandle| {
+        let below = wanted
+            .values()
+            .filter(move |below| below.other.is_some_and(|(_, other)| other == above));
+        below.map(|below| below.own)
+    };
+    wanted
+        .iter()
+        .map(|(&index, drive)| {
+            let mut parts = vec![drive.own];
+            let mut next = 0;
+            while let Some(&above) = parts.get(next) {
+                let below: Vec<_> = joined(above).filter(|own| !parts.contains(own)).collect();
+                parts.extend(below);
+                next += 1;
+            }
+            let own_frame = own_joint_frame(drive, drive_joints, rapier);
+            (index, dim::carried(rapier, &parts, own_frame))
+        })
+        .collect()
+}
+
+/// The frame on the part of its joint that is not a drive, or the origin of the part for a drive
+/// in the world.
+fn own_joint_frame(
+    drive: &WantedDrive,
+    drive_joints: &[ImpulseJointHandle],
+    rapier: &RapierWorld,
+) -> Pose {
+    let Some((_, other)) = drive.other else {
+        return Pose::IDENTITY;
+    };
+    let joints = rapier.impulse_joints.joints_between(other, drive.own);
+    let joint = joints
+        .into_iter()
+        .find(|(handle, _)| !drive_joints.contains(handle));
+    joint.map_or(Pose::IDENTITY, |(_, joint)| {
+        if joint.body2() == drive.own {
+            joint.data.local_frame2
+        } else {
+            joint.data.local_frame1
+        }
+    })
 }
 
 fn wanted_drives(
@@ -93,7 +176,14 @@ fn wanted_drives(
 }
 
 impl MadeDrive {
-    fn new(world: &World, wanted: &WantedDrive, rapier: &mut RapierWorld) -> Option<Self> {
+    fn new(
+        world: &World,
+        wanted: &WantedDrive,
+        carried: Carried,
+        rapier: &mut RapierWorld,
+    ) -> Option<Self> {
+        let motors = motors(world, wanted, carried)?;
+        let data = dim::drive_joint(&motors, wanted.other.is_none())?;
         let (other, hidden) = match wanted.other {
             Some((_, other)) => (other, None),
             None => {
@@ -104,45 +194,42 @@ impl MadeDrive {
                 (hidden, Some(hidden))
             }
         };
-        let Some(data) = joint_data(world, wanted) else {
-            if let Some(hidden) = hidden {
-                rapier.remove_body(hidden);
-            }
-            return None;
-        };
         Some(Self {
             entity: wanted.entity,
             other: wanted.other.map(|(_, body)| body),
             handle: rapier.insert_impulse_joint(other, wanted.own, data),
             hidden,
             drive: wanted.drive,
+            motors,
         })
     }
 
-    fn update(&mut self, world: &World, wanted: &WantedDrive, rapier: &mut RapierWorld) {
-        if same_bits(&self.drive, &wanted.drive) {
-            return;
-        }
-        let moved_only = self.drive.frequency.to_bits() == wanted.drive.frequency.to_bits();
-        match self.hidden {
-            Some(hidden) => {
-                if let Some(pose) = dim::world_pose(&wanted.drive) {
-                    rapier.bodies[hidden].set_next_kinematic_position(pose);
-                }
-                if !moved_only {
-                    self.set_data(world, wanted, rapier);
-                }
+    fn update(
+        &mut self,
+        world: &World,
+        wanted: &WantedDrive,
+        carried: Carried,
+        rapier: &mut RapierWorld,
+    ) {
+        if let Some(hidden) = self.hidden {
+            let poses = dim::world_pose(&self.drive).zip(dim::world_pose(&wanted.drive));
+            if let Some((_, new)) = poses.filter(|&(old, new)| !same_pose_bits(old, new)) {
+                rapier.bodies[hidden].set_next_kinematic_position(new);
             }
-            None => self.set_data(world, wanted, rapier),
         }
         self.drive = wanted.drive;
-    }
-
-    fn set_data(&self, world: &World, wanted: &WantedDrive, rapier: &mut RapierWorld) {
+        let Some(motors) = motors(world, wanted, carried) else {
+            return;
+        };
+        if same_motor_bits(&self.motors, &motors) {
+            return;
+        }
         let joint = rapier.impulse_joints.get_mut(self.handle, true);
-        if let (Some(joint), Some(data)) = (joint, joint_data(world, wanted)) {
+        let data = dim::drive_joint(&motors, self.hidden.is_some());
+        if let (Some(joint), Some(data)) = (joint, data) {
             joint.data = data;
         }
+        self.motors = motors;
     }
 
     fn remove(&self, rapier: &mut RapierWorld) {
@@ -153,13 +240,16 @@ impl MadeDrive {
     }
 }
 
-fn joint_data(world: &World, wanted: &WantedDrive) -> Option<dim::rapier::dynamics::GenericJoint> {
-    let drive = &wanted.drive;
+fn motors(world: &World, wanted: &WantedDrive, carried: Carried) -> Option<Motors> {
     let frame1 = match wanted.other {
-        Some((other, _)) => pose_in_joined_body(world, other, drive)?,
+        Some((other, _)) => pose_in_joined_body(world, other, &wanted.drive)?,
         None => Pose::IDENTITY,
     };
-    dim::drive_joint(frame1, drive.frequency, wanted.other.is_none())
+    Some(Motors {
+        frame1,
+        frequency: wanted.drive.frequency,
+        carried,
+    })
 }
 
 /// The pose of a drive in the joined body `other`, which has no scale in Rapier.
@@ -175,10 +265,16 @@ pub(super) fn pose_in_joined_body(
     dim::joined_pose(pose, body_stretch(world, other))
 }
 
-fn same_bits(old: &JointDrive3D, new: &JointDrive3D) -> bool {
-    let poses = dim::world_pose(old).zip(dim::world_pose(new));
-    poses.is_none_or(|(old, new)| same_pose_bits(old, new))
-        && old.frequency.to_bits() == new.frequency.to_bits()
+fn same_motor_bits(old: &Motors, new: &Motors) -> bool {
+    let bits = |motors: &Motors| {
+        let numbers = [
+            motors.frequency,
+            motors.carried.mass,
+            motors.carried.inertia,
+        ];
+        numbers.map(f32::to_bits)
+    };
+    same_pose_bits(old.frame1, new.frame1) && bits(old) == bits(new)
 }
 
 /// Rapier wakes the sleeping bodies of a joint after each `get_mut`, and a kinematic body for each
