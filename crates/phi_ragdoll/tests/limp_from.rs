@@ -6,7 +6,7 @@ use phi_core::{App, Vec3};
 use phi_scene::{BlendBack, Body, BodyKind, ClipPose};
 use support::figure_scene::{ball, floor, hero};
 use support::probes::{probes, relative, Snapshot};
-use support::ragdoll_app::{app, named, start_from, stop, Action, Script, DT};
+use support::ragdoll_app::{app, named, start, start_from, stop, Action, Script, DT};
 
 const START: u32 = 20;
 const STOP: u32 = START + 40;
@@ -133,4 +133,69 @@ fn the_first_started_part_blends_from_the_pose_of_physics_in_the_part_above() {
     let hips = named(&app.world, "Hips");
     assert!(app.world.get_component::<ClipPose>(hips).is_none());
     assert!(app.world.get_component::<BlendBack>(hips).is_none());
+}
+
+#[test]
+fn a_start_from_a_bone_in_a_blend_makes_its_parts_limp_while_the_others_blend_on() {
+    let blend = BLEND_STEPS as f32 * DT;
+    let (restart, second_stop) = (STOP + 5, STOP + 25);
+    let end = second_stop + BLEND_STEPS + 2;
+    let actions = || {
+        vec![
+            (START, start()),
+            (STOP, stop(blend)),
+            (restart, start_from("Chest")),
+            (second_stop, stop(blend)),
+        ]
+    };
+    let limp = run(actions(), restart + 10);
+    for bone in ["Chest", "Arm"] {
+        assert_eq!(kind(&limp, bone), Some(BodyKind::Dynamic), "{bone}");
+    }
+    for bone in ["Hips", "Leg"] {
+        let entity = named(&limp.world, bone);
+        assert!(
+            limp.world.get_component::<BlendBack>(entity).is_some(),
+            "{bone}"
+        );
+    }
+
+    let app = run(actions(), end);
+    let plain = run(Vec::new(), end);
+    // The blend of the hips and the leg ends 20 steps after the first stop.
+    for step in STOP + BLEND_STEPS + 1..=end {
+        for bone in ANIMATED {
+            assert_eq!(
+                after(&app, step).bones[bone].local,
+                after(&plain, step).bones[bone].local,
+                "step {step}: {bone}"
+            );
+        }
+    }
+    let lying = after(&app, second_stop - 1);
+    let way = ["Chest", "Arm"]
+        .iter()
+        .map(|bone| {
+            let clip = after(&plain, end).bones[*bone].world.position;
+            lying.bones[*bone].world.position.distance(clip)
+        })
+        .fold(0.0, f32::max);
+    let limit = 2.0 * way / BLEND_STEPS as f32 + 0.03;
+    for step in second_stop..=end {
+        let (before, now) = (after(&app, step - 1), after(&app, step));
+        for bone in ["Chest", "Arm"] {
+            let moved = before.bones[bone]
+                .world
+                .position
+                .distance(now.bones[bone].world.position);
+            assert!(moved < limit, "step {step}: {bone} moves {moved} m");
+        }
+    }
+    for bone in ["Chest", "Arm"] {
+        assert_eq!(
+            after(&app, end).bones[bone].local,
+            after(&plain, end).bones[bone].local,
+            "{bone}"
+        );
+    }
 }
