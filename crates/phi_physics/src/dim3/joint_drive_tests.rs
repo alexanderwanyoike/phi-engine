@@ -1,8 +1,8 @@
-//! A `JointDrive3D` pulls a body toward a pose: in the space of the joined body for an entity
-//! with a joint, and in the world for an entity with no joint.
+//! A `JointDrive3D` pulls a body toward a pose. The pose is in the space of the joined body for
+//! an entity with a joint, and in the world for an entity with no joint.
 
 use phi_core::{Quat, Vec3};
-use phi_scene::{despawn_tree, JointDrive3D};
+use phi_scene::{despawn_tree, export_scene, load_scene_into_world, JointDrive3D};
 use serde_json::{json, Value};
 
 use super::joint_panel::{assert_place, at, on_a_base, panel};
@@ -149,4 +149,16 @@ fn a_drive_that_goes_locks_the_joint_on_the_pose_of_this_moment() {
     scene.step(60);
     assert_place(scene.point("Panel", [0.0; 3]), place.to_array(), 0.002);
     assert_near(scene.angle("Panel", Vec3::Z), angle, 0.5);
+}
+
+#[test]
+fn a_scene_load_removes_the_drives_and_their_hidden_bodies() {
+    let mut scene = JointScene::new(a_crate());
+    let file = export_scene(&scene.world).unwrap();
+    drive(&mut scene, "Crate", in_the_world(Vec3::new(0.0, 2.0, 0.0)));
+    scene.step(2);
+    load_scene_into_world(&mut scene.world, &file).unwrap();
+    scene.step(1);
+    assert_eq!(scene.physics.rapier.bodies.len(), 1);
+    assert!(scene.rapier_joints().is_empty());
 }
