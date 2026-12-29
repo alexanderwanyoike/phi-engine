@@ -82,6 +82,8 @@ mod impulse_point_tests;
 #[cfg(test)]
 mod joined_dimension_tests;
 #[cfg(test)]
+mod joint_debug_tests;
+#[cfg(test)]
 mod joint_doll;
 #[cfg(test)]
 mod joint_doll_tests;
