@@ -23,9 +23,12 @@ export class Gun extends Component {
 
   // region shoot
   private shoot(enemy: Enemy, strength: number, lethal: boolean): void {
+    // Aim at a bone, so that a shot also hits a body on the floor.
+    const spine = enemy.entity.findChild('Spine');
+    if (!spine) return;
     const from = this.transform3d.position;
-    const target = enemy.entity.worldTransform3d.position;
-    const direction = new Vector3(target.x - from.x, 0, target.z - from.z);
+    const target = spine.worldTransform3d.position;
+    const direction = new Vector3(target.x - from.x, target.y - from.y, target.z - from.z);
     const hit = Physics.intersectRay(from, direction, 20, { mask: ['enemy_parts'] });
     // The ray gives the entity of the bone, so the push turns the part that it hits.
     if (hit) enemy.hit(hit, direction.normalized().scale(strength), lethal);
