@@ -319,3 +319,89 @@ fn a_long_cast_at_a_flat_angle_gives_the_exact_distance_to_a_thick_box() {
         }
     }
 }
+
+/// The 3D case of a sphere at 45 degrees, where the cast of parry stopped without a hit. The cast
+/// of parry in 2D does not stop there, so these tests keep the two dimensions the same.
+struct FortyFive {
+    scene: Scene,
+    shape: ColliderShape2D,
+    from: Vec2,
+    direction: Vec2,
+    way: f32,
+}
+
+impl FortyFive {
+    fn new() -> Self {
+        let from = Vec2::new(f32::from_bits(0xc2b9_d734), f32::from_bits(0x3f97_6b2b));
+        Self {
+            scene: Scene::new(Vec2::new(1000.0, 0.5), 0.0),
+            shape: ColliderShape2D::Circle { radius: 0.5 },
+            from,
+            direction: Vec2::new(f32::from_bits(0x3f35_04f3), f32::from_bits(0xbf35_04f3)),
+            way: (from.y - 1.0) * std::f32::consts::SQRT_2,
+        }
+    }
+
+    fn cast(&mut self, x: f32, longest: f32) -> Option<RayHit2D> {
+        let from = self.from.with_x(x);
+        self.scene.cast(&self.shape, from, self.direction, longest)
+    }
+}
+
+#[test]
+fn a_short_cast_at_45_degrees_hits_a_large_floor_near_its_end() {
+    let mut case = FortyFive::new();
+    let hit = case.cast(case.from.x, 0.268_741_64);
+    assert!(
+        hit.as_ref()
+            .is_some_and(|hit| (hit.distance - 0.2587).abs() < 0.001),
+        "{hit:?}"
+    );
+}
+
+#[test]
+fn short_casts_at_45_degrees_from_2000_places_hit_a_large_floor() {
+    let mut case = FortyFive::new();
+    let longest = case.way + 0.01;
+    let misses: Vec<f32> = (0..2000)
+        .map(|index| index as f32 * 0.1 - 100.0)
+        .filter(|&x| {
+            !case
+                .cast(x, longest)
+                .is_some_and(|hit| (hit.distance - case.way).abs() < 0.001)
+        })
+        .collect();
+    assert!(
+        misses.is_empty(),
+        "{} misses, at x {misses:?}",
+        misses.len()
+    );
+}
+
+#[test]
+fn casts_at_45_degrees_that_end_before_a_large_floor_hit_nothing() {
+    let mut case = FortyFive::new();
+    for longest in [case.way - 0.002, case.way * 0.5] {
+        for index in 0..2000 {
+            let x = index as f32 * 0.1 - 100.0;
+            let hit = case.cast(x, longest);
+            assert!(hit.is_none(), "x {x}, longest {longest}: {hit:?}");
+        }
+    }
+}
+
+#[test]
+fn a_cast_up_or_along_from_a_very_small_gap_above_a_floor_hits_nothing() {
+    for half_size in [1.0, 200.0] {
+        let mut scene = Scene::floor(half_size, 0.0);
+        for shape in shapes() {
+            for place in places() {
+                let from = scene.above(&shape, place, 5.0e-6);
+                for direction in [Vec2::X, Vec2::NEG_X, Vec2::Y] {
+                    let hit = scene.cast(&shape, from, direction, 0.4);
+                    assert!(hit.is_none(), "{shape:?} along {direction}: {hit:?}");
+                }
+            }
+        }
+    }
+}

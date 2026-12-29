@@ -6,13 +6,18 @@ use super::dim::rapier::parry::bounding_volume::{Aabb, BoundingVolume};
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
 use super::dim::rapier::parry::query::{
     ClosestPoints, Contact, DefaultQueryDispatcher, NonlinearRigidMotion, QueryDispatcher,
-    ShapeDistance, ShapeIntersection, Unsupported,
+    ShapeCastStatus, ShapeDistance, ShapeIntersection, Unsupported,
 };
 use super::dim::rapier::pipeline::QueryPipeline;
+use super::margin_cast::MIN_CLOSING;
 
 const BOUNDS_TOLERANCE: Real = 0.001;
 /// The limit of Rapier for an overlap that its character controller corrects.
 const OVERLAP_TOLERANCE: Real = 1.0e-5;
+/// The distance at which conservative advancement stops with a hit.
+const ADVANCE_TOLERANCE: Real = 1.0e-5;
+/// A contact with a face needs one step, and a contact with a round side converges fast.
+const ADVANCE_STEPS: usize = 32;
 
 /// The shape cast of parry, with the near part of each box. It is precise also if a box is much
 /// larger than the shape.
@@ -30,7 +35,11 @@ pub(super) fn cast_shape(
                     g1: &dyn Shape,
                     g2: &dyn Shape,
                     options: ShapeCastOptions| {
-            DefaultQueryDispatcher.cast_shapes(pos12, vel12, g1, g2, options)
+            let hit = DefaultQueryDispatcher.cast_shapes(pos12, vel12, g1, g2, options)?;
+            if hit.is_none() && g1.as_cuboid().is_some() && g2.as_support_map().is_some() {
+                return advance(pos12, vel12, g1, g2, options.max_time_of_impact);
+            }
+            Ok(hit)
         },
     };
     QueryPipeline {
@@ -38,6 +47,60 @@ pub(super) fn cast_shape(
         ..*queries
     }
     .cast_shape(pose, direction, shape, options)
+}
+
+/// The cast of parry can stop with no hit when `g2` is very near a face of the part. The float error
+/// of its simplex then turns its search direction, and the support point is a far corner of the
+/// face that gives no progress, until the limit of 100 steps. Conservative advancement with the
+/// contact query does not stop there: the distance of two convex shapes in a translation is a
+/// convex function of the time, so a step of the distance over the speed of approach does not go
+/// past the first contact, and a shape that does not approach does not touch later.
+///
+/// Each step stops a little before the contact, because the contact query of parry is not precise
+/// at a distance of 0. Of a capsule, it uses the segment and subtracts the radius, because the
+/// query is also not precise for a round side that nearly touches a face. The round side of a
+/// cylinder keeps an error of about 1% of the distance, so its hit can be late by about 2e-4.
+pub(super) fn advance(
+    pos12: &Pose,
+    vel12: Vector,
+    g1: &dyn Shape,
+    g2: &dyn Shape,
+    max_time: Real,
+) -> Result<Option<ShapeCastHit>, Unsupported> {
+    let (core, radius): (&dyn Shape, Real) = match g2.as_capsule() {
+        Some(capsule) => (&capsule.segment, capsule.radius),
+        None => (g2, 0.0),
+    };
+    let mut time = 0.0;
+    for _ in 0..ADVANCE_STEPS {
+        let mut at = *pos12;
+        at.translation += vel12 * time;
+        let Some(contact) = DefaultQueryDispatcher.contact(&at, g1, core, Real::MAX)? else {
+            return Ok(None);
+        };
+        let gap = contact.dist - radius;
+        let approach = -contact.normal1.dot(vel12);
+        if approach <= MIN_CLOSING {
+            return Ok(None);
+        }
+        if gap <= ADVANCE_TOLERANCE {
+            return Ok(Some(ShapeCastHit {
+                time_of_impact: time,
+                witness1: contact.point1,
+                witness2: contact.point2 + contact.normal2 * radius,
+                normal1: contact.normal1,
+                normal2: contact.normal2,
+                status: ShapeCastStatus::Converged,
+                subshape1: 0,
+                subshape2: 0,
+            }));
+        }
+        time += (gap - ADVANCE_TOLERANCE * 0.5) / approach;
+        if time > max_time {
+            return Ok(None);
+        }
+    }
+    Ok(None)
 }
 
 /// The normal of `g1` and the depth of `g2` in `g1`, if they overlap. The contact query of parry has
