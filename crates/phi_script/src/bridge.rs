@@ -245,6 +245,21 @@ pub fn apply_runtime_commands(
                 })
                 .err(),
             ),
+            RuntimeCommand::StartRagdoll { id, from, strength } => errors.extend(
+                apply_rig_command(world, js_to_world, id, |id| SceneCommand::StartRagdoll {
+                    id,
+                    from,
+                    strength,
+                })
+                .err(),
+            ),
+            RuntimeCommand::StopRagdoll { id, blend } => errors.extend(
+                apply_rig_command(world, js_to_world, id, |id| SceneCommand::StopRagdoll {
+                    id,
+                    blend,
+                })
+                .err(),
+            ),
             RuntimeCommand::Despawn { id } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     for removed in descendants(world, entity).into_iter().rev().chain([entity]) {
@@ -559,6 +574,19 @@ fn apply_impulse(
         .get(&id)
         .ok_or(CommandError::UnknownImpulseBody(id))?;
     apply_scene_command(world, command(entity.to_u64()))?;
+    Ok(())
+}
+
+fn apply_rig_command(
+    world: &mut World,
+    js_to_world: &HashMap<i64, Entity>,
+    id: i64,
+    command: impl FnOnce(u64) -> SceneCommand,
+) -> Result<(), CommandError> {
+    let model = js_to_world
+        .get(&id)
+        .ok_or(CommandError::UnknownRigModel(id))?;
+    apply_scene_command(world, command(model.to_u64()))?;
     Ok(())
 }
 
