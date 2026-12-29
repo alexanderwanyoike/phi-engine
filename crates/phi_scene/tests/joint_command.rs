@@ -2,7 +2,7 @@
 
 use phi_core::{Entity, Quat, Transform3D, World};
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, Joint, JointRest, SceneCommand,
+    apply_scene_command, export_scene, load_scene_into_world, Body, Joint, JointRest, SceneCommand,
     SceneDocument,
 };
 use serde_json::{json, Value};
@@ -37,7 +37,15 @@ impl Doorway {
     }
 
     fn try_set(&mut self, entity: Entity, joint: &Value) -> Result<(), String> {
-        let command = json!({ "type": "set_joint", "id": entity.to_u64(), "joint": joint });
+        self.apply(json!({ "type": "set_joint", "id": entity.to_u64(), "joint": joint }))
+    }
+
+    /// The change of a script, which sends all the physics fields of the entity.
+    fn try_set_fields(&mut self, entity: Entity, fields: &Value) -> Result<(), String> {
+        self.apply(json!({ "type": "set_physics", "id": entity.to_u64(), "fields": fields }))
+    }
+
+    fn apply(&mut self, command: Value) -> Result<(), String> {
         let command: SceneCommand = serde_json::from_value(command).map_err(|e| e.to_string())?;
         apply_scene_command(&mut self.world, command)
             .map(drop)
@@ -150,7 +158,7 @@ fn a_new_joint_needs_its_two_bodies() {
         frame,
         "a joint needs a body on an entity above it",
     );
-    doorway.world.remove_component::<phi_scene::Body>(door);
+    doorway.world.remove_component::<Body>(door);
     refused(
         &mut doorway,
         door,
@@ -164,10 +172,58 @@ fn a_joint_that_lost_its_other_body_still_accepts_a_change() {
     let mut doorway = Doorway::new("3d");
     doorway.set(&hinge());
     let frame = doorway.frame;
-    doorway.world.remove_component::<phi_scene::Body>(frame);
+    doorway.world.remove_component::<Body>(frame);
     let mut broken = hinge();
     broken["enabled"] = json!(false);
     doorway.set(&broken);
     let joint = doorway.world.get_component::<Joint>(doorway.door).unwrap();
     assert!(!joint.enabled);
+}
+
+#[test]
+fn a_script_change_keeps_the_rest_pose_of_the_joint() {
+    let mut doorway = Doorway::new("3d");
+    let door = doorway.door;
+    doorway.set(&hinge());
+    doorway.turn_door(0.5);
+    let mut changed = doorway.exported();
+    changed["enabled"] = json!(false);
+    let mut joint = hinge();
+    joint["enabled"] = json!(false);
+    doorway
+        .try_set_fields(door, &json!({ "joint": joint }))
+        .unwrap();
+    assert_eq!(doorway.exported(), changed);
+
+    // A change of another field does not touch the joint.
+    doorway
+        .try_set_fields(door, &json!({ "body": { "kind": "kinematic" } }))
+        .unwrap();
+    assert_eq!(doorway.exported(), changed);
+}
+
+#[test]
+fn a_refused_joint_of_a_script_changes_no_physics_field() {
+    let mut doorway = Doorway::new("3d");
+    let Doorway { frame, door, .. } = doorway;
+    doorway.set(&hinge());
+    for (entity, joint, message) in [
+        (
+            door,
+            json!({ "kind": "hinge" }),
+            "joint.axis: a hinge needs an axis, such as [0, 0, 1]",
+        ),
+        (
+            frame,
+            hinge(),
+            "joint: a joint needs a body on an entity above it",
+        ),
+    ] {
+        let body = *doorway.world.get_component::<Body>(entity).unwrap();
+        let fields = json!({ "body": { "kind": "kinematic" }, "joint": joint });
+        let error = doorway.try_set_fields(entity, &fields).unwrap_err();
+        assert_eq!(error, format!("entity {}.{message}", entity.to_u64()));
+        assert_eq!(doorway.world.get_component::<Body>(entity), Some(&body));
+    }
+    assert_eq!(doorway.exported(), hinge());
 }
