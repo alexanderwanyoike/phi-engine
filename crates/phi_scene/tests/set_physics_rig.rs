@@ -148,3 +148,17 @@ fn a_new_rig_needs_a_model_with_a_rig_and_the_plugin() {
         )
     );
 }
+
+#[test]
+fn a_new_rig_gives_the_old_parts_their_clip_pose_back() {
+    let mut world = world(true);
+    let model = load(&mut world, Some(full_rig()));
+    start(&mut world, model).unwrap();
+    let chest = named(&world, "Chest");
+    let pose = clip_pose(&world, "Chest").unwrap().0;
+    let mut fallen = pose;
+    fallen.position.y -= 1.0;
+    world.insert_component(chest, fallen);
+    assert_eq!(set_rig(&mut world, model, new_rig()), Ok(()));
+    assert_eq!(ragdoll_fixture::transform(&world, "Chest"), pose);
+}
