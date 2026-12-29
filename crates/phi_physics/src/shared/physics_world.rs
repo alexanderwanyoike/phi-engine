@@ -322,14 +322,15 @@ impl PhysicsWorld {
         self.rapier.gravity = rapier_math::vector(gravity);
     }
 
-    /// The body is dynamic in Rapier and sleeps. Rapier also lets a kinematic body with no speed
-    /// sleep, and the change to dynamic wakes the body, so it sleeps again only after its steps
-    /// as a dynamic body.
+    /// The body is dynamic in Rapier and sleeps, as the last sync left it. Rapier also lets a
+    /// kinematic body with no speed sleep, and the change to dynamic wakes the body, so it sleeps
+    /// again only after its steps as a dynamic body.
     pub fn is_settled(&self, entity: Entity) -> bool {
         self.body(entity)
             .is_some_and(|body| body.is_dynamic() && body.is_sleeping())
     }
 
+    /// For tests and diagnostics.
     pub fn counts(&self) -> PhysicsCounts {
         PhysicsCounts {
             bodies: self.rapier.bodies.len(),
