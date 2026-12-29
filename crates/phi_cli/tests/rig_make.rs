@@ -226,6 +226,20 @@ fn the_command_prints_the_default_limits_of_a_model_with_no_clips() {
 }
 
 #[test]
+fn the_file_has_the_short_form_of_each_number() {
+    let project = project(
+        "numbers",
+        spine_model::spine_model(),
+        &prefab(json!([body("Body")])),
+    );
+    succeeds(&rig_make(&project, &PARTS));
+    let text = fs::read_to_string(project.join(PREFAB)).unwrap();
+    for line in ["\"linear_damping\": 0.4,", "\"angular_damping\": 1.7,"] {
+        assert!(text.contains(line), "{line} is not in {text}");
+    }
+}
+
+#[test]
 fn the_mass_comes_from_the_size_in_the_world() {
     let mut node = body("Body");
     node["transform3d"] = json!({ "scale": [2, 2, 2] });
