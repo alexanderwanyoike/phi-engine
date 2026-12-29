@@ -89,14 +89,15 @@ fn assert_jump(app: &App) {
         let new = after.bones[part].world;
         let moved = (new.position + new.rotation * offset(part))
             - (old.position + old.rotation * offset(part));
-        // The character walks one step in the frame of the teleport, and gravity pulls a part
-        // down by less than `g dt²`.
-        let fall = -moved.y;
+        // The character walks one step in the frame of the teleport. A part starts with no
+        // speed, and Rapier adds gravity in each of its substeps, so the part falls by more than
+        // half of `g dt²` and by less than all of it.
+        let fall = -moved.y / (9.81 * DT * DT);
         assert!(
             (moved.x - JUMP).abs() < 1e-3
                 && (moved.z - WALK.z * DT).abs() < 1e-3
-                && fall > 0.0
-                && fall < 9.81 * DT * DT,
+                && fall > 0.5
+                && fall < 1.0,
             "{part} moved {moved}"
         );
         let speed = after.linear[part];
