@@ -32,6 +32,8 @@ pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
             let mass = part.mass;
             world.insert_component(bone, RigPart { model, mass });
         }
-        world.insert_component(model, NewRig);
+        if !rig.parts.is_empty() {
+            world.insert_component(model, NewRig);
+        }
     }
 }
