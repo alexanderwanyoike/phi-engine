@@ -528,3 +528,15 @@ fn an_unknown_layer_gives_the_error_of_the_load() {
     );
     assert_eq!(prefab_file(&project), file);
 }
+
+#[test]
+fn a_flag_that_is_not_complete_or_comes_two_times_gives_its_name() {
+    let all = ["--bones", "Hips", "--layers", "parts", "--mask", "world"];
+    for (more, line) in [
+        (&["--node"][..], "flag \"--node\" needs a value.\n"),
+        (&["--bones", "Chest"], "give --bones only one time\n"),
+    ] {
+        let output = rig_make(Path::new("."), &[&all[..], more].concat());
+        assert_eq!(fails(&output), line, "{more:?}");
+    }
+}
