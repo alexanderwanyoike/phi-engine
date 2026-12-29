@@ -111,7 +111,7 @@ mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
 mod rig_check;
-mod rig_parts;
+mod rig_placement;
 mod scene_document;
 mod scene_file;
 mod scene_json;

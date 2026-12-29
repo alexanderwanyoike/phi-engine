@@ -4,7 +4,7 @@ use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
 use crate::rig_check::check_rig;
-use crate::rig_parts::place_rig_parts;
+use crate::rig_placement::place_rig_parts;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};

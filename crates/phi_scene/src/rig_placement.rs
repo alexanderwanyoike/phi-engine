@@ -3,31 +3,7 @@ use std::collections::HashMap;
 use phi_core::{Entity, World};
 
 use crate::imported_model_node::ImportedModelNode;
-use crate::{
-    descendants, Body, BodyKind, Collider3D, PhysicsRig, PhysicsRigFile, RigPart, RigPartFile,
-};
-
-impl PhysicsRigFile {
-    pub(crate) fn part_body(&self) -> Body {
-        Body {
-            kind: BodyKind::Kinematic,
-            linear_damping: self.linear_damping,
-            angular_damping: self.angular_damping,
-            ..Body::default()
-        }
-    }
-
-    /// The collider keeps the default density, because `RigPart` gives the part its mass.
-    pub(crate) fn part_collider(&self, part: &RigPartFile) -> Collider3D {
-        Collider3D {
-            shape: part.shape.clone(),
-            offset: part.offset,
-            layers: self.layers.clone(),
-            mask: Some(self.mask.clone()),
-            ..Collider3D::default()
-        }
-    }
-}
+use crate::{descendants, PhysicsRig, RigPart};
 
 /// Gives the bones of each rig in `entities` their parts.
 pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {

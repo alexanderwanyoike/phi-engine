@@ -7,7 +7,7 @@ use crate::marker_check::check_animator;
 use crate::model_placement_node::model_placement_nodes;
 use crate::physics::set_joint_rests;
 use crate::rig_check::check_rig;
-use crate::rig_parts::place_rig_parts;
+use crate::rig_placement::place_rig_parts;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
