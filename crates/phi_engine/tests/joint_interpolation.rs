@@ -17,12 +17,16 @@ const FIXED_DT: f32 = 1.0 / 60.0;
 
 /// A panel that swings down on a hinge below a kinematic base.
 fn app() -> App {
+    app_with_base(json!({ "kind": "kinematic" }))
+}
+
+fn app_with_base(base: serde_json::Value) -> App {
     let scene = json!({
         "version": SCENE_VERSION,
         "entities": [{
             "name": "Base",
             "transform3d": { "position": [0, 2, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
-            "body": { "kind": "kinematic" },
+            "body": base,
             "collider3d": { "shape": { "sphere": { "radius": 0.05 } } },
             "children": [{
                 "name": "Panel",
@@ -194,5 +198,36 @@ fn a_joint_that_goes_and_comes_back_takes_the_pose_history_with_it() {
     assert!(
         position.abs_diff_eq(first.lerp(second, 0.5), 1.0e-4),
         "the panel shows at {position}, and not between {first} and {second}"
+    );
+}
+
+fn base_position(app: &App) -> Vec3 {
+    app.world
+        .get_component::<Transform3D>(id(app, "Base"))
+        .unwrap()
+        .position
+}
+
+/// The base falls with its panel, so the picture blends the base first and puts the blend of the
+/// local pose of the panel on top.
+#[test]
+fn a_panel_on_a_falling_base_shows_between_its_two_last_fixed_steps() {
+    let mut app = app_with_base(json!({ "kind": "dynamic", "lock_rotation": true }));
+    for _ in 0..10 {
+        app.tick(FIXED_DT);
+    }
+    let (base_before, before) = (base_position(&app), panel(&app));
+    app.tick(FIXED_DT);
+    let (base_after, after) = (base_position(&app), panel(&app));
+    assert!(
+        base_after.y < base_before.y - 1.0e-3,
+        "the base does not fall"
+    );
+    app.tick(FIXED_DT / 2.0);
+    let (position, _) = shown(&app);
+    let expected = base_before.lerp(base_after, 0.5) + before.position.lerp(after.position, 0.5);
+    assert!(
+        position.abs_diff_eq(expected, 1.0e-4),
+        "the panel shows at {position}, and not at {expected}"
     );
 }
