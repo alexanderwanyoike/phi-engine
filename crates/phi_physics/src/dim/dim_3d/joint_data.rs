@@ -110,7 +110,7 @@ pub(crate) fn rapier_joint(
 
 /// The kind with limits that also contain `relative`, the rotation of the frame on the own body
 /// in the frame on the other body at the pose of a drive. A limit that fights a drive would
-/// change the walk of a living enemy. The angles are the angles that Rapier 0.36.1 limits.
+/// change the motion that the drive follows. The angles are the angles that Rapier 0.36.1 limits.
 pub(crate) fn widened(kind: &JointKind, relative: Rotation) -> JointKind {
     let [x, _, _, w] = relative.to_array();
     let (x, w) = if w < 0.0 { (-x, -w) } else { (x, w) };

@@ -15,7 +15,7 @@ pub(crate) fn world_pose(drive: &JointDrive3D) -> Option<Pose> {
 }
 
 /// A joint with no locked axis and a motor on each driven axis. The target is in `frame1`, so
-/// each motor goes to 0: Rapier 0.36.1 takes the angle of a motor from the parts of the
+/// each motor goes to 0. Rapier 0.36.1 takes the angle of a motor from the parts of the
 /// quaternion on fixed axes, which is wrong far from 0.
 pub(crate) fn drive_joint(frame1: Pose, frequency: f32, in_world: bool) -> Option<GenericJoint> {
     // The default motor model of Rapier is based on acceleration, so these give critical damping
