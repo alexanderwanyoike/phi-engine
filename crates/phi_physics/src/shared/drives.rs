@@ -225,8 +225,9 @@ impl MadeDrive {
         let (other, hidden) = match wanted.other {
             Some((_, other)) => (other, None),
             None => {
-                // The hidden body moves from the part to the drive pose in this step, so its
-                // speed is the speed of the part, and the damping does not stop the part.
+                // The hidden body moves from the part to the drive pose in this step. For a part
+                // that follows its clip, as at a start, that is the speed of the part, so the
+                // damping does not stop it.
                 let mut hidden = RigidBodyBuilder::kinematic_position_based()
                     .pose(*rapier.bodies[wanted.own].position())
                     .build();
@@ -288,7 +289,7 @@ impl MadeDrive {
     }
 }
 
-/// The motors of a drive that does not turn.
+/// The motors of a drive with no turn speed.
 fn motors(world: &World, wanted: &WantedDrive, carried: Carried, step: ThisStep) -> Option<Motors> {
     let (frame1, lift) = match wanted.other {
         Some((other, _)) => (

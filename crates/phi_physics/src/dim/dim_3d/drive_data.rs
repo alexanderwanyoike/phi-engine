@@ -26,8 +26,8 @@ pub(crate) fn world_pose(drive: &JointDrive3D) -> Option<Pose> {
 /// quaternion on fixed axes, which is wrong far from 0.
 pub(crate) fn drive_joint(motors: &Motors, in_world: bool) -> Option<GenericJoint> {
     // A motor based on acceleration sees only the two bodies of its joint, and not the parts that
-    // hang on the driven part, so a drive of the hips was 8 times too soft and swung. With the
-    // carried mass, the frequency and the critical damping are true for the whole chain.
+    // hang on the driven part. With the carried mass, the frequency and the critical damping are
+    // true for the whole chain.
     let omega = TAU * motors.frequency;
     let spring = |carried: f32| (carried * omega * omega, 2.0 * carried * omega);
     let (turn_stiffness, turn_damping) = spring(motors.carried.inertia);
