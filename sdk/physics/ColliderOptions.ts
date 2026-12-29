@@ -6,5 +6,9 @@ export interface ColliderOptions extends ColliderLayerOptions {
   friction?: number;
   restitution?: number;
   density?: number;
+  /**
+   * Calls `onContactEnter()` and `onContactExit()` of both entities. One of the two colliders is
+   * enough. It has no effect on a sensor.
+   */
   contactEvents?: boolean;
 }

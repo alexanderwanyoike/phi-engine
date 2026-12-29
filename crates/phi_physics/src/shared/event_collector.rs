@@ -113,10 +113,10 @@ impl Change {
     }
 }
 
-/// An edit of a collider, for example a new size, makes it again. If it stays inside a sensor,
-/// Rapier gives an exit for the old collider and an enter for the new one in the same step, but
-/// for the entities nothing changed. Rapier marks only the exit of a removed collider. So a fast
-/// body that crosses a thin sensor in one step keeps its enter and its exit.
+/// An edit of a collider, for example a new size, makes it again. If it still touches the other
+/// one, Rapier gives an exit for the old collider and an enter for the new one in the same step,
+/// but for the entities nothing changed. Rapier marks only the exit of a removed collider. So a
+/// fast body that crosses a thin sensor in one step keeps its enter and its exit.
 fn without_replaced_colliders(mut changes: Vec<Change>) -> Vec<Change> {
     let pairs = |keep: fn(&Change) -> bool| -> HashSet<Pair> {
         let kept = changes.iter().filter(|change| keep(change));

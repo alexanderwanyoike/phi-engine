@@ -10,7 +10,7 @@ Each new or changed name of the public script API follows the [script API style 
 | :--- | :--- | :--- | :--- |
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
-| `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
+| `FixedPostUpdate` | After a fixed physics step with trigger or contact events | `onTriggerEnter(other)`, `onTriggerExit(other)`, `onContactEnter(other)`, `onContactExit(other)` | React to sensors and hits |
 | `FixedLast` | After the physics step of a fixed step whose clips passed animation markers | `Animator.onMarker(name, callback)` callbacks | Footsteps, hits, sounds at a clip time |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
 | Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
@@ -2206,7 +2206,7 @@ A change of `motionMode` has no effect on the results of the last call. Thus `is
 
 ### Trigger Events
 
-A 3D collider with `sensor: true` detects overlaps without applying force. The layer masks must match. Sensors can detect fixed, kinematic and dynamic colliders. After the fixed step, Phi sends enter and exit events to both entities.
+A 2D or 3D collider with `sensor: true` detects overlaps without applying force. Sensors can detect fixed, kinematic and dynamic colliders. Phi calls `onTriggerEnter(other)` when an overlap starts and `onTriggerExit(other)` when it ends.
 
 ```typescript
 import { Component, type Entity } from "phi-engine/scene";
@@ -2218,9 +2218,69 @@ export class Pickup extends Component {
 }
 ```
 
-The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. A new size or another edit of a collider gives no event when the sensor still detects the other entity after it. A fast dynamic body that crosses a thin static sensor in one step gives an enter and then an exit. If the sensor moves, the fast body needs `ccd` for this. Phi skips an entity that is destroyed before its callback. When a script destroys an entity, or the parent of an entity, no entity gets an exit or a later event for it, also when the destroy waits for the end of the step. Unity does the same. This is also true when the script phase of the destroy fails. Rust then still has the entity in the physics step, and the next script phase sends the despawn again. A step with no trigger events calls no physics script phase.
+A fast dynamic body that crosses a thin static sensor in one step gives an enter and then an exit. If the sensor moves, the fast body needs `ccd` for this.
 
-Phi poses the clips of a fixed step after `onFixedUpdate()` and before the physics step. So a trigger hook sees the bones and the clip clocks of its step, and a collider on a bone attachment is at the bone pose of the step. A kinematic body below a bone attachment moves with its speed, so it pushes bodies. A `play()` in a trigger hook starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive. A clip pose replaces a write to a bone that the clip moves. A write in `onFixedUpdate()` therefore has no effect, and a write in a trigger hook stays until the clip pose of the next step. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
+### Contact Events
+
+Two solid colliders that touch call `onContactEnter(other)`, and `onContactExit(other)` when they part. They do this only if one of the two asks for it with `contactEvents: true` (`contact_events` in a scene file), as `contact_monitor` of Godot does. With the field off, a collider gives no contact events and costs nothing more.
+
+```typescript
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Bottle extends Component {
+  override onContactEnter(other: Entity): void {
+    if (other.tag === "bullet") this.entity.destroy();
+  }
+}
+```
+
+- **One of the two bodies must be dynamic.** Two bodies that are static, kinematic or characters give no contact events. A character reads its floors and walls from `getSlideCollision(i)`. A dynamic body that touches a character gives the events.
+- **A small gap is a touch.** A contact starts when the gap is less than 0.02 units, and it can stay until the gap is about 0.05 units.
+- **A body that rests keeps its contact**, also when it sleeps. It gives no exit until it leaves.
+- **A bullet gives its enter.** Phi sweeps a fast dynamic body against the static bodies, and a body with `ccd` against all bodies. The enter can come one step after the hit.
+- **Bodies that never touch give no events.** These are two bodies on an enabled joint and two bodies with a collision exception. If they touch when the joint or the exception starts, they get an exit.
+- **A sensor gives only trigger events.** `contactEvents` has no effect on it. A solid collider that becomes a sensor during a touch gives a contact exit and, if they overlap, a trigger enter.
+- **An edit of `contactEvents` during a touch** gives an exit when no collider of the pair asks for the events now, and an enter when the first one asks.
+- **A new body kind** gives an exit when the pair has no dynamic body now, and an enter when it has one again.
+
+### Rules of Trigger and Contact Events
+
+These rules are the same for both kinds of events.
+
+- After the fixed step, Phi calls the hook of both entities. Each hook receives the other entity. A step with no events calls no physics script phase.
+- The layers and masks of the two colliders must match.
+- An event goes to the entities that have the colliders. A child collider thus gives its own events, and the body above it gets none for it. The colliders of one body give no events to each other. A child that goes to the body that it touches gives an exit.
+- Phi sorts the events of a step by kind (trigger enter, trigger exit, contact enter, contact exit), then by the entity indices.
+- A new size, another edit of a collider, a new parent or a teleport gives no event if the pair still touches after it. If the pair does not touch then, it gives an exit.
+- If a collider is removed and its entity stays, both entities receive the exit.
+- When a script destroys an entity, or the parent of an entity, no entity gets an exit or a later event for it, also when the destroy waits for the end of the step. Unity does the same. This is also true when the script phase of the destroy fails. Rust then still has the entity in the physics step, and the next script phase sends the despawn again.
+
+A script that keeps its partners must thus look for the destroyed ones. A counter of enters and exits stays too high after a destroy.
+
+```typescript
+import { Component, type Entity } from "phi-engine/scene";
+
+export class PressurePlate extends Component {
+  private readonly touching = new Set<Entity>();
+
+  override onContactEnter(other: Entity): void {
+    this.touching.add(other);
+  }
+
+  override onContactExit(other: Entity): void {
+    this.touching.delete(other);
+  }
+
+  isPressed(): boolean {
+    for (const other of this.touching) {
+      if (!other.isAlive) this.touching.delete(other);
+    }
+    return this.touching.size > 0;
+  }
+}
+```
+
+Phi poses the clips of a fixed step after `onFixedUpdate()` and before the physics step. So a trigger or contact hook sees the bones and the clip clocks of its step, and a collider on a bone attachment is at the bone pose of the step. A kinematic body below a bone attachment moves with its speed, so it pushes bodies. A `play()` in such a hook starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive. A clip pose replaces a write to a bone that the clip moves. A write in `onFixedUpdate()` therefore has no effect, and a write in such a hook stays until the clip pose of the next step. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
 
 ### Ray Queries
 
