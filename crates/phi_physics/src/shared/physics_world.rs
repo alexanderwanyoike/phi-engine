@@ -14,6 +14,7 @@ use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld, Vect,
 };
+use super::drives::Drives;
 use super::event_collector::EventCollector;
 use super::excepted_pairs::ExceptedPairs;
 use super::joints::Joints;
@@ -26,6 +27,7 @@ pub struct PhysicsWorld {
     pub(super) rapier: RapierWorld,
     pub(super) bodies: BTreeMap<u32, PhysicsBody>,
     joints: Joints,
+    drives: Drives,
     excepted_pairs: ExceptedPairs,
     scene_revision: SceneRevision,
     events: EventCollector,
@@ -173,6 +175,7 @@ impl PhysicsWorld {
         self.sync(world, KinematicSync::Move);
         update_joint_rests(world);
         self.joints.sync(world, &self.bodies, &mut self.rapier);
+        self.drives.sync(world, &self.bodies, &mut self.rapier);
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
@@ -332,6 +335,7 @@ impl PhysicsWorld {
             self.rapier = RapierWorld::default();
             self.bodies.clear();
             self.joints = Joints::default();
+            self.drives = Drives::default();
             self.excepted_pairs = ExceptedPairs::default();
             self.events = EventCollector::default();
             self.query_bvh = None;

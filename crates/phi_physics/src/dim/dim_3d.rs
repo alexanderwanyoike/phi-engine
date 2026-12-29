@@ -9,6 +9,8 @@ use crate::PhysicsSettings;
 
 #[path = "dim_3d/compound_transforms.rs"]
 mod compound_transforms;
+#[path = "dim_3d/drive_data.rs"]
+mod drive_data;
 #[path = "dim_3d/joint_data.rs"]
 mod joint_data;
 #[path = "dim_3d/joint_in_world.rs"]
@@ -23,6 +25,7 @@ mod shapes;
 pub(crate) use compound_transforms::{
     body_stretch, chain_transform, own_transform, relative_transform,
 };
+pub(crate) use drive_data::{drive_joint, world_pose};
 pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
 pub(crate) use joint_in_world::{centre, joint_in_world};
 pub(crate) use parent_space::ParentSpace;
