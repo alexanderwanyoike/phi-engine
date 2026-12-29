@@ -429,7 +429,8 @@ fn export_refuses_a_body_reparented_under_a_bone() {
         set_parent(&mut world, mount, Some(tip), KeepTransform::Local).unwrap();
         let error = export_scene(&world).unwrap_err();
         assert!(matches!(error, SceneError::Physics(_)));
-        assert!(error.to_string().contains(&format!(".{field}")), "{error}");
+        let place = format!("entity {} \"Mount\".{field}: ", mount.to_u64());
+        assert!(error.to_string().starts_with(&place), "{error}");
     }
 }
 
