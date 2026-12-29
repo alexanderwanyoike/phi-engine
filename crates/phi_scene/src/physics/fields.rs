@@ -5,7 +5,10 @@ use crate::{
     Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames, EntityNode, SceneError,
 };
 
-use super::{validate_entity_layers, validate_joint_fields, validate_physics_entity, NodeParts};
+use super::{
+    refuse_part_change, validate_entity_layers, validate_joint_fields, validate_physics_entity,
+    NodeParts,
+};
 
 /// The physics components that a command adds or changes. Missing fields keep their old value.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -26,6 +29,23 @@ impl PhysicsFields {
     }
 
     pub(crate) fn apply(self, world: &mut World, entity: Entity) -> Result<(), SceneError> {
+        for (field, changes) in [
+            ("body", changes(world, entity, self.body.as_ref())),
+            (
+                "collider2d",
+                changes(world, entity, self.collider2d.as_deref()),
+            ),
+            (
+                "collider3d",
+                changes(world, entity, self.collider3d.as_deref()),
+            ),
+            (
+                "character_body",
+                changes(world, entity, self.character_body.as_ref()),
+            ),
+        ] {
+            refuse_part_change(world, entity, field, changes)?;
+        }
         let mut node = EntityNode::from_entity(world, entity)?;
         if let Some(body) = self.body {
             node.body = Some(body);
@@ -63,4 +83,8 @@ impl PhysicsFields {
         }
         Ok(())
     }
+}
+
+fn changes<T: PartialEq + 'static>(world: &World, entity: Entity, new: Option<&T>) -> bool {
+    new.is_some_and(|new| Some(new) != world.get_component::<T>(entity))
 }

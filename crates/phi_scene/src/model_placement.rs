@@ -6,6 +6,7 @@ use crate::imported_model_node::ImportedModelNode;
 use crate::marker_check::check_animator;
 use crate::model_placement_node::model_placement_nodes;
 use crate::rig_check::check_rig;
+use crate::rig_parts::place_rig_parts;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
@@ -29,10 +30,10 @@ pub fn spawn_model(
     let prepared = PreparedModels::new(world, [instance])?;
     check_animator(world, instance, "model")?;
     check_rig(world, instance, prepared.get(&instance.model), "model")?;
-    let root =
-        spawn_prepared_model(world, prepared.get(&instance.model), instance, parent, None)[0];
+    let tree = spawn_prepared_model(world, prepared.get(&instance.model), instance, parent, None);
+    place_rig_parts(world, &tree[..1]);
     propagate_transforms(world);
-    Ok(root)
+    Ok(tree[0])
 }
 
 pub(crate) fn spawn_prepared_model(

@@ -23,6 +23,7 @@ use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
 use crate::rig_check::check_rig;
+use crate::rig_parts::place_rig_parts;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
@@ -536,6 +537,7 @@ fn load_prepared_scene(
         }
     }
     let spawned = attachments.attach(world, &starts, spawned, None);
+    place_rig_parts(world, &spawned);
     set_joint_rests(world, &spawned);
     let root_order = spawned
         .iter()
