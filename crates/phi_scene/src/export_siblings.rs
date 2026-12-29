@@ -2,7 +2,7 @@ use phi_core::{Entity, Name, Transform3D, World};
 
 use crate::attachment_origin::AttachmentOrigin;
 use crate::imported_model_node::ImportedModelNode;
-use crate::physics::{validate_attachment_body, validate_physics_entity};
+use crate::physics::{validate_attachment_body, validate_physics_entity, BodiesAbove, NodeParts};
 use crate::{
     ancestors, descendants, Body, BoneAttachment, CharacterBody, ChildOf, Children, EntityNode,
     ModelInstance, SceneError, SceneNode,
@@ -39,6 +39,7 @@ pub(crate) fn export_siblings(
     world: &World,
     siblings: &[Entity],
     parent: Option<Entity>,
+    above: &BodiesAbove,
 ) -> Result<Vec<SceneNode>, SceneError> {
     let siblings: Vec<_> = siblings
         .iter()
@@ -50,9 +51,9 @@ pub(crate) fn export_siblings(
     let mut nodes = Vec::new();
     let mut attachments = Vec::new();
     for &entity in &siblings {
-        nodes.push(SceneNode::from_tree(world, entity)?);
+        nodes.push(SceneNode::from_tree(world, entity, above)?);
         if world.get_component::<ModelInstance>(entity).is_some() {
-            attachments.extend(model_attachments(world, entity, &siblings, parent)?);
+            attachments.extend(model_attachments(world, entity, &siblings, parent, above)?);
         }
     }
     attachments.sort_by_key(|(index, _)| index.unwrap_or(usize::MAX));
@@ -62,11 +63,13 @@ pub(crate) fn export_siblings(
     Ok(nodes)
 }
 
+/// The file puts an attachment next to its model, so the bodies above it are those of the model.
 fn model_attachments(
     world: &World,
     root: Entity,
     siblings: &[Entity],
     parent: Option<Entity>,
+    above: &BodiesAbove,
 ) -> Result<Vec<(Option<usize>, SceneNode)>, SceneError> {
     let mut attached = Vec::new();
     for bone in descendants(world, root) {
@@ -97,7 +100,7 @@ fn model_attachments(
                 model: model_name.to_owned(),
                 bone: bone_name.clone(),
             };
-            let node = attached_node(world, child, bone, attachment)?;
+            let node = attached_node(world, child, bone, attachment, above)?;
             let index = world
                 .get_component::<AttachmentOrigin>(child)
                 .filter(|origin| origin.parent == parent)
@@ -134,6 +137,7 @@ fn attached_node(
     entity: Entity,
     bone: Entity,
     attachment: BoneAttachment,
+    above: &BodiesAbove,
 ) -> Result<SceneNode, SceneError> {
     let path = format!("entity {}", entity.to_u64());
     validate_attachment_body(
@@ -143,12 +147,14 @@ fn attached_node(
     )?;
     let mut node = if world.get_component::<ModelInstance>(entity).is_some() {
         // The file form attaches an entity node, so give a directly attached model a mount.
+        let mount = EntityNode::default();
+        let below = above.of_children(&NodeParts::new(&mount), || path.clone());
         EntityNode {
-            children: export_siblings(world, &[entity], Some(bone))?,
-            ..EntityNode::default()
+            children: export_siblings(world, &[entity], Some(bone), &below)?,
+            ..mount
         }
     } else {
-        EntityNode::from_tree(world, entity)?
+        EntityNode::from_tree(world, entity, above)?
     };
     if world
         .get_component::<AttachmentOrigin>(entity)

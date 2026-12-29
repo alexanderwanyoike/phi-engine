@@ -79,7 +79,7 @@ pub(crate) use rig_part::refuse_part_change;
 pub use rig_part::RigPart;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
-    validate_attachment_body, validate_collision_layers, validate_entity_layers,
-    validate_joint_fields, validate_physics_dimensions, validate_physics_entity,
-    validate_physics_fields,
+    check_scene_entity, validate_attachment_body, validate_collision_layers,
+    validate_entity_layers, validate_joint_fields, validate_physics_dimensions,
+    validate_physics_entity, validate_physics_fields,
 };

@@ -6,7 +6,7 @@ use crate::components::{
     Mesh3D, PointLight, PointLightFile, ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use crate::export_siblings::export_siblings;
-use crate::physics::live_joint_file;
+use crate::physics::{check_scene_entity, live_joint_file, BodiesAbove, NodeParts};
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
@@ -109,15 +109,23 @@ impl EntityNode {
     }
 
     /// The node of `entity` with the nodes of its live children, in their order.
-    pub(crate) fn from_tree(world: &World, entity: Entity) -> Result<Self, SceneError> {
+    /// The file form of `entity` and the entities below it. `above` has the bodies above it in the
+    /// file, so that the export refuses what the loader refuses.
+    pub(crate) fn from_tree(
+        world: &World,
+        entity: Entity,
+        above: &BodiesAbove,
+    ) -> Result<Self, SceneError> {
+        let node = Self::from_entity(world, entity)?;
+        check_scene_entity(&node, &exported_place(world, entity), above)?;
+        let below = above.of_children(&NodeParts::new(&node), || {
+            format!("entity {}", entity.to_u64())
+        });
         let siblings = world
             .get_component::<Children>(entity)
             .map_or(&[][..], Children::as_slice);
-        let children = export_siblings(world, siblings, Some(entity))?;
-        Ok(Self {
-            children,
-            ..Self::from_entity(world, entity)?
-        })
+        let children = export_siblings(world, siblings, Some(entity), &below)?;
+        Ok(Self { children, ..node })
     }
 }
 
@@ -388,5 +396,13 @@ impl Default for EntityNode {
             scripts: Vec::new(),
             children: Vec::new(),
         }
+    }
+}
+
+/// The id and the name of a live entity, for a person who looks at the running game.
+fn exported_place(world: &World, entity: Entity) -> String {
+    match world.get_component::<Name>(entity) {
+        Some(name) => format!("entity {} \"{}\"", entity.to_u64(), name.0),
+        None => format!("entity {}", entity.to_u64()),
     }
 }
