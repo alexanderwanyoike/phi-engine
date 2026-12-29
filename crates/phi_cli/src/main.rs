@@ -5,6 +5,7 @@
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
+//!   phi rig make <prefab> --bones <bones> --layers <layers> --mask <layers> [--node <name>]
 //!   phi --version | phi -V
 
 mod animation_rpc;
@@ -22,6 +23,7 @@ mod new_project_error;
 mod package_name;
 mod particle_rpc;
 mod physics_rpc;
+mod rig_make;
 mod rpc_args;
 mod rpc_flag;
 mod rpc_line;
@@ -64,6 +66,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
      \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
      \tphi asset inspect <file> [--json]   Inspect a glTF model file\n\
+     \tphi rig make <prefab> --bones <bone,bone> --layers <layer,layer> --mask <layer,layer> [--node <name>]\n\
+     \t                                    Write the first physics_rig of the model of a prefab\n\
      \tphi --version | phi -V              Show the version of phi\n\
      \tphi --help | phi -h                 Show this help\n\
      \n\
@@ -340,6 +344,23 @@ fn handle_types(parser: &mut Parser) {
     }
 }
 
+fn handle_rig(args: &[flags::Word]) {
+    if let Err(line) = rig_make::RigMakeArgs::FLAGS.check("rig make", args) {
+        eprintln!("{line}");
+        std::process::exit(1);
+    }
+    let result = rig_make::RigMakeArgs::parse(args)
+        .map_err(rig_make::RigMakeError::Arguments)
+        .and_then(|args| rig_make::run(&args));
+    match result {
+        Ok(text) => print!("{text}"),
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn handle_build_web_engine(parser: &mut Parser) {
     let args = read_arguments("build-web-engine", &[], parser);
     let [out] = args.values.as_slice() else {
@@ -366,6 +387,7 @@ fn main() {
         "rpc" => handle_rpc(parser),
         "build" => handle_build(&mut parser),
         "types" => handle_types(&mut parser),
+        "rig" => handle_rig(&flags::split_words(&args[1..])),
         "asset" => {
             let args = read_arguments("asset inspect", asset_inspect::FLAGS, &mut parser);
             if let Err(error) = asset_inspect::run(&args) {

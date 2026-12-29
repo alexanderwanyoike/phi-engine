@@ -22,7 +22,7 @@ pub(crate) struct QuadDraw<'a> {
     pub fog_color: Vec3,
 }
 
-/// One particle as a parallelogram in scene pixels, with the depth of its centre.
+/// One 2D particle or 3D billboard as a parallelogram in scene pixels. All of it has one depth.
 pub(crate) struct ParticleQuad {
     pub centre: Vec2,
     /// The screen offsets in scene pixels of the corners (1, 0) and (0, 1). The screen y goes
@@ -50,10 +50,7 @@ impl QuadLook<'_> {
     pub(crate) fn sample(&self, corner: Vec2, scale: Vec2, frame: f32) -> Vec4 {
         match *self {
             QuadLook::Shape(shape) => {
-                let d = shape_distance(shape, corner);
-                // One scene pixel is 1 / scale corner units, as `fwidth` in the shader.
-                let aa = scale.min_element().recip().max(0.015);
-                Vec4::new(1.0, 1.0, 1.0, 1.0 - smoothstep(-aa, aa, d))
+                shape_color(shape_distance(shape, corner), scale.min_element().recip())
             }
             QuadLook::Image(region, filter, [columns, rows]) => {
                 let image = Vec2::new(region.alpha.width() as f32, region.alpha.height() as f32);
@@ -83,6 +80,32 @@ impl QuadLook<'_> {
             }
         }
     }
+
+    /// The sample of a quad in perspective, where the axes of the quad can have any angle on the
+    /// screen. The columns of `pixel` give the change of the corner position to the next scene
+    /// pixel along x and y.
+    pub(crate) fn sample_in_perspective(&self, corner: Vec2, pixel: Mat2, frame: f32) -> Vec4 {
+        match *self {
+            QuadLook::Shape(shape) => {
+                let distance = shape_distance(shape, corner);
+                let change = |step| (shape_distance(shape, corner + step) - distance).abs();
+                // `fwidth` of the shader.
+                shape_color(distance, change(pixel.x_axis) + change(pixel.y_axis))
+            }
+            QuadLook::Image(..) => {
+                let along = pixel.transpose();
+                let size = Vec2::new(along.x_axis.length(), along.y_axis.length());
+                self.sample(corner, size.recip(), frame)
+            }
+        }
+    }
+}
+
+/// White with the alpha of a shape edge that is `pixel` corner units wide, as `particle_color`
+/// in `particle_look.wesl`.
+fn shape_color(distance: f32, pixel: f32) -> Vec4 {
+    let aa = pixel.max(0.015);
+    Vec4::new(1.0, 1.0, 1.0, 1.0 - smoothstep(-aa, aa, distance))
 }
 
 /// Blends the particle into the scene as the `add` and `alpha` pipelines of Full do.

@@ -9,6 +9,7 @@ const sdkSidebar = [
 ];
 const guideSidebar = [
   { text: 'Run and change a game', link: '/guide' },
+  { text: 'Let TypeScript check your names', link: '/guide/typed-names' },
   { text: 'Show a HUD', link: '/guide/hud' },
   { text: 'Use your own fonts', link: '/guide/fonts' },
   { text: 'Add a pause menu', link: '/guide/pause-menu' },

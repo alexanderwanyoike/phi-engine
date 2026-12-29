@@ -8,8 +8,11 @@ use phi_render::{
 use phi_scene::{MeshShape3D, MeshSource3D};
 
 use crate::{
-    clip::ClipVertex, hdr_image::HdrImage, lighting::Lighting, rasterizer::draw_triangle, sky,
-    CpuRenderError,
+    clip::ClipVertex,
+    hdr_image::HdrImage,
+    lighting::Lighting,
+    rasterizer::{draw_triangle, SurfacePoint},
+    sky, CpuRenderError,
 };
 
 #[derive(Default)]
@@ -50,8 +53,7 @@ impl Scene3d {
             let normal_transform = mesh.transform.inverse().transpose();
             let world_clip = |position: Vec3, normal: Vec3| ClipVertex {
                 clip: view_projection * position.extend(1.0),
-                position,
-                normal,
+                attributes: SurfacePoint { position, normal },
             };
             let clip = |position: [f32; 3], normal: [f32; 3]| {
                 let position = mesh.transform.transform_point3(Vec3::from(position));
@@ -146,7 +148,7 @@ impl Scene3d {
 fn draw_mesh_triangle(
     scene: &mut HdrImage,
     depth: &mut [f32],
-    vertices: &[ClipVertex],
+    vertices: &[ClipVertex<SurfacePoint>],
     triangle: [u32; 3],
     lighting: &Lighting<'_>,
     mirrored: bool,

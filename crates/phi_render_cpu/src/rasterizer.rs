@@ -1,164 +1,67 @@
-use glam::{DVec2, Vec2, Vec3};
+use std::ops::{Add, Mul};
+
+use glam::{Vec2, Vec3};
 
 use crate::{
-    clip::{clip_triangle, ClipVertex},
-    hdr_image::HdrImage,
-    lighting::Lighting,
+    clip::ClipVertex, hdr_image::HdrImage, lighting::Lighting, screen_triangle::visible_triangles,
 };
 
+/// The world place and normal of a mesh vertex.
 #[derive(Clone, Copy)]
-struct ScreenVertex {
-    screen: Vec2,
-    depth: f32,
-    inverse_w: f32,
-    position_over_w: Vec3,
-    normal_over_w: Vec3,
+pub(crate) struct SurfacePoint {
+    pub position: Vec3,
+    pub normal: Vec3,
 }
 
-impl ScreenVertex {
-    fn project(vertex: ClipVertex, size: Vec2) -> Option<Self> {
-        if !vertex.clip.is_finite() || vertex.clip.w <= 0.0 {
-            return None;
+impl Add for SurfacePoint {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            position: self.position + other.position,
+            normal: self.normal + other.normal,
         }
-        let inverse_w = vertex.clip.w.recip();
-        let ndc = vertex.clip.truncate() * inverse_w;
-        let screen = (Vec2::new(ndc.x, -ndc.y) * 0.5 + Vec2::splat(0.5)) * size;
-        Some(Self {
-            screen,
-            depth: ndc.z,
-            inverse_w,
-            position_over_w: vertex.position * inverse_w,
-            normal_over_w: vertex.normal * inverse_w,
-        })
+    }
+}
+
+impl Mul<f32> for SurfacePoint {
+    type Output = Self;
+
+    fn mul(self, factor: f32) -> Self {
+        Self {
+            position: self.position * factor,
+            normal: self.normal * factor,
+        }
     }
 }
 
 pub(crate) fn draw_triangle(
     scene: &mut HdrImage,
     depth: &mut [f32],
-    triangle: [ClipVertex; 3],
-    lighting: &Lighting<'_>,
-    mirrored: bool,
-) {
-    if triangle.iter().any(|v| !v.clip.is_finite()) {
-        return;
-    }
-    if triangle.iter().copied().all(ClipVertex::inside) {
-        draw_clipped_triangle(scene, depth, triangle, lighting, mirrored);
-    } else {
-        let polygon = clip_triangle(triangle);
-        for i in 2..polygon.len() {
-            draw_clipped_triangle(
-                scene,
-                depth,
-                [polygon[0], polygon[i - 1], polygon[i]],
-                lighting,
-                mirrored,
-            );
-        }
-    }
-}
-
-pub(crate) struct EdgeEquation {
-    normal: DVec2,
-    constant: f64,
-}
-
-impl EdgeEquation {
-    pub(crate) fn new(a: Vec2, b: Vec2) -> Self {
-        let (a, b) = (a.as_dvec2(), b.as_dvec2());
-        // As in Mesa llvmpipe, shared endpoints give opposite coefficients when reversed.
-        // Double precision keeps cancellation small for thin triangles far from the origin.
-        Self {
-            normal: DVec2::new(a.y - b.y, b.x - a.x),
-            constant: a.perp_dot(b),
-        }
-    }
-
-    pub(crate) fn at(&self, point: DVec2) -> f64 {
-        self.normal.dot(point) + self.constant
-    }
-
-    pub(crate) fn is_top_left(&self, winding: f64) -> bool {
-        let normal = self.normal * winding;
-        // In screen coordinates, a top edge runs right and a left edge runs up.
-        normal.x > 0.0 || (normal.x == 0.0 && normal.y > 0.0)
-    }
-}
-
-pub(crate) fn covers_sample(weight: f64, top_left: bool) -> bool {
-    weight > 0.0 || (weight == 0.0 && top_left)
-}
-
-fn draw_clipped_triangle(
-    scene: &mut HdrImage,
-    depth: &mut [f32],
-    triangle: [ClipVertex; 3],
+    triangle: [ClipVertex<SurfacePoint>; 3],
     lighting: &Lighting<'_>,
     mirrored: bool,
 ) {
     let size = Vec2::new(scene.width as f32, scene.height as f32);
-    let [Some(a), Some(b), Some(c)] = triangle.map(|v| ScreenVertex::project(v, size)) else {
-        return;
-    };
-    let ab = EdgeEquation::new(a.screen, b.screen);
-    let bc = EdgeEquation::new(b.screen, c.screen);
-    let ca = EdgeEquation::new(c.screen, a.screen);
-    let area = ab.at(c.screen.as_dvec2());
-    if area.abs() < f64::from(f32::EPSILON) {
-        return;
-    }
-    let front = (area < 0.0) != mirrored;
-    if !front && !lighting.double_sided {
-        return;
-    }
-    let min = a.screen.min(b.screen).min(c.screen).floor().max(Vec2::ZERO);
-    let max = a.screen.max(b.screen).max(c.screen).ceil().min(size);
-    let inverse_area = area.recip();
-    let winding = area.signum();
-    let ab_top_left = ab.is_top_left(winding);
-    let bc_top_left = bc.is_top_left(winding);
-    let ca_top_left = ca.is_top_left(winding);
-
-    for y in min.y as u32..max.y as u32 {
-        for x in min.x as u32..max.x as u32 {
-            let point = DVec2::new(f64::from(x) + 0.5, f64::from(y) + 0.5);
-            let wa = bc.at(point) * inverse_area;
-            let wb = ca.at(point) * inverse_area;
-            let wc = ab.at(point) * inverse_area;
-            if !covers_sample(wa, bc_top_left)
-                || !covers_sample(wb, ca_top_left)
-                || !covers_sample(wc, ab_top_left)
-            {
-                continue;
+    visible_triangles(triangle, size, |triangle| {
+        let front = triangle.is_counterclockwise() != mirrored;
+        if !front && !lighting.double_sided {
+            return;
+        }
+        triangle.for_each_fragment(|fragment| {
+            let index = fragment.y as usize * scene.width as usize + fragment.x as usize;
+            if fragment.depth >= depth[index] {
+                return;
             }
-            // Rounded barycentric weights can sum above one at the far plane.
-            let z = (f64::from(a.depth) * wa + f64::from(b.depth) * wb + f64::from(c.depth) * wc)
-                / (wa + wb + wc);
-            if !(0.0..=1.0).contains(&z) {
-                continue;
-            }
-            let z = z as f32;
-            let index = y as usize * scene.width as usize + x as usize;
-            if z >= depth[index] {
-                continue;
-            }
-            let (wa, wb, wc) = (wa as f32, wb as f32, wc as f32);
             // Interpolate world position and normal instead of light at the vertices.
             // Large ground triangles then receive small point lights without subdivision.
-            let inverse_w = a.inverse_w * wa + b.inverse_w * wb + c.inverse_w * wc;
-            if inverse_w <= 0.0 {
-                continue;
-            }
-            let position =
-                (a.position_over_w * wa + b.position_over_w * wb + c.position_over_w * wc)
-                    / inverse_w;
-            let normal =
-                (a.normal_over_w * wa + b.normal_over_w * wb + c.normal_over_w * wc) / inverse_w;
-            depth[index] = z;
+            let Some(SurfacePoint { position, normal }) = fragment.attributes() else {
+                return;
+            };
+            depth[index] = fragment.depth;
             scene.pixels[index] = lighting.shade(position, if front { normal } else { -normal });
-        }
-    }
+        });
+    });
 }
 
 #[cfg(test)]
@@ -170,11 +73,13 @@ mod tests {
 
     use super::*;
 
-    fn vertex(x: f32, y: f32, z: f32) -> ClipVertex {
+    fn vertex(x: f32, y: f32, z: f32) -> ClipVertex<SurfacePoint> {
         ClipVertex {
             clip: Vec4::new(x, y, z, 1.0),
-            position: Vec3::ZERO,
-            normal: Vec3::Y,
+            attributes: SurfacePoint {
+                position: Vec3::ZERO,
+                normal: Vec3::Y,
+            },
         }
     }
 
@@ -295,8 +200,10 @@ mod tests {
         ]
         .map(|position| ClipVertex {
             clip: projection * position.extend(1.0),
-            position,
-            normal: Vec3::Y,
+            attributes: SurfacePoint {
+                position,
+                normal: Vec3::Y,
+            },
         });
 
         let covered = [unit_w, perspective].map(|triangle| {
