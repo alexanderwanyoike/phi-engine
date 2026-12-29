@@ -7,6 +7,8 @@ import { Component } from 'phi-engine/scene';
 export class PlayerController extends Component {
   public speed = 10.0;
 
+  public sprintSpeed = 16.0;
+
   public jumpForce = 9.5;
 
   private vy = 0;
@@ -16,7 +18,10 @@ export class PlayerController extends Component {
   override onFixedUpdate(dt: number): void {
     const ix = Input.axis('move_x');
     const iz = Input.axis('move_z');
-    this.transform3d.translate(ix * this.speed * dt, 0, iz * this.speed * dt);
+    // #region sprint
+    const speed = Input.action('sprint', Press.IsDown) ? this.sprintSpeed : this.speed;
+    this.transform3d.translate(ix * speed * dt, 0, iz * speed * dt);
+    // #endregion sprint
 
     // #region jump-buffer
     if (Input.action('jump', Press.WasPressed)) this.jumpUsed = false;
