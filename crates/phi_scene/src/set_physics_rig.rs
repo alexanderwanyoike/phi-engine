@@ -48,13 +48,17 @@ pub(crate) fn set_physics_rig(
     Ok(SceneCommandResult::Updated { id })
 }
 
-/// The bones of the old parts keep only their clip.
+/// The bones of the old parts keep only their clip. The clip pose goes back at once, as in a stop
+/// with no blend, because an animator moves only the bones of its tracks.
 fn remove_parts(world: &mut World, model: Entity) {
     let parts: Vec<Entity> = rig_part_bones(world, model)
         .into_iter()
         .map(|(part, _)| part)
         .collect();
     for part in parts {
+        if let Some(&ClipPose(pose)) = world.get_component::<ClipPose>(part) {
+            world.insert_component(part, pose);
+        }
         world.remove_component::<Body>(part);
         world.remove_component::<Collider3D>(part);
         world.remove_component::<Joint>(part);
