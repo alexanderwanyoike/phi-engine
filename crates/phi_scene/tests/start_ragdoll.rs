@@ -65,8 +65,8 @@ fn a_start_needs_a_model_with_a_rig() {
     assert_eq!(
         start(&mut world, model),
         Err(format!(
-            "entity {id} is no model with a physics rig, so it cannot start a ragdoll. Give \
-             its model placement a physics_rig."
+            "entity {id} is no model with a physics rig, so it has no ragdoll. Give its \
+             model placement a physics_rig."
         ))
     );
     let bone = named(&world, "Hips");
@@ -74,8 +74,8 @@ fn a_start_needs_a_model_with_a_rig() {
     assert_eq!(
         start(&mut world, bone),
         Err(format!(
-            "entity {bone_id} is no model with a physics rig, so it cannot start a ragdoll. \
-             Give its model placement a physics_rig."
+            "entity {bone_id} is no model with a physics rig, so it has no ragdoll. Give \
+             its model placement a physics_rig."
         ))
     );
     world.despawn(model);
