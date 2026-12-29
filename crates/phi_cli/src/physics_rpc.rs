@@ -45,7 +45,7 @@ pub(crate) fn request(
         _ => (&[], &[]),
     };
     let args = line.read(command, &[required, optional].concat())?;
-    if !required.iter().all(|&flag| args.has_field(flag)) {
+    if !required.iter().all(|&flag| args.field(flag).is_some()) {
         return Err(RpcRequestError::InvalidArguments);
     }
     let (method, fields) = match (command, args.values().as_slice()) {

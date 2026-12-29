@@ -77,22 +77,6 @@ fn rpc_flags(cmd: &str) -> Flags {
             values: &["--set"],
             switches: &["--reset"],
         },
-        "audio-play" => Flags {
-            values: &["--bus", "--volume", "--fade-in"],
-            switches: &["--loop"],
-        },
-        "audio-stop" | "audio-stop-bus" => Flags {
-            values: &["--fade"],
-            switches: &[],
-        },
-        "audio-sound-volume" => Flags {
-            values: &["--seconds"],
-            switches: &[],
-        },
-        "audio-bus" => Flags {
-            values: &["--volume", "--seconds"],
-            switches: &["--mute", "--unmute"],
-        },
         "saves-read" | "saves-delete" => Flags {
             values: &["--slot"],
             switches: &[],
@@ -273,6 +257,8 @@ pub(crate) fn rpc_command(
         "play-clip" | "clip-state" | "set-layer" | "stop-layer" | "markers" | "set-markers" => {
             animation_rpc::request(command, line)
         }
+        "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
+        | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, line),
         _ => {
             let rest = line.rest()?;
             let mut words = vec![Word::Value(command)];
@@ -294,8 +280,6 @@ fn word_command(
     match command {
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
-        "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
-        | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
         "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
             saves_rpc::request(command, args)
         }

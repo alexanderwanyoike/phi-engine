@@ -29,8 +29,9 @@ impl RpcArguments {
         self.values.iter().map(String::as_str).collect()
     }
 
-    pub(crate) fn has_field(&self, flag: RpcFlag) -> bool {
-        self.fields.contains_key(flag.field)
+    /// The value of the field that `flag` sets.
+    pub(crate) fn field(&self, flag: RpcFlag) -> Option<&Value> {
+        self.fields.get(flag.field)
     }
 
     pub(crate) fn has_fields(&self) -> bool {
