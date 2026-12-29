@@ -202,7 +202,9 @@ fn no_change_between_limp_and_powered_makes_a_part_snap() {
             .into_iter()
             .fold(0.0, f32::max);
         let limit = walk + 2.0 * way / fade_steps + 0.01;
-        let found = largest_step(&app, change..=last);
+        // Only the steps of the fade belong to the change. Later, a corner of the linear keys
+        // of the walk moves a leg by its turn speed in one step, also with no change.
+        let found = largest_step(&app, change..=last.min(change + fade_steps as u32));
         assert!(
             found < limit,
             "{row}: a part moves {found} m in one step, more than {limit} m"
