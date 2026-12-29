@@ -20,7 +20,7 @@ use super::excepted_pairs::ExceptedPairs;
 use super::joints::Joints;
 use super::refused_mix::RefusedMix;
 use super::teleports::Teleports;
-use crate::PhysicsSettings;
+use crate::{PhysicsCounts, PhysicsSettings};
 
 #[derive(Default)]
 pub struct PhysicsWorld {
@@ -320,6 +320,23 @@ impl PhysicsWorld {
         }
         self.last_gravity = Some(gravity);
         self.rapier.gravity = rapier_math::vector(gravity);
+    }
+
+    /// The body is dynamic in Rapier and sleeps, as the last sync left it. Rapier also lets a
+    /// kinematic body with no speed sleep, and the change to dynamic wakes the body, so it sleeps
+    /// again only after its steps as a dynamic body.
+    pub fn is_settled(&self, entity: Entity) -> bool {
+        self.body(entity)
+            .is_some_and(|body| body.is_dynamic() && body.is_sleeping())
+    }
+
+    /// For tests and diagnostics.
+    pub fn counts(&self) -> PhysicsCounts {
+        PhysicsCounts {
+            bodies: self.rapier.bodies.len(),
+            colliders: self.rapier.colliders.len(),
+            joints: self.rapier.impulse_joints().count(),
+        }
     }
 
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {

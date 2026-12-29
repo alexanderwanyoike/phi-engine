@@ -9,5 +9,7 @@ mod physics_pose;
 mod powered_drive;
 mod ragdoll_plugin;
 mod rest_pairs;
+mod settled;
 
 pub use ragdoll_plugin::RagdollPlugin;
+pub use settled::is_settled;

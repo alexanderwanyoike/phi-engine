@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use super::joint_panel::{assert_place, at, on_a_base, panel};
 use super::joint_scene::{assert_near, JointScene};
-use crate::PhysicsSettings;
+use crate::{PhysicsCounts, PhysicsSettings};
 
 const EDGE: [f32; 3] = [-0.5, 0.0, 0.0];
 
@@ -211,6 +211,19 @@ fn a_drive_that_goes_locks_the_joint_on_the_pose_of_this_moment() {
     scene.step(60);
     assert_place(scene.point("Panel", [0.0; 3]), place.to_array(), 0.002);
     assert_near(scene.angle("Panel", Vec3::Z), angle, 0.5);
+}
+
+#[test]
+fn the_counts_give_the_bodies_the_colliders_and_the_joints_with_the_hidden_body_of_a_drive() {
+    let mut scene = JointScene::new(a_crate());
+    drive(&mut scene, "Crate", in_the_world(Vec3::new(0.0, 2.0, 0.0)));
+    scene.step(2);
+    let counts = PhysicsCounts {
+        bodies: 2,
+        colliders: 1,
+        joints: 1,
+    };
+    assert_eq!(scene.physics.counts(), counts);
 }
 
 #[test]

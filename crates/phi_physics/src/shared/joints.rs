@@ -240,7 +240,7 @@ impl MadeJoint {
         let Some((frame, kind)) = wanted else {
             return;
         };
-        if same_pose_bits(frame, self.frames[0]) && kind == self.kind {
+        if kind == self.kind && same_pose_bits(frame, self.frames[0]) {
             return;
         }
         self.frames[0] = frame;

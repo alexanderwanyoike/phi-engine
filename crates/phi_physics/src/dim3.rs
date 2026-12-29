@@ -172,6 +172,8 @@ mod rest_overlap_tests;
 #[cfg(test)]
 mod rig_pair_tests;
 #[cfg(test)]
+mod settled_tests;
+#[cfg(test)]
 mod shape_cast_tests;
 #[cfg(test)]
 mod stair_angle_tests;

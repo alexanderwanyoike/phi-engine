@@ -9,7 +9,7 @@ use phi_core::{App, Entity, Mat4, Name, Quat, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{ancestors, descendants, world_transform_3d, InterpolatedPose3D, RigPart};
 
-use super::ragdoll_app::named;
+use super::ragdoll_app::find_named;
 
 /// A bone at one moment of a fixed step.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,9 +37,12 @@ pub struct Probes {
     pub after_step: Vec<Snapshot>,
 }
 
+/// A world with no model, after a despawn or a scene change, has an empty snapshot.
 pub fn snapshot(world: &World) -> Snapshot {
-    let model = named(world, "Body");
     let mut snapshot = Snapshot::default();
+    let Some(model) = find_named(world, "Body") else {
+        return snapshot;
+    };
     let physics = world.get_resource::<PhysicsWorld3D>();
     for entity in descendants(world, model) {
         let Some(name) = world
