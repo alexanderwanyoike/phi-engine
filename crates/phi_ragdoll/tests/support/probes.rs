@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use phi_core::{App, Name, Transform3D, Vec3, World};
+use phi_core::{App, Name, Quat, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{descendants, world_transform_3d, RigPart};
 
@@ -18,11 +18,13 @@ pub struct Bone {
     pub world: Transform3D,
 }
 
-/// All bones of the model at one moment, and the Rapier centre of mass and velocity of each part.
+/// All bones of the model at one moment, and the Rapier centre of mass, rotation and velocity of
+/// each part.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub bones: BTreeMap<String, Bone>,
     pub centres: BTreeMap<String, Vec3>,
+    pub rotations: BTreeMap<String, Quat>,
     pub linear: BTreeMap<String, Vec3>,
     pub angular: BTreeMap<String, Vec3>,
 }
@@ -70,6 +72,11 @@ pub fn snapshot(world: &World) -> Snapshot {
                 snapshot
                     .centres
                     .insert(name.clone(), Vec3::new(centre.x, centre.y, centre.z));
+                let rotation = body.rotation();
+                snapshot.rotations.insert(
+                    name.clone(),
+                    Quat::from_xyzw(rotation.x, rotation.y, rotation.z, rotation.w),
+                );
                 snapshot
                     .linear
                     .insert(name.clone(), Vec3::new(linear.x, linear.y, linear.z));
