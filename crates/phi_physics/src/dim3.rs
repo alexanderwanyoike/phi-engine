@@ -46,6 +46,7 @@ mod push_out;
 mod ray_query;
 #[path = "shared/refused_mix.rs"]
 mod refused_mix;
+mod rest_overlap;
 #[path = "shared/shape_query.rs"]
 mod shape_query;
 #[path = "shared/teleports.rs"]
@@ -151,6 +152,10 @@ mod release_teleport_tests;
 #[path = "shared/release_tests.rs"]
 mod release_tests;
 #[cfg(test)]
+mod rest_overlap_tests;
+#[cfg(test)]
+mod rig_pair_tests;
+#[cfg(test)]
 mod shape_cast_tests;
 #[cfg(test)]
 mod stair_angle_tests;
@@ -192,4 +197,5 @@ pub use character_move::{CharacterMove, CharacterMoveError, CharacterMovement, S
 pub use physics_plugin::PhysicsPlugin;
 pub use physics_world::PhysicsWorld;
 pub use ray_query::{PhysicsQueryError, QueryOptions, RayHit, RayQuery};
+pub use rest_overlap::colliders_overlap;
 pub use shape_query::{ShapeCastQuery, ShapeOverlapQuery};

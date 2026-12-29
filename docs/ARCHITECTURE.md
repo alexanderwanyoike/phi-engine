@@ -18,7 +18,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
-| `phi_ragdoll` | `phi_core`, `phi_scene` |
+| `phi_ragdoll` | `phi_core`, `phi_scene`, `phi_physics` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -283,7 +283,7 @@ Each physics step first sets the rest poses, then the joints (`phi_physics/src/s
 * Rapier corrects an overlap or a joint past its limit at up to 3 units or radians per second in 3D, and at up to 10 in 2D (`MAX_CORRECTION_SPEED`). In 2D the limbs of a body often lie below its heavy torso, because they cannot move to the side. With 3, a hinge there can stay far past its limit. The value is for the full 2D world, also with no joint.
 * The debug view draws each enabled joint that physics makes in white: a line from the centre of each of its two bodies to the anchor, and a line of 0.3 m along the free axis. A fixed joint has no axis line, and a 2D hinge has none, because its axis goes out of the picture. A broken joint, a joint without its two bodies and a joint with no dynamic body show nothing.
 
-Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): the two bodies of each enabled joint, and each body with the bodies in its `CollisionExceptions`. An engine plugin writes this component of `phi_scene`. It has no form in a scene file or in a script. The rules are:
+Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): the two bodies of each enabled joint, each part of a physics rig and the nearest body above its model (see [Physics rigs](#physics-rigs)), and each body with the bodies in its `CollisionExceptions`. `phi_ragdoll` writes this component of `phi_scene`, for the parts of a rig that overlap in the rest pose. It has no form in a scene file or in a script. The rules are:
 
 * Each sync reads the pairs, in 2D and 3D. A change of a pair wakes its bodies.
 * The physics step reads them in a contact hook of Rapier. Only the colliders of these bodies have the hook flag. The hook is also necessary for joints, because the sweep of Rapier for fast bodies does not look at a joint. Rapier calculates all contacts of these bodies again in each step. For a body of 15 parts, this costs about 0.01 ms.
@@ -338,6 +338,10 @@ When Phi places the model, each bone with a part gets these components, before a
 * `Collider3D` with the shape, the offset, the layers and the mask of the rig.
 * `Joint` if the part has one. Its rest is the pose of the model at the placement, and its other body is the nearest bone above with a part. Two kinematic parts get no Rapier joint, but the joint makes them a pair that never touches (see [Joints](#joints)).
 * `RigPart { model, mass }`, with the model root and the mass of the part.
+
+A part and its character never touch, with no layer setup. The physics world makes a pair of each part and the nearest body above its model, such as the character body, in each sync. So a script can move the model below another body. `moveAndSlide()` does not see its own parts as a wall, a floor or a platform, and a character with a rig moves with the same bits as one with no rig. Another character sees a part only if its mask has the layer of the part and the mask of the part has its layer, so keep the layer of the parts out of the mask of characters.
+
+Two parts of one rig that overlap in the rest pose never touch, as `RagdollSettings::DisableParentChildCollisions` of Jolt does. `place_rig_parts` marks the model root of a rig with parts with `NewRig`. In the first `FixedUpdate` after the placement, before the first physics step of the rig, `phi_ragdoll` tests each pair of parts with `colliders_overlap_3d` of `phi_physics` and writes `CollisionExceptions` for the pairs that overlap. The rest pose of a bone is its pose in the model file (`AnimationTarget::rest`), so a prefab that starts in the middle of a clip gets the same pairs. Shapes that touch, or that are nearer than the prediction distance of Rapier (0.02 m), overlap, because Rapier makes contacts for them in the first step. Only the shape of each part counts, not a collider on a bone with no body, such as a helmet. A step with no new rig does no work.
 
 A part keeps its mass at each scale. The physics world gives the collider of a part the mass of `RigPart` in place of its density, so the inertia follows the mass and the scaled shape, also when the scale of the model changes in a running game. A collider on a bone with no body, such as a helmet, joins the body of the nearest part at or above its bone. It keeps its own density, so the body has the mass of the part and the mass of the helmet.
 

@@ -261,7 +261,7 @@ pub use physics::{
     BodyPoses2D, BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D,
     ColliderShape2D, ColliderShape3D, CollisionExceptions, CollisionLayerNames,
     CollisionLayerNamesError, InterpolatedPose2D, InterpolatedPose3D, Joint, JointFile, JointKind,
-    JointKindName, JointPose, JointRest, MotionMode, PhysicsDimension, PhysicsEvent,
+    JointKindName, JointPose, JointRest, MotionMode, NewRig, PhysicsDimension, PhysicsEvent,
     PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled, PhysicsRig,
     PhysicsRigFile, PhysicsTeleport2D, PhysicsTeleport3D, RagdollsEnabled, RigPart, RigPartFile,
     ScenePhysicsError,

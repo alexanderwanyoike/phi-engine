@@ -2963,6 +2963,7 @@ name = "phi_ragdoll"
 version = "0.15.0"
 dependencies = [
  "phi_core",
+ "phi_physics",
  "phi_scene",
 ]
 

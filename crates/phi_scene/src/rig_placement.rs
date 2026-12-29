@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use phi_core::{Entity, World};
 
 use crate::imported_model_node::ImportedModelNode;
-use crate::{descendants, PhysicsRig, RigPart};
+use crate::{descendants, NewRig, PhysicsRig, RigPart};
 
 /// Gives the bones of each rig in `entities` their parts.
 pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
@@ -31,6 +31,9 @@ pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
             }
             let mass = part.mass;
             world.insert_component(bone, RigPart { model, mass });
+        }
+        if !rig.parts.is_empty() {
+            world.insert_component(model, NewRig);
         }
     }
 }

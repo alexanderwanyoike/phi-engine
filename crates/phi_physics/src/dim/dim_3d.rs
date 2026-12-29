@@ -20,7 +20,9 @@ pub(crate) mod rapier_math;
 #[path = "dim_3d/shapes.rs"]
 mod shapes;
 
-pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
+pub(crate) use compound_transforms::{
+    body_stretch, chain_transform, own_transform, relative_transform,
+};
 pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
 pub(crate) use joint_in_world::{centre, joint_in_world};
 pub(crate) use parent_space::ParentSpace;
