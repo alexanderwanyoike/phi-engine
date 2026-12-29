@@ -1,0 +1,59 @@
+{
+  "version": 24,
+  "root": {
+    "name": "Barrel",
+    "transform3d": {
+      "position": [0.0, 0.5, 0.0],
+      "rotation": [0.0, 0.0, 0.0, 1.0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "body": { "kind": "dynamic", "angular_damping": 1.0 },
+    "collider3d": {
+      "shape": {
+        "cylinder": { "radius": 0.375, "height": 1.0 }
+      },
+      "layers": ["obstacle"],
+      "density": 40.0
+    },
+    "children": [
+      {
+        "name": "BarrelStaves",
+        "transform3d": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0, 1.0],
+          "scale": [0.75, 1.0, 0.75]
+        },
+        "mesh3d": {
+          "shape": "cylinder",
+          "material": {
+            "albedo": { "r": 0.15, "g": 0.085, "b": 0.045, "a": 1.0 },
+            "metallic": 0.0,
+            "roughness": 0.9,
+            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+            "emissive_strength": 0.0
+          },
+          "visible": true
+        }
+      },
+      {
+        "name": "BarrelHoop",
+        "transform3d": {
+          "position": [0.0, 0.22, 0.0],
+          "rotation": [0.0, 0.0, 0.0, 1.0],
+          "scale": [0.8, 0.09, 0.8]
+        },
+        "mesh3d": {
+          "shape": "cylinder",
+          "material": {
+            "albedo": { "r": 0.04, "g": 0.042, "b": 0.046, "a": 1.0 },
+            "metallic": 0.6,
+            "roughness": 0.5,
+            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+            "emissive_strength": 0.0
+          },
+          "visible": true
+        }
+      }
+    ]
+  }
+}

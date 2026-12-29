@@ -12,8 +12,8 @@ const TOLERANCE: f32 = 0.01;
 /// The rays start this far from the surface that they look for.
 const GAP: f32 = 2.0;
 
-/// 4 walls, 2 planters, 3 crates, 3 barrels, the base of the hearth and the bases of 5 lamps.
-const SOLIDS: usize = 18;
+/// 4 walls, 2 planters, 3 crates, the base of the hearth and the bases of 5 lamps.
+const SOLIDS: usize = 15;
 
 /// The first collider of `target` on the ray. The ray ignores all other colliders, so that a
 /// near crate or wall does not hide the target.
