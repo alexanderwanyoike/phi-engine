@@ -2,7 +2,8 @@ use std::collections::{btree_map::Entry, BTreeMap, HashSet};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    ancestors, Body, CharacterBody, CollisionLayerNames, PhysicsEvents, SceneRevision,
+    ancestors, update_joint_rests, Body, CharacterBody, CollisionLayerNames, PhysicsEvents,
+    SceneRevision,
 };
 
 use super::body::{BodyInput, KinematicSync, PhysicsBody};
@@ -13,6 +14,7 @@ use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld, Vect,
 };
+use super::joints::Joints;
 use super::refused_mix::RefusedMix;
 use super::teleports::Teleports;
 use super::trigger_collector::TriggerCollector;
@@ -22,6 +24,7 @@ use crate::PhysicsSettings;
 pub struct PhysicsWorld {
     pub(super) rapier: RapierWorld,
     pub(super) bodies: BTreeMap<u32, PhysicsBody>,
+    joints: Joints,
     scene_revision: SceneRevision,
     triggers: TriggerCollector,
     query_bvh: Option<Bvh>,
@@ -164,6 +167,11 @@ impl PhysicsWorld {
     /// Adds its events to `PhysicsEvents`. Only `prepare_step` removes the events of the last step.
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
+        update_joint_rests(world);
+        self.joints.sync(world, &self.bodies, &mut self.rapier);
+        for body in self.bodies.values_mut() {
+            body.is_placed = false;
+        }
         let teleports = world
             .query::<PhysicsTeleport>()
             .into_iter()
@@ -289,6 +297,7 @@ impl PhysicsWorld {
             self.scene_revision = revision;
             self.rapier = RapierWorld::default();
             self.bodies.clear();
+            self.joints = Joints::default();
             self.triggers = TriggerCollector::default();
             self.query_bvh = None;
         }

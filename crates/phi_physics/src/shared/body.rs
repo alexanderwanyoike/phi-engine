@@ -85,6 +85,9 @@ pub(crate) struct PhysicsBody {
     /// The body teleported after the last physics step.
     is_teleported: bool,
     inherited_target: Option<Transform>,
+    /// The transforms gave the pose after the last physics step, and not Rapier. The pose is then
+    /// below the transforms of the bodies above, which can be one step before their Rapier poses.
+    pub is_placed: bool,
     colliders: ColliderBindings,
 }
 
@@ -127,6 +130,7 @@ impl PhysicsBody {
             is_released: false,
             is_teleported: false,
             inherited_target: None,
+            is_placed: true,
             settings: input.settings,
             colliders,
         }
@@ -212,6 +216,10 @@ impl PhysicsBody {
                     |goal| goal.world_rotation,
                 );
         }
+        self.is_placed |= !(same_parent && keeps_world_pose)
+            || changed_kind
+            || local_position_changed
+            || local_rotation_changed;
         if motion == KinematicSync::Move {
             self.has_old_velocity = false;
         }

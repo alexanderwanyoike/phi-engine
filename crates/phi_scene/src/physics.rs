@@ -64,6 +64,7 @@ pub use joint_file::{JointFile, JointKindName};
 pub use joint_pose::JointPose;
 pub use joint_rest::JointRest;
 pub(crate) use live_joined_bodies::{check_live_joined_bodies, live_bodies_above_children};
+pub use live_joint_file::{joined_body, joint_pose_now, update_joint_rests};
 pub(crate) use live_joint_file::{live_joint_file, set_joint_rests};
 pub(crate) use live_model::check_live_model;
 pub(crate) use node_parts::NodeParts;

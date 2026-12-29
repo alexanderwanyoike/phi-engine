@@ -9,6 +9,8 @@ use crate::PhysicsSettings;
 
 #[path = "dim_3d/compound_transforms.rs"]
 mod compound_transforms;
+#[path = "dim_3d/joint_data.rs"]
+mod joint_data;
 #[path = "dim_3d/parent_space.rs"]
 mod parent_space;
 #[path = "dim_3d/rapier_math.rs"]
@@ -17,6 +19,7 @@ pub(crate) mod rapier_math;
 mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
+pub(crate) use joint_data::{joined_pose, locked_frame, own_frame, rapier_joint, slide_unit};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
 pub(crate) use phi_scene::{
