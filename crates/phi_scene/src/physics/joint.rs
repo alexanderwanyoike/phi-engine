@@ -1,7 +1,7 @@
 use phi_core::Vec3;
 
 use super::joint_file::{JointFile, JointKindName};
-use super::{JointPose, PhysicsDimension};
+use super::PhysicsDimension;
 
 /// Joins the body of an entity to the nearest body above it, in 2D or 3D. A 2D joint has a z of
 /// 0 in its anchor and in the axis of a slider.
@@ -41,8 +41,8 @@ pub(super) const HINGE_AXIS_2D: Vec3 = Vec3::Z;
 pub(super) const DEFAULT_BALL_AXIS: Vec3 = Vec3::Y;
 
 impl Joint {
-    /// The form of the scene file, without the default values.
-    pub(crate) fn to_file(self, dimension: PhysicsDimension, rest: Option<JointPose>) -> JointFile {
+    /// The form of the scene file, without the default values and the rest pose.
+    pub(crate) fn to_file(self, dimension: PhysicsDimension) -> JointFile {
         let numbers = |vector: Vec3| match dimension {
             PhysicsDimension::Two => vec![vector.x, vector.y],
             PhysicsDimension::Three => vector.to_array().to_vec(),
@@ -50,7 +50,6 @@ impl Joint {
         let file = JointFile {
             enabled: self.enabled,
             anchor: (self.anchor != Vec3::ZERO).then(|| numbers(self.anchor)),
-            rest,
             ..JointFile::new(JointKindName::Fixed)
         };
         match self.kind {

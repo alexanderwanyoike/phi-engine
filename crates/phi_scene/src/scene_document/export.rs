@@ -3,12 +3,14 @@ use phi_core::World;
 use super::{ordered_roots, SceneDocument, SCENE_VERSION};
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
 use crate::export_siblings::{export_siblings, validate_export_attachments};
+use crate::physics::BodiesAbove;
 use crate::{Environment, SceneError};
 
 /// Writes the live scene, including mesh asset paths.
 /// # Errors
-/// Returns an error if a mesh handle does not name a primitive, or if a live bone attachment
-/// cannot be represented by the scene file.
+/// Returns an error if a mesh handle does not name a primitive, if a live bone attachment
+/// cannot be represented by the scene file, or if the loader would refuse a physics field, such as
+/// a joint without a body above it. A physics error names the id and the name of the entity.
 pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
     validate_export_attachments(world)?;
     let view_layers = crate::view_layer_names(world);
@@ -47,6 +49,6 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .get_resource::<PostProcessSettings>()
             .copied()
             .unwrap_or_default(),
-        entities: export_siblings(world, &ordered_roots(world), None)?,
+        entities: export_siblings(world, &ordered_roots(world), None, &BodiesAbove::default())?,
     })
 }

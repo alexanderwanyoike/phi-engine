@@ -14,8 +14,9 @@ use phi_core::{Entity, Name, Quat, Vec3, World};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, spawn_model, spawn_prefab, Body,
     BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames, GltfLoader, Joint,
-    JointKind, JointPose, JointRest, Model, ModelInstanceNode, PhysicsFields, PrefabDocument,
-    PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
+    JointKind, JointPose, JointRest, Model, ModelInstanceNode, NewRig, PhysicsFields,
+    PrefabDocument, PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigPart, SceneCommand,
+    SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -120,6 +121,7 @@ fn part_collider(shape: ColliderShape3D, offset: Vec3) -> Collider3D {
 /// Checks the parts of the model `Body`.
 fn assert_parts(world: &World) {
     let model = named(world, "Body");
+    assert_eq!(world.get_component::<NewRig>(model), Some(&NewRig));
     let hips = named(world, "Hips");
     assert_eq!(world.get_component::<Body>(hips), Some(&part_body()));
     assert_eq!(
@@ -203,6 +205,16 @@ fn assert_parts(world: &World) {
         assert!(world.get_component::<Collider3D>(bone).is_none());
         assert!(world.get_component::<RigPart>(bone).is_none());
     }
+}
+
+#[test]
+fn a_rig_with_no_parts_is_no_new_rig() {
+    let mut world = world();
+    let mut node = model_node();
+    node["physics_rig"]["parts"] = json!([]);
+    let scene = json!({ "version": VERSION, "entities": [node] });
+    load_scene_into_world(&mut world, &serde_json::from_value(scene).unwrap()).unwrap();
+    assert!(world.query::<NewRig>().is_empty());
 }
 
 #[test]
@@ -331,6 +343,53 @@ fn a_command_cannot_change_the_physics_of_a_part() {
              entity above the model or an entity on one of its bones"
         )
     );
+}
+
+#[test]
+fn a_command_cannot_change_the_joint_of_a_part() {
+    let mut world = world();
+    load_scene_into_world(&mut world, &scene()).unwrap();
+    let id = named(&world, "Chest").to_u64();
+    let ball = json!({
+        "kind": "ball", "anchor": [0, 0, 0], "axis": [0, 1, 0], "swing_degrees": 40,
+        "twist_degrees": [-35, 35]
+    });
+    let mut run = |command: &str, joint: Value| {
+        let command = match command {
+            "set_joint" => json!({ "type": command, "id": id, "joint": joint }),
+            _ => json!({ "type": command, "id": id, "fields": { "joint": joint } }),
+        };
+        let command: SceneCommand = serde_json::from_value(command).unwrap();
+        apply_scene_command(&mut world, command).map_err(|error| error.to_string())
+    };
+    let refusal = format!(
+        "entity {id}.joint: entity {id} is the part Chest of a physics rig. Change the \
+         physics_rig field of its model."
+    );
+    let rest = json!({ "position": [0, 9, 0], "rotation": [0, 0, 0, 1] });
+    for command in ["set_joint", "set_physics"] {
+        run(command, ball.clone()).expect("the same value is no change");
+        for (field, value) in [
+            ("enabled", json!(false)),
+            ("swing_degrees", json!(90)),
+            ("rest", rest.clone()),
+            // The rig error comes before the error of a wrong value.
+            ("swing_degrees", json!(500)),
+            ("axis", json!([1])),
+        ] {
+            let mut joint = ball.clone();
+            joint[field] = value;
+            assert_eq!(run(command, joint).unwrap_err(), refusal, "{field}");
+        }
+    }
+    assert_eq!(run("set_joint", Value::Null).unwrap_err(), refusal);
+
+    let hips = named(&world, "Hips").to_u64();
+    let command = json!({ "type": "set_joint", "id": hips, "joint": { "kind": "fixed" } });
+    let command: SceneCommand = serde_json::from_value(command).unwrap();
+    let error = apply_scene_command(&mut world, command).unwrap_err();
+    assert!(error.to_string().contains("is the part Hips"), "{error}");
+    assert_parts(&world);
 }
 
 #[test]

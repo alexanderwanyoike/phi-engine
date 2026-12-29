@@ -6,6 +6,7 @@ import type { BodyOptions } from '../physics/BodyOptions';
 import type { Collider2DOptions } from '../physics/Collider2D';
 import type { Collider3DOptions } from '../physics/Collider3D';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
+import type { Joint2DOptions, Joint3DOptions } from '../physics/JointOptions';
 import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
@@ -41,6 +42,8 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   collider2d?: Collider2DOptions;
   collider3d?: Collider3DOptions;
   characterBody?: CharacterBodyOptions;
+  /** Joins the body to the nearest body above it. `Joint2DOptions` are for a 2D body. */
+  joint?: Joint2DOptions | Joint3DOptions;
   particles?: BlueprintParticles;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
@@ -71,6 +74,17 @@ type CheckTransform<T, Options> = T extends Transform2D | Transform3D
     ? { [K in keyof T]: K extends keyof Options ? T[K] : never }
     : T;
 
+type KeysOfEach<U> = U extends unknown ? keyof U : never;
+
+/** Each kind of joint has its own options, so `kind` selects the fields that a joint can have. */
+type CheckJoint<J> = J extends { kind: infer K }
+  ? {
+      [F in keyof J]: F extends KeysOfEach<Extract<Joint2DOptions | Joint3DOptions, { kind: K }>>
+        ? J[F]
+        : never;
+    }
+  : J;
+
 export type CheckedEntityBlueprint<B> = {
   [K in keyof B]: K extends 'components'
     ? CheckComponents<B[K]>
@@ -80,7 +94,9 @@ export type CheckedEntityBlueprint<B> = {
         ? CheckTransform<B[K], Transform2DOptions>
         : K extends 'transform3d'
           ? CheckTransform<B[K], Transform3DOptions>
-          : B[K];
+          : K extends 'joint'
+            ? CheckJoint<B[K]>
+            : B[K];
 };
 
 export interface SceneAccessor {

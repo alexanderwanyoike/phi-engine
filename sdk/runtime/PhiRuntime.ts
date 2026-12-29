@@ -543,7 +543,7 @@ export class PhiRuntime {
     this.output.pendingCommands.push(...this.world.pendingTreeCommands);
     for (const id of this.output.pendingInterpolationResets) {
       const entity = this.sync.entities.get(id);
-      if (entity && !this.world.isLeaving(entity) && this.output.canInterpolate(entity)) {
+      if (entity && !this.world.isLeaving(entity) && this.output.canResetInterpolation(entity)) {
         this.output.pendingCommands.push({ op: 'reset_interpolation', id });
       }
     }

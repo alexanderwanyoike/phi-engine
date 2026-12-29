@@ -7,6 +7,8 @@ import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
+import type { Joint2D } from '../physics/Joint2D';
+import type { Joint3D } from '../physics/Joint3D';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
 import type { SpotLight } from './SpotLight';
@@ -26,4 +28,6 @@ export type EngineData =
   | Collider2D
   | Collider3D
   | CharacterBody2D
-  | CharacterBody3D;
+  | CharacterBody3D
+  | Joint2D
+  | Joint3D;

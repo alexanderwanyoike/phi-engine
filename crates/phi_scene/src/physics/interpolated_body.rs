@@ -33,6 +33,16 @@ pub(crate) fn can_render_interpolated_body_2d(world: &World, entity: Entity) -> 
     has_moving_body(world, entity, PhysicsDimension::Two)
 }
 
+/// The 2D bodies that a script or a command can teleport.
+pub(crate) fn can_teleport_2d(world: &World, entity: Entity) -> bool {
+    has_own_motion(world, entity) && can_render_interpolated_body_2d(world, entity)
+}
+
+/// The 3D bodies that a script or a command can teleport.
+pub(crate) fn can_teleport_3d(world: &World, entity: Entity) -> bool {
+    has_own_motion(world, entity) && can_render_interpolated_body_3d(world, entity)
+}
+
 /// Removes the pose history of a body that no longer moves, so that the picture shows its transform.
 pub(crate) fn remove_unused_poses(world: &mut World, entity: Entity) {
     if !has_interpolated_body_2d(world, entity) {
@@ -63,6 +73,12 @@ fn is_free(world: &World, entity: Entity) -> bool {
             && world
                 .get_component::<Joint>(entity)
                 .is_some_and(|joint| joint.enabled))
+}
+
+/// A character does not go with its parent, so it has its own motion also without a pose history.
+/// `InterpolationHistory.canReset()` of the SDK has the same rule, for an error at the script call.
+fn has_own_motion(world: &World, entity: Entity) -> bool {
+    is_free(world, entity) || world.get_component::<CharacterBody>(entity).is_some()
 }
 
 fn has_moving_body(world: &World, entity: Entity, dimension: PhysicsDimension) -> bool {

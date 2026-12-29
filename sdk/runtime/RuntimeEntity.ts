@@ -23,6 +23,8 @@ import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
+import type { Joint2D } from '../physics/Joint2D';
+import type { Joint3D } from '../physics/Joint3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import {
   checkComponentFields,
@@ -90,6 +92,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     collider2d: Collider2D | null;
     collider3d: Collider3D | null;
     characterBody: CharacterBody2D | CharacterBody3D | null;
+    joint: Joint2D | Joint3D | null;
   } = {
     textureCamera2d: null,
     textureCamera3d: null,
@@ -102,6 +105,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     collider2d: null,
     collider3d: null,
     characterBody: null,
+    joint: null,
   };
 
   public readonly components: Component[] = [];
@@ -381,6 +385,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
       collider2d,
       collider3d,
       characterBody,
+      joint,
     } = this[internal.engineData];
     if (textureCamera2d instanceof type) return textureCamera2d;
     if (textureCamera3d instanceof type) return textureCamera3d;
@@ -393,6 +398,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     if (collider2d instanceof type) return collider2d;
     if (collider3d instanceof type) return collider3d;
     if (characterBody instanceof type) return characterBody;
+    if (joint instanceof type) return joint;
     return null;
   }
 

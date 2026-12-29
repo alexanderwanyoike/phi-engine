@@ -139,7 +139,7 @@ impl PhysicsWorld {
                 },
             );
             output.position += Vect::from_array((push + slide).to_array());
-            return self.finish_character_move(request, world_rotation, None, output);
+            return self.finish_character_move(request, world_rotation, None, Vect::ZERO, output);
         }
         let floor_threshold = floor_dot(settings.floor_max_angle);
         let mut floor_contact = false;
@@ -215,6 +215,7 @@ impl PhysicsWorld {
         if floor_contact && grounded_move {
             output.velocity.y = 0.0;
         }
+        let mut carried = Vect::ZERO;
         if let Some((platform, motion)) = carrier {
             if is_first_move {
                 let shape = shape.as_ref();
@@ -223,8 +224,10 @@ impl PhysicsWorld {
                     let collision = slide_collision(&pipeline, handle, hit);
                     output.add_carry_hit(collision, floor_threshold);
                 };
-                let carried = carry(&pipeline, platform, shape, &end, motion, margin, hit_other);
-                output.position += Vect::from_array(carried.to_array());
+                let translation =
+                    carry(&pipeline, platform, shape, &end, motion, margin, hit_other);
+                carried = Vect::from_array(translation.to_array());
+                output.position += carried;
             }
             // As in Godot, a character that ends its move with no floor and no wall left the
             // platform.
@@ -235,7 +238,7 @@ impl PhysicsWorld {
         let carrier = floor_collider
             .and_then(|handle| self.rapier.colliders.get(handle)?.parent())
             .filter(|handle| self.rapier.bodies[*handle].is_kinematic());
-        self.finish_character_move(request, world_rotation, carrier, output)
+        self.finish_character_move(request, world_rotation, carrier, carried, output)
     }
 
     /// Keeps the world pose and the platform of the move for the body, and gives the position in
@@ -245,6 +248,7 @@ impl PhysicsWorld {
         request: &CharacterMove,
         world_rotation: Rot,
         carrier: Option<RigidBodyHandle>,
+        carried: Vect,
         mut output: CharacterMovement,
     ) -> Result<CharacterMovement, CharacterMoveError> {
         let character = self
@@ -252,6 +256,8 @@ impl PhysicsWorld {
             .get_mut(&request.entity.index)
             .ok_or(CharacterMoveError::MissingCharacter(request.entity))?;
         output.position = character.remember_character_move(
+            request.position,
+            carried,
             output.position,
             world_rotation,
             request.rotation,

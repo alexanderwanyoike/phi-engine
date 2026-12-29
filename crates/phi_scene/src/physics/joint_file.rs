@@ -89,6 +89,23 @@ impl JointFile {
         }
     }
 
+    /// This joint with another kind. The fields that the new kind does not have go away.
+    #[must_use]
+    pub fn with_kind(self, kind: JointKindName, dimension: PhysicsDimension) -> Self {
+        let has = |field| kind.own_fields().contains(&field);
+        let has_axis =
+            has("axis") && !(kind == JointKindName::Hinge && dimension == PhysicsDimension::Two);
+        Self {
+            kind,
+            axis: self.axis.filter(|_| has_axis),
+            limits_degrees: self.limits_degrees.filter(|_| has("limits_degrees")),
+            limits: self.limits.filter(|_| has("limits")),
+            swing_degrees: self.swing_degrees.filter(|_| has("swing_degrees")),
+            twist_degrees: self.twist_degrees.filter(|_| has("twist_degrees")),
+            ..self
+        }
+    }
+
     /// Checks each field for a body in `dimension`.
     pub(super) fn check(&self, dimension: PhysicsDimension) -> Result<(), JointFieldError> {
         let in_2d = dimension == PhysicsDimension::Two;

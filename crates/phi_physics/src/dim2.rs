@@ -59,6 +59,9 @@ mod angle_tests;
 #[cfg(test)]
 mod character_scene;
 #[cfg(test)]
+#[path = "shared/character_teleport_tests.rs"]
+mod character_teleport_tests;
+#[cfg(test)]
 mod collider_colour_tests;
 #[cfg(test)]
 mod compound_tests;

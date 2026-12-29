@@ -31,6 +31,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `physics_set_body` | Adds, changes or removes the body of an entity (RPC method `physics.set_body`, `SceneCommand::SetBody`). Give `id` and `body`, with fields of `body` in a scene file. `null` removes the body. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). |
 | `physics_set_collider` | Adds, changes or removes the 2D or the 3D collider of an entity (RPC method `physics.set_collider`, `SceneCommand::SetCollider2D` or `SetCollider3D`). Give `id`, `dimension` (`2d` or `3d`) and `collider`, with fields of `collider2d` or `collider3d` in a scene file. `null` removes the collider. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). |
 | `physics_set_character_body` | Adds, changes or removes the character body of an entity (RPC method `physics.set_character_body`, `SceneCommand::SetCharacterBody`). Give `id` and `character_body`, with fields of `character_body` in a scene file. `null` removes the character body. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). |
+| `physics_set_joint` | Adds, changes or removes the joint of a body (RPC method `physics.set_joint`, `SceneCommand::SetJoint`). Give `id` and `joint`, with fields of `joint` in a scene file. `null` removes the joint. A change on a bone with a part of a physics rig gives `-32602`, because the `physics_rig` field of the model owns it. See [Add and change a joint](#add-and-change-a-joint). |
 | `physics_apply_impulse` | Pushes a dynamic body with an impulse (RPC method `physics.apply_impulse`, `SceneCommand::ApplyImpulse2D` or `ApplyImpulse`). Give `id` and `impulse`, with 2 numbers for a 2D body and 3 numbers for a 3D body. `at` is an optional point in the world with the same count of numbers. The body moves at the next fixed step. |
 | `physics_settings` | Reads the physics settings of the running game (RPC method `physics.settings`, `phi_physics::PhysicsSettings`). Gives `gravity`, `gravity_2d`, `interpolation`, `debug_view` and `layers`. |
 | `physics_set_settings` | Changes the physics settings of the running game (RPC method `physics.set_settings`). Give one or more of `gravity`, `gravity_2d`, `interpolation` and `debug_view`. `phi.toml` does not change. Gives all fields of `physics_settings`. |
@@ -60,7 +61,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `scene_despawn_entity` | Removes an entity, all its descendants and the link from its parent, by ID (`phi_scene::despawn_tree`). |
 | `assets_inspect_file` | Gives the model report of a local glTF or GLB file (RPC method `assets.inspect`). Give `path` in `assets/`, with a `.glb` or `.gltf` extension (case-insensitive). The report has the skins, source node tree, meshes, animation clips and preparation warnings. The call does not load an entity or advance the game. |
 | `prefab_export_json` | Exports a prefab file with the live animation markers of one of its instances (RPC method `prefab.export`). Give `path`, the `.pfb` file, and `id`, the root entity of an instance of that prefab. Phi reads the file, writes the markers of each model member of the instance into its `animator` field, and gives the prefab as a file of version 24. Only the `animator` fields change, and the other fields stay as they are in the file. Another instance of the prefab under the instance keeps its markers out of the export. Other live instances of the prefab keep their own markers until the next scene load. If a member's node in the file is no longer its model, the export gives an error, such as `prefabs/harrow.pfb changed after load: root.children[0] is not model assets/models/characters/harrow.glb. Load the scene again.` An `id` that is not the root of an instance of `path` gives `-32602`, such as `entity 40 is not an instance of prefab prefabs/harrow.pfb`. |
-| `scene_export_json` | Exports the entire active scene as a scene file of version 24. It keeps physics data and the `particles` field of each entity, with only the values that the scene gave. Image sprites, material image maps, game materials and loaded meshes export their project paths. Meshes export game material overrides in `material.params`. Model placements keep their changed root values, their animation markers and their `physics_rig`. Each root has its children nested in `children`, in their order. Bone mounts export beside their model with `bone_attachment`. Texture cameras export their target names. Material and sprite links to a render texture export `{"render_texture": name}`. Entities and models export view layer names, and cameras export their layer lists. |
+| `scene_export_json` | Exports the entire active scene as a scene file of version 24. It keeps physics data and the `particles` field of each entity, with only the values that the scene gave. Image sprites, material image maps, game materials and loaded meshes export their project paths. Meshes export game material overrides in `material.params`. Model placements keep their changed root values, their animation markers and their `physics_rig`. Each root has its children nested in `children`, in their order. Bone mounts export beside their model with `bone_attachment`. Texture cameras export their target names. Material and sprite links to a render texture export `{"render_texture": name}`. Entities and models export view layer names, and cameras export their layer lists. If the loader would refuse a physics field of the export, the tool gives the error of the loader in place of a file. The error names the id and the name of the entity, such as `entity 42 "Door".joint: a joint needs a body on an entity above it`. |
 | `scene_load_file` | Loads a scene file of the project into the world (RPC method `scene.load`). `path` is a relative path in the project, without `..`, to a `.scn` file. A path with another extension is an error. For a `.scene.json` path, the error tells you to rename the file to `.scn`. An invalid physics field gives its JSON path. An unknown scene view layer gives the file, field and known names before the asset wait. Before it waits for assets, Phi also checks the render texture names in material maps and the prefab placements. An error keeps the active scene. The call waits for the scene assets without stepping the game. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, `contrast`, `tonemap` and `vignette` (RPC method `render.post_process`). Tone map choices: `aces`, `pbr_neutral`, `tony_mc_mapface`. Use a finite vignette strength of zero or more. A missing value keeps its setting, and an unknown name is an error. |
 | `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_light_intensity`, `sky_light_rotation` (radians about world X), `sky_turn` (radians about world Y, for the sky and its light), `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. `sky` is `"gradient"` or `{ "material": "<path.mat>", "params": { ... } }`. A new sky material makes the call wait until the material file and the images of its params load. `sky_light_file` is `{ "diffuse": "<path.ktx2>", "specular": "<path.ktx2>" }` or `null`. The two prefiltered cubes light the meshes in place of the cubes of the sky, and `null` removes the file. A new file makes the call wait until both cubes load. A load error, a material that is not a sky material or a cube that is not valid gives the error, and the environment does not change. A missing value keeps its setting, and an unknown name is an error. A `sky_turn` that is not a finite number gives `sky_turn must be a finite number of radians, such as 1.5. It got inf.` A change of `sky_turn` draws the sky light of a sky material again, so a turn in each frame costs that redraw in each frame. The result gives the flat environment, `sky` and `sky_light_file`, as `engine.state` gives them. `sky_light_file` is `null` when the scene has no file. The gradient is `"gradient"`. CLI: `phi rpc sky gradient`, `phi rpc sky <path.mat> [--params '<json>']`, `phi rpc sky-light <diffuse.ktx2> <specular.ktx2>`, `phi rpc sky-light none` or `phi rpc sky-turn <radians>`. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |
@@ -367,6 +368,42 @@ phi rpc set-collider 12 2d '{"shape":{"circle":{"radius":0.5}}}'
 phi rpc set-body 12 '{"kind":"dynamic"}'
 phi rpc set-body 12 null
 phi rpc set-character-body 12 '{"max_step_height":0.5}'
+```
+
+## Add and change a joint
+
+A joint holds the body of an entity to the nearest body above it, in 2D or 3D. An agent can hang a panel on a drone while the game runs. Entity 12 is the panel, a child of the drone. The two entities have a body.
+
+1. Call `physics_set_joint` with `{"id":12,"joint":{"kind":"hinge","anchor":[-0.5,0,0],"axis":[0,0,1]}}`. The answer is `{ "kind": "updated", "id": 12 }`. The panel hangs from its left edge at the next fixed step.
+2. Call `physics_set_joint` with `{"id":12,"joint":{"limits_degrees":[-80,10]}}`. The hinge keeps its other fields and stops at its limits.
+3. Call `physics_set_joint` with `{"id":12,"joint":{"enabled":false}}`. The joint breaks, and the panel falls if its body is dynamic.
+4. Call `physics_set_joint` with `{"id":12,"joint":null}`. The joint goes away.
+
+`scene_list_entities` shows the result, and `scene_export_json` writes it. The table in [Joints](ARCHITECTURE.md#joints) has the fields of each kind.
+
+This is the input schema:
+
+```json
+{
+  "type": "object",
+  "required": ["id", "joint"],
+  "properties": {
+    "id": { "type": "integer" },
+    "joint": { "type": ["object", "null"] }
+  },
+  "additionalProperties": false
+}
+```
+
+- A new joint needs `kind`. Its rest pose is the pose of this moment, if the call gives no `rest`. The angles and the distances start at 0 there.
+- A field that the call does not give keeps its value, and so does the rest pose. `null` in `anchor`, in the `axis` of a ball or in a limit gives the default of a scene file. For a limit, this is no limit.
+- With another `kind`, the fields that the new kind does not have go away. So `{"kind":"fixed"}` works on a hinge. A field that the call gives and that the kind does not have is an error, such as `entity 12.joint.swing_degrees: a hinge has no swing_degrees`.
+- A new joint needs a body on the entity and a body above it. Without the second one, the error is `entity 12.joint: a joint needs a body on an entity above it`.
+- The checks are those of the scene loader. A refused change gives `-32602` and changes nothing.
+
+```sh
+phi rpc set-joint 12 '{"kind":"hinge","axis":[0,0,1]}'
+phi rpc set-joint 12 null
 ```
 
 ## Push a body and change the physics settings

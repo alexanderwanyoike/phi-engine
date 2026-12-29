@@ -3,7 +3,8 @@ use thiserror::Error;
 
 use super::dimension::DimensionParts;
 use super::{
-    visit_with_body_above, ColliderShape2D, ColliderShape3D, CollisionLayerNames, NodeParts,
+    visit_with_body_above, BodiesAbove, ColliderShape2D, ColliderShape3D, CollisionLayerNames,
+    NodeParts,
 };
 use crate::scene_nodes::visit_scene_entities;
 use crate::{EntityNode, SceneNode};
@@ -37,14 +38,22 @@ impl ScenePhysicsError {
 }
 
 pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
-    visit_scene_entities(entities, "entities", |entity, path| {
-        validate_physics_entity(entity, path)?;
-        validate_joint_fields(&NodeParts::new(entity), path)
-    })?;
     visit_with_body_above(entities, |node, path, above| match node.as_entity() {
-        Some(entity) => above.check(&NodeParts::new(entity), path),
+        Some(entity) => check_scene_entity(entity, path, above),
         None => Ok(()),
     })
+}
+
+/// Checks one entity of a scene file as the loader does, with the bodies above it in the file.
+pub(crate) fn check_scene_entity(
+    entity: &EntityNode,
+    path: &str,
+    above: &BodiesAbove,
+) -> Result<(), ScenePhysicsError> {
+    validate_physics_entity(entity, path)?;
+    let parts = NodeParts::new(entity);
+    validate_joint_fields(&parts, path)?;
+    above.check(&parts, path)
 }
 
 pub(crate) fn validate_physics_entity(
