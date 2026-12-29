@@ -135,7 +135,7 @@ fn a_script_follows_the_joint_of_an_agent() {
     let hinge =
         |upper: f32| json!({ "kind": "hinge", "axis": [0, 0, 1], "limits_degrees": [0, upper] });
     let mut app = game("JointWatcher", "3d", json!({ "Hinge": hinge(90.0) }));
-    let mut seen = |app: &mut App, joint: Option<Value>| {
+    let seen = |app: &mut App, joint: Option<Value>| {
         if let Some(joint) = joint {
             let id = find(app, "Hinge").unwrap().to_u64();
             let joint = serde_json::from_value(joint).unwrap();

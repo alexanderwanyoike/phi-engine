@@ -18,22 +18,22 @@ export const joints2d: Joint2DOptions[] = [
   { kind: 'slider', axis: new Vector2(1, 0), limits: [0, 1.5] },
 ];
 
-export function refuseOptionsOfAnotherKind(): void {
+export const refusedOptions = [
   // @ts-expect-error A hinge has no swing.
-  new Joint3D({ kind: 'hinge', axis, swingDegrees: 20 });
+  new Joint3D({ kind: 'hinge', axis, swingDegrees: 20 }),
   // @ts-expect-error A 3D hinge needs an axis.
-  new Joint3D({ kind: 'hinge' });
+  new Joint3D({ kind: 'hinge' }),
   // @ts-expect-error A fixed joint has no limits.
-  new Joint3D({ kind: 'fixed', limits: [0, 1] });
+  new Joint3D({ kind: 'fixed', limits: [0, 1] }),
   // @ts-expect-error A limit has two numbers.
-  new Joint3D({ kind: 'slider', axis, limits: [0] });
+  new Joint3D({ kind: 'slider', axis, limits: [0] }),
   // @ts-expect-error A joint needs a kind.
-  new Joint3D({ axis });
+  new Joint3D({ axis }),
   // @ts-expect-error 2D has no ball.
-  new Joint2D({ kind: 'ball' });
+  new Joint2D({ kind: 'ball' }),
   // @ts-expect-error A 2D hinge has no axis.
-  new Joint2D({ kind: 'hinge', axis: new Vector2(1, 0) });
-}
+  new Joint2D({ kind: 'hinge', axis: new Vector2(1, 0) }),
+];
 
 export function spawnPanel(scene: SceneAccessor): void {
   scene.spawn({
