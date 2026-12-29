@@ -180,6 +180,8 @@ fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
     first
         .chunks_exact(4)
         .zip(second.chunks_exact(4))
+        // More than the noise of the shading between two runs, and less than the step from the
+        // figure to the floor.
         .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 24))
         .count()
 }
@@ -231,6 +233,7 @@ fn a_walking_character_falls_as_a_limp_ragdoll_with_no_jump() {
     let moved = differing_pixels(before, after);
     let walked = differing_pixels(&plain.pictures[0], &plain.pictures[1]);
     let fell = differing_pixels(after, later);
+    // A start with no jump changes about as many pixels as a step of the walk.
     assert!(
         moved <= walked + walked / 4,
         "{moved} pixels change at the start, and {walked} in a step of the walk"

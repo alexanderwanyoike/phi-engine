@@ -12,6 +12,13 @@ use support::ragdoll_app::{app, start, Script, DT};
 const START: u32 = 20;
 const STEPS_AFTER: usize = 5;
 const GRAVITY: f32 = 9.81;
+/// The joint solver of Rapier pushes the parts back together with a small speed, so these margins
+/// are for its corrections. A part with the speed of a bone with no part would be 0.5 m/s or more
+/// faster.
+const SOLVER_SPEED: f32 = 0.01;
+const SOLVER_SPIN: f32 = 0.05;
+/// In kg m/s, for the momentum of all parts.
+const SOLVER_MOMENTUM: f32 = 0.01;
 
 /// The kinetic energy and the linear momentum of the parts, with the Rapier velocities.
 fn energy_and_momentum(snapshot: &Snapshot) -> (f32, Vec3) {
@@ -54,7 +61,7 @@ fn a_bone_with_no_part_that_the_clip_turns_gives_the_parts_no_new_speed() {
                 for part in PARTS {
                     let (clip, now) = (clip.linear[part].length(), after.linear[part].length());
                     assert!(
-                        now <= clip + fall + 0.01,
+                        now <= clip + fall + SOLVER_SPEED,
                         "{part}: {now} m/s, the clip {clip}"
                     );
                 }
@@ -62,18 +69,18 @@ fn a_bone_with_no_part_that_the_clip_turns_gives_the_parts_no_new_speed() {
             let linear = largest(after.linear.values().copied());
             let angular = largest(after.angular.values().copied());
             assert!(
-                linear <= clip_linear + fall + 0.01,
+                linear <= clip_linear + fall + SOLVER_SPEED,
                 "{steps}: {linear} m/s, the clip {clip_linear}"
             );
             assert!(
-                angular <= clip_angular + 0.05,
+                angular <= clip_angular + SOLVER_SPIN,
                 "{steps}: {angular} rad/s, the clip {clip_angular}"
             );
             let (energy, momentum) = energy_and_momentum(after);
             let gravity = Vec3::new(0.0, -mass * fall, 0.0);
             let error = momentum.distance(clip_momentum + gravity);
             assert!(
-                error < 0.01,
+                error < SOLVER_MOMENTUM,
                 "{steps}: the momentum {momentum} and not {}",
                 clip_momentum + gravity
             );
