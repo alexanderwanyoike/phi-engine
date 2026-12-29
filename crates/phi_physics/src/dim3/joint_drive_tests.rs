@@ -162,3 +162,22 @@ fn a_scene_load_removes_the_drives_and_their_hidden_bodies() {
     assert_eq!(scene.physics.rapier.bodies.len(), 1);
     assert!(scene.rapier_joints().is_empty());
 }
+
+#[test]
+fn a_drive_past_the_twist_limit_of_a_ball_widens_the_limit() {
+    let twist =
+        json!({ "kind": "ball", "axis": [1, 0, 0], "anchor": EDGE, "twist_degrees": [-10, 10] });
+    let mut scene = JointScene::weightless(on_a_base(panel(twist)));
+    let rotation = Quat::from_rotation_x(40_f32.to_radians());
+    drive(
+        &mut scene,
+        "Panel",
+        JointDrive3D {
+            position: Vec3::new(0.5, 0.0, 0.0),
+            rotation,
+            frequency: 16.0,
+        },
+    );
+    scene.step(120);
+    assert_near(scene.angle("Panel", Vec3::X), 40.0, 2.0);
+}
