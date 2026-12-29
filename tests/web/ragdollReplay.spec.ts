@@ -23,10 +23,9 @@ for (const backend of ['standard', 'basic'] as const) {
       .trimEnd()
       .split('\n')
       .map((line) => JSON.parse(line) as GameState);
-    const files = {
-      ...(await serveModelFixture(page, ragdolls)),
-      prefabs: { [PREFAB]: await readFile(join(ragdolls.build, 'game', PREFAB), 'utf8') },
-    };
+    const prefab = await readFile(join(ragdolls.build, 'game', PREFAB), 'utf8');
+    expect(prefab).toBe(await readFile(join(ragdolls.folder, PREFAB), 'utf8'));
+    const files = { ...(await serveModelFixture(page, ragdolls)), prefabs: { [PREFAB]: prefab } };
     await openTestPage(page, { hooks: true, backend });
     const actual = await page.evaluate(
       async ({ gameFiles, steps, each }) => {
