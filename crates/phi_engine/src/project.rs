@@ -566,6 +566,9 @@ impl LoadedProject {
         if self.manifest.plugins.ragdoll {
             app.add_plugin(phi_ragdoll::RagdollPlugin);
         }
+        if self.manifest.plugins.cloth {
+            app.add_plugin(phi_cloth::ClothPlugin);
+        }
         app.add_plugin(phi_particles::ParticlesPlugin)
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))

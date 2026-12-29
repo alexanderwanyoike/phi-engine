@@ -7,4 +7,6 @@ use serde::{Deserialize, Serialize};
 pub struct PluginsMeta {
     #[serde(default)]
     pub ragdoll: bool,
+    #[serde(default)]
+    pub cloth: bool,
 }
