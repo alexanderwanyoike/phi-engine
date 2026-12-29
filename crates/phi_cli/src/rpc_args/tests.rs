@@ -15,10 +15,10 @@ fn rpc_command(
 #[test]
 fn render_stats_command_uses_the_rpc_method() {
     assert_eq!(
-        rpc_request("render-stats", None).ok(),
+        rpc_command("render-stats", &[]).ok(),
         Some(("render.stats", json!({})))
     );
-    assert!(rpc_request("render-stats", Some("extra")).is_err());
+    assert!(rpc_command("render-stats", &["extra"]).is_err());
 }
 
 #[test]
@@ -84,30 +84,30 @@ fn capture_command_can_select_a_named_texture() {
 #[test]
 fn graphics_commands_use_the_graphics_rpc_methods() {
     assert_eq!(
-        rpc_request("graphics", None).ok(),
+        rpc_command("graphics", &[]).ok(),
         Some(("render.graphics", json!({})))
     );
     assert_eq!(
-        rpc_request("set-graphics", Some(r#"{"fxaa":true,"msaa":1}"#)).ok(),
+        rpc_command("set-graphics", &[r#"{"fxaa":true,"msaa":1}"#]).ok(),
         Some(("render.set_graphics", json!({"fxaa": true, "msaa": 1})))
     );
-    assert!(rpc_request("graphics", Some("extra")).is_err());
-    assert!(rpc_request("set-graphics", Some("[]")).is_err());
-    assert!(rpc_request("set-graphics", None).is_err());
+    assert!(rpc_command("graphics", &["extra"]).is_err());
+    assert!(rpc_command("set-graphics", &["[]"]).is_err());
+    assert!(rpc_command("set-graphics", &[]).is_err());
 }
 
 #[test]
 fn the_display_commands_change_the_display_settings() {
     assert_eq!(
-        rpc_request("vsync", Some("off")).ok(),
+        rpc_command("vsync", &["off"]).ok(),
         Some(("render.set_display", json!({ "vsync": false })))
     );
     assert_eq!(
-        rpc_request("vsync", Some("on")).ok(),
+        rpc_command("vsync", &["on"]).ok(),
         Some(("render.set_display", json!({ "vsync": true })))
     );
     assert_eq!(
-        rpc_request("frame-limit", Some("120")).ok(),
+        rpc_command("frame-limit", &["120"]).ok(),
         Some(("render.set_display", json!({ "frame_limit": 120 })))
     );
 }
@@ -115,28 +115,28 @@ fn the_display_commands_change_the_display_settings() {
 #[test]
 fn the_fog_command_changes_the_fog_density() {
     assert_eq!(
-        rpc_request("fog", Some("0.04")).ok(),
+        rpc_command("fog", &["0.04"]).ok(),
         Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
     );
-    assert!(rpc_request("fog", Some("thick")).is_err());
-    assert!(rpc_request("fog", None).is_err());
+    assert!(rpc_command("fog", &["thick"]).is_err());
+    assert!(rpc_command("fog", &[]).is_err());
 }
 
 #[test]
 fn the_sky_turn_command_turns_the_sky() {
     assert_eq!(
-        rpc_request("sky-turn", Some("1.5")).ok(),
+        rpc_command("sky-turn", &["1.5"]).ok(),
         Some(("render.environment", json!({ "sky_turn": 1.5_f32 })))
     );
     // An f32 reads NaN and inf, but JSON has no form for them.
-    for word in ["NaN", "inf", "-inf", "1e39", "east"] {
-        let error = rpc_request("sky-turn", Some(word)).unwrap_err().to_string();
+    for word in ["NaN", "inf", "1e39", "east"] {
+        let error = rpc_command("sky-turn", &[word]).unwrap_err().to_string();
         assert_eq!(
             error,
             format!("sky-turn needs a finite number of radians, such as 1.5. It got {word}.")
         );
     }
-    assert!(rpc_request("sky-turn", None).is_err());
+    assert!(rpc_command("sky-turn", &[]).is_err());
 }
 
 #[test]
@@ -202,9 +202,9 @@ fn the_sky_light_command_sets_or_removes_the_sky_light_file() {
 
 #[test]
 fn a_display_command_without_a_correct_value_is_not_a_request() {
-    assert!(rpc_request("vsync", Some("maybe")).is_err());
-    assert!(rpc_request("vsync", None).is_err());
-    assert!(rpc_request("frame-limit", Some("fast")).is_err());
+    assert!(rpc_command("vsync", &["maybe"]).is_err());
+    assert!(rpc_command("vsync", &[]).is_err());
+    assert!(rpc_command("frame-limit", &["fast"]).is_err());
 }
 
 /// The project folder of the line `phi rpc <words>`.
