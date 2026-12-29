@@ -3,7 +3,7 @@ use glam::{DVec2, Vec2, Vec4};
 use crate::{
     hdr_image::HdrImage,
     particle_quad::{blend_pixel, QuadDraw, QuadLook},
-    rasterizer::{covers_sample, EdgeEquation},
+    screen_triangle::{covers_sample, EdgeEquation},
 };
 
 /// One corner of a ribbon segment in scene pixels.
