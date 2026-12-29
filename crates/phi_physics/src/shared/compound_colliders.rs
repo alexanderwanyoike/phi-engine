@@ -17,12 +17,19 @@ use super::joined_dimension::{other_dimension, BlockedJoin};
 pub(crate) struct ColliderPart<'a> {
     entity: Entity,
     data: &'a Collider,
+    mass: Option<f32>,
     relative: Transform,
 }
 
 impl ColliderPart<'_> {
     pub(crate) fn builder(&self, layers: &CollisionLayerNames) -> Option<ColliderBuilder> {
-        let builder = collider(self.entity, self.data, self.relative.scale, layers)?;
+        let builder = collider(
+            self.entity,
+            self.data,
+            self.mass,
+            self.relative.scale,
+            layers,
+        )?;
         Some(builder.position(self.pose()))
     }
 
@@ -83,6 +90,7 @@ pub(crate) fn collect_parts<'a>(
         parts.entry(body.index).or_default().push(ColliderPart {
             entity: *entity,
             data,
+            mass: input.mass,
             relative,
         });
     }

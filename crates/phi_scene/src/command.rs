@@ -458,20 +458,22 @@ pub fn apply_scene_command(
         SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
         SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
         SceneCommand::SetBody { id, body } => {
-            physics_command::set_component(world, id, body, |node, body| node.body = body)
+            physics_command::set_component(world, id, "body", body, |node, body| node.body = body)
         }
-        SceneCommand::SetCharacterBody { id, character_body } => {
-            physics_command::set_component(world, id, character_body, |node, character_body| {
-                node.character_body = character_body
-            })
-        }
+        SceneCommand::SetCharacterBody { id, character_body } => physics_command::set_component(
+            world,
+            id,
+            "character_body",
+            character_body,
+            |node, character_body| node.character_body = character_body,
+        ),
         SceneCommand::SetCollider2D { id, collider } => {
-            physics_command::set_component(world, id, collider, |node, collider| {
+            physics_command::set_component(world, id, "collider2d", collider, |node, collider| {
                 node.collider2d = collider
             })
         }
         SceneCommand::SetCollider3D { id, collider } => {
-            physics_command::set_component(world, id, collider, |node, collider| {
+            physics_command::set_component(world, id, "collider3d", collider, |node, collider| {
                 node.collider3d = collider
             })
         }
