@@ -19,6 +19,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_ragdoll` | `phi_core`, `phi_scene`, `phi_physics` |
+| `phi_cloth` | `phi_core`, `phi_scene` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -573,14 +574,17 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 
 ## Opt-in Plugins
 
-Most games need no ragdolls, so a game turns the plugin on in the `[plugins]` table of `phi.toml`:
+Most games need no ragdolls and no cloth, so a game turns each plugin on in the `[plugins]` table of `phi.toml`:
 
 ```toml
 [plugins]
 ragdoll = true
+cloth = true
 ```
 
 The default of each key is `false`. An unknown key stops the load with the line, as for each other table. The project loader adds `RagdollPlugin` of `phi_ragdoll` after `AnimationPlugin` only if `ragdoll` is `true`. Without it, the app has none of the systems of the crate, and a `physics_rig` with parts is a load error (see [Physics rigs](#physics-rigs)). The `phi` binary and the web engine contain the crate in both cases. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
+
+In the same way, the loader adds `ClothPlugin` of `phi_cloth` after `RagdollPlugin` and before `ParticlesPlugin`, only if `cloth` is `true`. The crate has no systems yet. It inserts the resource `ClothEnabled` of `phi_scene`. See [ADR 0026](adr/0026-cloth-is-an-opt-in-plugin-on-the-physics-world.md).
 
 ## Projects in Memory
 
