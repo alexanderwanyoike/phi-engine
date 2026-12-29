@@ -433,9 +433,29 @@ An entity in a scene or prefab can have one named `view_layer`. Without this fie
 
 Set `"layers": ["default"]` on `camera2d`, `camera3d`, `texture_camera2d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
 
-For example, the main camera can draw the portal layer while the texture camera draws only the default layer. A light lights the meshes on all layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. See [Shadow caster layers](#shadow-caster-layers) to limit the shadows of a light to some layers. Layers do not hide the sky or the interface.
+For example, the main camera can draw the portal layer while the texture camera draws only the default layer. A light lights the meshes on all layers, and the GPU views share one shadow atlas. A mesh that no camera draws because of its layer can still cast a shadow. A mesh in a [hidden tree](#hidden-trees) casts no shadow. See [Shadow caster layers](#shadow-caster-layers) to limit the shadows of a light to some layers. Layers do not hide the sky or the interface.
 
 Unknown layer names give a load error with the file, field and known names. For an entity, the error also gives its name.
+
+## Hidden trees
+
+Set `"hidden": true` on an entity in a scene or a prefab to take it and all the entities below it out of the picture, as `visible` in Godot:
+
+```json
+{ "name": "Lamp", "hidden": true, "transform3d": { "position": [0, 2, 0] }, "children": [
+  { "name": "Bulb", "transform3d": { "position": [0, 0, 0] }, "point_light": { "color": {"r": 1, "g": 0.8, "b": 0.5, "a": 1}, "intensity": 8, "radius": 4 } }
+] }
+```
+
+- **Data and result**: `Hidden` is the data. Scene and prefab files, `scene.export`, `scene_list_entities` and `scene_get_tree` show it only on the entity that has it. `propagate_transforms` writes the result, `HiddenInTree`, on each entity with a transform in a hidden tree. No file, export, listing or script wire writes `HiddenInTree`. Read the result with `visible_in_tree(world, entity)`. `visible_in_tree_now(world, entity)` reads the ancestors now, for a world that changed after the last walk.
+- **A child cannot show itself**: an entity with no `hidden` below a hidden parent stays out of the picture.
+- **What goes**: the extract step leaves out the `Mesh3D` meshes (also the meshes of a model and of a skin), the `Sprite2D` sprites, the point lights, the spot lights and the particle and ribbon draws of a hidden tree. A hidden mesh casts no shadow, because it is not in the frame. Both extract paths read the same rule, so all levels (Full, Standard, Basic and the web) show the same result.
+- **What stays**: the sun is a resource, not an entity, so `hidden` has no effect on it. A hidden texture camera still renders its view. The interface and the script debug lines do not change. The collider debug view still shows the colliders of a hidden tree, because a hidden tree still collides. This is a difference from Godot.
+- **Only the picture**: physics, scripts, animation, sound and the particle simulation go on in a hidden tree.
+- **Each kind of node**: on a model node, `hidden` puts `Hidden` on the root of the model, so its bones and all that hangs on them go too. Each mesh of the model keeps its own `visible`. On a prefab instance, `"hidden": true` or `false` replaces the value of the prefab root, and no value keeps the value of the prefab file. The other entities of the prefab keep their own value.
+- **Agents**: `scene_update_entity` with `"hidden": true` adds `Hidden`, and `false` removes it. A `render.capture` after the change shows it, also while the game is paused, because a capture walks the tree before it extracts the frame.
+- **`visible`**: the `visible` field of `sprite2d` and `mesh3d` stays. It hides only that sprite or mesh, and not the entities below it.
+- **Cost**: with no `Hidden` in the world and no old `HiddenInTree`, the walk does two table checks and writes no marker. When the last `Hidden` goes, the next walk removes all the old markers.
 
 ## Frame Description
 
@@ -453,7 +473,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear (the sky or a colour), the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky colours, the ambient light and the fog), the `Sky` of the scene (its sky material and params), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
+- **Contents**: the 2D camera with its clear (the sky or a colour), the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky colours, the ambient light and the fog), the `Sky` of the scene (its sky material and params), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform, or in a [hidden tree](#hidden-trees), are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. An `InterpolatedPose3D` has an effect only on a moving 3D body, and an `InterpolatedPose2D` only on a moving 2D body. Each physics plugin supplies the pose history of its dimension. Animated model nodes use `RenderPose3D` when present and interpolation is on. A limp bone of a ragdoll has no `RenderPose3D`, and uses the `InterpolatedPose3D` of its part. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -1095,7 +1115,7 @@ A model path names a glTF file or one of its scenes with a label such as `#Scene
 }
 ```
 
-A model node can give `name`, `tag`, `transform3d`, `hidden` and `animator`, which holds the markers of its clips (see [ARCHITECTURE.md](ARCHITECTURE.md)). It cannot give `children`, `scripts` or `props`. Put a script on an entity above the model. The scene waits for its model assets before it replaces the active scene. The exported model node keeps the changed root values.
+A model node can give `name`, `tag`, `transform3d`, `hidden` (see [Hidden trees](#hidden-trees)) and `animator`, which holds the markers of its clips (see [ARCHITECTURE.md](ARCHITECTURE.md)). It cannot give `children`, `scripts` or `props`. Put a script on an entity above the model. The scene waits for its model assets before it replaces the active scene. The exported model node keeps the changed root values.
 
 #### Bone attachments
 
