@@ -125,23 +125,35 @@ fn a_stop_drops_the_impulses_on_its_parts_from_the_same_phase() {
 }
 
 #[test]
-fn a_stop_needs_a_blend_time_of_zero_or_more_seconds() {
+fn a_stop_needs_a_finite_blend_time_of_zero_or_more_seconds() {
     let (mut world, model) = started();
-    assert_eq!(
-        stop(&mut world, model, -1.0),
-        Err("StopRagdoll needs a blend time of 0 or more seconds. It got -1.".to_owned())
-    );
-    // JSON has no NaN, so only Rust can send it.
-    let nan = SceneCommand::StopRagdoll {
-        id: model.to_u64(),
-        blend: f32::NAN,
+    let message = |blend: &str| {
+        format!("StopRagdoll needs a finite blend time of 0 or more seconds. It got {blend}.")
     };
-    let error = apply_scene_command(&mut world, nan).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "StopRagdoll needs a blend time of 0 or more seconds. It got NaN."
-    );
+    assert_eq!(stop(&mut world, model, -1.0), Err(message("-1")));
+    // JSON has no NaN and no infinity, so only Rust can send them.
+    for (blend, text) in [(f32::NAN, "NaN"), (f32::INFINITY, "inf")] {
+        let command = SceneCommand::StopRagdoll {
+            id: model.to_u64(),
+            blend,
+        };
+        let error = apply_scene_command(&mut world, command).unwrap_err();
+        assert_eq!(error.to_string(), message(text));
+    }
     assert_eq!(blend_back(&world, "Hips"), None);
+}
+
+#[test]
+fn a_shorter_stop_before_the_first_blend_step_still_blends_from_physics() {
+    let (mut world, model) = started();
+    stop(&mut world, model, 0.5).unwrap();
+    stop(&mut world, model, 0.3).unwrap();
+    let blend = BlendBack {
+        duration: 0.3,
+        elapsed: 0.0,
+        from: BlendFrom::Physics,
+    };
+    assert_eq!(blend_back(&world, "Hips"), Some(blend));
 }
 
 #[test]

@@ -201,11 +201,13 @@ fn each_part_blends_in_the_space_of_the_part_above_it() {
 fn a_game_moves_the_character_to_the_hips_and_stops_in_one_step_in_any_order() {
     type Edit = fn(&mut World);
     let stop_action = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND);
-    let orders: [Vec<Edit>; 4] = [
+    let shorter_stop = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND / 2.0);
+    let orders: [Vec<Edit>; 5] = [
         vec![moves_the_hero_to_the_hips, stop_action],
         vec![stop_action, moves_the_hero_to_the_hips],
         vec![moves_the_hero_to_the_hips, resets_the_hero, stop_action],
         vec![stop_action, moves_the_hero_to_the_hips, resets_the_hero],
+        vec![moves_the_hero_to_the_hips, stop_action, shorter_stop],
     ];
     for order in orders {
         let actions = order
@@ -215,6 +217,9 @@ fn a_game_moves_the_character_to_the_hips_and_stops_in_one_step_in_any_order() {
         let app = fall_then(actions, STOP);
         let (moved, limit) = (largest_move(&app, STOP), step_limit(&app));
         assert!(moved < limit, "a bone moves {moved} m at the stop");
+        let hero = |snapshot: &Snapshot| snapshot.bones[ROOT].world.position;
+        let jump = hero(after(&app, STOP)).distance(hero(after(&app, STOP - 1)));
+        assert!(jump > 2.0 * limit, "the character moves only {jump} m");
         assert_smooth_picture(&app, STOP);
     }
 }
