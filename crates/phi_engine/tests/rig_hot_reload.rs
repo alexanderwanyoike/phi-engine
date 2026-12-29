@@ -15,7 +15,9 @@ use std::time::{Duration, Instant};
 use phi_core::{App, Entity, Name};
 use phi_engine::{LoadedProject, MANIFEST_FILE};
 use phi_physics::PhysicsWorld3D;
-use phi_scene::{spawn_prefab, Body, PhysicsRig, PrefabInstanceNode, PrefabLibrary};
+use phi_scene::{
+    apply_scene_command, spawn_prefab, Body, PhysicsRig, PrefabInstanceNode, PrefabLibrary,
+};
 use serde_json::{json, Value};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Subscriber};
@@ -266,4 +268,35 @@ fn a_save_that_changes_no_rig_changes_nothing() {
     steps(&mut app, 30);
     assert_eq!(parts_of(&app, "Enemy"), 3);
     assert_eq!(library(&app).revision(), revision);
+}
+
+#[test]
+fn a_saved_rig_during_a_powered_ragdoll_leaves_no_body_or_joint_behind() {
+    let project = project();
+    let mut app = start(project.path());
+    steps(&mut app, 3);
+    let counts = app.world.get_resource::<PhysicsWorld3D>().unwrap().counts();
+    let enemy = named(&app, "Enemy");
+    let model = phi_scene::descendants(&app.world, enemy)
+        .into_iter()
+        .find(|&entity| app.world.get_component::<PhysicsRig>(entity).is_some())
+        .unwrap();
+    let command = json!({ "type": "start_ragdoll", "id": model.to_u64(), "strength": 0.5 });
+    apply_scene_command(&mut app.world, serde_json::from_value(command).unwrap()).unwrap();
+    steps(&mut app, 3);
+    let powered = app.world.get_resource::<PhysicsWorld3D>().unwrap().counts();
+    assert!(powered.bodies > counts.bodies, "{powered:?}");
+    assert!(powered.joints > counts.joints, "{powered:?}");
+    let two = rig(vec![part("Hips", false), part("Chest", true)]);
+    fs::write(project.path().join(PREFAB), prefab(&two)).unwrap();
+    wait_for(&mut app, "the live enemy gets the new rig", |app| {
+        parts_of(app, "Enemy") == 2
+    });
+    steps(&mut app, 3);
+    let after = app.world.get_resource::<PhysicsWorld3D>().unwrap().counts();
+    assert_eq!(after.bodies, counts.bodies - 1);
+    assert_eq!(
+        after.joints, counts.joints,
+        "an off rig has no joint in Rapier"
+    );
 }
