@@ -17,6 +17,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_2d.rs"]
 mod dim;
+#[path = "shared/event_collector.rs"]
+mod event_collector;
 #[path = "shared/excepted_pairs.rs"]
 mod excepted_pairs;
 #[path = "shared/flat_face.rs"]
@@ -49,8 +51,6 @@ mod refused_mix;
 mod shape_query;
 #[path = "shared/teleports.rs"]
 mod teleports;
-#[path = "shared/trigger_collector.rs"]
-mod trigger_collector;
 
 #[cfg(test)]
 mod absent_collider_tests;

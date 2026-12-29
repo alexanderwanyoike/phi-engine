@@ -8,13 +8,13 @@ use super::dim::rapier::geometry::{ColliderHandle, CollisionEvent};
 use super::dim::rapier::pipeline::{ChannelEventCollector, PhysicsHooks};
 use super::dim::RapierWorld;
 
-pub(crate) struct TriggerCollector {
+pub(crate) struct EventCollector {
     handler: ChannelEventCollector,
     receiver: Receiver<CollisionEvent>,
     known: HashMap<ColliderHandle, Entity>,
 }
 
-impl Default for TriggerCollector {
+impl Default for EventCollector {
     fn default() -> Self {
         let (sender, receiver) = mpsc::channel();
         let (force_sender, _) = mpsc::channel();
@@ -27,7 +27,7 @@ impl Default for TriggerCollector {
     }
 }
 
-impl TriggerCollector {
+impl EventCollector {
     pub fn has_known_colliders(&self) -> bool {
         !self.known.is_empty()
     }
