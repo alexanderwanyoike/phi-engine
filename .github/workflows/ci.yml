@@ -202,8 +202,30 @@ jobs:
         uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
           tool: cargo-nextest@0.9.154
+      # A rare crash gives only "SIGSEGV" in the log. With a core file, one failure also gives a stack.
+      - name: Let a test that crashes write a core file
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/cores"
+          sudo sysctl -w "kernel.core_pattern=$RUNNER_TEMP/cores/core.%p.%E"
       - name: Run workspace tests
-        run: cargo nextest run --locked --profile ci ${{ matrix.tests }}
+        id: tests
+        run: |
+          ulimit -c unlimited || true
+          cargo nextest run --locked --profile ci ${{ matrix.tests }}
+      - name: Write the stacks of the tests that crashed
+        if: failure() && steps.tests.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: scripts/core-traces.sh "$RUNNER_TEMP/cores" "$RUNNER_TEMP/core-traces"
+      - name: Keep the stacks
+        if: failure() && steps.tests.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-traces-${{ matrix.id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-traces
+          if-no-files-found: ignore
       - name: Keep the test report
         if: always()
         uses: actions/upload-artifact@v4
