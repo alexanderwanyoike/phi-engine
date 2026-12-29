@@ -2,7 +2,7 @@
 
 use phi_core::{Transform3D, Vec2, Vec3};
 
-use crate::game::{Game, FRAME};
+use crate::game::{frames, Game, FRAME};
 use crate::project::set_property;
 
 const HALF_HEIGHT: f32 = 0.5;
@@ -59,5 +59,83 @@ fn the_warden_pushes_a_barrel_and_the_barrel_stops_again() {
     assert!(
         (stopped.y - HALF_HEIGHT).abs() < 0.03,
         "the barrel does not stand on the ground: {stopped}"
+    );
+}
+
+/// Starts a night with one Gloom, which appears at the first gate at (-13, 0).
+fn start_with_one_gloom() -> Game {
+    start(1)
+}
+
+/// The number of frames until the Gloom is this close to the point.
+fn frames_until_the_gloom_is_near(game: &mut Game, goal: Vec2, distance: f32) -> Option<u32> {
+    (0..frames(60.0)).find(|_| {
+        game.run(FRAME);
+        ground(game.position("Gloom1")).distance(goal) <= distance
+    })
+}
+
+#[test]
+fn a_gloom_pushes_its_way_between_two_barrels_that_are_too_close_for_it() {
+    let mut game = start_with_one_gloom();
+    put(&mut game, "Gloom1", -6.0, OPEN_Z);
+    // The gap between the barrels is 0.45 m, and a Gloom is 0.9 m wide.
+    put(&mut game, "Barrel1", -4.0, OPEN_Z - 0.6);
+    put(&mut game, "Barrel2", -4.0, OPEN_Z + 0.6);
+    put(&mut game, "Warden", 0.0, OPEN_Z);
+
+    let goal = Vec2::new(0.0, OPEN_Z);
+    let reached = frames_until_the_gloom_is_near(&mut game, goal, 1.0);
+    // The way of 5 m takes 2.3 s at the speed of the first night with nothing in the way.
+    assert!(
+        reached.is_some_and(|count| count < frames(8.0)),
+        "the Gloom reached the warden after {reached:?} frames"
+    );
+}
+
+#[test]
+fn a_gloom_gets_past_one_barrel_in_its_way() {
+    let mut game = start_with_one_gloom();
+    put(&mut game, "Gloom1", -6.0, OPEN_Z);
+    put(&mut game, "Barrel1", -4.5, OPEN_Z);
+    put(&mut game, "Warden", 0.0, OPEN_Z);
+
+    let goal = Vec2::new(0.0, OPEN_Z);
+    let reached = frames_until_the_gloom_is_near(&mut game, goal, 1.0);
+    // The Gloom pushes the barrel to the warden, and then goes around it.
+    assert!(
+        reached.is_some_and(|count| count < frames(8.0)),
+        "the Gloom reached the warden after {reached:?} frames"
+    );
+}
+
+#[test]
+fn a_gloom_reaches_the_warden_when_it_pins_a_barrel_against_the_base_of_a_lamp() {
+    let mut game = start_with_one_gloom();
+    let lamp = game.position("Lamp2");
+    put(&mut game, "Gloom1", lamp.x - 3.0, lamp.z);
+    put(&mut game, "Barrel1", lamp.x - 0.4 - 0.375 - 0.02, lamp.z);
+    put(&mut game, "Warden", lamp.x + 1.5, lamp.z);
+
+    let goal = Vec2::new(lamp.x + 1.5, lamp.z);
+    let reached = frames_until_the_gloom_is_near(&mut game, goal, 1.0);
+    assert!(
+        reached.is_some_and(|count| count < frames(8.0)),
+        "the Gloom reached the warden after {reached:?} frames"
+    );
+}
+
+#[test]
+fn a_gloom_that_appears_on_a_barrel_gets_out_and_goes_to_the_warden() {
+    let mut game = start_with_one_gloom();
+    let gate = game.position("Gloom1");
+    put(&mut game, "Barrel1", gate.x, gate.z);
+    put(&mut game, "Warden", -8.0, 4.0);
+
+    let goal = Vec2::new(-8.0, 4.0);
+    let reached = frames_until_the_gloom_is_near(&mut game, goal, 1.0);
+    assert!(
+        reached.is_some_and(|count| count < frames(8.0)),
+        "the Gloom reached the warden after {reached:?} frames"
     );
 }
