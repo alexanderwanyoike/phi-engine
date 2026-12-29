@@ -8,7 +8,7 @@ mod glb;
 mod rig;
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name};
@@ -58,6 +58,11 @@ fn floor() -> Value {
 fn build(entities: Value) -> App {
     let scripts =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rig_scripts/scripts/index.ts");
+    build_with(entities, scripts)
+}
+
+/// A project with the entities and the scripts of the entry file.
+fn build_with(entities: Value, scripts: PathBuf) -> App {
     let scene = json!({ "version": 24, "entities": entities });
     let reader = MemoryReader::default();
     let (root, bytes) = rig::rig();
@@ -115,4 +120,76 @@ fn a_script_resets_the_interpolation_of_limp_hips_that_another_tool_started() {
     .unwrap();
     step(&mut app, 5);
     assert!(has(&app, "reset"), "the script made no reset");
+}
+
+/// Plain JavaScript that reports the states of the rigs of each step data as the names of the
+/// entities that it spawns. After the first rig, it sends a start that Rust refuses, and then it
+/// fails one step.
+const RIG_RESENDS: &str = r"
+globalThis.__phiProtocolVersion = 48;
+let calls = 0;
+let model = null;
+let stage = 'first';
+globalThis.__phiStep = (json) => {
+  const payload = JSON.parse(json);
+  calls += 1;
+  model ??= payload.new_entities.find((entity) => entity.name === 'Body')?.id ?? null;
+  const rigs = (payload.rig_updates ?? []).map(({ id, rig }) => (id === model ? rig.state : id));
+  const commands = [];
+  const report = (text) => commands.push({ op: 'spawn', local_id: -calls, name: text });
+  if (stage === 'first' && rigs.length > 0) {
+    report(`first ${rigs}`);
+    stage = 'quiet';
+  } else if (stage === 'quiet') {
+    report(`quiet ${rigs}`);
+    commands.push({ op: 'start_ragdoll', id: model, from: null, strength: 2 });
+    stage = 'refused';
+  } else if (stage === 'refused') {
+    report(`after the refused start ${rigs}`);
+    stage = 'fail';
+  } else if (stage === 'fail') {
+    stage = 'failed';
+    throw new Error('this step fails');
+  } else if (stage === 'failed') {
+    report(`after the failed step ${rigs}`);
+    stage = 'done';
+  }
+  return JSON.stringify(commands);
+};
+";
+
+#[test]
+fn rust_sends_a_rig_again_after_a_refused_start_and_after_a_failed_step() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("rig_resends");
+    std::fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    std::fs::write(&entry, RIG_RESENDS).unwrap();
+    let model = json!({ "name": "Body", "model": MODEL, "physics_rig": rig() });
+    let mut app = build_with(json!([floor(), model]), entry);
+    app.step_frames(4, DT);
+    let mut reports: Vec<(u64, String)> = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .map(|(entity, name)| (entity.to_u64(), name.0.clone()))
+        .filter(|(_, name)| {
+            name.starts_with("first") || name.starts_with("quiet") || name.starts_with("after")
+        })
+        .collect();
+    reports.sort_unstable();
+    let reports: Vec<String> = reports.into_iter().map(|(_, name)| name).collect();
+    assert_eq!(
+        reports,
+        [
+            "first off",
+            "quiet ",
+            "after the refused start off",
+            "after the failed step off"
+        ]
+    );
+    let error = script_error(&app).unwrap();
+    assert!(
+        error.contains("StartRagdoll needs a finite strength from 0 to 1. It got 2."),
+        "{error}"
+    );
 }
