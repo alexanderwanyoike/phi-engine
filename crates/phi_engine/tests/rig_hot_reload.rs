@@ -17,6 +17,7 @@ use phi_engine::{LoadedProject, MANIFEST_FILE};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{
     apply_scene_command, spawn_prefab, Body, PhysicsRig, PrefabInstanceNode, PrefabLibrary,
+    RigFileError,
 };
 use serde_json::{json, Value};
 use tracing::field::{Field, Visit};
@@ -299,4 +300,38 @@ fn a_saved_rig_during_a_powered_ragdoll_leaves_no_body_or_joint_behind() {
         after.joints, counts.joints,
         "an off rig has no joint in Rapier"
     );
+}
+
+fn file_error(app: &App, name: &str) -> Option<String> {
+    let entity = named(app, name);
+    let model = std::iter::once(entity)
+        .chain(phi_scene::descendants(&app.world, entity))
+        .find(|&entity| app.world.get_component::<PhysicsRig>(entity).is_some())
+        .unwrap();
+    app.world
+        .get_component::<RigFileError>(model)
+        .map(|error| error.0.clone())
+}
+
+#[test]
+fn the_last_reload_error_stays_on_the_live_rigs_of_the_file_until_a_good_save() {
+    let project = project();
+    let mut app = start(project.path());
+    fs::write(project.path().join(PREFAB), "{ \"version\": 24, ").unwrap();
+    wait_for(&mut app, "the enemy has the error", |app| {
+        file_error(app, "Enemy").is_some()
+    });
+    let error = file_error(&app, "Enemy").unwrap();
+    assert!(error.contains("prefabs/enemy.pfb"), "{error}");
+    assert_eq!(
+        file_error(&app, "Hero"),
+        None,
+        "the scene file has no error"
+    );
+    let two = rig(vec![part("Hips", false), part("Chest", true)]);
+    fs::write(project.path().join(PREFAB), prefab(&two)).unwrap();
+    wait_for(&mut app, "a good save removes the error", |app| {
+        file_error(app, "Enemy").is_none()
+    });
+    assert_eq!(parts_of(&app, "Enemy"), 2);
 }
