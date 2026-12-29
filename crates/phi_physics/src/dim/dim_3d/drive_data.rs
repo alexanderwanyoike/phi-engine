@@ -28,6 +28,11 @@ pub(crate) fn drive_joint(motors: &Motors, in_world: bool) -> Option<GenericJoin
     // A motor based on acceleration sees only the two bodies of its joint, and not the parts that
     // hang on the driven part. With the carried mass, the frequency and the critical damping are
     // true for the whole chain.
+    // With no mass, a force-based motor has no softness and locks its body.
+    let is_mass = |carried: f32| carried.is_finite() && carried > 0.0;
+    if !(is_mass(motors.carried.mass) && is_mass(motors.carried.inertia)) {
+        return None;
+    }
     let omega = TAU * motors.frequency;
     let spring = |carried: f32| (carried * omega * omega, 2.0 * carried * omega);
     let (turn_stiffness, turn_damping) = spring(motors.carried.inertia);
