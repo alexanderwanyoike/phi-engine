@@ -13,6 +13,16 @@ pub(crate) fn pose_below_3d(
     ancestor: Entity,
 ) -> Option<(Vec3, Quat)> {
     let local = world.get_component::<Transform3D>(entity)?;
+    pose_below_3d_from(world, local, entity, ancestor)
+}
+
+/// The pose of `entity` in the space of `ancestor`, if its local transform were `local`.
+pub(crate) fn pose_below_3d_from(
+    world: &World,
+    local: &Transform3D,
+    entity: Entity,
+    ancestor: Entity,
+) -> Option<(Vec3, Quat)> {
     ancestors(world, entity)
         .take_while(|&above| above != ancestor)
         .try_fold(
