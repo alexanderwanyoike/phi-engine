@@ -15,18 +15,23 @@ fn turn(world: &mut World, bone: &str, rotation: Quat) {
         .rotation = rotation;
 }
 
-/// The angles to a tenth of a degree, and if they are outside the limits.
+/// The angles to a hundredth of a degree, and if they are outside the limits.
 fn angles(world: &World, bone: &str) -> Option<(PartAngles, bool)> {
     let state = part_angles(world, named(world, bone))?;
-    let tenths = |degrees: f32| (degrees * 10.0).round() / 10.0 + 0.0;
+    let near = |degrees: f32| {
+        let whole = degrees.round();
+        if (degrees - whole).abs() < 0.01 {
+            whole + 0.0
+        } else {
+            degrees
+        }
+    };
     let angles = match state.angles {
         PartAngles::Ball { swing, twist } => PartAngles::Ball {
-            swing: tenths(swing),
-            twist: tenths(twist),
+            swing: near(swing),
+            twist: near(twist),
         },
-        PartAngles::Hinge { angle } => PartAngles::Hinge {
-            angle: tenths(angle),
-        },
+        PartAngles::Hinge { angle } => PartAngles::Hinge { angle: near(angle) },
     };
     Some((angles, state.outside_limits))
 }
