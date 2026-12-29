@@ -52,6 +52,22 @@ impl PrefabLibrary {
         })
     }
 
+    /// A new library whose prefab `path` has the `physics_rig` fields of the saved file, or `None`
+    /// if no rig changed. The other fields stay, so a save cannot bring an asset that is not
+    /// loaded.
+    pub fn with_rigs_of(&self, path: &ProjectPath, saved: &PrefabDocument) -> Option<Self> {
+        let mut prefab = self.prefabs.get(path.as_str())?.as_ref().clone();
+        if !prefab.take_rigs_from(saved) {
+            return None;
+        }
+        let mut prefabs = self.prefabs.clone();
+        prefabs.insert(path.as_str().to_owned(), Arc::new(prefab));
+        Some(Self {
+            prefabs,
+            ..Self::default()
+        })
+    }
+
     /// The project paths and their prefabs, in path order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &PrefabDocument)> {
         self.prefabs

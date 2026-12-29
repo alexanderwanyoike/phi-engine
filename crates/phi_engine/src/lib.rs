@@ -82,6 +82,8 @@ mod render_level_option;
 mod renderer_start;
 mod replay_input;
 mod request_frame;
+#[cfg(not(target_arch = "wasm32"))]
+mod rig_files;
 #[cfg(feature = "live_tools")]
 mod rpc_requests;
 #[cfg(not(target_arch = "wasm32"))]
