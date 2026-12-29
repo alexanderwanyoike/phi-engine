@@ -65,7 +65,10 @@ pub(super) fn push_out(
 
         // A collider that the character does not overlap stops the push. Else a push out of a floor
         // can go through a thin ceiling.
-        let is_free = |handle: ColliderHandle, _: &Collider| !overlapped.contains(&handle);
+        let can_touch = queries.filter.predicate;
+        let is_free = |handle: ColliderHandle, collider: &Collider| {
+            !overlapped.contains(&handle) && can_touch.is_none_or(|test| test(handle, collider))
+        };
         let mut others = *queries;
         others.filter.predicate = Some(&is_free);
         let hit = cast_with_margin(
