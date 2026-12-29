@@ -14,8 +14,9 @@ use phi_core::{Entity, Name, Quat, Vec3, World};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, spawn_model, spawn_prefab, Body,
     BodyKind, ChildOf, Collider3D, ColliderShape3D, CollisionLayerNames, GltfLoader, Joint,
-    JointKind, JointPose, JointRest, Model, ModelInstanceNode, PhysicsFields, PrefabDocument,
-    PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigPart, SceneCommand, SceneDocument,
+    JointKind, JointPose, JointRest, Model, ModelInstanceNode, NewRig, PhysicsFields,
+    PrefabDocument, PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigPart, SceneCommand,
+    SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -120,6 +121,7 @@ fn part_collider(shape: ColliderShape3D, offset: Vec3) -> Collider3D {
 /// Checks the parts of the model `Body`.
 fn assert_parts(world: &World) {
     let model = named(world, "Body");
+    assert_eq!(world.get_component::<NewRig>(model), Some(&NewRig));
     let hips = named(world, "Hips");
     assert_eq!(world.get_component::<Body>(hips), Some(&part_body()));
     assert_eq!(
@@ -203,6 +205,16 @@ fn assert_parts(world: &World) {
         assert!(world.get_component::<Collider3D>(bone).is_none());
         assert!(world.get_component::<RigPart>(bone).is_none());
     }
+}
+
+#[test]
+fn a_rig_with_no_parts_is_no_new_rig() {
+    let mut world = world();
+    let mut node = model_node();
+    node["physics_rig"]["parts"] = json!([]);
+    let scene = json!({ "version": VERSION, "entities": [node] });
+    load_scene_into_world(&mut world, &serde_json::from_value(scene).unwrap()).unwrap();
+    assert!(world.query::<NewRig>().is_empty());
 }
 
 #[test]
