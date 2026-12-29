@@ -1,7 +1,7 @@
 use phi_core::{Color, Vec3, World};
 use phi_scene::{joined_body, world_transform_3d, DebugLine3D, DebugLines, Joint, JointKind};
 
-use super::loose_joint::has_body;
+use super::compound_colliders::explicit_body;
 
 /// Half the length of the line along the axis of a joint, in metres.
 const AXIS_HALF_LENGTH: f32 = 0.15;
@@ -10,7 +10,7 @@ const AXIS_HALF_LENGTH: f32 = 0.15;
 /// line along its free axis through the anchor.
 pub(crate) fn add_joint_lines(world: &World, lines: &mut DebugLines, color: Color) {
     for (entity, joint) in world.query::<Joint>() {
-        if !joint.enabled || !has_body(world, entity) {
+        if !joint.enabled || !explicit_body(world, entity) {
             continue;
         }
         let Some(other) = joined_body(world, entity) else {
