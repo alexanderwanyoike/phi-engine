@@ -95,7 +95,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      \t                                    Each one goes back after 15 seconds with no confirm-display or --keep\n\
      \tconfirm-display | revert-display\n\
      \tframe-limit <n> | render-level [level] | render-stats | render-textures | fonts | capture [name.png] [--render-texture <name>]\n\
-     \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
+     \tgraphics | set-graphics <json> | step [n] (default: 1) | mcp-bridge\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
      \tclip-state <id>\n\
      \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
