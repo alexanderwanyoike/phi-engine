@@ -1,28 +1,27 @@
-use phi_core::{Entity, World};
+use std::collections::BTreeMap;
 
-use crate::{MarkerFile, PhysicsRig};
+use phi_core::World;
 
-/// The last error of a reload of the file of a live rig. A good save of the file removes it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RigFileError(pub String);
+/// The last error of a reload of each scene or prefab file, by project path, until a good save of
+/// the file. A file holds it and not each rig, so a rig that spawns after the error has it too.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RigFileErrors(BTreeMap<String, String>);
 
-/// Puts `error` on each live rig of `file`, or with `None` removes their error.
-pub fn set_rig_file_error(world: &mut World, file: &MarkerFile, error: Option<&str>) {
-    let models: Vec<Entity> = world
-        .query::<PhysicsRig>()
-        .into_iter()
-        .filter(|(_, rig)| {
-            rig.source
-                .as_ref()
-                .is_some_and(|source| source.file == *file)
-        })
-        .map(|(model, _)| model)
-        .collect();
-    for model in models {
-        if let Some(error) = error {
-            world.insert_component(model, RigFileError(error.to_owned()));
-        } else {
-            world.remove_component::<RigFileError>(model);
+impl RigFileErrors {
+    pub fn get(&self, path: &str) -> Option<&str> {
+        self.0.get(path).map(String::as_str)
+    }
+}
+
+/// Keeps `error` as the last reload error of the file `path`, or with `None` removes it.
+pub fn set_rig_file_error(world: &mut World, path: &str, error: Option<&str>) {
+    let errors = &mut world.resource_or_default::<RigFileErrors>().0;
+    match error {
+        Some(error) => {
+            errors.insert(path.to_owned(), error.to_owned());
+        }
+        None => {
+            errors.remove(path);
         }
     }
 }

@@ -2,7 +2,7 @@ use phi_core::{Entity, World};
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{
     part_angles, ragdoll_state, rig_part_bones, Body, BodyKind, MarkerSourceState, PartAngles,
-    PhysicsRig, PoweredPart, RagdollError, RagdollState, RigFileError, SceneError,
+    PhysicsRig, PoweredPart, RagdollError, RagdollState, RigFileErrors, SceneError,
 };
 use serde::Serialize;
 
@@ -64,6 +64,10 @@ pub fn rig_report(world: &World, id: u64) -> Result<RigReport, SceneError> {
             }
         })
         .collect();
+    let source = rig
+        .source
+        .as_ref()
+        .map(|source| MarkerSourceState::of(world, source));
     Ok(RigReport {
         ragdoll: ragdoll_state(world, model),
         settled: world
@@ -74,13 +78,12 @@ pub fn rig_report(world: &World, id: u64) -> Result<RigReport, SceneError> {
             .find_map(|&(part, _)| world.get_component::<PoweredPart>(part))
             .map(|powered| powered.strength),
         parts,
-        source: rig
-            .source
+        file_error: source
             .as_ref()
-            .map(|source| MarkerSourceState::of(world, source)),
-        file_error: world
-            .get_component::<RigFileError>(model)
-            .map(|error| error.0.clone()),
+            .and_then(|source| source.file.as_deref())
+            .and_then(|file| world.get_resource::<RigFileErrors>()?.get(file))
+            .map(str::to_owned),
+        source,
     })
 }
 

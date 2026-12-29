@@ -35,7 +35,7 @@ pub(crate) fn reload_saved_rigs(world: &mut World, project_dir: &Path, saved: &P
     if let Err(error) = &result {
         tracing::error!("{error}");
     }
-    set_rig_file_error(world, &file, result.err().as_deref());
+    set_rig_file_error(world, path, result.err().as_deref());
 }
 
 fn reload(world: &mut World, file: &MarkerFile, path: &str, text: &str) -> Result<(), String> {
