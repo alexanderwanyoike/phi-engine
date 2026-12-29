@@ -41,6 +41,10 @@ pub(crate) const DIMENSION_NAME: &str = "3D";
 
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_3d";
 
+/// The largest speed in units and radians per second at which Rapier corrects an overlap or a joint
+/// past its limit. This is the default of Rapier.
+pub(crate) const MAX_CORRECTION_SPEED: f32 = 3.0;
+
 /// The slides of one floating move, as in Godot.
 pub(crate) const FLOATING_SLIDES: usize = 6;
 

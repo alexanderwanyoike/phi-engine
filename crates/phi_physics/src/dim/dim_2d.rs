@@ -44,6 +44,12 @@ pub(crate) const DIMENSION_NAME: &str = "2D";
 
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_2d";
 
+/// The largest speed in units and radians per second at which Rapier corrects an overlap or a joint
+/// past its limit. Rapier has no such cap for a gap in a joint. In 2D the limbs of a body often lie
+/// below its heavy torso, because they cannot move to the side. With 3, the default of Rapier, the
+/// small gaps in these joints then win, and a hinge stays up to 57 degrees past its limit.
+pub(crate) const MAX_CORRECTION_SPEED: f32 = 10.0;
+
 /// The slides of one floating move, as in Godot.
 pub(crate) const FLOATING_SLIDES: usize = 4;
 
