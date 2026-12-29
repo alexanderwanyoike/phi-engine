@@ -1,8 +1,9 @@
 use phi_core::{Entity, Name, Transform3D, World};
 
 use crate::attachment_origin::AttachmentOrigin;
+use crate::entity_node::exported_place;
 use crate::imported_model_node::ImportedModelNode;
-use crate::physics::{validate_attachment_body, validate_physics_entity, BodiesAbove, NodeParts};
+use crate::physics::{validate_attachment_body, BodiesAbove};
 use crate::{
     ancestors, descendants, Body, BoneAttachment, CharacterBody, ChildOf, Children, EntityNode,
     ModelInstance, SceneError, SceneNode,
@@ -139,23 +140,22 @@ fn attached_node(
     attachment: BoneAttachment,
     above: &BodiesAbove,
 ) -> Result<SceneNode, SceneError> {
-    let path = format!("entity {}", entity.to_u64());
     validate_attachment_body(
-        &path,
+        &exported_place(world, entity),
         world.get_component::<Body>(entity).is_some(),
         world.get_component::<CharacterBody>(entity).is_some(),
     )?;
-    let mut node = if world.get_component::<ModelInstance>(entity).is_some() {
+    if world.get_component::<ModelInstance>(entity).is_some() {
         // The file form attaches an entity node, so give a directly attached model a mount.
-        let mount = EntityNode::default();
-        let below = above.of_children(&NodeParts::new(&mount), || path.clone());
-        EntityNode {
-            children: export_siblings(world, &[entity], Some(bone), &below)?,
-            ..mount
-        }
-    } else {
-        EntityNode::from_tree(world, entity, above)?
-    };
+        let mount = EntityNode {
+            bone_attachment: Some(attachment),
+            ..EntityNode::default()
+        };
+        return Ok(mount
+            .with_checked_children(world, entity, &[entity], bone, above)?
+            .into());
+    }
+    let mut node = EntityNode::from_entity(world, entity)?;
     if world
         .get_component::<AttachmentOrigin>(entity)
         .is_some_and(|origin| origin.implicit_offset)
@@ -164,6 +164,10 @@ fn attached_node(
         node.transform3d = None;
     }
     node.bone_attachment = Some(attachment);
-    validate_physics_entity(&node, &path)?;
-    Ok(node.into())
+    let children = world
+        .get_component::<Children>(entity)
+        .map_or(&[][..], Children::as_slice);
+    Ok(node
+        .with_checked_children(world, entity, children, entity, above)?
+        .into())
 }
