@@ -373,6 +373,12 @@ A part keeps its mass at each scale. The physics world gives the collider of a p
 
 A ray with the layer of the parts gives the bone entity. The expanded nodes of a prefab have the same components, so a script sees the parts in the phase of its `spawnPrefab()`. A script, RPC or MCP cannot change the physics of a part. A change gives `entity 12.body: entity 12 is the part LeftArm of a physics rig. Change the physics_rig field of its model.` A value with no change passes, because a script sends the values of a new prefab back. The density of a part has no effect, so a change of it is also an error. `scene.export` writes the model node with `physics_rig` and never the components of the parts.
 
+#### A saved rig in a running game
+
+`SceneCommand::SetPhysicsRig { id, rig }` gives the model `id` a new rig with the checks of a load, and the error of a wrong field has the path `model.physics_rig`. A new rig stops the ragdoll at once: the bones of the old parts lose their body, collider, joint and ragdoll state, and the clip owns them again. Then the new parts get their components, and `NewRig` finds their pairs again. The same rig changes nothing.
+
+When the project watch of the desktop game sees a saved prefab, or a save of the current scene, it reads the file. `reload_prefab_rigs` and `reload_scene_rigs` of `phi_scene` find each live rig whose `PhysicsRig::source` is this file, and the node at its JSON path. A node that moved, has another model or has no `physics_rig` changes nothing, because the other fields of the file do not reload. The checks of all changed rigs come first, so one error changes no rig. The game logs the error with the file and the JSON path of the field, such as `prefab prefabs/enemy.pfb: root.children[0].physics_rig.parts[1].bone: assets/models/rig.glb has no bone LeftArn. Did you mean LeftArm?`, and keeps the last good rigs. Then `SetPhysicsRig` changes each rig. A saved prefab also makes a new `PrefabLibrary` with a new revision, in which only the `physics_rig` fields of that prefab are new (`PrefabLibrary::with_rigs_of`). So the next spawn and the scripts have the new rig, and a save cannot bring an asset that is not loaded. A bad rig in a prefab with no live model gives its error at the next spawn. The `SceneLibrary` keeps the scene as it loaded, so a scene change back to a saved scene has its first rigs.
+
 #### The first rig of a model
 
 `phi rig make` writes the first rig of a model, so that a person does not type each part:
