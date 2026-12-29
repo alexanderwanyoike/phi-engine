@@ -131,6 +131,48 @@ pub fn start_from(bone: &'static str) -> Action {
     })
 }
 
+/// An action that starts the ragdoll of `Body` with `strength`.
+pub fn start_powered(strength: f32) -> Action {
+    Box::new(move |world| {
+        let id = named(world, "Body").to_u64();
+        command(
+            world,
+            json!({ "type": "start_ragdoll", "id": id, "strength": strength }),
+        );
+    })
+}
+
+/// An action that starts the parts of `Body` from the part on `bone` down with `strength`.
+pub fn start_powered_from(bone: &'static str, strength: f32) -> Action {
+    Box::new(move |world| {
+        let id = named(world, "Body").to_u64();
+        command(
+            world,
+            json!({ "type": "start_ragdoll", "id": id, "from": bone, "strength": strength }),
+        );
+    })
+}
+
+/// An action that pushes the part on `bone` at its centre of mass.
+pub fn hit(bone: &'static str, impulse: Vec3) -> Action {
+    Box::new(move |world| {
+        let id = named(world, bone).to_u64();
+        command(
+            world,
+            json!({ "type": "apply_impulse", "id": id, "impulse": impulse }),
+        );
+    })
+}
+
+/// Holds the clip of `Body` at `time` with a speed of 0.
+pub fn hold_clip(world: &mut World, clip: &str, time: f32) {
+    let id = named(world, "Body").to_u64();
+    command(
+        world,
+        json!({ "type": "play_animation", "id": id, "clip": clip, "time": time, "speed": 0, "loop": true }),
+    );
+}
+
 pub fn stop_ragdoll(world: &mut World, blend: f32) {
     let id = named(world, "Body").to_u64();
     command(

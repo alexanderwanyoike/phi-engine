@@ -18,6 +18,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_3d.rs"]
 mod dim;
+#[path = "shared/drives.rs"]
+mod drives;
 #[path = "shared/event_collector.rs"]
 mod event_collector;
 #[path = "shared/excepted_pairs.rs"]
@@ -107,6 +109,8 @@ mod joint_debug_tests;
 mod joint_doll;
 #[cfg(test)]
 mod joint_doll_tests;
+#[cfg(test)]
+mod joint_drive_tests;
 #[cfg(test)]
 mod joint_kind_tests;
 #[cfg(test)]

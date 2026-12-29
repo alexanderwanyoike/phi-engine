@@ -107,3 +107,36 @@ pub(crate) fn rapier_joint(
     }
     Some(joint.build())
 }
+
+/// The kind with limits that also contain `relative`, the rotation of the frame on the own body
+/// in the frame on the other body at the pose of a drive. A limit that fights a drive would
+/// change the motion that the drive follows. The angles are the angles that Rapier 0.36.1 limits.
+pub(crate) fn widened(kind: &JointKind, relative: Rotation) -> JointKind {
+    let [x, _, _, w] = relative.to_array();
+    let (x, w) = if w < 0.0 { (-x, -w) } else { (x, w) };
+    let twist = (2.0 * x.atan2(w)).to_degrees();
+    let contain = |[min, max]: [f32; 2]| [min.min(twist), max.max(twist)];
+    match *kind {
+        JointKind::Hinge {
+            axis,
+            limits_degrees,
+        } => JointKind::Hinge {
+            axis,
+            limits_degrees: limits_degrees.map(contain),
+        },
+        JointKind::Ball {
+            axis,
+            swing_degrees,
+            twist_degrees,
+        } => {
+            let x_axis = vector(Vec3::X);
+            let swing = (relative * x_axis).angle_between(x_axis).to_degrees();
+            JointKind::Ball {
+                axis,
+                swing_degrees: swing_degrees.map(|limit| limit.max(swing)),
+                twist_degrees: twist_degrees.map(contain),
+            }
+        }
+        other => other,
+    }
+}

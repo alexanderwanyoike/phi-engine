@@ -243,6 +243,10 @@ pub enum SceneCommand {
         id: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<String>,
+        /// From 0 to 1. A part with a strength above 0 drives toward its clip pose, and 0 is limp.
+        /// A second start sets it on all started parts.
+        #[serde(default, skip_serializing_if = "is_limp")]
+        strength: f32,
     },
     /// Makes the started parts of the rig of the model `id` kinematic, and blends their bones back
     /// to the clip in `blend` seconds. A stop in a blend can only make the blend shorter.
@@ -740,8 +744,8 @@ pub fn apply_scene_command(
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::StartRagdoll { id, from } => {
-            crate::ragdoll_command::start(world, id, from.as_deref())
+        SceneCommand::StartRagdoll { id, from, strength } => {
+            crate::ragdoll_command::start(world, id, from.as_deref(), strength)
         }
         SceneCommand::StopRagdoll { id, blend } => crate::ragdoll_command::stop(world, id, blend),
         SceneCommand::ApplyImpulse { id, impulse, at } => {
@@ -893,4 +897,8 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Camera3DUpdated(file))
         }
     }
+}
+
+fn is_limp(strength: &f32) -> bool {
+    *strength == 0.0
 }

@@ -9,6 +9,8 @@ use crate::PhysicsSettings;
 
 #[path = "dim_2d/compound_transforms.rs"]
 mod compound_transforms;
+#[path = "dim_2d/drive_data.rs"]
+mod drive_data;
 #[path = "dim_2d/joint_data.rs"]
 mod joint_data;
 #[path = "dim_2d/joint_in_world.rs"]
@@ -21,7 +23,12 @@ pub(crate) mod rapier_math;
 mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
-pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
+pub(crate) use drive_data::{
+    carried, drive_joint, drive_lift, drive_spin, own_mass_bits, world_pose,
+};
+pub(crate) use joint_data::{
+    joined_pose, limit_unit, locked_frame, own_frame, rapier_joint, widened,
+};
 pub(crate) use joint_in_world::{centre, joint_in_world};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Transform2D as Transform, Vec2 as Vect};

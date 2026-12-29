@@ -83,3 +83,8 @@ pub(crate) fn rapier_joint(
     }
     Some(joint.build())
 }
+
+/// A 2D joint has no drive, so its limits stay.
+pub(crate) fn widened(kind: &JointKind, _relative: Rotation) -> JointKind {
+    *kind
+}

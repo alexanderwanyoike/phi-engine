@@ -17,6 +17,8 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_2d.rs"]
 mod dim;
+#[path = "shared/drives.rs"]
+mod drives;
 #[path = "shared/event_collector.rs"]
 mod event_collector;
 #[path = "shared/excepted_pairs.rs"]
