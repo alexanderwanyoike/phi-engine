@@ -176,6 +176,13 @@ impl PhysicsWorld {
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
+        // The local pose of a body that a teleport leaves behind jumps, so its pose history starts
+        // again.
+        let left: HashSet<Entity> = {
+            let teleports = Teleports::read(world);
+            let bodies = self.bodies.values().map(|body| body.entity);
+            bodies.filter(|&entity| teleports.leaves(entity)).collect()
+        };
         let teleports = world
             .query::<PhysicsTeleport>()
             .into_iter()
@@ -262,7 +269,11 @@ impl PhysicsWorld {
                         .get_component::<InterpolatedPose>(body.entity)
                         .copied()
                         .unwrap_or_else(|| InterpolatedPose::new(body.transform()));
-                    interpolation.advance(body.transform(), settings.interpolation);
+                    if left.contains(&body.entity) {
+                        interpolation = InterpolatedPose::new(body.transform());
+                    } else {
+                        interpolation.advance(body.transform(), settings.interpolation);
+                    }
                     world.insert_component(body.entity, interpolation);
                 }
                 body.remember_inherited_motion(world);
