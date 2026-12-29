@@ -42,9 +42,17 @@ fn new_rig() -> Value {
     ])
 }
 
+/// The library of the world, with the prefab and its first rig.
+fn library(world: &mut World) -> PrefabLibrary {
+    if world.get_resource::<PrefabLibrary>().is_none() {
+        let prefabs = BTreeMap::from([(PREFAB.to_owned(), prefab(full_rig()))]);
+        world.insert_resource(PrefabLibrary::new(prefabs).unwrap());
+    }
+    world.get_resource::<PrefabLibrary>().unwrap().clone()
+}
+
 fn spawn(world: &mut World) -> Entity {
-    let library =
-        PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab(full_rig()))])).unwrap();
+    let library = library(world);
     let instance: PrefabInstanceNode = serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
     let enemy = spawn_prefab(world, &library, &instance, None).unwrap();
     child(world, enemy, "Body").unwrap()
@@ -133,4 +141,25 @@ fn a_node_with_another_model_keeps_the_live_rig() {
     other = serde_json::from_value(value).unwrap();
     assert_eq!(reload_prefab_rigs(&mut world, &path(), &other).unwrap(), 0);
     assert_eq!(parts(&world, model), 3);
+}
+
+#[test]
+fn a_prefab_with_no_live_model_checks_its_rigs_before_the_library_takes_them() {
+    let mut world = world(true);
+    let revision = library(&mut world).revision();
+    let wrong = rig_of(vec![part("Hips", None), part("LeftArn", None)]);
+    let error = reload_prefab_rigs(&mut world, &path(), &prefab(wrong)).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "root.children[1].physics_rig.parts[1].bone: assets/models/rig.glb has no bone LeftArn. \
+         Did you mean LeftArm?"
+    );
+    assert_eq!(library(&mut world).revision(), revision);
+    assert_eq!(
+        reload_prefab_rigs(&mut world, &path(), &prefab(new_rig())).ok(),
+        Some(0)
+    );
+    assert_ne!(library(&mut world).revision(), revision);
+    let model = spawn(&mut world);
+    assert_eq!(parts(&world, model), 2);
 }
