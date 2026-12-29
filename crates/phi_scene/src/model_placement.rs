@@ -5,6 +5,7 @@ use phi_core::{Entity, Name, Tag, World};
 use crate::imported_model_node::ImportedModelNode;
 use crate::marker_check::check_animator;
 use crate::model_placement_node::model_placement_nodes;
+use crate::physics::set_joint_rests;
 use crate::rig_check::check_rig;
 use crate::rig_parts::place_rig_parts;
 
@@ -32,6 +33,7 @@ pub fn spawn_model(
     check_rig(world, instance, prepared.get(&instance.model), "model")?;
     let tree = spawn_prepared_model(world, prepared.get(&instance.model), instance, parent, None);
     place_rig_parts(world, &tree[..1]);
+    set_joint_rests(world, &tree);
     propagate_transforms(world);
     Ok(tree[0])
 }
