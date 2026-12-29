@@ -71,7 +71,14 @@ const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'revert_display',
 ];
 
-function dispatchTrigger(
+const physicsHooks = {
+  trigger_enter: 'onTriggerEnter',
+  trigger_exit: 'onTriggerExit',
+  contact_enter: 'onContactEnter',
+  contact_exit: 'onContactExit',
+} as const satisfies Record<WirePhysicsEvent['kind'], keyof Component>;
+
+function dispatchPhysicsEvent(
   world: RuntimeWorld,
   entity: RuntimeEntity,
   other: RuntimeEntity,
@@ -80,10 +87,7 @@ function dispatchTrigger(
 ): void {
   for (const component of components) {
     if (world.isLeaving(entity)) break;
-    world.callHook(component, () => {
-      if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
-      else component.onTriggerExit?.(other);
-    });
+    world.callHook(component, () => component[physicsHooks[kind]]?.(other));
   }
 }
 
@@ -356,8 +360,8 @@ export class PhiRuntime {
       const first = this.sync.entities.get(event.first);
       const second = this.sync.entities.get(event.second);
       if (first && second && !this.world.isLeaving(first) && !this.world.isLeaving(second)) {
-        dispatchTrigger(this.world, first, second, event.kind, active.get(first) ?? []);
-        dispatchTrigger(this.world, second, first, event.kind, active.get(second) ?? []);
+        dispatchPhysicsEvent(this.world, first, second, event.kind, active.get(first) ?? []);
+        dispatchPhysicsEvent(this.world, second, first, event.kind, active.get(second) ?? []);
       }
     }
   }

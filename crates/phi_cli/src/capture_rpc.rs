@@ -1,28 +1,21 @@
 use serde_json::{json, Value};
 
-use crate::flags::{Word, Words};
+use crate::rpc_flag::RpcFlag;
+use crate::rpc_line::RpcLine;
 use crate::rpc_request_error::RpcRequestError;
 
-pub(crate) fn request(args: &[Word]) -> Result<(&'static str, Value), RpcRequestError> {
-    use RpcRequestError::InvalidArguments;
-    let mut params = json!({});
-    let mut args = Words::new(args);
-    while let Some(word) = args.next() {
-        let (field, value) = match word {
-            Word::Flag("--render-texture") => {
-                let name = args
-                    .value()
-                    .filter(|name| !name.is_empty())
-                    .ok_or(InvalidArguments)?;
-                ("render_texture", name)
-            }
-            Word::Value(name) => ("file_name", name),
-            Word::Flag(_) | Word::Attached(_) => return Err(InvalidArguments),
-        };
-        if params.get(field).is_some() {
-            return Err(InvalidArguments);
-        }
-        params[field] = json!(value);
-    }
-    Ok(("render.capture", params))
+const RENDER_TEXTURE: RpcFlag =
+    RpcFlag::value("--render-texture", "render_texture", |name| Ok(json!(name)));
+
+pub(crate) fn request(
+    command: &str,
+    line: &mut RpcLine,
+) -> Result<(&'static str, Value), RpcRequestError> {
+    let args = line.read(command, &[RENDER_TEXTURE])?;
+    let fields = match args.values()[..] {
+        [] => json!({}),
+        [file_name] => json!({ "file_name": file_name }),
+        _ => return Err(RpcRequestError::InvalidArguments),
+    };
+    Ok(("render.capture", args.params(fields)))
 }

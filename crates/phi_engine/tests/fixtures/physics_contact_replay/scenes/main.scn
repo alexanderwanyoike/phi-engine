@@ -1,0 +1,361 @@
+{
+  "version": 24,
+  "entities": [
+    {
+      "name": "Floor",
+      "transform2d": {
+        "position": [
+          0,
+          -0.5
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              3,
+              0.5
+            ]
+          }
+        },
+        "contact_events": true,
+        "restitution": 0.7
+      },
+      "scripts": [
+        {
+          "component": "TouchCounter",
+          "props": {
+            "witness": "Floor touches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ball",
+      "transform2d": {
+        "position": [
+          -1,
+          2
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "circle": {
+            "radius": 0.25
+          }
+        },
+        "restitution": 0.7
+      },
+      "scripts": [
+        {
+          "component": "TouchCounter",
+          "props": {
+            "witness": "Ball touches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bottle",
+      "transform2d": {
+        "position": [
+          1,
+          2
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.1,
+              0.3
+            ]
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "Bottle",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "Quiet floor",
+      "transform2d": {
+        "position": [
+          10,
+          -0.5
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              3,
+              0.5
+            ]
+          }
+        },
+        "restitution": 0.7
+      }
+    },
+    {
+      "name": "Quiet ball",
+      "transform2d": {
+        "position": [
+          10,
+          2
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider2d": {
+        "shape": {
+          "circle": {
+            "radius": 0.25
+          }
+        },
+        "restitution": 0.7
+      },
+      "scripts": [
+        {
+          "component": "TouchCounter",
+          "props": {
+            "witness": "Quiet ball touches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ground",
+      "transform3d": {
+        "position": [
+          0,
+          -0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "collider3d": {
+        "shape": {
+          "box": {
+            "half_extents": [
+              3,
+              0.5,
+              3
+            ]
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "TouchCounter",
+          "props": {
+            "witness": "Ground touches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Crate",
+      "transform3d": {
+        "position": [
+          0,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "body": {
+        "kind": "dynamic"
+      },
+      "collider3d": {
+        "shape": {
+          "box": {
+            "half_extents": [
+              0.5,
+              0.5,
+              0.5
+            ]
+          }
+        },
+        "contact_events": true
+      },
+      "scripts": [
+        {
+          "component": "TouchCounter",
+          "props": {
+            "witness": "Crate touches"
+          }
+        },
+        {
+          "component": "LateJump",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "Floor touches",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Ball touches",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Quiet ball touches",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Ground touches",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Crate touches",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

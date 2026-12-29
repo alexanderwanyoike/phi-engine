@@ -134,6 +134,8 @@ When the player goes into the coin, Phi calls `onTriggerEnter()` of the player s
 - Phi calls `onTriggerExit()` when the overlap ends.
 - After `destroy()`, Phi calls no more trigger hooks for the coin.
 
+A crate that hits a wall gives no trigger events, because both are solid. Set `"contact_events": true` on the collider of the crate, and Phi calls `onContactEnter()` and `onContactExit()` of the scripts of both entities. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#contact-events) give the rules.
+
 ## Layers and masks
 
 The layers of the project are in the `[physics]` table of `phi.toml`, as in [A wall and a player](#a-wall-and-a-player). The colliders use them so:

@@ -6,6 +6,8 @@ use serde::Serialize;
 pub enum PhysicsEventKind {
     TriggerEnter,
     TriggerExit,
+    ContactEnter,
+    ContactExit,
 }
 
 /// A collision event between two live entities, in index order.

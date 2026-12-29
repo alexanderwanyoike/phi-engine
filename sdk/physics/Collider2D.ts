@@ -99,6 +99,7 @@ export class Collider2D {
 
   public mask: LayerName[] | null;
 
+  /** Calls the contact hooks when this collider touches another solid collider. */
   public contactEvents: boolean;
 
   constructor(init?: Collider2DOptions) {
