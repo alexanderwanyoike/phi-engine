@@ -3,10 +3,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_core::{App, Name, Quat, Transform3D, Vec3};
+use phi_core::{App, Entity, Name, Quat, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_render::FrameDesc;
-use phi_scene::SCENE_VERSION;
+use phi_scene::{
+    set_parent, world_transform_3d, Body, BodyKind, Collider3D, InterpolatedPose3D, Joint,
+    KeepTransform, SCENE_VERSION,
+};
 use phi_script::ScriptSource;
 use serde_json::json;
 
@@ -58,13 +61,9 @@ fn app() -> App {
 }
 
 fn panel(app: &App) -> Transform3D {
-    let (entity, _) = app
-        .world
-        .query::<Name>()
-        .into_iter()
-        .find(|(_, name)| name.0 == "Panel")
-        .unwrap();
-    *app.world.get_component::<Transform3D>(entity).unwrap()
+    *app.world
+        .get_component::<Transform3D>(id(app, "Panel"))
+        .unwrap()
 }
 
 fn shown(app: &App) -> (Vec3, Quat) {
@@ -99,4 +98,101 @@ fn a_panel_on_a_hinge_shows_between_its_two_last_fixed_steps() {
     );
     let half = before.rotation.slerp(after.rotation, 0.5);
     assert!(rotation.angle_between(half) < 1.0e-4, "{rotation} {half}");
+}
+
+fn id(app: &App, name: &str) -> Entity {
+    let (entity, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, found)| found.0 == name)
+        .unwrap();
+    entity
+}
+
+fn world_position(app: &App, name: &str) -> Vec3 {
+    let global = world_transform_3d(&app.world, id(app, name)).unwrap();
+    Vec3::from(global.0.translation)
+}
+
+#[test]
+fn a_panel_that_gets_another_parent_with_its_world_pose_shows_no_jump() {
+    let mut app = app();
+    for _ in 0..10 {
+        app.tick(FIXED_DT);
+    }
+    let other = app.world.spawn();
+    app.world.insert_component(other, Name("Other".to_owned()));
+    app.world.insert_component(
+        other,
+        Transform3D {
+            position: Vec3::new(-3.0, 1.0, 0.5),
+            rotation: Quat::from_rotation_y(0.7),
+            ..Transform3D::default()
+        },
+    );
+    app.world.insert_component(
+        other,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
+    app.world.insert_component(other, Collider3D::default());
+    let panel = id(&app, "Panel");
+    let before = world_position(&app, "Panel");
+    set_parent(&mut app.world, panel, Some(other), KeepTransform::World).unwrap();
+    app.tick(FIXED_DT / 2.0);
+    let (position, _) = shown(&app);
+    assert!(
+        position.abs_diff_eq(before, 1.0e-4),
+        "the panel shows at {position} after the new parent, and it was at {before}"
+    );
+    app.tick(FIXED_DT / 2.0);
+    let first = world_position(&app, "Panel");
+    app.tick(FIXED_DT);
+    let second = world_position(&app, "Panel");
+    app.tick(FIXED_DT / 2.0);
+    let (position, _) = shown(&app);
+    assert!(
+        position.abs_diff_eq(first.lerp(second, 0.5), 1.0e-4),
+        "the panel shows at {position}, and not between {first} and {second}"
+    );
+}
+
+#[test]
+fn a_joint_that_goes_and_comes_back_takes_the_pose_history_with_it() {
+    let mut app = app();
+    for _ in 0..10 {
+        app.tick(FIXED_DT);
+    }
+    let panel = id(&app, "Panel");
+    let has_history = |app: &App| {
+        app.world
+            .get_component::<InterpolatedPose3D>(panel)
+            .is_some()
+    };
+    assert!(has_history(&app));
+    app.world.get_component_mut::<Joint>(panel).unwrap().enabled = false;
+    app.tick(FIXED_DT);
+    assert!(
+        !has_history(&app),
+        "a free body with a parent kept its pose history"
+    );
+    app.tick(FIXED_DT / 2.0);
+    let (position, _) = shown(&app);
+    let now = world_position(&app, "Panel");
+    assert!(position.abs_diff_eq(now, 1.0e-5), "{position} {now}");
+    app.world.get_component_mut::<Joint>(panel).unwrap().enabled = true;
+    app.tick(FIXED_DT / 2.0);
+    let first = world_position(&app, "Panel");
+    app.tick(FIXED_DT);
+    let second = world_position(&app, "Panel");
+    assert!(has_history(&app));
+    app.tick(FIXED_DT / 2.0);
+    let (position, _) = shown(&app);
+    assert!(
+        position.abs_diff_eq(first.lerp(second, 0.5), 1.0e-4),
+        "the panel shows at {position}, and not between {first} and {second}"
+    );
 }
