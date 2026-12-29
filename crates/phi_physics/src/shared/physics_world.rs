@@ -14,7 +14,7 @@ use super::dim::{
     self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
     PhysicsTeleport, RapierWorld, Vect,
 };
-use super::drives::Drives;
+use super::drives::{Drives, ThisStep};
 use super::event_collector::EventCollector;
 use super::excepted_pairs::ExceptedPairs;
 use super::joints::Joints;
@@ -175,7 +175,12 @@ impl PhysicsWorld {
         self.sync(world, KinematicSync::Move);
         update_joint_rests(world);
         self.joints.sync(world, &self.bodies, &mut self.rapier);
-        self.drives.sync(world, &self.bodies, &mut self.rapier);
+        let this_step = ThisStep {
+            dt: world.resource_or_default::<Time>().fixed_dt,
+            gravity: dim::gravity(world.resource_or_default::<PhysicsSettings>()),
+        };
+        self.drives
+            .sync(world, &self.bodies, &mut self.rapier, this_step);
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
@@ -232,9 +237,9 @@ impl PhysicsWorld {
         let mut events = Vec::new();
         if !self.bodies.is_empty() || self.events.has_known_colliders() {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
-            self.set_gravity(dim::gravity(&settings));
+            self.set_gravity(this_step.gravity);
             let parameters = &mut self.rapier.integration_parameters;
-            parameters.dt = world.resource_or_default::<Time>().fixed_dt;
+            parameters.dt = this_step.dt;
             parameters.normalized_max_corrective_velocity = dim::MAX_CORRECTION_SPEED;
             events = self
                 .events

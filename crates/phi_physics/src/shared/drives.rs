@@ -1,9 +1,7 @@
 use std::collections::BTreeMap;
 
-use phi_core::{Entity, Time, Vec3, World};
+use phi_core::{Entity, Vec3, World};
 use phi_scene::{physics_dimension, DriveSpace, JointDrive3D, JointPose};
-
-use crate::PhysicsSettings;
 
 use super::body::PhysicsBody;
 use super::dim::rapier::dynamics::{ImpulseJointHandle, RigidBodyBuilder, RigidBodyHandle};
@@ -52,9 +50,9 @@ pub(super) struct Carried {
 
 /// The values of this step that the motors use.
 #[derive(Clone, Copy)]
-struct ThisStep {
-    dt: f32,
-    gravity: Vect,
+pub(crate) struct ThisStep {
+    pub(crate) dt: f32,
+    pub(crate) gravity: Vect,
 }
 
 struct WantedDrive {
@@ -70,6 +68,7 @@ impl Drives {
         world: &World,
         bodies: &BTreeMap<u32, PhysicsBody>,
         rapier: &mut RapierWorld,
+        step: ThisStep,
     ) {
         let wanted = wanted_drives(world, bodies, rapier);
         self.made.retain(|index, made| {
@@ -83,17 +82,6 @@ impl Drives {
             keep
         });
         let drive_joints: Vec<_> = self.made.values().map(|made| made.handle).collect();
-        let step = ThisStep {
-            dt: world
-                .get_resource::<Time>()
-                .map_or(0.0, |time| time.fixed_dt),
-            gravity: dim::gravity(
-                &world
-                    .get_resource::<PhysicsSettings>()
-                    .cloned()
-                    .unwrap_or_default(),
-            ),
-        };
         for (&index, wanted_drive) in &wanted {
             let chain = Chain::of(wanted_drive, &wanted, &drive_joints, rapier);
             // The carried mass comes from the poses of one moment. New values in each step, or
