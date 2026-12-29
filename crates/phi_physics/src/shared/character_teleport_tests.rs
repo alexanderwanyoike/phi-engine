@@ -2,9 +2,9 @@
 //! platform, and gets no velocity from the jump.
 
 use phi_core::Entity;
-use phi_scene::{set_parent, KeepTransform};
+use phi_scene::{set_parent, Body, BodyKind, CharacterBody, Joint, JointKind, KeepTransform};
 
-use super::character_scene::tilt;
+use super::character_scene::{box_shape, tilt};
 use super::dim::{rapier_math, rotate, ColliderShape, PhysicsTeleport, Transform, Vect};
 use super::platform_scene::{assert_near, Gravity, Ride, Rider, MARGIN};
 use super::wide_floor_tests::shapes;
@@ -114,30 +114,33 @@ fn start() -> Vect {
     Vect::X * START + Vect::Y * (1.0 + MARGIN)
 }
 
+type Step = fn(&mut Passenger);
+
+/// The orders of the jump and of `moveAndSlide()` before one physics step.
+const STEPS: [(&str, Step); 4] = [
+    ("no move", Passenger::jump_to_far),
+    ("a move before the jump", |passenger| {
+        passenger.walk();
+        passenger.jump_to_far();
+    }),
+    ("a move after the jump", |passenger| {
+        passenger.jump_to_far();
+        passenger.walk();
+    }),
+    ("a jump in the phase before the move", |passenger| {
+        passenger.jump_to_far();
+        passenger
+            .ride
+            .physics
+            .prepare_queries(&passenger.ride.world);
+        passenger.walk();
+    }),
+];
+
 #[test]
 fn a_character_goes_with_the_platform_that_it_teleports_with() {
-    type Step = fn(&mut Passenger);
-    let steps: [(&str, Step); 4] = [
-        ("no move", Passenger::jump_to_far),
-        ("a move before the jump", |passenger| {
-            passenger.walk();
-            passenger.jump_to_far();
-        }),
-        ("a move after the jump", |passenger| {
-            passenger.jump_to_far();
-            passenger.walk();
-        }),
-        ("a jump in the phase before the move", |passenger| {
-            passenger.jump_to_far();
-            passenger
-                .ride
-                .physics
-                .prepare_queries(&passenger.ride.world);
-            passenger.walk();
-        }),
-    ];
     for shape in shapes() {
-        for (name, step) in &steps {
+        for (name, step) in STEPS {
             for jump in [0.0, JUMP] {
                 let mut passenger = Passenger::new(&shape, name);
                 step(&mut passenger);
@@ -253,5 +256,76 @@ fn a_mark_on_only_one_of_the_two_keeps_the_exact_world_place() {
                 );
             }
         }
+    }
+}
+
+/// A move adds the motion of the platform in the last step, and usually the platform then makes
+/// the same motion. In the step of the jump it does not.
+#[test]
+fn a_character_on_a_moving_platform_keeps_its_place_in_the_jump() {
+    for shape in shapes() {
+        for speed in [Vect::X * SPEED, Vect::Y * SPEED, Vect::Y * -SPEED] {
+            for (name, step) in STEPS {
+                let case = format!("{name} after a speed of {speed}");
+                let mut passenger = Passenger::new(&shape, &case);
+                passenger.ride.steps(&mut passenger.rider, 30, speed);
+                let local = passenger.local();
+                let platform = passenger.ride.platform;
+                let place = passenger.ride.transform(platform).position + local;
+                step(&mut passenger);
+                passenger.ride.end_step();
+                passenger.assert_at(local, place + far());
+                passenger.assert_stands_and_rides(0.0);
+            }
+        }
+    }
+}
+
+/// A body between the two that stays in the world keeps the character with it.
+#[test]
+fn a_character_stays_with_a_body_above_it_that_does_not_teleport() {
+    type Between = fn(&mut Passenger, Entity);
+    let character: Between = |passenger, seat| {
+        let world = &mut passenger.ride.world;
+        world.insert_component(seat, CharacterBody::default());
+    };
+    let dynamic: Between = |passenger, seat| {
+        let body = Body {
+            kind: BodyKind::Dynamic,
+            ..Default::default()
+        };
+        passenger.ride.world.insert_component(seat, body);
+    };
+    let joined: Between = |passenger, seat| {
+        let body = Body {
+            kind: BodyKind::Dynamic,
+            ..Default::default()
+        };
+        let joint = Joint {
+            enabled: true,
+            anchor: Default::default(),
+            kind: JointKind::Fixed,
+        };
+        passenger.ride.world.insert_component(seat, body);
+        passenger.ride.world.insert_component(seat, joint);
+    };
+    for (name, between, goes) in [
+        ("a character between", character, false),
+        ("a dynamic body between", dynamic, false),
+        ("a joined body between", joined, true),
+    ] {
+        let mut passenger = Passenger::new(&box_shape(0.25, 0.5), name);
+        let seat = passenger.ride.world.spawn();
+        let platform = passenger.ride.platform;
+        let world = &mut passenger.ride.world;
+        world.insert_component(seat, Transform::default());
+        set_parent(world, seat, Some(platform), KeepTransform::Local).unwrap();
+        between(&mut passenger, seat);
+        passenger.set_parent(seat);
+        passenger.rest();
+        passenger.jump_to_far();
+        passenger.ride.end_step();
+        let place = if goes { start() + far() } else { start() };
+        passenger.assert_at(start(), place);
     }
 }
