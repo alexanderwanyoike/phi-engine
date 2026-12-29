@@ -345,6 +345,36 @@ fn the_written_rig_loads_with_the_checks_of_a_prefab() {
 }
 
 #[test]
+fn a_prefab_below_version_24_gets_the_steps_to_the_new_version() {
+    for (version, more) in [
+        (23, ""),
+        (
+            21,
+            " Also move the clear_color of each texture_camera2d into clear, as \
+             \"clear\": { \"color\": [...] }.",
+        ),
+    ] {
+        let mut file = prefab(json!([body("Body")]));
+        file["version"] = json!(version);
+        let project = project(
+            &format!("version_{version}"),
+            spine_model::spine_model(),
+            &file,
+        );
+        let error = fails(&rig_make(&project, &PARTS));
+        assert_eq!(
+            error,
+            format!(
+                "{PREFAB} has version {version}, and physics_rig needs version 24. Set \
+                 \"version\": 24 in the file. A shape sprite with no image then fills a half size \
+                 of 1, unless its shape_half_size is 0.82.{more}\n"
+            )
+        );
+        assert_eq!(prefab_file(&project), file);
+    }
+}
+
+#[test]
 fn a_rig_that_exists_stays() {
     let mut node = body("Body");
     node["physics_rig"] = json!({ "layers": ["enemy_parts"], "mask": [], "parts": [] });
