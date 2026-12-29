@@ -4,6 +4,7 @@
 mod support;
 
 use phi_core::{App, Quat, Transform3D, Vec3};
+use phi_scene::Collider3D;
 use serde_json::Value;
 use support::figure_scene::{ball, floor, hero, hinge, model, PARTS};
 use support::probes::probes;
@@ -224,4 +225,22 @@ fn a_model_on_a_character_that_turns_and_walks_in_the_step_of_the_start_moves_on
     let entities = || vec![floor(), hero([0.0, 1.01, 0.0], 1.0, ball())];
     assert_case(&entities, &steering, Start::InScript, STEERED);
     assert_case(&entities, &steering, Start::BeforeFrame, STEERED);
+}
+
+#[test]
+fn the_falling_parts_do_not_push_a_walking_character() {
+    let hero_after = |start_at: Option<u32>| {
+        let mut script = walking();
+        if let Some(step) = start_at {
+            script.fixed.insert(step, vec![start()]);
+        }
+        let entities = vec![floor(), hero([0.0, 1.01, 0.0], 1.0, ball())];
+        let mut app = app(entities, script, "Walk", 0.0);
+        app.step_frames(START + 10, DT);
+        let hero = named(&app.world, "Hero");
+        assert!(app.world.get_component::<Collider3D>(hero).is_some());
+        *app.world.get_component::<Transform3D>(hero).unwrap()
+    };
+    let (limp, plain) = (hero_after(Some(START)), hero_after(None));
+    assert_eq!(bits(&limp), bits(&plain));
 }
