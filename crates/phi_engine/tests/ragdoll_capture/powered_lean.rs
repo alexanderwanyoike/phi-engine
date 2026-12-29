@@ -6,7 +6,7 @@ use phi_core::{App, Quat, Vec3};
 use phi_scene::world_transform_3d;
 use serde_json::json;
 
-use super::{build, command, named, step, WALK_STEPS};
+use super::{build, command, named, step, DT, WALK_STEPS};
 
 const PARTS: [&str; 7] = [
     "Hips", "Spine", "Head", "ArmLeft", "ArmRight", "LegLeft", "LegRight",
@@ -144,7 +144,7 @@ fn a_hit_on_a_powered_arm_leans_the_body_only_for_a_short_time() {
                     .angle_between(wanted * Vec3::Y)
                     .to_degrees()
             };
-            let first = BEFORE_HIT + (back * 60.0) as usize;
+            let first = BEFORE_HIT + (back / DT) as usize;
             let late = (first..STEPS).map(difference).fold(0.0, f32::max);
             assert!(
                 late < BACK_DEGREES,
@@ -155,7 +155,7 @@ fn a_hit_on_a_powered_arm_leans_the_body_only_for_a_short_time() {
                     - forward_lean(plain.rotations[index][part])
             }));
             assert!(
-                part == "Hips" || changes <= 1,
+                changes <= 1,
                 "{strength}: {part} swings through its pose {changes} times"
             );
         }
