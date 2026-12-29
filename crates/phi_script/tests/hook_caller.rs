@@ -36,7 +36,7 @@ fn spawn(app: &mut App, name: &str, components: &[&str]) -> Entity {
     entity
 }
 
-fn trigger(app: &mut App, kind: PhysicsEventKind, first: Entity, second: Entity) {
+fn send_event(app: &mut App, kind: PhysicsEventKind, first: Entity, second: Entity) {
     app.world.insert_resource(PhysicsEvents(vec![PhysicsEvent {
         kind,
         first,
@@ -60,12 +60,16 @@ fn each_hook_runs_with_its_component_as_the_caller() {
     let wall = spawn(&mut app, "wall", &[]);
     spawn(&mut app, "victim", &["Victim"]);
 
-    trigger(&mut app, PhysicsEventKind::TriggerEnter, probe, wall);
-    app.tick(DT);
-    assert_no_error(&app);
-    trigger(&mut app, PhysicsEventKind::TriggerExit, probe, wall);
-    app.tick(DT);
-    assert_no_error(&app);
+    for kind in [
+        PhysicsEventKind::TriggerEnter,
+        PhysicsEventKind::TriggerExit,
+        PhysicsEventKind::ContactEnter,
+        PhysicsEventKind::ContactExit,
+    ] {
+        send_event(&mut app, kind, probe, wall);
+        app.tick(DT);
+        assert_no_error(&app);
+    }
     let transform = *app.world.get_component::<Transform2D>(probe).unwrap();
     assert_eq!(
         [
@@ -73,8 +77,8 @@ fn each_hook_runs_with_its_component_as_the_caller() {
             transform.position.y,
             transform.rotation
         ],
-        [111.0, 2.0, 2.0],
-        "starts and triggers, fixed updates, frame updates"
+        [11111.0, 4.0, 4.0],
+        "starts and physics events, fixed updates, frame updates"
     );
 
     app.world.despawn(probe);
