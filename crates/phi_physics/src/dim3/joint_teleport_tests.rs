@@ -163,17 +163,20 @@ fn a_teleport_takes_a_panel_on_a_kinematic_arm_of_the_drone() {
     assert!(scene.point("Inner", EDGE).abs_diff_eq(arm, 1.0e-3));
 }
 
-/// A character does not go with its parent, so the panel on it stays too.
-#[test]
-fn a_teleport_leaves_a_panel_on_a_character_below_the_drone() {
-    let holder = json!({
+fn holder() -> Value {
+    json!({
         "name": "Holder",
         "transform3d": at([0.3, 0.0, 0.0]),
         "character_body": {},
         "collider3d": { "shape": { "sphere": { "radius": 0.05 } } },
         "children": [panel("Inner", hinge(), json!([]))]
-    });
-    let mut scene = JointScene::weightless(on_a_base(holder));
+    })
+}
+
+/// A character does not go with its parent, so the panel on it stays too.
+#[test]
+fn a_teleport_leaves_a_panel_on_a_character_below_the_drone() {
+    let mut scene = JointScene::weightless(on_a_base(holder()));
     scene.step(2);
     let holder = scene.point("Holder", [0.0; 3]);
     teleport(&mut scene);
