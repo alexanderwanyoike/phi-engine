@@ -41,3 +41,6 @@ fn bone(name: &str) -> Result<Value, RpcRequestError> {
     }
     Ok(json!(name))
 }
+
+#[cfg(test)]
+mod tests;
