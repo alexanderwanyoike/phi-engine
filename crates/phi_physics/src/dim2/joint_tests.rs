@@ -110,7 +110,7 @@ fn a_joint_that_starts_out_of_its_place_gives_no_speed() {
 }
 
 #[test]
-fn a_new_limit_keeps_the_joint_and_a_disabled_joint_lets_the_panel_fall() {
+fn a_new_limit_keeps_the_joint() {
     let mut scene = JointScene::new(on_a_base(panel(hinge())));
     scene.step(600);
     let joints = scene.rapier_joints();
@@ -121,11 +121,22 @@ fn a_new_limit_keeps_the_joint_and_a_disabled_joint_lets_the_panel_fall() {
     scene.step(600);
     assert_near(scene.angle("Panel"), -30.0, 0.5);
     assert_eq!(scene.rapier_joints(), joints);
+}
 
+#[test]
+fn a_disabled_joint_lets_the_panel_fall_and_holds_it_again_where_it_is() {
+    let mut scene = JointScene::new(on_a_base(panel(hinge())));
+    scene.step(60);
     scene.joint("Panel").enabled = false;
     scene.step(30);
     assert!(scene.rapier_joints().is_empty());
     assert!(scene.point("Panel", EDGE).y < -0.5);
+
+    scene.joint("Panel").enabled = true;
+    scene.step(1);
+    let edge = scene.point("Panel", EDGE);
+    scene.step(300);
+    assert_place(scene.point("Panel", EDGE), edge.to_array(), 0.01);
 }
 
 /// The loader and the commands refuse a 2D ball, but Rust code can make it.

@@ -94,6 +94,7 @@ fn assert_equal_in_2d_and_3d(joints: &[Value; 2]) -> Vec<f32> {
         [1.0, -1.0],
         [-1.0, -1.0],
         [-2.0, 2.0],
+        [2.0, 0.5],
     ];
     for base_scale in scales {
         for panel_scale in scales {
