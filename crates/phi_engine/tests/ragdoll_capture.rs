@@ -371,3 +371,75 @@ fn a_start_from_the_spine_lets_the_upper_body_fall_while_the_legs_walk() {
     let apart = limp.head.distance(plain.head);
     assert!(apart > 0.2, "the head stays {apart} m from its clip");
 }
+
+/// The pictures at the hit, 4 steps after it and one second after it, and the world positions of
+/// the left hand and the head then.
+struct HitRun {
+    pictures: [Vec<u8>; 3],
+    hands: [phi_core::Vec3; 3],
+    heads: [phi_core::Vec3; 3],
+}
+
+fn run_hit(hit: bool) -> HitRun {
+    let mut app = build();
+    let id = named(&app, "Body").to_u64();
+    command(
+        &mut app,
+        json!({ "type": "play_animation", "id": id, "clip": "Walk", "loop": true }),
+    );
+    step(&mut app, WALK_STEPS);
+    command(
+        &mut app,
+        json!({ "type": "start_ragdoll", "id": id, "strength": 0.5 }),
+    );
+    step(&mut app, 20);
+    let hand = |app: &App| {
+        let arm = world_transform_3d(&app.world, named(app, "ArmLeft")).unwrap();
+        arm.0.transform_point3(phi_core::Vec3::new(0.0, -0.66, 0.0))
+    };
+    let mut pictures = Vec::new();
+    let (mut hands, mut heads) = (Vec::new(), Vec::new());
+    for steps in [0, 4, 60] {
+        if steps == 4 && hit {
+            let arm = named(&app, "ArmLeft").to_u64();
+            command(
+                &mut app,
+                json!({ "type": "apply_impulse", "id": arm, "impulse": [0, 0, 30] }),
+            );
+        }
+        step(&mut app, steps);
+        pictures.push(render(&mut app));
+        hands.push(hand(&app));
+        heads.push(world_position(&app, "Head"));
+    }
+    HitRun {
+        pictures: pictures.try_into().unwrap(),
+        hands: hands.try_into().unwrap(),
+        heads: heads.try_into().unwrap(),
+    }
+}
+
+#[test]
+fn a_hit_on_a_powered_arm_turns_it_while_the_model_walks_on() {
+    let (hit, plain) = (run_hit(true), run_hit(false));
+    if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
+        let mut row = image::RgbaImage::new(WIDTH * 3, HEIGHT);
+        for (index, picture) in hit.pictures.iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("ragdoll-powered-hit.png"))
+            .unwrap();
+    }
+    let swung = hit.hands[1].distance(plain.hands[1]);
+    assert!(swung > 0.1, "the hit moves the hand only {swung} m");
+    let back = hit.hands[2].distance(plain.hands[2]);
+    assert!(
+        back < 0.05,
+        "the hand is {back} m from its walk one second later"
+    );
+    for index in 0..3 {
+        let drop = plain.heads[index].y - hit.heads[index].y;
+        assert!(drop.abs() < 0.05, "the head drops {drop} m");
+    }
+}
