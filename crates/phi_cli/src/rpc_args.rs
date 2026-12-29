@@ -69,14 +69,6 @@ fn rpc_flags(cmd: &str) -> Flags {
             values: &[],
             switches: &[display_rpc::KEEP],
         },
-        "settings-set" => Flags {
-            values: &["--text-scale", "--vibration"],
-            switches: &[],
-        },
-        "vibrate" => Flags {
-            values: &["--strength", "--low", "--high", "--seconds"],
-            switches: &[],
-        },
         _ => Flags::NONE,
     }
 }
@@ -248,6 +240,10 @@ pub(crate) fn rpc_command(
         "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
             saves_rpc::request(command, line)
         }
+        "settings-state" | "settings-set" | "settings-save" | "settings-reset" => {
+            settings_rpc::request(command, line)
+        }
+        "vibration" | "vibrate" | "stop-vibration" => vibration_rpc::request(command, line),
         _ => {
             let rest = line.rest()?;
             let mut words = vec![Word::Value(command)];
@@ -267,10 +263,6 @@ fn word_command(
     args: &[Word],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     match command {
-        "settings-state" | "settings-set" | "settings-save" | "settings-reset" => {
-            settings_rpc::request(command, args)
-        }
-        "vibration" | "vibrate" | "stop-vibration" => vibration_rpc::request(command, args),
         "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
         | "confirm-display" | "revert-display" => display_rpc::request(command, args),
         "capture" => capture_rpc::request(args),

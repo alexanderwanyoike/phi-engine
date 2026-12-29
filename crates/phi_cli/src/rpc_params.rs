@@ -38,16 +38,3 @@ pub(crate) fn comma_names(text: &str) -> Result<Value, RpcRequestError> {
     }
     Ok(json!(names))
 }
-
-/// Sets `field`, and refuses an option that the command gives twice.
-pub(crate) fn set_once(
-    params: &mut Value,
-    field: &str,
-    value: Value,
-) -> Result<(), RpcRequestError> {
-    if params.get(field).is_some() {
-        return Err(RpcRequestError::InvalidArguments);
-    }
-    params[field] = value;
-    Ok(())
-}
