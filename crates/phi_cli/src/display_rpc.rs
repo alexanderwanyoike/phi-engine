@@ -1,44 +1,37 @@
 use phi_engine::render::WindowMode;
 use serde_json::{json, Value};
 
-use crate::flags::Word;
+use crate::rpc_flag::RpcFlag;
+use crate::rpc_line::RpcLine;
 use crate::rpc_request_error::RpcRequestError;
 
-pub(crate) const KEEP: &str = "--keep";
+const KEEP: RpcFlag = RpcFlag::switch("--keep", "keep", true);
 
 /// The commands that can give a black screen, so that the game waits for a confirm, and the
 /// commands that read the display or end the wait.
 pub(crate) fn request(
     command: &str,
-    args: &[Word],
+    line: &mut RpcLine,
 ) -> Result<(&'static str, Value), RpcRequestError> {
-    match (command, args) {
+    let flags: &[RpcFlag] = match command {
+        "window-mode" | "display-mode" | "window-size" | "monitor" => &[KEEP],
+        _ => &[],
+    };
+    let args = line.read(command, flags)?;
+    let fields = match (command, args.values().as_slice()) {
         ("display", []) => return Ok(("render.display", json!({}))),
         ("confirm-display", []) => return Ok(("render.confirm_display", json!({}))),
         ("revert-display", []) => return Ok(("render.revert_display", json!({}))),
-        _ => {}
-    }
-    let (value, is_kept) = match args {
-        [Word::Value(value)] => (*value, false),
-        [Word::Value(value), Word::Flag(KEEP)] | [Word::Flag(KEEP), Word::Value(value)] => {
-            (*value, true)
-        }
-        _ => return Err(RpcRequestError::InvalidArguments),
-    };
-    let params = match command {
-        "window-mode" => serde_json::from_value::<WindowMode>(json!(value))
+        ("window-mode", [value]) => serde_json::from_value::<WindowMode>(json!(value))
             .ok()
             .map(|window_mode| json!({ "window_mode": window_mode })),
-        "display-mode" => mode(value).map(|mode| json!({ "mode": mode })),
-        "window-size" => size(value).map(|size| json!({ "size": size })),
-        "monitor" => Some(json!({ "monitor": value })),
+        ("display-mode", [value]) => mode(value).map(|mode| json!({ "mode": mode })),
+        ("window-size", [value]) => size(value).map(|size| json!({ "size": size })),
+        ("monitor", [value]) => Some(json!({ "monitor": value })),
         _ => None,
     };
-    let mut params = params.ok_or(RpcRequestError::InvalidArguments)?;
-    if is_kept {
-        params["keep"] = json!(true);
-    }
-    Ok(("render.set_display", params))
+    let fields = fields.ok_or(RpcRequestError::InvalidArguments)?;
+    Ok(("render.set_display", args.params(fields)))
 }
 
 /// `1920x1080@144`

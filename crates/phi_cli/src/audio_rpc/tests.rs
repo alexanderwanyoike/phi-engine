@@ -1,9 +1,11 @@
-use super::*;
-use crate::flags::split_words;
+use serde_json::{json, Value};
 
-/// `request` with the arguments split as `phi rpc` splits them.
+use crate::rpc_args::request_of;
+use crate::rpc_request_error::RpcRequestError;
+
+/// The request of `phi rpc <command> <args>`.
 fn request(command: &str, args: &[&str]) -> Result<(&'static str, Value), RpcRequestError> {
-    super::request(command, &split_words(args))
+    request_of(&[&[command], args].concat())
 }
 
 #[test]

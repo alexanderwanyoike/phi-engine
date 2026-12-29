@@ -1,12 +1,15 @@
-use super::*;
-use crate::flags::split_words;
+use std::path::PathBuf;
 
-/// `rpc_command` with the arguments split as `phi rpc` splits them.
+use super::rpc_command as rpc_command_of_line;
+use super::*;
+use crate::arguments::parser_of;
+
+/// The request of `phi rpc <command> <args>`.
 fn rpc_command(
     command: &str,
     args: &[&str],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    super::rpc_command(command, &split_words(args))
+    request_of(&[&[command], args].concat())
 }
 
 #[test]
@@ -204,20 +207,32 @@ fn a_display_command_without_a_correct_value_is_not_a_request() {
     assert!(rpc_request("frame-limit", Some("fast")).is_err());
 }
 
+/// The project folder of the line `phi rpc <words>`.
+fn project_of(words: &[&str]) -> Result<PathBuf, String> {
+    let mut line = RpcLine::new(parser_of(words));
+    let request = line
+        .command()
+        .and_then(|command| rpc_command_of_line(&command.expect("a command"), &mut line));
+    request.map_err(|error| error.to_string())?;
+    Ok(line.project().to_owned())
+}
+
 #[test]
 fn the_project_option_can_come_after_the_command() {
-    let args = split_words(&["state", "--project", "game"]);
-    let (project_dir, rest) = split_project(&args).unwrap();
-    assert_eq!(project_dir, Path::new("game"));
-    assert_eq!(rest, [Word::Value("state")]);
+    assert_eq!(project_of(&["state"]), Ok(PathBuf::from(".")));
+    for words in [
+        ["state", "--project", "game"],
+        ["--project", "game", "state"],
+    ] {
+        assert_eq!(project_of(&words), Ok(PathBuf::from("game")), "{words:?}");
+    }
 }
 
 #[test]
 fn the_project_option_needs_one_value() {
-    assert!(split_project(&split_words(&["state", "--project"])).is_err());
-    assert!(split_project(&split_words(&["state", "--project", "--loop"])).is_err());
-    let twice = split_words(&["--project", "a", "state", "--project", "b"]);
-    assert!(split_project(&twice).is_err());
+    assert!(project_of(&["state", "--project"]).is_err());
+    assert!(project_of(&["state", "--project", "--loop"]).is_err());
+    assert!(project_of(&["--project", "a", "state", "--project", "b"]).is_err());
 }
 
 /// The hint list must name only commands that the match arms dispatch.
