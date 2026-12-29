@@ -6,7 +6,9 @@ use phi_names::nearest_name;
 use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacementNode};
 use crate::physics::{rig_field, RIG_FIELD};
 use crate::prepared_models::PreparedModel;
-use crate::{CollisionLayerNames, ModelInstanceNode, RagdollsEnabled, ScenePhysicsError};
+use crate::{
+    ClothEnabled, CollisionLayerNames, ModelInstanceNode, RagdollsEnabled, ScenePhysicsError,
+};
 
 /// Checks the `physics_rig` field of the placement at `path` with its loaded model, before any
 /// entity of the scene or prefab exists.
@@ -24,6 +26,13 @@ pub(crate) fn check_rig(
             path,
             RIG_FIELD,
             "ragdolls are off. Set ragdoll = true in [plugins] of phi.toml.",
+        ));
+    }
+    if !rig.cloth.is_empty() && world.get_resource::<ClothEnabled>().is_none() {
+        return Err(ScenePhysicsError::new(
+            path,
+            rig_field("cloth"),
+            "cloth is off. Set cloth = true in [plugins] of phi.toml.",
         ));
     }
     let default_layers = CollisionLayerNames::default();

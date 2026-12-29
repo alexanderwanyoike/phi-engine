@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 
 use super::validation::{check_layers, validate_shape_3d};
 use super::{
-    Body, BodyKind, Collider3D, ColliderShape3D, CollisionLayerNames, JointFile, PhysicsDimension,
-    ScenePhysicsError,
+    Body, BodyKind, ClothPieceFile, Collider3D, ColliderShape3D, CollisionLayerNames, JointFile,
+    PhysicsDimension, ScenePhysicsError,
 };
 
 /// The `physics_rig` field of a model placement: bodies with joints on the bones of the model.
@@ -17,7 +17,10 @@ pub struct PhysicsRigFile {
     pub linear_damping: f32,
     #[serde(default = "default_angular_damping")]
     pub angular_damping: f32,
+    #[serde(default)]
     pub parts: Vec<RigPartFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cloth: Vec<ClothPieceFile>,
 }
 
 /// One body of a rig, on the bone with the name `bone`.
@@ -72,6 +75,7 @@ impl PhysicsRigFile {
             linear_damping: default_linear_damping(),
             angular_damping: default_angular_damping(),
             parts,
+            cloth: Vec::new(),
         }
     }
 
