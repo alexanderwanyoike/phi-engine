@@ -1,0 +1,113 @@
+//! A teleport of the character and a start in one phase work in both orders: the parts start at
+//! the new place with no speed.
+
+mod support;
+
+use phi_core::{App, Transform3D, Vec3, World};
+use serde_json::json;
+use support::ragdoll_app::{
+    app, ball, command, floor, hero, named, offset, probes, start, start_ragdoll, Action, Script,
+    DT, PARTS,
+};
+
+const START: u32 = 20;
+const STEPS: u32 = START + 10;
+const JUMP: f32 = 5.0;
+
+/// Moves the character by `JUMP` to the side and resets its interpolation, as a respawn does.
+fn teleport(world: &mut World) {
+    let hero = named(world, "Hero");
+    let mut transform = *world.get_component::<Transform3D>(hero).unwrap();
+    transform.position.x += JUMP;
+    world.insert_component(hero, transform);
+    let id = hero.to_u64();
+    command(
+        world,
+        json!({ "type": "reset_physics_interpolation", "id": id }),
+    );
+}
+
+fn walking() -> Script {
+    Script::walking(Vec3::new(0.0, 0.0, 2.0))
+}
+
+fn in_script(teleport_first: bool) -> App {
+    let mut script = walking();
+    let jump: Action = Box::new(teleport);
+    let actions = if teleport_first {
+        vec![jump, start()]
+    } else {
+        vec![start(), jump]
+    };
+    script.fixed.insert(START, actions);
+    let mut app = app(
+        vec![floor(), hero([0.0, 1.01, 0.0], 1.0, ball())],
+        script,
+        "Walk",
+        0.0,
+    );
+    app.step_frames(STEPS, DT);
+    app
+}
+
+fn before_frame(teleport_first: bool) -> App {
+    let mut app = app(
+        vec![floor(), hero([0.0, 1.01, 0.0], 1.0, ball())],
+        walking(),
+        "Walk",
+        0.0,
+    );
+    app.step_frames(START - 1, DT);
+    if teleport_first {
+        teleport(&mut app.world);
+        start_ragdoll(&mut app.world);
+    } else {
+        start_ragdoll(&mut app.world);
+        teleport(&mut app.world);
+    }
+    app.step_frames(STEPS - START + 1, DT);
+    app
+}
+
+/// The parts start at the new place and have only the speed of one step of gravity.
+fn assert_jump(app: &App) {
+    let probes = probes(app);
+    let index = START as usize - 1;
+    let (before, after) = (&probes.after_clip[index - 1], &probes.after_step[index]);
+    for part in PARTS {
+        let old = before.bones[part].world;
+        let new = after.bones[part].world;
+        let moved = (new.position + new.rotation * offset(part))
+            - (old.position + old.rotation * offset(part));
+        assert!(
+            (moved.x - JUMP).abs() < 0.05 && moved.z.abs() < 0.05,
+            "{part} moved {moved}"
+        );
+        let speed = after.linear[part];
+        assert!(
+            speed.distance(Vec3::new(0.0, -9.81 * DT, 0.0)) < 0.05,
+            "{part}: {speed}"
+        );
+    }
+}
+
+fn assert_same_steps(first: &App, second: &App) {
+    let (first, second) = (probes(first), probes(second));
+    for (index, (first, second)) in first.after_step.iter().zip(&second.after_step).enumerate() {
+        assert_eq!(first.bones, second.bones, "step {}", index + 1);
+    }
+}
+
+#[test]
+fn a_teleport_and_a_start_in_one_script_phase_work_in_both_orders() {
+    let (first, second) = (in_script(true), in_script(false));
+    assert_jump(&first);
+    assert_same_steps(&first, &second);
+}
+
+#[test]
+fn a_teleport_and_a_start_before_a_frame_work_in_both_orders() {
+    let (first, second) = (before_frame(true), before_frame(false));
+    assert_jump(&first);
+    assert_same_steps(&first, &second);
+}

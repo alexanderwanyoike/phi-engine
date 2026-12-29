@@ -39,6 +39,15 @@ pub struct Script {
     step: u32,
 }
 
+impl Script {
+    pub fn walking(velocity: Vec3) -> Self {
+        Self {
+            velocity,
+            ..Self::default()
+        }
+    }
+}
+
 /// A bone at one moment of a fixed step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bone {
@@ -46,10 +55,11 @@ pub struct Bone {
     pub world: Transform3D,
 }
 
-/// All bones of the model at one moment, and the Rapier velocity of each part.
+/// All bones of the model at one moment, and the Rapier centre of mass and velocity of each part.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub bones: BTreeMap<String, Bone>,
+    pub centres: BTreeMap<String, Vec3>,
     pub linear: BTreeMap<String, Vec3>,
     pub angular: BTreeMap<String, Vec3>,
 }
@@ -66,17 +76,24 @@ pub fn transform(position: [f32; 3], scale: f32) -> Value {
     json!({ "position": position, "rotation": [0, 0, 0, 1], "scale": [scale, scale, scale] })
 }
 
-fn part(bone: &str, radius: f32, offset: [f32; 3], mass: f32, joint: Option<Value>) -> Value {
-    let mut part = json!({
-        "bone": bone,
-        "shape": { "sphere": { "radius": radius } },
-        "offset": offset,
-        "mass": mass
-    });
-    if let Some(joint) = joint {
-        part["joint"] = joint;
-    }
-    part
+/// The bone, the radius of the sphere, its centre in the space of the bone, and the mass of each
+/// part.
+const SPHERES: [(&str, f32, [f32; 3], f32); 4] = [
+    ("Hips", 0.12, [0.0, 0.0, 0.0], 4.0),
+    ("Chest", 0.12, [0.0, 0.1, 0.0], 3.0),
+    ("Arm", 0.05, [0.0, -0.25, 0.0], 1.0),
+    ("Leg", 0.07, [0.0, -0.4, 0.0], 1.5),
+];
+
+/// The radius, the centre in the space of the bone, and the mass of the sphere of a part.
+pub fn sphere(part: &str) -> (f32, Vec3, f32) {
+    let &(_, radius, offset, mass) = SPHERES.iter().find(|sphere| sphere.0 == part).unwrap();
+    (radius, Vec3::from_array(offset), mass)
+}
+
+/// The centre of the sphere of a part, in the space of its bone.
+pub fn offset(part: &str) -> Vec3 {
+    sphere(part).1
 }
 
 /// A ball joint of Chest.
@@ -91,23 +108,34 @@ pub fn hinge() -> Value {
 
 /// A rig with no damping, so only the velocity and gravity move a part in its first step.
 pub fn rig(chest_joint: Value) -> Value {
+    let joints = [
+        None,
+        Some(chest_joint),
+        Some(json!({ "kind": "ball", "swing_degrees": 90 })),
+        Some(json!({ "kind": "hinge", "axis": [1, 0, 0], "limits_degrees": [-90, 90] })),
+    ];
+    let parts: Vec<Value> = SPHERES
+        .iter()
+        .zip(joints)
+        .map(|(&(bone, radius, offset, mass), joint)| {
+            let mut part = json!({
+                "bone": bone,
+                "shape": { "sphere": { "radius": radius } },
+                "offset": offset,
+                "mass": mass
+            });
+            if let Some(joint) = joint {
+                part["joint"] = joint;
+            }
+            part
+        })
+        .collect();
     json!({
         "layers": ["parts"],
         "mask": ["world"],
         "linear_damping": 0,
         "angular_damping": 0,
-        "parts": [
-            part("Hips", 0.12, [0.0; 3], 4.0, None),
-            part("Chest", 0.12, [0.0, 0.1, 0.0], 3.0, Some(chest_joint)),
-            part("Arm", 0.05, [0.0, -0.25, 0.0], 1.0, Some(json!({ "kind": "ball", "swing_degrees": 90 }))),
-            part(
-                "Leg",
-                0.07,
-                [0.0, -0.4, 0.0],
-                1.5,
-                Some(json!({ "kind": "hinge", "axis": [1, 0, 0], "limits_degrees": [-90, 90] })),
-            ),
-        ]
+        "parts": parts
     })
 }
 
@@ -299,8 +327,11 @@ fn snapshot(world: &World) -> Snapshot {
         );
         if world.get_component::<RigPart>(entity).is_some() {
             if let Some(body) = physics.and_then(|physics| physics.body(entity)) {
-                let linear = body.linvel();
-                let angular = body.angvel();
+                let (centre, linear, angular) =
+                    (body.center_of_mass(), body.linvel(), body.angvel());
+                snapshot
+                    .centres
+                    .insert(name.clone(), Vec3::new(centre.x, centre.y, centre.z));
                 snapshot
                     .linear
                     .insert(name.clone(), Vec3::new(linear.x, linear.y, linear.z));
