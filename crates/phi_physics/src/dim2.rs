@@ -61,6 +61,8 @@ mod collider_colour_tests;
 #[cfg(test)]
 mod compound_tests;
 #[cfg(test)]
+mod deep_overlap_tests;
+#[cfg(test)]
 #[path = "shared/excepted_character_tests.rs"]
 mod excepted_character_tests;
 #[cfg(test)]
