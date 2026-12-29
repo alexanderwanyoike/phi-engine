@@ -75,6 +75,13 @@ mod impulse_point_tests;
 #[cfg(test)]
 mod joined_dimension_tests;
 #[cfg(test)]
+mod joint_panel;
+#[cfg(test)]
+#[path = "shared/joint_scene.rs"]
+mod joint_scene;
+#[cfg(test)]
+mod joint_tests;
+#[cfg(test)]
 mod kinematic_tests;
 #[cfg(test)]
 mod layer_tests;
