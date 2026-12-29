@@ -78,6 +78,10 @@ mod impulse_point_tests;
 #[cfg(test)]
 mod joined_dimension_tests;
 #[cfg(test)]
+mod joint_doll;
+#[cfg(test)]
+mod joint_doll_tests;
+#[cfg(test)]
 mod joint_panel;
 #[cfg(test)]
 #[path = "shared/joint_scene.rs"]
