@@ -125,7 +125,7 @@ fn build() -> App {
         .unwrap();
     let mut app = LoadedProject::from_sources(
         "[project]\nname = 'Ragdoll capture'\n[plugins]\nragdoll = true\n[physics]\n\
-         layers = ['world', 'parts']\n",
+         layers = ['world', 'parts']\ninterpolation = false\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene().to_string())]),
         BTreeMap::new(),
         BTreeMap::new(),
@@ -184,8 +184,15 @@ fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
         .count()
 }
 
-#[test]
-fn a_walking_character_falls_as_a_limp_ragdoll_with_no_jump() {
+/// The pictures of the step before the start, the step after it and one second later, and the
+/// height of the head before and after. A run with no start walks on. The project has no physics
+/// interpolation, so each picture shows the pose of its step and not the one before.
+struct Run {
+    pictures: [Vec<u8>; 3],
+    heights: [f32; 2],
+}
+
+fn run(start: bool) -> Run {
     let mut app = build();
     let id = named(&app, "Body").to_u64();
     command(
@@ -195,29 +202,41 @@ fn a_walking_character_falls_as_a_limp_ragdoll_with_no_jump() {
     step(&mut app, WALK_STEPS);
     let before = render(&mut app);
     let standing = head_height(&app);
-    command(&mut app, json!({ "type": "start_ragdoll", "id": id }));
+    if start {
+        command(&mut app, json!({ "type": "start_ragdoll", "id": id }));
+    }
     step(&mut app, 1);
     let after = render(&mut app);
     step(&mut app, 60);
     let later = render(&mut app);
-    let fallen = head_height(&app);
+    Run {
+        pictures: [before, after, later],
+        heights: [standing, head_height(&app)],
+    }
+}
 
+#[test]
+fn a_walking_character_falls_as_a_limp_ragdoll_with_no_jump() {
+    let (limp, plain) = (run(true), run(false));
+    let [before, after, later] = &limp.pictures;
     if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
         let mut row = image::RgbaImage::new(WIDTH * 3, HEIGHT);
-        for (index, picture) in [&before, &after, &later].into_iter().enumerate() {
+        for (index, picture) in limp.pictures.iter().enumerate() {
             let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
             image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
         }
         row.save(Path::new(&dir).join("ragdoll-start.png")).unwrap();
     }
 
-    // One step of the walk changes the picture as much as a start may.
-    let moved = differing_pixels(&before, &after);
-    let fell = differing_pixels(&after, &later);
+    let moved = differing_pixels(before, after);
+    let walked = differing_pixels(&plain.pictures[0], &plain.pictures[1]);
+    let fell = differing_pixels(after, later);
     assert!(
-        fell > 4 * moved,
-        "{moved} pixels change at the start, {fell} in the fall"
+        moved <= walked + walked / 4,
+        "{moved} pixels change at the start, and {walked} in a step of the walk"
     );
+    assert!(fell > 4 * walked, "{fell} pixels change in the fall");
+    let [standing, fallen] = limp.heights;
     assert!(
         fallen < standing - 0.8,
         "the head falls from {standing} to {fallen}"
