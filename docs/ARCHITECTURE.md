@@ -281,7 +281,7 @@ Each physics step first sets the rest poses, then the joints (`phi_physics/src/s
 * Joined bodies never touch each other (see below).
 * Each body with a joint gets 4 more solver iterations, because a chain of light and heavy bodies needs them.
 * Rapier corrects an overlap or a joint past its limit at up to 3 units or radians per second in 3D, and at up to 10 in 2D (`MAX_CORRECTION_SPEED`). In 2D the limbs of a body often lie below its heavy torso, because they cannot move to the side. With 3, a hinge there can stay far past its limit. The value is for the full 2D world, also with no joint.
-* The debug view draws each enabled 3D joint that physics makes in white: a line from the centre of each of its two bodies to the anchor, and a line of 0.3 m along the free axis. A fixed joint has no axis line. A broken joint, a joint without its two bodies and a joint with no dynamic body show nothing.
+* The debug view draws each enabled joint that physics makes in white: a line from the centre of each of its two bodies to the anchor, and a line of 0.3 m along the free axis. A fixed joint has no axis line, and a 2D hinge has none, because its axis goes out of the picture. A broken joint, a joint without its two bodies and a joint with no dynamic body show nothing.
 
 Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): the two bodies of each enabled joint, and each body with the bodies in its `CollisionExceptions`. An engine plugin writes this component of `phi_scene`. It has no form in a scene file or in a script. The rules are:
 
