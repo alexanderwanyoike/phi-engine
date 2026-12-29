@@ -79,6 +79,15 @@ pub(crate) fn physics_tool_definitions() -> Vec<Value> {
             }))
         }),
         json!({
+            "name": "physics_set_joint",
+            "rpcMethod": "physics.set_joint",
+            "description": format!("Add, change or remove the joint that holds a body to the nearest body above it. {COMPONENT} A new joint needs kind and the two bodies, and rests in the pose of this moment. With another kind, the fields that the new kind does not have go away. Read the result with scene.list."),
+            "inputSchema": schema(&["id", "joint"], json!({
+                "id": entity(),
+                "joint": component("The fields of joint in a scene file: kind (fixed, hinge, ball or slider), enabled, anchor, axis, limits_degrees, limits, swing_degrees, twist_degrees and rest. Such as {\"kind\": \"hinge\", \"axis\": [0, 0, 1], \"limits_degrees\": [-80, 10]}. anchor and axis are in the space of the entity and have 2 numbers in 2D and 3 numbers in 3D. A hinge has limits_degrees, a slider has limits (distances), and a ball has swing_degrees and twist_degrees. null in one of these four fields removes the limit. 2D has no ball, and a 2D hinge has no axis. {\"enabled\": false} breaks the joint.")
+            }))
+        }),
+        json!({
             "name": "physics_settings",
             "rpcMethod": "physics.settings",
             "description": "Read the physics settings of the running game. Gives gravity (3D), gravity_2d, interpolation, debug_view and layers, the names of the collision layers.",

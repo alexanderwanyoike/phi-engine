@@ -7,9 +7,15 @@ use crate::world_transform::{pose_below_2d, pose_below_3d};
 
 /// The `joint` field of a live entity. It has the rest pose only if the entity is not in it.
 pub(crate) fn live_joint_file(world: &World, entity: Entity) -> Option<JointFile> {
+    let rest = moved_from_rest(world, entity);
+    joint_fields(world, entity).map(|joint| JointFile { rest, ..joint })
+}
+
+/// The `joint` field of a live entity without its rest pose, for a tool that changes the fields.
+pub fn joint_fields(world: &World, entity: Entity) -> Option<JointFile> {
     let joint = world.get_component::<Joint>(entity)?;
     let dimension = physics_dimension(world, entity).unwrap_or(PhysicsDimension::Three);
-    Some(joint.to_file(dimension, moved_from_rest(world, entity)))
+    Some(joint.to_file(dimension))
 }
 
 /// Gives a live entity the joint of a checked `file`. A new joint rests in the pose of this moment,
