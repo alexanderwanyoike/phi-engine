@@ -270,7 +270,7 @@ A joint without a limit moves freely. Without `rest`, the pose of the entity whe
 
 The loader, the spawn of a prefab and the commands check the joint and the two bodies. An error gives the path of the field, such as `entities[0].children[0].joint.limits_degrees`. A prefab can have a joint with its other body above the placement. So the check of a prefab file does not ask for the other body, but each placement and each spawn does. `SceneCommand::SetBody`, `SetCharacterBody`, `SetCollider2D` and `SetCollider3D` refuse a change that takes a body away from a joint. A script, a new parent or Rust code can still take one of the two bodies away in a running game. The joint then has no effect, a 3D joint logs one warning, and `scene.export` writes a file that the loader refuses. It works again when a body comes back.
 
-Each physics step first sets the rest poses, then the joints (`phi_physics/src/dim3/joints.rs`):
+Each physics step first sets the rest poses, then the joints (`phi_physics/src/shared/joints.rs`):
 
 * The rest pose belongs to one other body. If a joint gets another body above it, or if Rust code adds a `Joint` with no `JointRest`, the pose of that moment is the new rest pose.
 * A new joint holds the two bodies where they are at that moment, so it gives them no speed. The rest pose gives only the zero of the free angles and distances. The same is true for a joint that a game sets to `enabled: false` and on again: it does not pull the bodies together. If the pose is outside a limit, the joint moves the bodies back to the limit in some steps.
