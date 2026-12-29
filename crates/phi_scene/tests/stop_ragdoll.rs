@@ -3,7 +3,10 @@
 mod ragdoll_fixture;
 
 use phi_core::{Entity, Vec3, World};
-use phi_scene::{BlendBack, BlendFrom, BodyImpulse3D, BodyImpulses3D, BodyKind};
+use phi_scene::{
+    apply_scene_command, BlendBack, BlendFrom, BodyImpulse3D, BodyImpulses3D, BodyKind,
+    SceneCommand,
+};
 use ragdoll_fixture::{
     clip_pose, command, full_rig, kind, load, named, rig_of, start, world, ANIMATED, PARTS,
 };
@@ -124,14 +127,20 @@ fn a_stop_drops_the_impulses_on_its_parts_from_the_same_phase() {
 #[test]
 fn a_stop_needs_a_blend_time_of_zero_or_more_seconds() {
     let (mut world, model) = started();
-    for blend in [-1.0, f32::NAN] {
-        assert_eq!(
-            stop(&mut world, model, blend),
-            Err(format!(
-                "StopRagdoll needs a blend time of 0 or more seconds. It got {blend}."
-            ))
-        );
-    }
+    assert_eq!(
+        stop(&mut world, model, -1.0),
+        Err("StopRagdoll needs a blend time of 0 or more seconds. It got -1.".to_owned())
+    );
+    // JSON has no NaN, so only Rust can send it.
+    let nan = SceneCommand::StopRagdoll {
+        id: model.to_u64(),
+        blend: f32::NAN,
+    };
+    let error = apply_scene_command(&mut world, nan).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "StopRagdoll needs a blend time of 0 or more seconds. It got NaN."
+    );
     assert_eq!(blend_back(&world, "Hips"), None);
 }
 
