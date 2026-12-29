@@ -6,7 +6,8 @@ use crate::prefab_document::upgrade_prefab_root;
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::{
     ancestors, descendants, parse_prefab_json, Animator, AnimatorMarkers, JsonFileError,
-    MarkerFile, PrefabInstance, ProjectPath, SceneError, SceneNode,
+    MarkerFile, MarkerSource, ModelInstance, ModelInstanceNode, ModelPath, PhysicsRig,
+    PrefabInstance, PrefabNode, ProjectPath, SceneError, SceneNode,
 };
 
 /// Gives the root entity of instance `id` of the prefab at `path`.
@@ -47,9 +48,10 @@ pub enum PrefabExportError {
     },
 }
 
-/// Gives the prefab file `json` of `path` with the live markers of the model members of
-/// `instance`. Only the `animator` field of each member changes, and the version becomes the
-/// current version, so an older file can hold the field.
+/// Gives the prefab file `json` of `path` with the live markers and physics rigs of the model
+/// members of `instance`. Only the `animator` field and a changed `physics_rig` field of each
+/// member change, and the version becomes the current version, so an older file can hold the
+/// fields.
 ///
 /// # Errors
 ///
@@ -71,41 +73,64 @@ pub fn export_prefab_instance(
     let nodes = document.nodes();
     let prefab = MarkerFile::Prefab(path.clone());
     for entity in members(world, instance) {
-        let Some(markers) = world.get_component::<AnimatorMarkers>(entity) else {
-            continue;
-        };
-        let Some(source) = markers.source().filter(|source| source.file == prefab) else {
-            continue;
-        };
-        let Some(model) = world
-            .get_component::<Animator>(entity)
-            .map(|animator| &animator.model)
-        else {
-            continue;
-        };
-        let in_file = nodes.iter().any(|node| {
-            node.path == source.node
-                && matches!(node.node, SceneNode::Model(placed) if placed.model == *model)
-        });
-        let node = node_mut(&mut file["root"], &source.node).filter(|_| in_file);
-        let Some(node) = node else {
-            return Err(PrefabExportError::Changed {
-                path: path.as_str().to_owned(),
-                node: source.node.clone(),
-                model: model.to_string(),
-            });
-        };
-        match markers.to_file(model) {
-            Some(animator) => {
-                let animator = serde_json::to_value(animator).expect("markers serialize to JSON");
-                node.insert("animator".to_owned(), animator);
+        if let (Some(markers), Some(animator)) = (
+            world.get_component::<AnimatorMarkers>(entity),
+            world.get_component::<Animator>(entity),
+        ) {
+            if let Some(source) = markers.source().filter(|source| source.file == prefab) {
+                let (_, node) = placed_node(&mut file, &nodes, path, source, &animator.model)?;
+                match markers.to_file(&animator.model) {
+                    Some(animator) => {
+                        let animator =
+                            serde_json::to_value(animator).expect("markers serialize to JSON");
+                        node.insert("animator".to_owned(), animator);
+                    }
+                    None => {
+                        node.remove("animator");
+                    }
+                }
             }
-            None => {
-                node.remove("animator");
+        }
+        if let (Some(rig), Some(instance)) = (
+            world.get_component::<PhysicsRig>(entity),
+            world.get_component::<ModelInstance>(entity),
+        ) {
+            if let Some(source) = rig.source.as_ref().filter(|source| source.file == prefab) {
+                let (placed, node) = placed_node(&mut file, &nodes, path, source, &instance.path)?;
+                // A rig with no change keeps the text of the file, such as 0.1 in place of the
+                // f32 0.10000000149011612.
+                if placed.physics_rig.as_ref() != Some(&rig.file) {
+                    let rig = serde_json::to_value(&rig.file).expect("a rig serializes to JSON");
+                    node.insert("physics_rig".to_owned(), rig);
+                }
             }
         }
     }
     Ok(file)
+}
+
+/// The model node of `source` in the file and in its JSON, if it still places `model`.
+fn placed_node<'a, 'b>(
+    file: &'a mut Value,
+    nodes: &'b [PrefabNode<'b>],
+    path: &ProjectPath,
+    source: &MarkerSource,
+    model: &ModelPath,
+) -> Result<(&'b ModelInstanceNode, &'a mut Map<String, Value>), PrefabExportError> {
+    let placed = nodes.iter().find_map(|node| match node.node {
+        SceneNode::Model(placed) if node.path == source.node && placed.model == *model => {
+            Some(placed)
+        }
+        _ => None,
+    });
+    match (placed, node_mut(&mut file["root"], &source.node)) {
+        (Some(placed), Some(node)) => Ok((placed, node)),
+        _ => Err(PrefabExportError::Changed {
+            path: path.as_str().to_owned(),
+            node: source.node.clone(),
+            model: model.to_string(),
+        }),
+    }
 }
 
 /// The instance root and its descendants, without the trees of other prefab instances under it.
