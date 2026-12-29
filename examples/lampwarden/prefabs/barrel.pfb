@@ -13,8 +13,10 @@
         "cylinder": { "radius": 0.375, "height": 1.0 }
       },
       "layers": ["obstacle"],
-      "density": 40.0
+      "density": 40.0,
+      "contact_events": true
     },
+    "scripts": [{ "component": "Barrel" }],
     "children": [
       {
         "name": "BarrelStaves",
