@@ -37,6 +37,12 @@ pub(crate) fn set_physics_rig(
     node.physics_rig = Some(file.clone());
     let prepared = PreparedModels::new(world, [&node])?;
     check_rig(world, &node, prepared.get(&node.model), "model")?;
+    replace_rig(world, model, file);
+    Ok(SceneCommandResult::Updated { id })
+}
+
+/// Gives `model` the rig `file`, which passed the checks of a load.
+pub(crate) fn replace_rig(world: &mut World, model: Entity, file: PhysicsRigFile) {
     remove_parts(world, model);
     if let Some(rig) = world.get_component_mut::<PhysicsRig>(model) {
         rig.file = file;
@@ -46,7 +52,6 @@ pub(crate) fn set_physics_rig(
         .chain(descendants(world, model))
         .collect();
     crate::physics::set_joint_rests(world, &tree);
-    Ok(SceneCommandResult::Updated { id })
 }
 
 /// The bones of the old parts keep only their clip. The clip pose goes back at once, as in a stop

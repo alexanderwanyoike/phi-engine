@@ -5,7 +5,7 @@ use phi_core::{Entity, World};
 use crate::prepared_models::PreparedModels;
 use crate::rig_check::check_rig;
 use crate::scene_nodes::visit_scene_nodes;
-use crate::set_physics_rig::set_physics_rig;
+use crate::set_physics_rig::replace_rig;
 use crate::{
     MarkerFile, ModelInstance, ModelInstanceNode, PhysicsRig, PrefabDocument, ProjectPath,
     SceneDocument, SceneError, SceneNode,
@@ -84,7 +84,7 @@ fn reload(
     }
     for &(model, _, node) in &changes {
         let rig = node.physics_rig.clone().expect("a change has a new rig");
-        set_physics_rig(world, model.to_u64(), rig)?;
+        replace_rig(world, model, rig);
     }
     Ok(changes.len())
 }
