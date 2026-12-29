@@ -201,3 +201,39 @@ fn the_listing_shows_hidden_on_the_hidden_entity() {
     assert_eq!(entry("Lamp")["hidden"], true);
     assert!(entry("Bulb").get("hidden").is_none());
 }
+
+/// The visible state of each named entity, and the own `visible` of each mesh.
+fn picture(world: &World) -> BTreeMap<String, (bool, Option<bool>)> {
+    world
+        .query::<Name>()
+        .into_iter()
+        .map(|(entity, name)| {
+            let mesh = world
+                .get_component::<Mesh3D>(entity)
+                .map(|mesh| mesh.visible);
+            (name.0.clone(), (visible_in_tree(world, entity), mesh))
+        })
+        .collect()
+}
+
+#[test]
+fn the_export_of_a_hidden_prefab_instance_and_a_hidden_model_loads_with_the_same_picture() {
+    let load = |document: &SceneDocument| {
+        let mut world = model_world();
+        world.insert_resource(library(false));
+        load_scene_into_world(&mut world, document).unwrap();
+        propagate_transforms(&mut world);
+        world
+    };
+    let world = load(&scene(json!([
+        { "prefab": PREFAB, "hidden": true },
+        { "model": MODEL, "name": "Crate", "hidden": true }
+    ])));
+    let before = picture(&world);
+    assert_eq!(before["Bulb"].0, false);
+    assert_eq!(before["Lid"], (false, Some(true)));
+    let exported: SceneDocument =
+        serde_json::from_value(serde_json::to_value(export_scene(&world).unwrap()).unwrap())
+            .unwrap();
+    assert_eq!(picture(&load(&exported)), before);
+}
