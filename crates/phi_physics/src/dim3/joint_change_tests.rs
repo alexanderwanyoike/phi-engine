@@ -7,7 +7,8 @@ use phi_scene::{
 };
 use serde_json::{json, Value};
 
-use super::joint_scene::{assert_near, assert_place, at, on_a_base, panel, placed, JointScene};
+use super::joint_panel::{assert_place, at, on_a_base, panel, placed};
+use super::joint_scene::{assert_near, JointScene};
 
 const EDGE: [f32; 3] = [-0.5, 0.0, 0.0];
 

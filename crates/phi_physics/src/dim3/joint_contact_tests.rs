@@ -6,7 +6,8 @@ use serde_json::json;
 
 use super::character_move::CharacterMove;
 use super::character_scene::FIXED_DT;
-use super::joint_scene::{assert_near, at, on_a_base, panel, JointScene};
+use super::joint_panel::{at, on_a_base, panel};
+use super::joint_scene::{assert_near, JointScene};
 
 const EDGE: [f32; 3] = [-0.5, 0.0, 0.0];
 

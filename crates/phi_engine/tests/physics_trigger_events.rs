@@ -466,6 +466,41 @@ fn a_player_whose_parent_is_leaving_gets_no_enter() {
     assert!(!player_exists(&app));
 }
 
+/// The Player starts in the sensor. The fixed update that destroys it fails, so Rust still has the
+/// Player in the physics step, and the step gives an enter. The next script phase, here the trigger
+/// phase, sends the despawn again, and the scripts give no callback for a pair with an entity that
+/// they destroy.
+#[test]
+fn a_failed_despawn_before_the_trigger_phase_gives_no_enter_and_removes_the_entity() {
+    let mut document = scene("static", &[("Player", "player")]);
+    document["entities"][1]["transform3d"] = transform(0.0, [1.0; 3]);
+    document["entities"].as_array_mut().unwrap().push(json!({
+        "name": "Destroyer",
+        "scripts": [{ "component": "FailedDestroyer", "props": {} }]
+    }));
+    let mut app = build_app(document);
+    app.tick(DT);
+    assert_only_the_failed_phase(&app);
+    assert_eq!(
+        witness(&app),
+        Vec3::new(0.0, 0.0, 1.0),
+        "one trigger phase, and no enter for the Player that the scripts destroyed"
+    );
+    assert!(!player_exists(&app));
+    app.tick(DT);
+    assert_only_the_failed_phase(&app);
+    assert_eq!(witness(&app), Vec3::new(0.0, 0.0, 1.0), "no later event");
+}
+
+/// A later phase that fails would also keep its witness writes from Rust.
+fn assert_only_the_failed_phase(app: &App) {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime
+        .first_error()
+        .is_some_and(|error| error.contains("Expected failed phase.")));
+    assert_eq!(runtime.last_error(), runtime.first_error());
+}
+
 #[test]
 fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
     let mut document = scene("static", &[("Player", "player")]);
