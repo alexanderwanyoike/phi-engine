@@ -1,4 +1,4 @@
-use glam::{Mat4, Vec2, Vec3, Vec4};
+use glam::{Mat2, Mat4, Vec2, Vec3, Vec4, Vec4Swizzles};
 
 use crate::{
     clip::ClipVertex,
@@ -52,15 +52,18 @@ pub(crate) fn blend_world_quad(
             let Some(corner) = fragment.attributes() else {
                 return;
             };
-            // The scene pixels for each corner unit change over the quad, because its near
-            // part is larger on the screen.
+            // The near part of the quad is larger on the screen, so each pixel has its own size
+            // in corner units.
             let at = clip(corner);
-            let pixels = |axis: Vec4| {
-                let slope = axis.truncate().truncate() - at.truncate().truncate() * (axis.w / at.w);
-                (slope / at.w * size * 0.5).length()
+            let screen_slope = |axis: Vec4| {
+                let slope = axis.xy() - at.xy() * (axis.w / at.w);
+                slope / at.w * Vec2::new(0.5, -0.5) * size
             };
-            let scale = Vec2::new(pixels(x_axis), pixels(y_axis)).max(Vec2::splat(f32::EPSILON));
-            let texel = draw.look.sample(corner, scale, quad.frame);
+            let pixel = Mat2::from_cols(screen_slope(x_axis), screen_slope(y_axis)).inverse();
+            if !pixel.is_finite() {
+                return;
+            }
+            let texel = draw.look.sample_in_perspective(corner, pixel, quad.frame);
             let place = quad.centre + quad.axes[0] * corner.x + quad.axes[1] * corner.y;
             blend_pixel(scene, (x, y), quad.color * texel, fog(place), draw);
         });
