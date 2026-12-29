@@ -434,6 +434,24 @@ fn a_prefab_with_two_models_needs_the_node() {
 }
 
 #[test]
+fn two_model_nodes_with_the_name_of_the_node_are_an_error() {
+    let file = prefab(json!([body("Body"), body("Body")]));
+    let project = project("same_name", spine_model::spine_model(), &file);
+    let error = fails(&rig_make(
+        &project,
+        &[&PARTS[..], &["--node", "Body"]].concat(),
+    ));
+    assert_eq!(
+        error,
+        format!(
+            "{PREFAB} has more than one model node with the name Body: root.children[0], \
+             root.children[1]\n"
+        )
+    );
+    assert_eq!(prefab_file(&project), file);
+}
+
+#[test]
 fn an_unknown_layer_gives_the_error_of_the_load() {
     let file = prefab(json!([body("Body")]));
     let project = project("unknown_layer", spine_model::spine_model(), &file);
