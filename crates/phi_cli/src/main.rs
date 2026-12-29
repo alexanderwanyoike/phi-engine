@@ -40,7 +40,7 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
-use arguments::Arguments;
+use arguments::{text, Arguments};
 use flag::Flag;
 use lexopt::Parser;
 use phi_engine::{
@@ -370,13 +370,17 @@ fn handle_build_web_engine(parser: &mut Parser) {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(sub) = args.first().map(String::as_str) else {
+    let mut args = std::env::args_os().skip(1);
+    let Some(sub) = args.next() else {
         print_usage();
         std::process::exit(1);
     };
+    let sub = text(&sub).unwrap_or_else(|error| {
+        eprintln!("{error}");
+        std::process::exit(1);
+    });
 
-    let mut parser = Parser::from_args(args[1..].to_vec());
+    let mut parser = Parser::from_args(args);
     match sub {
         "run" => handle_run(&mut parser),
         "new" => handle_new(&mut parser),
