@@ -152,3 +152,27 @@ fn a_wrong_physics_command_sends_no_call() {
         assert!(request(&words).is_err(), "{words:?}");
     }
 }
+
+#[test]
+fn a_vector_that_starts_with_a_negative_number_follows_a_space_or_an_equals_sign() {
+    for words in [
+        vec![
+            "apply-impulse",
+            "12",
+            "--impulse",
+            "-1,5,-0.5",
+            "--at",
+            "-1,2,3",
+        ],
+        vec!["apply-impulse", "12", "--impulse=-1,5,-0.5", "--at=-1,2,3"],
+    ] {
+        assert_eq!(
+            request(&words).unwrap(),
+            (
+                "physics.apply_impulse",
+                json!({ "id": 12, "impulse": [-1.0, 5.0, -0.5], "at": [-1.0, 2.0, 3.0] })
+            ),
+            "{words:?}"
+        );
+    }
+}
