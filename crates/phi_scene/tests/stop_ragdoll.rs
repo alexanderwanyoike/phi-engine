@@ -166,3 +166,24 @@ fn a_stop_needs_a_model_with_a_rig_and_the_plugin() {
         )
     );
 }
+
+#[test]
+fn an_impulse_on_a_part_that_blends_gives_the_error_of_a_kinematic_body() {
+    let impulse = |world: &mut World| {
+        let hips = named(world, "Hips").to_u64();
+        let command: SceneCommand = serde_json::from_value(
+            json!({ "type": "apply_impulse", "id": hips, "impulse": [0, 1, 0] }),
+        )
+        .unwrap();
+        apply_scene_command(world, command)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+    let mut kinematic = world(true);
+    load(&mut kinematic, Some(full_rig()));
+    let expected = impulse(&mut kinematic).unwrap_err();
+    let (mut world, model) = started();
+    assert!(impulse(&mut world).is_ok());
+    stop(&mut world, model, 0.4).unwrap();
+    assert_eq!(impulse(&mut world), Err(expected));
+}
