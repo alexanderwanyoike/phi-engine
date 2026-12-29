@@ -35,7 +35,7 @@ fn clip(world: &World, bone: &str) -> (phi_core::Vec3, phi_core::Quat) {
 
 #[test]
 fn a_powered_part_drives_toward_its_clip_pose_at_a_frequency_from_its_strength() {
-    for (strength, frequency) in [(1.0, 16.0), (0.25, 8.0)] {
+    for (strength, frequency) in [(1.0, 4.0), (0.25, 2.0)] {
         let app = run(vec![(START, start_powered(strength))], START + 10);
         for bone in PARTS {
             let (position, rotation) = clip(&app.world, bone);
