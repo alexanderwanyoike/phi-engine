@@ -176,7 +176,7 @@ impl PhysicsWorld {
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
-        let left = self.take_left_by_teleports(world);
+        let left = self.left_by_teleports(world);
         let teleports = world
             .query::<PhysicsTeleport>()
             .into_iter()
@@ -271,6 +271,7 @@ impl PhysicsWorld {
                     world.insert_component(body.entity, interpolation);
                 }
                 body.remember_inherited_motion(world);
+                body.end_step();
             }
         }
         world.insert_resource(poses);
@@ -280,17 +281,16 @@ impl PhysicsWorld {
             .extend(events);
     }
 
-    /// The bodies that stayed where they are while the nearest body above them teleported to a new
-    /// place. Their local poses jump, so their pose histories start again. Clears the shifts.
-    fn take_left_by_teleports(&mut self, world: &World) -> HashSet<Entity> {
+    /// The bodies that stayed where they are while the nearest body above them moved with a
+    /// teleport. Their local poses jump, so their pose histories start again.
+    fn left_by_teleports(&self, world: &World) -> HashSet<Entity> {
         let shift = |entity: Entity| {
             self.bodies
                 .get(&entity.index)
                 .filter(|body| body.entity == entity)
-                .and_then(|body| body.teleport_shift)
+                .and_then(PhysicsBody::teleport_shift)
         };
-        let left = self
-            .bodies
+        self.bodies
             .values()
             .map(|body| body.entity)
             .filter(|&entity| {
@@ -298,11 +298,7 @@ impl PhysicsWorld {
                     && joined_body(world, entity)
                         .is_some_and(|above| shift(above) == Some(TeleportShift::Moved))
             })
-            .collect();
-        for body in self.bodies.values_mut() {
-            body.teleport_shift = None;
-        }
-        left
+            .collect()
     }
 
     /// Rapier does not apply a new gravity to a body that sleeps, so a change wakes the bodies.
