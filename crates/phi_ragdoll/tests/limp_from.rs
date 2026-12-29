@@ -3,9 +3,9 @@
 mod support;
 
 use phi_core::{App, Vec3};
-use phi_scene::{Body, BodyKind, ClipPose};
+use phi_scene::{BlendBack, Body, BodyKind, ClipPose};
 use support::figure_scene::{ball, floor, hero};
-use support::probes::{probes, Snapshot};
+use support::probes::{probes, relative, Snapshot};
 use support::ragdoll_app::{app, named, start_from, stop, Action, Script, DT};
 
 const START: u32 = 20;
@@ -110,4 +110,27 @@ fn a_second_start_from_a_bone_further_up_keeps_the_limp_parts_moving() {
     let (before, now) = (after(&app, second - 1), after(&app, second));
     let change = now.linear["Arm"].distance(before.linear["Arm"]);
     assert!(change < 0.5, "the arm changes its speed by {change} m/s");
+}
+
+#[test]
+fn the_first_started_part_blends_from_the_pose_of_physics_in_the_part_above() {
+    // A blend of two steps is half way after its first step.
+    let app = run(
+        vec![(START, start_from("Chest")), (STOP, stop(2.0 * DT))],
+        STOP,
+    );
+    let plain = run(Vec::new(), STOP);
+    let (kept_turn, kept_place) = relative(after(&app, STOP - 1), "Chest", "Hips");
+    let (clip_turn, clip_place) = relative(after(&plain, STOP), "Chest", "Hips");
+    let (turn, place) = relative(after(&app, STOP), "Chest", "Hips");
+    let half_place = kept_place.lerp(clip_place, 0.5);
+    assert!(
+        place.distance(half_place) < 1e-4,
+        "Chest is at {place}, not {half_place}"
+    );
+    let angle = turn.angle_between(kept_turn.slerp(clip_turn, 0.5));
+    assert!(angle < 1e-3, "Chest is {angle} rad from the half turn");
+    let hips = named(&app.world, "Hips");
+    assert!(app.world.get_component::<ClipPose>(hips).is_none());
+    assert!(app.world.get_component::<BlendBack>(hips).is_none());
 }
