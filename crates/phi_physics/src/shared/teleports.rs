@@ -45,10 +45,11 @@ impl<'a> Teleports<'a> {
             let Some(other) = joined_body(self.world, current).filter(|_| enabled) else {
                 return false;
             };
-            if self.world.get_component::<CharacterBody>(other).is_some() {
-                return self.has(other);
+            if self.has(other) {
+                return true;
             }
-            if !self.reach(other) {
+            if self.world.get_component::<CharacterBody>(other).is_some() {
+                // A character does not go with its parent.
                 return false;
             }
             match self
@@ -56,9 +57,9 @@ impl<'a> Teleports<'a> {
                 .get_component::<Body>(other)
                 .map(|body| body.kind)
             {
-                Some(BodyKind::Kinematic) => return true,
                 Some(BodyKind::Dynamic) => current = other,
-                _ => return false,
+                Some(BodyKind::Kinematic | BodyKind::Static) => return self.reach(other),
+                None => return false,
             }
         }
     }
