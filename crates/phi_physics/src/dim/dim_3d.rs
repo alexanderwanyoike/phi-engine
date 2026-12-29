@@ -19,7 +19,7 @@ pub(crate) mod rapier_math;
 mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
-pub(crate) use joint_data::{joined_pose, locked_frame, own_frame, rapier_joint, slide_unit};
+pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
 pub(crate) use phi_scene::{
@@ -35,6 +35,9 @@ pub(crate) use shapes::{nearest_face, same_shape, shape};
 
 /// Physics takes only the entities of this dimension.
 pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Three;
+
+/// The name of the dimension, for the warnings.
+pub(crate) const DIMENSION_NAME: &str = "3D";
 
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_3d";
 

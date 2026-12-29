@@ -9,6 +9,8 @@ use crate::PhysicsSettings;
 
 #[path = "dim_2d/compound_transforms.rs"]
 mod compound_transforms;
+#[path = "dim_2d/joint_data.rs"]
+mod joint_data;
 #[path = "dim_2d/parent_space.rs"]
 mod parent_space;
 #[path = "dim_2d/rapier_math.rs"]
@@ -17,6 +19,7 @@ pub(crate) mod rapier_math;
 mod shapes;
 
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
+pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Transform2D as Transform, Vec2 as Vect};
 pub(crate) use phi_scene::{
@@ -35,6 +38,9 @@ pub(crate) type Rot = f32;
 
 /// Physics takes only the entities of this dimension.
 pub(crate) const DIMENSION: PhysicsDimension = PhysicsDimension::Two;
+
+/// The name of the dimension, for the warnings.
+pub(crate) const DIMENSION_NAME: &str = "2D";
 
 pub(crate) const PLUGIN_NAME: &str = "phi_physics_2d";
 
