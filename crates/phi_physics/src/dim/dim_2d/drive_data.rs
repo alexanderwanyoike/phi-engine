@@ -1,6 +1,6 @@
 use phi_core::Vec3;
 use phi_scene::JointDrive3D;
-use rapier2d::dynamics::{GenericJoint, RigidBodyHandle};
+use rapier2d::dynamics::{GenericJoint, RigidBody, RigidBodyHandle};
 use rapier2d::math::Pose;
 use rapier2d::pipeline::PhysicsWorld as RapierWorld;
 
@@ -24,6 +24,11 @@ pub(crate) fn drive_lift(_drive: &JointDrive3D, _gravity: phi_core::Vec2) -> Vec
 /// A 2D body has no drive.
 pub(crate) fn drive_spin(_old: Pose, _new: Pose, _dt: f32) -> Vec3 {
     Vec3::ZERO
+}
+
+/// A 2D body has no drive.
+pub(crate) fn own_mass_bits(_body: &RigidBody) -> [u32; 0] {
+    []
 }
 
 /// A 2D body has no drive.

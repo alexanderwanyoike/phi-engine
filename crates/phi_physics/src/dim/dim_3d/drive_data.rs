@@ -3,7 +3,8 @@ use std::f32::consts::TAU;
 use phi_core::Vec3;
 use phi_scene::JointDrive3D;
 use rapier3d::dynamics::{
-    GenericJoint, GenericJointBuilder, JointAxesMask, JointAxis, MotorModel, RigidBodyHandle,
+    GenericJoint, GenericJointBuilder, JointAxesMask, JointAxis, MotorModel, RigidBody,
+    RigidBodyHandle,
 };
 use rapier3d::math::{Matrix, Pose, Rotation, Vector};
 use rapier3d::parry::mass_properties::MassProperties;
@@ -75,6 +76,14 @@ pub(crate) fn drive_spin(old: Pose, new: Pose, dt: f32) -> Vec3 {
     let turn = if turn.w < 0.0 { -turn } else { turn };
     let spin = new.rotation.inverse() * turn.to_scaled_axis() / dt;
     Vec3::from_array(spin.to_array())
+}
+
+/// The bits of the mass, the inertia and the centre of mass of a body in its own space.
+pub(crate) fn own_mass_bits(body: &RigidBody) -> [u32; 7] {
+    let own = &body.mass_properties().local_mprops;
+    let [x, y, z] = own.principal_inertia().to_array();
+    let [cx, cy, cz] = own.local_com.to_array();
+    [own.mass(), x, y, z, cx, cy, cz].map(f32::to_bits)
 }
 
 /// The mass of `parts`, and the largest principal value of their inertia around the point

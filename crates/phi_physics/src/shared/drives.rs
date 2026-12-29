@@ -25,6 +25,8 @@ struct MadeDrive {
     hidden: Option<RigidBodyHandle>,
     drive: JointDrive3D,
     motors: Motors,
+    /// The `Chain::key` of the carried mass in `motors`.
+    chain: Vec<u32>,
 }
 
 /// What the motors of a drive pull with, as Rapier has them.
@@ -70,7 +72,6 @@ impl Drives {
         rapier: &mut RapierWorld,
     ) {
         let wanted = wanted_drives(world, bodies, rapier);
-        let count = self.made.len();
         self.made.retain(|index, made| {
             let keep = rapier.impulse_joints.contains(made.handle)
                 && wanted.get(index).is_some_and(|wanted| {
@@ -81,18 +82,7 @@ impl Drives {
             }
             keep
         });
-        let is_new_set =
-            self.made.len() != count || wanted.keys().any(|index| !self.made.contains_key(index));
-        // The carried mass comes from the poses of one moment. New values in each step would
-        // change the bits of the motors, and the rig would never sleep.
-        let carried = if is_new_set {
-            let drive_joints: Vec<_> = self.made.values().map(|made| made.handle).collect();
-            carried_by(&wanted, &drive_joints, rapier)
-        } else {
-            let made = self.made.iter();
-            made.map(|(&index, made)| (index, made.motors.carried))
-                .collect()
-        };
+        let drive_joints: Vec<_> = self.made.values().map(|made| made.handle).collect();
         let step = ThisStep {
             dt: world
                 .get_resource::<Time>()
@@ -104,12 +94,24 @@ impl Drives {
                     .unwrap_or_default(),
             ),
         };
-        for (index, wanted) in wanted {
-            let carried = carried.get(&index).copied().unwrap_or_default();
+        for (&index, wanted_drive) in &wanted {
+            let chain = Chain::of(wanted_drive, &wanted, &drive_joints, rapier);
+            // The carried mass comes from the poses of one moment. New values in each step, or
+            // for each new drive of another rig, would change the bits of the motors, and the rig
+            // would never sleep.
+            let kept = self.made.get(&index).filter(|made| made.chain == chain.key);
+            let carried = match kept {
+                Some(made) => made.motors.carried,
+                None => dim::carried(rapier, &chain.parts, chain.own_frame),
+            };
+            let load = Load {
+                carried,
+                chain: chain.key,
+            };
             match self.made.get_mut(&index) {
-                Some(made) => made.update(world, &wanted, carried, step, rapier),
+                Some(made) => made.update(world, wanted_drive, load, step, rapier),
                 None => {
-                    if let Some(made) = MadeDrive::new(world, &wanted, carried, step, rapier) {
+                    if let Some(made) = MadeDrive::new(world, wanted_drive, load, step, rapier) {
                         self.made.insert(index, made);
                     }
                 }
@@ -118,33 +120,55 @@ impl Drives {
     }
 }
 
-/// The carried mass of each drive. The parts below a part are the parts with a drive joined to
-/// it, and the parts below those.
-fn carried_by(
-    wanted: &BTreeMap<u32, WantedDrive>,
-    drive_joints: &[ImpulseJointHandle],
-    rapier: &mut RapierWorld,
-) -> BTreeMap<u32, Carried> {
-    let joined = |above: RigidBodyHandle| {
-        let below = wanted
-            .values()
-            .filter(move |below| below.other.is_some_and(|(_, other)| other == above));
-        below.map(|below| below.own)
-    };
-    wanted
-        .iter()
-        .map(|(&index, drive)| {
-            let mut parts = vec![drive.own];
-            let mut next = 0;
-            while let Some(&above) = parts.get(next) {
-                let below: Vec<_> = joined(above).filter(|own| !parts.contains(own)).collect();
-                parts.extend(below);
-                next += 1;
-            }
-            let own_frame = own_joint_frame(drive, drive_joints, rapier);
-            (index, dim::carried(rapier, &parts, own_frame))
-        })
-        .collect()
+/// The carried mass of a drive, and the key of its chain.
+struct Load {
+    carried: Carried,
+    chain: Vec<u32>,
+}
+
+/// The driven part and each part below it, and the frame of the joint of the part. The parts
+/// below a part are the parts with a drive joined to it, and the parts below those.
+struct Chain {
+    parts: Vec<RigidBodyHandle>,
+    own_frame: Pose,
+    /// The handles and the own mass of the parts, and the frame, as bits. The carried mass
+    /// changes only with these.
+    key: Vec<u32>,
+}
+
+impl Chain {
+    fn of(
+        drive: &WantedDrive,
+        wanted: &BTreeMap<u32, WantedDrive>,
+        drive_joints: &[ImpulseJointHandle],
+        rapier: &RapierWorld,
+    ) -> Self {
+        let joined = |above: RigidBodyHandle| {
+            let below = wanted
+                .values()
+                .filter(move |below| below.other.is_some_and(|(_, other)| other == above));
+            below.map(|below| below.own)
+        };
+        let mut parts = vec![drive.own];
+        let mut next = 0;
+        while let Some(&above) = parts.get(next) {
+            let below: Vec<_> = joined(above).filter(|own| !parts.contains(own)).collect();
+            parts.extend(below);
+            next += 1;
+        }
+        let own_frame = own_joint_frame(drive, drive_joints, rapier);
+        let mut key = rapier_math::pose_bits(own_frame).to_vec();
+        for &part in &parts {
+            let (index, generation) = part.into_raw_parts();
+            key.extend([index, generation]);
+            key.extend(dim::own_mass_bits(&rapier.bodies[part]));
+        }
+        Self {
+            parts,
+            own_frame,
+            key,
+        }
+    }
 }
 
 /// The frame on the part of its joint that is not a drive, or the origin of the part for a drive
@@ -204,11 +228,11 @@ impl MadeDrive {
     fn new(
         world: &World,
         wanted: &WantedDrive,
-        carried: Carried,
+        load: Load,
         step: ThisStep,
         rapier: &mut RapierWorld,
     ) -> Option<Self> {
-        let motors = motors(world, wanted, carried, step)?;
+        let motors = motors(world, wanted, load.carried, step)?;
         let data = dim::drive_joint(&motors, wanted.other.is_none())?;
         let (other, hidden) = match wanted.other {
             Some((_, other)) => (other, None),
@@ -230,6 +254,7 @@ impl MadeDrive {
             hidden,
             drive: wanted.drive,
             motors,
+            chain: load.chain,
         })
     }
 
@@ -237,7 +262,7 @@ impl MadeDrive {
         &mut self,
         world: &World,
         wanted: &WantedDrive,
-        carried: Carried,
+        load: Load,
         step: ThisStep,
         rapier: &mut RapierWorld,
     ) {
@@ -248,7 +273,8 @@ impl MadeDrive {
             }
         }
         self.drive = wanted.drive;
-        let Some(mut motors) = motors(world, wanted, carried, step) else {
+        self.chain = load.chain;
+        let Some(mut motors) = motors(world, wanted, load.carried, step) else {
             return;
         };
         // The hidden body of a drive in the world has the speed of its moves already.

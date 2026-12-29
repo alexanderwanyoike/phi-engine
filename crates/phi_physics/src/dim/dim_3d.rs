@@ -25,7 +25,9 @@ mod shapes;
 pub(crate) use compound_transforms::{
     body_stretch, chain_transform, own_transform, relative_transform,
 };
-pub(crate) use drive_data::{carried, drive_joint, drive_lift, drive_spin, world_pose};
+pub(crate) use drive_data::{
+    carried, drive_joint, drive_lift, drive_spin, own_mass_bits, world_pose,
+};
 pub(crate) use joint_data::{
     joined_pose, limit_unit, locked_frame, own_frame, rapier_joint, widened,
 };
