@@ -111,3 +111,40 @@ fn a_teleport_and_a_start_before_a_frame_work_in_both_orders() {
     assert_jump(&first);
     assert_same_steps(&first, &second);
 }
+
+/// Starts the ragdoll, and teleports the character 5 steps later if `jump`.
+fn limp_then(jump: bool) -> App {
+    let mut script = walking();
+    script.fixed.insert(START, vec![start()]);
+    if jump {
+        let later: Action = Box::new(teleport);
+        script.fixed.insert(START + 5, vec![later]);
+    }
+    let mut app = app(
+        vec![floor(), hero([0.0, 1.01, 0.0], 1.0, ball())],
+        script,
+        "Walk",
+        0.0,
+    );
+    app.step_frames(STEPS, DT);
+    app
+}
+
+#[test]
+fn a_teleport_of_the_character_after_the_start_leaves_the_limp_rig_where_it_falls() {
+    let (jumped, stayed) = (limp_then(true), limp_then(false));
+    let hero = named(&jumped.world, "Hero");
+    let x = jumped
+        .world
+        .get_component::<Transform3D>(hero)
+        .unwrap()
+        .position
+        .x;
+    assert!((x - JUMP).abs() < 1e-4, "the character jumps to {x}");
+    let (jumped, stayed) = (probes(&jumped), probes(&stayed));
+    for index in START as usize..STEPS as usize {
+        let (jumped, stayed) = (&jumped.after_step[index], &stayed.after_step[index]);
+        assert_eq!(jumped.centres, stayed.centres, "step {}", index + 1);
+        assert_eq!(jumped.linear, stayed.linear, "step {}", index + 1);
+    }
+}
