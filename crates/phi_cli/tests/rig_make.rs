@@ -452,6 +452,29 @@ fn two_model_nodes_with_the_name_of_the_node_are_an_error() {
 }
 
 #[test]
+fn a_rig_with_no_joint_prints_no_limits() {
+    let project = project(
+        "one_part",
+        spine_model::spine_model(),
+        &prefab(json!([body("Body")])),
+    );
+    assert_eq!(
+        succeeds(&rig_make(
+            &project,
+            &[
+                "--bones",
+                "Hips",
+                "--layers",
+                "enemy_parts",
+                "--mask",
+                "world"
+            ],
+        )),
+        format!("Wrote physics_rig with 1 parts onto Body in {PREFAB}.\n")
+    );
+}
+
+#[test]
 fn an_unknown_layer_gives_the_error_of_the_load() {
     let file = prefab(json!([body("Body")]));
     let project = project("unknown_layer", spine_model::spine_model(), &file);
