@@ -5,7 +5,7 @@ use phi_scene::{joined_body, physics_dimension, CollisionExceptions, Joint};
 
 use super::body::PhysicsBody;
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyHandle};
-use super::dim::rapier::geometry::SolverFlags;
+use super::dim::rapier::geometry::{ColliderHandle, SolverFlags};
 use super::dim::rapier::pipeline::{ActiveHooks, PairFilterContext, PhysicsHooks};
 use super::dim::{self, RapierWorld};
 
@@ -71,6 +71,12 @@ impl ExceptedPairs {
 /// joints. It asks only this hook.
 impl PhysicsHooks for ExceptedPairs {
     fn filter_contact_pair(&self, context: &PairFilterContext) -> Option<SolverFlags> {
+        let colliders = [context.collider1, context.collider2];
+        // The sweep also asks for a sensor, to find a body that crosses it in one step.
+        let is_sensor = |handle: ColliderHandle| context.colliders[handle].is_sensor();
+        if colliders.into_iter().any(is_sensor) {
+            return Some(SolverFlags::default());
+        }
         let id = |body: Option<RigidBodyHandle>| {
             let body: &RigidBody = context.bodies.get(body?)?;
             Some(body.user_data as u64)
