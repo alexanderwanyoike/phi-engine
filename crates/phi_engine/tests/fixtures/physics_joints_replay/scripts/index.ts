@@ -39,7 +39,7 @@ class Push extends Component {
   override onFixedUpdate(): void {
     if (this.isPushed) return;
     this.isPushed = true;
-    Physics2D.applyImpulse(this.entity, new Vector2(400, 0), new Vector2(0, 1.4));
+    Physics2D.applyImpulse(this.entity, new Vector2(100, 0), new Vector2(0, 1.4));
   }
 }
 
