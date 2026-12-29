@@ -1,12 +1,15 @@
 //! A `JointDrive3D` pulls a body toward a pose. The pose is in the space of the joined body for
 //! an entity with a joint, and in the world for an entity with no joint.
 
+use std::f32::consts::FRAC_PI_2;
+
 use phi_core::{Quat, Vec3};
 use phi_scene::{despawn_tree, export_scene, load_scene_into_world, JointDrive3D};
 use serde_json::{json, Value};
 
 use super::joint_panel::{assert_place, at, on_a_base, panel};
 use super::joint_scene::{assert_near, JointScene};
+use crate::PhysicsSettings;
 
 const EDGE: [f32; 3] = [-0.5, 0.0, 0.0];
 
@@ -63,6 +66,37 @@ fn a_drive_with_no_joint_holds_a_body_at_its_pose_in_the_world() {
     drive(&mut scene, "Crate", in_the_world(Vec3::new(1.0, 2.0, 0.0)));
     scene.step(120);
     assert_place(scene.point("Crate", [0.0; 3]), [1.0, 2.0, 0.0], 0.005);
+}
+
+/// A soft drive in the world at the start pose of the crate. Under gravity its spring sags
+/// g / w^2, which is 62 mm at 2 Hz.
+fn soft(rotation: Quat) -> JointDrive3D {
+    JointDrive3D {
+        position: Vec3::new(0.0, 2.0, 0.0),
+        rotation,
+        frequency: 2.0,
+    }
+}
+
+#[test]
+fn a_soft_drive_in_the_world_holds_the_weight_of_its_body_also_on_its_side() {
+    for rotation in [Quat::IDENTITY, Quat::from_rotation_x(FRAC_PI_2)] {
+        let mut scene = JointScene::new(a_crate());
+        drive(&mut scene, "Crate", soft(rotation));
+        scene.step(240);
+        assert_place(scene.point("Crate", [0.0; 3]), [0.0, 2.0, 0.0], 0.005);
+    }
+}
+
+#[test]
+fn a_soft_drive_in_the_world_follows_a_change_of_gravity() {
+    let mut scene = JointScene::new(a_crate());
+    drive(&mut scene, "Crate", soft(Quat::IDENTITY));
+    scene.step(240);
+    assert_place(scene.point("Crate", [0.0; 3]), [0.0, 2.0, 0.0], 0.005);
+    scene.world.resource_or_default::<PhysicsSettings>().gravity = Vec3::ZERO;
+    scene.step(240);
+    assert_place(scene.point("Crate", [0.0; 3]), [0.0, 2.0, 0.0], 0.005);
 }
 
 #[test]
