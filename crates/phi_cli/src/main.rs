@@ -95,7 +95,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      \t                                    Each one goes back after 15 seconds with no confirm-display or --keep\n\
      \tconfirm-display | revert-display\n\
      \tframe-limit <n> | render-level [level] | render-stats | render-textures | fonts | capture [name.png] [--render-texture <name>]\n\
-     \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
+     \tgraphics | set-graphics <json> | step [n] (default: 1) | mcp-bridge\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
      \tclip-state <id>\n\
      \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
@@ -233,6 +233,7 @@ fn refuse_request(error: RpcRequestError) -> ! {
         RpcRequestError::UnknownCommand(_)
             | RpcRequestError::Flag(_)
             | RpcRequestError::CommandFlag(_)
+            | RpcRequestError::WrongNumber { .. }
     ) {
         print_usage();
     }
@@ -248,7 +249,13 @@ fn handle_rpc(parser: Parser) {
     };
     // No request means the MCP bridge.
     let request = if command == "mcp-bridge" {
-        line.read(&command, &[]).map(|_| None)
+        line.read(&command, &[]).and_then(|args| {
+            if args.values().is_empty() {
+                Ok(None)
+            } else {
+                Err(RpcRequestError::InvalidArguments)
+            }
+        })
     } else {
         rpc_command(&command, &mut line).map(Some)
     };

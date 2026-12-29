@@ -85,3 +85,43 @@ fn the_project_flag_can_come_at_each_place() {
         );
     }
 }
+
+#[test]
+fn a_word_that_the_command_does_not_take_is_refused() {
+    for args in [
+        &["state", "extra"][..],
+        &["list", "extra"],
+        &["export", "extra"],
+        &["mcp-bridge", "extra"],
+        &["bloom", "0.5", "0.6"],
+        &["step", "6", "7"],
+        &["set-graphics", "{}", "extra"],
+        &["render-level", "basic", "extra"],
+    ] {
+        let error = stderr(&[args, &["--project", "no-such-project"]].concat());
+        assert!(
+            error.starts_with("invalid RPC command or argument\n"),
+            "{args:?}: {error}"
+        );
+    }
+}
+
+#[test]
+fn a_wrong_number_gives_one_line_and_no_usage() {
+    for (args, line) in [
+        (
+            &["bloom"][..],
+            "bloom needs a finite number, such as 0.5. It got no number.\n",
+        ),
+        (
+            &["step", "many"],
+            "step needs a whole number of steps, such as 6. It got many.\n",
+        ),
+        (
+            &["sky-turn", "east"],
+            "sky-turn needs a finite number of radians, such as 1.5. It got east.\n",
+        ),
+    ] {
+        assert_eq!(stderr(args), line, "{args:?}");
+    }
+}
