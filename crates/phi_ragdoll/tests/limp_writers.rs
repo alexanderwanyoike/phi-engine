@@ -11,8 +11,8 @@ use support::ragdoll_app::{app, named, start, Script, DT};
 /// The step of the start, in the key span from 0.25 to 0.5 seconds of the clip.
 const START: u32 = 20;
 const STEPS: u32 = 40;
-/// The bones that the clip `Sway` turns.
-const SWAYED: [&str; 3] = ["Arm", "Leg", SPINE];
+/// The bones that the clip `Sway` moves.
+const SWAYED: [&str; 4] = ["Hips", "Arm", "Leg", SPINE];
 
 fn run(start_at: Option<u32>) -> phi_core::App {
     let mut script = Script::default();
@@ -34,6 +34,13 @@ fn each_bone_has_one_writer_in_each_step() {
         for (bone, before_clip) in &after_script.bones {
             let after_clip = probes.after_clip[index].bones[bone];
             let after_step = probes.after_step[index].bones[bone];
+            if let Some(last) = index.checked_sub(1) {
+                let last_step = probes.after_step[last].bones[bone];
+                assert_eq!(
+                    before_clip.local, last_step.local,
+                    "step {step}: {bone} has a writer between the steps"
+                );
+            }
             let clip_wrote = after_clip.local != before_clip.local;
             let physics_wrote = after_step.local != after_clip.local;
             let limp = PARTS.contains(&bone.as_str()) && step >= START;
