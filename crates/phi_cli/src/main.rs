@@ -233,6 +233,7 @@ fn refuse_request(error: RpcRequestError) -> ! {
         RpcRequestError::UnknownCommand(_)
             | RpcRequestError::Flag(_)
             | RpcRequestError::CommandFlag(_)
+            | RpcRequestError::WrongNumber { .. }
     ) {
         print_usage();
     }
