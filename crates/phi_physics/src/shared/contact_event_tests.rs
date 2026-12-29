@@ -64,7 +64,7 @@ fn a_small_gap_is_a_touch() {
     }
 }
 
-/// The body goes through the whole wall in one step if nothing sweeps it.
+/// The body moves 5 units in one step, so it goes past the wall if nothing sweeps it.
 #[test]
 fn a_fast_body_gives_its_enter() {
     for (kind, ccd) in [
@@ -74,7 +74,7 @@ fn a_fast_body_gives_its_enter() {
         (BodyKind::Dynamic, true),
     ] {
         let mut scene = ContactScene::new();
-        let wall = scene.body(Vect::X * 5.0, kind);
+        let wall = scene.body(Vect::X * 2.5, kind);
         scene.resize(wall, 0.01, 2.0);
         let bullet = scene.part(Vect::ZERO);
         scene.resize(bullet, 0.05, 0.05);
