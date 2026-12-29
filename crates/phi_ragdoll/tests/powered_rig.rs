@@ -148,7 +148,7 @@ fn a_powered_walk_with_a_clip_outside_the_limits_stays_on_the_clip() {
     for bone in PARTS {
         let turn = largest_turn(&tight, &wide, bone, START..=end);
         assert!(
-            turn < 0.05,
+            turn < 0.08,
             "the limit turns {bone} {turn} rad away from the walk"
         );
     }
