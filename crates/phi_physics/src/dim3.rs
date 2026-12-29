@@ -26,6 +26,7 @@ mod flat_face;
 mod floating;
 #[path = "shared/joined_dimension.rs"]
 mod joined_dimension;
+mod joint_lines;
 #[path = "shared/joints.rs"]
 mod joints;
 #[path = "shared/loose_joint.rs"]
@@ -87,6 +88,8 @@ mod joint_change_tests;
 #[cfg(test)]
 mod joint_contact_tests;
 #[cfg(test)]
+mod joint_debug_tests;
+#[cfg(test)]
 mod joint_doll;
 #[cfg(test)]
 mod joint_doll_tests;
@@ -99,6 +102,8 @@ mod joint_panel;
 #[cfg(test)]
 #[path = "shared/joint_scene.rs"]
 mod joint_scene;
+#[cfg(test)]
+mod joint_teleport_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
