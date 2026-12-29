@@ -5,7 +5,10 @@ use std::path::Path;
 
 use phi_core::{App, Entity, Name, Tag, Vec3};
 use phi_engine::LoadedProject;
-use phi_scene::{apply_scene_command, world_transform_2d, world_transform_3d, SceneCommand};
+use phi_scene::{
+    apply_scene_command, world_transform_2d, world_transform_3d, PhysicsTeleport2D,
+    PhysicsTeleport3D, SceneCommand,
+};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -157,6 +160,17 @@ fn a_character_teleports_with_its_platform_and_stands_on_it() {
     }
 }
 
+/// If the next physics step takes the place of the entity as a teleport.
+fn teleports(app: &App, dimension: &str, entity: Entity) -> bool {
+    if dimension == "2d" {
+        let mark = app.world.get_component::<PhysicsTeleport2D>(entity);
+        mark.is_some()
+    } else {
+        let mark = app.world.get_component::<PhysicsTeleport3D>(entity);
+        mark.is_some()
+    }
+}
+
 /// The bodies of an error text of a script or a command.
 fn named_bodies(error: &str) -> &str {
     let (_, bodies) = error.split_once(" needs ").unwrap();
@@ -199,13 +213,15 @@ fn a_script_and_a_command_accept_and_refuse_the_same_children() {
             })
             .collect();
         let mut app = game("TeleportCheck", json!({}), vec![parent]);
-        app.step_frames(1, DT);
+        // The frame is shorter than a fixed step, so no physics step takes the marks away.
+        app.step_frames(1, DT / 4.0);
         assert_eq!(script_error(&app), None, "{dimension}");
         for (name, _, accepted) in &children {
             let entity = find(&app, name);
             let id = entity.to_u64();
             let result = find(&app, &format!("Result of {name}"));
             let script = app.world.get_component::<Tag>(result).unwrap().0.clone();
+            assert_eq!(teleports(&app, dimension, entity), *accepted, "{name}");
             let command = apply_scene_command(
                 &mut app.world,
                 SceneCommand::ResetPhysicsInterpolation { id },
