@@ -83,6 +83,8 @@ mod joint_motion_tests;
 #[cfg(test)]
 mod joint_scene;
 #[cfg(test)]
+mod joint_teleport_tests;
+#[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
 mod margin_cast_tests;
