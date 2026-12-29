@@ -55,12 +55,16 @@ fn a_rig_that_a_trigger_starts_settles_only_after_its_fall() {
     script
         .fixed
         .insert(START + 1, vec![ask("in the next step")]);
+    script
+        .physics
+        .insert(START + 1, vec![ask("after the first dynamic step")]);
     script.fixed.insert(START + 10, vec![ask("in the fall")]);
-    // With a still clip, Hips and Chest sleep as kinematic bodies before the start.
+    // Arm and Leg do not sleep as kinematic bodies, so this test cannot find a part that sleeps
+    // before its first dynamic step. The test of `PhysicsWorld3D::is_settled` guards that.
     let mut app = figure(script, true);
     app.step_frames(START + REST, DT);
     let answers = &app.world.get_resource::<Answers>().unwrap().0;
-    assert_eq!(answers.len(), 4);
+    assert_eq!(answers.len(), 5);
     for (phase, settled) in answers {
         assert!(!settled, "the rig is settled {phase}");
     }
@@ -89,4 +93,6 @@ fn a_rig_that_blends_back_or_is_off_is_not_settled() {
     assert!(settled(&app), "the limp rig lies still and is not settled");
     app.step_frames(1, DT);
     assert!(!settled(&app), "the rig is settled in its blend");
+    app.step_frames(70, DT);
+    assert!(!settled(&app), "the rig is settled after its blend");
 }
