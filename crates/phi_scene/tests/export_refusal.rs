@@ -52,13 +52,15 @@ fn an_export_of_a_joint_without_a_body_above_it_names_the_entity() {
     );
 }
 
-/// A script moves a 3D hit box below a 2D body.
+/// A script moves a 3D hit box below a 2D body. The body has a 3D transform too, so the hit box
+/// wants to join it.
 #[test]
 fn an_export_of_a_collider_below_a_body_of_the_other_dimension_names_the_entity() {
     let mut world = load(&json!([
         {
             "name": "Paddle",
             "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
+            "transform3d": at([0.0; 3]),
             "body": { "kind": "kinematic" },
             "collider2d": {}
         },
