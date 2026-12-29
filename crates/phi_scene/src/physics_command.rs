@@ -1,17 +1,20 @@
 use phi_core::{Entity, World};
 
 use crate::physics::{
-    check_live_joined_bodies, check_live_model, insert_joint, remove_unused_poses,
-    validate_entity_layers, validate_joint_fields, validate_physics_entity, NodeParts,
+    check_live_joined_bodies, check_live_model, insert_joint, refuse_part_change,
+    remove_unused_poses, validate_entity_layers, validate_joint_fields, validate_physics_entity,
+    NodeParts,
 };
 use crate::{
     CollisionLayerNames, EntityNode, Joint, JointFile, JointRest, SceneCommandResult, SceneError,
 };
 
-/// Adds, changes or removes one physics component, with the checks of the scene loader.
-pub(crate) fn set_component<T: Clone + 'static>(
+/// Adds, changes or removes one physics component, with the checks of the scene loader. `field`
+/// is the name of the component in the scene file.
+pub(crate) fn set_component<T: Clone + PartialEq + 'static>(
     world: &mut World,
     id: u64,
+    field: &str,
     component: Option<T>,
     patch_node: impl FnOnce(&mut EntityNode, Option<T>),
 ) -> Result<SceneCommandResult, SceneError> {
@@ -21,6 +24,9 @@ pub(crate) fn set_component<T: Clone + 'static>(
     }
     if component.is_none() && world.get_component::<T>(entity).is_none() {
         return Ok(SceneCommandResult::Updated { id });
+    }
+    if component.as_ref() != world.get_component::<T>(entity) {
+        refuse_part_change(world, entity, field)?;
     }
     let mut node = EntityNode::from_entity(world, entity)?;
     patch_node(&mut node, component.clone());

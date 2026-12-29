@@ -4,6 +4,7 @@ use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
 use crate::rig_check::check_rig;
+use crate::rig_placement::place_rig_parts;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
@@ -311,6 +312,7 @@ pub fn spawn_prefab(
     prepared.prepare_attachments(&models)?;
     let spawned =
         spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models);
+    place_rig_parts(world, &spawned);
     set_joint_rests(world, &spawned);
     Ok(spawned[0])
 }

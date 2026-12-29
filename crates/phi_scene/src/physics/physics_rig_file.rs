@@ -2,7 +2,10 @@ use phi_core::Vec3;
 use serde::{Deserialize, Serialize};
 
 use super::validation::{check_layers, validate_shape_3d};
-use super::{ColliderShape3D, CollisionLayerNames, JointFile, PhysicsDimension, ScenePhysicsError};
+use super::{
+    Body, BodyKind, Collider3D, ColliderShape3D, CollisionLayerNames, JointFile, PhysicsDimension,
+    ScenePhysicsError,
+};
 
 /// The `physics_rig` field of a model placement: bodies with joints on the bones of the model.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -136,5 +139,26 @@ impl RigPartFile {
                 joint.message,
             )
         })
+    }
+}
+
+impl PhysicsRigFile {
+    pub(crate) fn part_body(&self) -> Body {
+        Body {
+            kind: BodyKind::Kinematic,
+            linear_damping: self.linear_damping,
+            angular_damping: self.angular_damping,
+            ..Body::default()
+        }
+    }
+
+    pub(crate) fn part_collider(&self, part: &RigPartFile) -> Collider3D {
+        Collider3D {
+            shape: part.shape.clone(),
+            offset: part.offset,
+            layers: self.layers.clone(),
+            mask: Some(self.mask.clone()),
+            ..Collider3D::default()
+        }
     }
 }

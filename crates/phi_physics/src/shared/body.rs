@@ -1,5 +1,5 @@
 use phi_core::{Entity, World};
-use phi_scene::{physics_dimension, Body, BodyKind, CharacterBody, CollisionLayerNames};
+use phi_scene::{physics_dimension, Body, BodyKind, CharacterBody, CollisionLayerNames, RigPart};
 
 use super::compound_colliders::{ColliderBindings, ColliderPart};
 use super::dim::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
@@ -24,6 +24,8 @@ pub(crate) struct BodyInput<'a> {
     local: Transform,
     parent: Option<ParentSpace>,
     pub collider: Option<&'a Collider>,
+    /// `RigPart::mass`, if the entity is a part of a rig.
+    pub mass: Option<f32>,
     pub is_character: bool,
 }
 
@@ -60,6 +62,7 @@ impl<'a> BodyInput<'a> {
             parent,
             settings,
             collider,
+            mass: world.get_component::<RigPart>(entity).map(|part| part.mass),
             is_character,
         }))
     }

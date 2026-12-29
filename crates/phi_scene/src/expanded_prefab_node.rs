@@ -1,7 +1,7 @@
 use phi_asset::{AssetServer, LoadState};
 use phi_core::World;
 
-use crate::model_placement_node::{model_placement_nodes, ModelPlacementNode};
+use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacementNode};
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
 use crate::{AnimatorState, BonePathId, EntityNode, PrefabDocument, SceneError, SceneNode};
@@ -44,6 +44,7 @@ impl PrefabDocument {
         let attachments = PreparedAttachments::for_prefab(self.root(), &models)?;
         let mut expanded = Vec::new();
         let mut indices = Vec::new();
+        let mut parts = Vec::new();
         for node in self.nodes() {
             let parent_index = node.parent_index.map(|index| indices[index]);
             let start = expanded.len();
@@ -61,7 +62,15 @@ impl PrefabDocument {
                     let prepared = models.get(&instance.model);
                     let layer =
                         instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
-                    for node in model_placement_nodes(prepared, instance, layer) {
+                    let nodes = model_placement_nodes(prepared, instance, layer);
+                    if let Some(rig) = &instance.physics_rig {
+                        // An unknown bone gives its error when a script spawns the prefab.
+                        parts.extend(rig.parts.iter().filter_map(|part| {
+                            let bone = first_bone(&nodes, &part.bone)?;
+                            Some((start + bone, rig, part))
+                        }));
+                    }
+                    for node in nodes {
                         let root = node.parent_index.is_none();
                         expanded.push(ExpandedPrefabNode {
                             parent_index: node
@@ -81,6 +90,12 @@ impl PrefabDocument {
                 }
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
+        }
+        for (index, rig, part) in parts {
+            let entity = &mut expanded[index].entity;
+            entity.body = Some(rig.part_body());
+            entity.collider3d = Some(rig.part_collider(part));
+            entity.joint = part.joint.clone();
         }
         Ok(attach_expanded(expanded, &attachments, &indices))
     }

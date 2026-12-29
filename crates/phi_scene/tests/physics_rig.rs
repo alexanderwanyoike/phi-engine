@@ -1,7 +1,11 @@
 //! The `physics_rig` field of a model placement: its checks with the loaded model, and export.
 
+#[path = "gltf_fixture/animation.rs"]
+mod animation;
 #[path = "gltf_fixture/glb.rs"]
 mod glb;
+#[path = "gltf_fixture/rig.rs"]
+mod rig;
 
 use std::collections::BTreeMap;
 
@@ -19,36 +23,11 @@ const MODEL: &str = "assets/models/rig.glb";
 const PREFAB: &str = "prefabs/rig.pfb";
 const VERSION: u32 = 24;
 
-/// A skeleton with no mesh. Depth-first: Armature, Hips, Spine, Chest, LeftArm, LeftForeArm,
-/// Hand, a second Spine, LeftUpLeg.
-fn rig_glb() -> Vec<u8> {
-    let node = |name: &str, children: &[usize]| json!({ "name": name, "children": children });
-    let root = json!({
-        "asset": { "version": "2.0" },
-        "scene": 0,
-        "scenes": [{ "nodes": [0] }],
-        "nodes": [
-            node("Armature", &[1]),
-            node("Hips", &[2, 8]),
-            node("Spine", &[3]),
-            node("Chest", &[4]),
-            node("LeftArm", &[5]),
-            node("LeftForeArm", &[6]),
-            node("Hand", &[7]),
-            node("Spine", &[]),
-            node("LeftUpLeg", &[]),
-        ],
-        "buffers": [{ "byteLength": 0 }],
-        "bufferViews": [],
-        "accessors": []
-    });
-    glb::glb(root, Vec::new())
-}
-
 /// A world with the model ready and the layers `parts` and `world`.
 fn world(ragdolls: bool) -> World {
     let reader = MemoryReader::default();
-    reader.insert(MODEL, rig_glb()).unwrap();
+    let (root, bytes) = rig::rig();
+    reader.insert(MODEL, glb::glb(root, bytes)).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server.load::<Model>(MODEL).unwrap();

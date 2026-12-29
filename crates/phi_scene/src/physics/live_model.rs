@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 
 use super::validation::validate_attachment_body;
-use super::ScenePhysicsError;
+use super::{RigPart, ScenePhysicsError};
 use crate::hierarchy::live_parent;
 use crate::imported_model_node::ImportedModelNode;
 use crate::{EntityNode, ModelInstance};
@@ -13,6 +13,10 @@ pub(crate) fn check_live_model(
     entity: Entity,
     changed: &EntityNode,
 ) -> Result<(), ScenePhysicsError> {
+    // `refuse_part_change` refused each change of a part before this check.
+    if world.get_component::<RigPart>(entity).is_some() {
+        return Ok(());
+    }
     let place = format!("entity {}", entity.to_u64());
     let is_imported = |entity| world.get_component::<ImportedModelNode>(entity).is_some();
     if is_imported(entity) || world.get_component::<ModelInstance>(entity).is_some() {
