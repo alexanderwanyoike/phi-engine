@@ -170,5 +170,8 @@ fn a_prefab_node_gives_the_scripts_the_parts_of_its_rig() {
         }],
     };
     let node = serde_json::to_value(crate::wire_prefab::WirePrefabNode::from(&expanded)).unwrap();
-    assert_eq!(node["rig"], json!([{ "node": 2, "bone": "Hips", "above": null }]));
+    assert_eq!(
+        node["rig"],
+        json!([{ "node": 2, "bone": "Hips", "above": null }])
+    );
 }
