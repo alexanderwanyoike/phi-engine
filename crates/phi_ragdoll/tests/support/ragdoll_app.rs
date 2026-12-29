@@ -26,13 +26,15 @@ pub const DT: f32 = 1.0 / 60.0;
 /// One action of a script phase.
 pub type Action = Box<dyn Fn(&mut World)>;
 
-/// Stands in for `onFixedUpdate()` and `onUpdate()`. Each fixed step first moves the character
-/// `Hero` with `moveAndSlide()` at `velocity`, then runs the actions of the step. `update` runs
-/// after the fixed step with that number.
+/// Stands in for `onFixedUpdate()`, `onTriggerEnter()` and `onUpdate()`. Each fixed step first
+/// moves the character `Hero` with `moveAndSlide()` at `velocity`, then runs the actions of the
+/// step. `physics` runs after the physics step with that number, and `update` after the fixed
+/// step.
 #[derive(Default)]
 pub struct Script {
     pub velocity: Vec3,
     pub fixed: BTreeMap<u32, Vec<Action>>,
+    pub physics: BTreeMap<u32, Vec<Action>>,
     pub update: BTreeMap<u32, Vec<Action>>,
     step: u32,
 }
@@ -57,6 +59,7 @@ pub fn app(entities: Vec<Value>, script: Script, clip: &str, time: f32) -> App {
         .insert_resource(script)
         .insert_resource(Probes::default())
         .add_system(Stage::FixedUpdate, run_fixed_script)
+        .add_system(Stage::FixedPostUpdate, run_physics_script)
         .add_system(Stage::Update, run_update_script)
         .add_plugin(AnimationPlugin)
         .add_plugin(RagdollPlugin)
@@ -117,6 +120,19 @@ pub fn start() -> Action {
     Box::new(start_ragdoll)
 }
 
+pub fn stop_ragdoll(world: &mut World, blend: f32) {
+    let id = named(world, "Body").to_u64();
+    command(
+        world,
+        json!({ "type": "stop_ragdoll", "id": id, "blend": blend }),
+    );
+}
+
+/// An action that stops the ragdoll of `Body` with a blend of `blend` seconds.
+pub fn stop(blend: f32) -> Action {
+    Box::new(move |world| stop_ragdoll(world, blend))
+}
+
 fn run_fixed_script(world: &mut World) {
     let (step, velocity) = {
         let script = world.resource_or_default::<Script>();
@@ -139,6 +155,15 @@ fn run_fixed_script(world: &mut World) {
         .resource_or_default::<Probes>()
         .after_script
         .push(snapshot);
+}
+
+fn run_physics_script(world: &mut World) {
+    let script = world.resource_or_default::<Script>();
+    let step = script.step;
+    let actions = script.physics.remove(&step).unwrap_or_default();
+    for action in actions {
+        action(world);
+    }
 }
 
 fn run_update_script(world: &mut World) {
