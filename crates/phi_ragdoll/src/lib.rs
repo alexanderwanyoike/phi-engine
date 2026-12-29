@@ -6,6 +6,7 @@ mod blend_picture;
 mod blend_space;
 mod first_blend_steps;
 mod physics_pose;
+mod powered_drive;
 mod ragdoll_plugin;
 mod rest_pairs;
 
