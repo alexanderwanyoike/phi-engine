@@ -285,6 +285,24 @@ fn the_picture_of_the_stop_step_goes_straight_after_a_move_to_the_hips() {
 }
 
 #[test]
+fn a_move_and_a_turn_to_the_hips_with_no_reset_draw_an_arc_for_one_step() {
+    let stop_action = |world: &mut World| support::ragdoll_app::stop_ragdoll(world, BLEND);
+    let edits: [fn(&mut World); 3] = [moves_the_hero_to_the_hips, turns_the_hero, stop_action];
+    let actions = edits
+        .into_iter()
+        .map(|edit| Box::new(edit) as Action)
+        .collect();
+    let app = fall_then(actions, STOP);
+    // The render mixes the local poses, so the parts turn around the character in this step. The
+    // docs give this number.
+    let arc = arc_of_the_step(&app);
+    assert!(
+        (0.14..0.16).contains(&arc),
+        "a part leaves the line by {arc} m"
+    );
+}
+
+#[test]
 fn a_stop_in_on_trigger_enter_starts_at_the_pose_of_its_step() {
     let mut script = Script::default();
     script.fixed.insert(START, vec![start()]);
