@@ -21,6 +21,8 @@ const STEPS: usize = BEFORE_HIT + 300;
 /// which each upright part is within `BACK_DEGREES` of the run with no hit.
 const GOALS: [(f32, f32, f32); 3] = [(0.25, 8.0, 1.1), (0.5, 4.0, 0.8), (1.0, 2.0, 0.6)];
 const BACK_DEGREES: f32 = 1.5;
+/// The largest turn of the struck arm at each strength of `GOALS`, in degrees.
+const ARM_TURNS: [f32; 3] = [29.0, 20.8, 14.9];
 /// The walk bobs the head about 2 degrees at each strength, also with a stiff drive.
 const HEAD_HOLD_DEGREES: f32 = 2.5;
 
@@ -170,10 +172,13 @@ fn a_hit_on_a_powered_arm_leans_the_body_only_for_a_short_time() {
             .fold(0.0, f32::max);
         arm_turns.push(turn);
     }
-    assert!(
-        arm_turns[2] > 14.0,
-        "the hit turns the arm {arm_turns:?} degrees"
-    );
+    // The turns of section 7.3 of the HLDD, which a person found good to look at.
+    for (turn, measured) in arm_turns.iter().zip(ARM_TURNS) {
+        assert!(
+            (turn - measured).abs() < 1.5,
+            "the hit turns the arm {arm_turns:?} degrees, and not {ARM_TURNS:?}"
+        );
+    }
     assert!(
         arm_turns.windows(2).all(|pair| pair[0] > pair[1]),
         "a lower strength must let the hit turn the arm more, but it turns {arm_turns:?} degrees"
