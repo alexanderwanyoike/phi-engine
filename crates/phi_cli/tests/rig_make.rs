@@ -191,6 +191,41 @@ fn the_limits_contain_each_key_of_each_clip_with_the_bones_between_two_parts() {
 }
 
 #[test]
+fn the_command_prints_the_angles_of_each_part_around_each_axis() {
+    let project = project(
+        "angles",
+        spine_model::clip_model(),
+        &prefab(json!([body("Body")])),
+    );
+    assert_eq!(
+        succeeds(&rig_make(&project, &PARTS)),
+        format!(
+            "The angles of each part from its rest pose in the clips, in degrees around x, y and \
+             z of its bone:\n  Chest: x 0.0 to 35.0, y -30.0 to 0.0, z 0.0 to 0.0\n  Head: x 0.0 \
+             to 0.0, y 0.0 to 0.0, z 0.0 to 50.0\nTo make a hinge of a part that turns around one \
+             axis, change its joint by hand.\nWrote physics_rig with 3 parts onto Body in \
+             {PREFAB}.\n"
+        )
+    );
+}
+
+#[test]
+fn the_command_prints_the_default_limits_of_a_model_with_no_clips() {
+    let project = project(
+        "no_clips",
+        spine_model::spine_model(),
+        &prefab(json!([body("Body")])),
+    );
+    assert_eq!(
+        succeeds(&rig_make(&project, &PARTS)),
+        format!(
+            "The model has no clips, so each ball has swing_degrees 45 and twist_degrees \
+             [-30, 30].\nWrote physics_rig with 3 parts onto Body in {PREFAB}.\n"
+        )
+    );
+}
+
+#[test]
 fn the_mass_comes_from_the_size_in_the_world() {
     let mut node = body("Body");
     node["transform3d"] = json!({ "scale": [2, 2, 2] });
