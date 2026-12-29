@@ -3,7 +3,7 @@ import { Physics } from 'phi-engine/physics';
 import { Component } from 'phi-engine/scene';
 import { Enemy } from './Enemy';
 
-/** The fixed steps of the two shots and of the respawn. */
+// The fixed steps of the two shots and of the respawn.
 const HIT_STEP = 30;
 const LETHAL_STEP = 90;
 const RESPAWN_STEP = 240;
