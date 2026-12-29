@@ -1,5 +1,5 @@
 //! Plays the project of the website guide "Let TypeScript check your names" without a window, so
-//! each code part of the page runs in CI.
+//! the player code of the page runs in CI.
 
 use phi_core::App;
 use phi_engine::script::ScriptRuntime;
