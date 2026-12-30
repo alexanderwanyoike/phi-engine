@@ -126,6 +126,7 @@ mod windowed_host;
 pub use phi_animation as animation;
 pub use phi_asset as asset;
 pub use phi_audio as audio;
+pub use phi_cloth as cloth;
 pub use phi_core as core;
 pub use phi_input as input;
 #[cfg(feature = "live_tools")]

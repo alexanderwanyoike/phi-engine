@@ -2815,6 +2815,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "phi_cloth"
+version = "0.16.0"
+dependencies = [
+ "phi_core",
+ "phi_scene",
+]
+
+[[package]]
 name = "phi_core"
 version = "0.16.0"
 dependencies = [
@@ -2836,6 +2844,7 @@ dependencies = [
  "phi_animation",
  "phi_asset",
  "phi_audio",
+ "phi_cloth",
  "phi_core",
  "phi_input",
  "phi_json",
