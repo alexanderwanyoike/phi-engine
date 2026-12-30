@@ -140,12 +140,13 @@ impl PhysicsRigFile {
         let Some(part_layer) = mask.iter().find(|layer| self.layers.contains(layer)) else {
             return Ok(());
         };
-        if self.parts.is_empty() {
+        let cloth_layers = piece.layers.as_ref().unwrap_or(&self.layers);
+        if self.parts.is_empty() || cloth_layers.iter().any(|layer| self.mask.contains(layer)) {
             return Ok(());
         }
         // The fix of the other case, a layer of the parts in the mask of the rig, would make the
         // parts touch each other.
-        let Some(cloth_layers) = &piece.layers else {
+        if piece.layers.is_none() {
             return Err(error(
                 path,
                 format_args!("{field}.mask"),
@@ -156,9 +157,6 @@ impl PhysicsRigFile {
                     rig_field("mask")
                 ),
             ));
-        };
-        if cloth_layers.iter().any(|layer| self.mask.contains(layer)) {
-            return Ok(());
         }
         Err(error(
             path,
