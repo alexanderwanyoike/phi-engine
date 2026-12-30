@@ -5,8 +5,8 @@ declare const entity: Entity;
 
 const model = 'assets/models/hero.glb';
 const rig = entity.get(PhysicsRig.of(model));
-const tail: ClothPiece | undefined = rig?.cloth('tail_a');
-export const name: string | undefined = tail?.name;
+const tail: ClothPiece<typeof model> | undefined = rig?.cloth('tail_a');
+export const name: 'tail_a' | 'tail_b' | undefined = tail?.name;
 export const enabled: boolean | undefined = tail?.enabled;
 export const patch: ClothPatch = {
   stretchStiffness: 0.5,
@@ -32,3 +32,7 @@ tail?.set({ stiffness: 1 });
 tail?.set({ mass: '1' });
 // @ts-expect-error The mask has layers from phi.toml.
 tail?.set({ mask: ['wrold'] });
+// @ts-expect-error The rig of the hero has no cloth tail_c.
+rig?.cloth('tail_c');
+// @ts-expect-error The npc model has no cloth.
+entity.get(PhysicsRig.of('assets/models/npc.glb'))?.cloth('tail_a');
