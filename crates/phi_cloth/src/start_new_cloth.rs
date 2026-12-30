@@ -38,6 +38,7 @@ pub(crate) fn start_new_cloth(world: &mut World) {
 }
 
 fn start_pieces(world: &mut World, model: Entity) {
+    give_back_bones_of_stopped_pieces(world, model);
     let new: Vec<(usize, ClothBodyPiece, PieceBuild, Vec<Entity>)> = {
         let (Some(cloth), Some(rest)) = (
             world.get_component::<RigCloth>(model),
@@ -89,6 +90,36 @@ fn start_pieces(world: &mut World, model: Entity) {
             .expect("the model has its entries")
             .pieces
             .insert(at, entry);
+    }
+}
+
+/// The placement gives each free bone a `ClipPose`, so a piece that is off or has no inverse
+/// before its first start gives its bones to the clip.
+fn give_back_bones_of_stopped_pieces(world: &mut World, model: Entity) {
+    let stopped: Vec<RigClothPiece> = {
+        let (Some(cloth), Some(rest)) = (
+            world.get_component::<RigCloth>(model),
+            world.get_component::<ClothRest>(model),
+        ) else {
+            return;
+        };
+        cloth
+            .pieces
+            .iter()
+            .zip(&rest.shapes)
+            .enumerate()
+            .filter(|&(index, (piece, shape))| {
+                rest.builds[index].is_none()
+                    && piece.bones[piece.pinned_bones()..]
+                        .iter()
+                        .any(|&bone| world.get_component::<ClipPose>(bone).is_some())
+                    && !(piece.enabled && has_inverse(world, piece, shape))
+            })
+            .map(|(_, (piece, _))| piece.clone())
+            .collect()
+    };
+    for piece in stopped {
+        piece.give_free_bones_to_clip(world);
     }
 }
 
