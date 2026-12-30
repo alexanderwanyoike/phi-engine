@@ -12,7 +12,8 @@ use crate::{draw_order_2d, Camera3DDesc, Msaa};
 #[derive(Debug, Clone, Default)]
 pub struct ParticleFrame {
     pub draws: ParticleDraws,
-    /// The view layer bit of the entity of each draw, in the order of `draws.draws`.
+    /// The view layer bit of the entity of each draw, in the order of `draws.draws`. A draw of a
+    /// hidden tree has the bit 0, which is on no mask, so a capture can show it again later.
     pub layer_bits: Vec<u32>,
     /// True when an entity uses a loaded effect with an emitter that has soft edges. It does
     /// not change when emitters go on or off the screen, so the depth targets that soft edges
@@ -47,19 +48,26 @@ impl ParticleFrame {
         camera: &Camera3DDesc,
         visible: fn(&World, Entity) -> bool,
     ) -> Self {
-        // The instances of a hidden emitter stay in the list, unread.
-        draws.draws.retain(|draw| visible(world, draw.entity));
         sort_alpha_far_to_near(&mut draws, camera);
-        let layer_bits = draws
+        Self { draws, ..self }.with_layer_bits(world, visible)
+    }
+
+    /// Reads the view layer and the visibility of each draw from the world again.
+    pub(crate) fn with_layer_bits(
+        self,
+        world: &World,
+        visible: fn(&World, Entity) -> bool,
+    ) -> Self {
+        let layer_bits = self
+            .draws
             .draws
             .iter()
-            .map(|draw| layer_bit(world, draw.entity))
+            .map(|draw| match visible(world, draw.entity) {
+                true => layer_bit(world, draw.entity),
+                false => 0,
+            })
             .collect();
-        Self {
-            draws,
-            layer_bits,
-            ..self
-        }
+        Self { layer_bits, ..self }
     }
 
     /// The 3D draws on the view layers of the camera with the view depth of their emitter

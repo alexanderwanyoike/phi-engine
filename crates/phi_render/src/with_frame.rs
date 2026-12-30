@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_scene::{propagate_transforms, DebugLineSource, ParticleDraws};
+use phi_scene::{propagate_transforms, visible_in_tree, DebugLineSource, ParticleDraws};
 use phi_ui::UiFonts;
 
 use crate::FrameDesc;
@@ -38,7 +38,8 @@ pub fn with_current_frame<T>(
         world.get_resource::<ParticleDraws>(),
         world.get_resource::<FrameDesc>(),
     ) {
-        frame.particles = last.particles.clone();
+        let particles = last.particles.clone();
+        frame.particles = particles.with_layer_bits(world, visible_in_tree);
     }
     with_fonts(world, |_, fonts| draw(&frame, fonts))
 }
