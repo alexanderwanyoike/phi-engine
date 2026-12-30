@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, EntityHashMap, Transform2D, Transform3D, World};
 use phi_scene::{Body, BodyKind, BodyPoses2D, BodyPoses3D, CharacterBody};
@@ -43,6 +43,15 @@ impl WireBodyPoses {
             two: changed(&self.two, &last.two, |pose| pose.id),
             three: changed(&self.three, &last.three, |pose| pose.id),
         }
+    }
+
+    /// Removes the poses that a failed step sent, so the next step sends them again, also when
+    /// they went back.
+    pub(crate) fn forget(&mut self, two: &[WireBodyPose2D], three: &[WireBodyPose3D]) {
+        let two: HashSet<i64> = two.iter().map(|pose| pose.id).collect();
+        let three: HashSet<i64> = three.iter().map(|pose| pose.id).collect();
+        self.two.retain(|pose| !two.contains(&pose.id));
+        self.three.retain(|pose| !three.contains(&pose.id));
     }
 }
 

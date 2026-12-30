@@ -207,7 +207,7 @@ export class EntitySync {
   }
 
   /** A script change of the key that Rust does not have yet stays, so the Rust value does not. */
-  private takesRustValue(entity: RuntimeEntity, key: DataKey): boolean {
+  takesRustValue(entity: RuntimeEntity, key: DataKey): boolean {
     const values = this.sharedValues.get(entity.id);
     return (
       this.pendingKeys.get(entity)?.has(key) !== true &&

@@ -1,4 +1,5 @@
 import { registerComponents } from "phi-engine/scene";
+import { Body3dReporter } from "./Body3dReporter";
 import { BodyReporter } from "./BodyReporter";
 import { BreakComparisonOnSignal } from "./BreakComparisonOnSignal";
 import { CharacterReporter } from "./CharacterReporter";
@@ -11,14 +12,17 @@ import { MeshReporter } from "./MeshReporter";
 import { MoveAndBreakOnSignal } from "./MoveAndBreakOnSignal";
 import { RecolourAndThrowOnSignal } from "./RecolourAndThrowOnSignal";
 import { RecolourOnSignal } from "./RecolourOnSignal";
+import { SendTextOnSignal } from "./SendTextOnSignal";
 import { SetYToSeven } from "./SetYToSeven";
 import { SpawnFollower } from "./SpawnFollower";
 import { SpriteAndBiasReporter } from "./SpriteAndBiasReporter";
 import { SpriteReporter } from "./SpriteReporter";
 import { TargetReporter } from "./TargetReporter";
+import { TargetValuesReporter } from "./TargetValuesReporter";
 import { ThrowOnSignal } from "./ThrowOnSignal";
 
 registerComponents({
+  Body3dReporter,
   BodyReporter,
   BreakComparisonOnSignal,
   CharacterReporter,
@@ -31,10 +35,12 @@ registerComponents({
   MoveAndBreakOnSignal,
   RecolourAndThrowOnSignal,
   RecolourOnSignal,
+  SendTextOnSignal,
   SetYToSeven,
   SpawnFollower,
   SpriteAndBiasReporter,
   SpriteReporter,
   TargetReporter,
+  TargetValuesReporter,
   ThrowOnSignal,
 });

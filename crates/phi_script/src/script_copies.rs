@@ -14,13 +14,14 @@ use phi_scene::{
 };
 use serde::Serialize;
 
+use crate::bridge::StepPayload;
 use crate::local_reads::LocalReads;
 use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D, WireBodyPoses};
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D, WireTransforms};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum WireDataKey {
     Transform2d,
@@ -222,13 +223,18 @@ pub(crate) struct CopyChanges<'w> {
 #[derive(Default)]
 pub(crate) struct ScriptCopies {
     copies: HashMap<i64, SharedData>,
-    /// The entities whose 3D transform the scripts read on demand in the last successful step.
+    /// The entities whose 3D transform the scripts read on demand in the last successful step and
+    /// in the failed steps after it.
     on_demand: HashSet<i64>,
+    /// The keys that the failed steps after the last successful step sent. The scripts can have
+    /// those values, so an equal copy does not show that the scripts have the value of the world.
+    unaccepted: HashMap<i64, HashSet<WireDataKey>>,
 }
 
 impl ScriptCopies {
     /// Compares the world with the copies. The scripts get these changes until a step succeeds,
-    /// because `refresh` replaces the copies only after a successful step.
+    /// because `refresh` replaces the copies only after a successful step. They also get each key
+    /// that a failed step sent, because the world can go back to the copy after that step.
     ///
     /// The 3D transform of a bone that a Rust system poses goes into `reads` and not into an
     /// update, with the rules of ADR 0018 for a bone that stops being posed or is removed.
@@ -259,20 +265,27 @@ impl ScriptCopies {
                 continue;
             };
             let current = tables.read(entity);
+            let unaccepted = self.unaccepted.get(&id);
+            let is_unaccepted = |key| unaccepted.is_some_and(|keys| keys.contains(&key));
             let mut changed = Vec::new();
-            if current.hidden != copy.hidden {
+            if current.hidden != copy.hidden || is_unaccepted(WireDataKey::Hidden) {
                 changed.push(WireDataKey::Hidden);
             }
-            if current.transform2d != copy.transform2d_with_pose(poses_2d.get(&id).copied()) {
+            if current.transform2d != copy.transform2d_with_pose(poses_2d.get(&id).copied())
+                || is_unaccepted(WireDataKey::Transform2d)
+            {
                 changed.push(WireDataKey::Transform2d);
             }
             match current.transform3d {
                 Some(transform)
-                    if copy.transform3d.is_some() && has_owned_pose_history_3d(world, entity) =>
+                    if copy.transform3d.is_some()
+                        && !is_unaccepted(WireDataKey::Transform3d)
+                        && has_owned_pose_history_3d(world, entity) =>
                 {
                     changes.reads.insert(id, transform);
                 }
                 _ if self.on_demand.contains(&id)
+                    || is_unaccepted(WireDataKey::Transform3d)
                     || current.transform3d
                         != copy.transform3d_with_pose(poses_3d.get(&id).copied()) =>
                 {
@@ -285,14 +298,14 @@ impl ScriptCopies {
                 current
                     .render_changes(copy)
                     .into_iter()
-                    .filter_map(|(differs, key)| differs.then_some(key)),
+                    .filter_map(|(differs, key)| (differs || is_unaccepted(key)).then_some(key)),
             );
             let render_count = changed.len();
             changed.extend(
                 current
                     .physics_changes(copy)
                     .into_iter()
-                    .filter_map(|(differs, key)| differs.then_some(key)),
+                    .filter_map(|(differs, key)| (differs || is_unaccepted(key)).then_some(key)),
             );
             if changed.is_empty() {
                 continue;
@@ -329,6 +342,39 @@ impl ScriptCopies {
         reads
     }
 
+    /// After a failed step, the scripts can have all, some or none of its data. They keep the data
+    /// of a new entity from the first step that gave it, so that data becomes its copy.
+    pub(crate) fn retry(
+        &mut self,
+        world: &World,
+        js_to_world: &HashMap<i64, Entity>,
+        sent: &StepPayload<'_>,
+    ) {
+        let tables = SharedTables::new(world);
+        for new in &sent.new_entities {
+            if let Some(&entity) = js_to_world.get(&new.id) {
+                self.copies
+                    .entry(new.id)
+                    .or_insert_with(|| tables.read(entity));
+            }
+        }
+        self.on_demand.extend(&sent.local_reads);
+        for update in &sent.entity_updates {
+            self.unaccepted
+                .entry(update.id)
+                .or_default()
+                .extend(&update.changed);
+        }
+        let poses_2d = sent.body_poses_2d.iter().map(|pose| pose.id);
+        let poses_3d = sent.body_poses.iter().map(|pose| pose.id);
+        for (id, key) in poses_2d
+            .map(|id| (id, WireDataKey::Transform2d))
+            .chain(poses_3d.map(|id| (id, WireDataKey::Transform3d)))
+        {
+            self.unaccepted.entry(id).or_default().insert(key);
+        }
+    }
+
     /// After a successful step and its commands, the scripts have the values of the world, apart
     /// from the values that Rust refused, and they read on demand the transforms of `reads`.
     pub(crate) fn refresh(
@@ -339,6 +385,7 @@ impl ScriptCopies {
     ) {
         let tables = SharedTables::new(world);
         self.on_demand = reads.ids().into_iter().collect();
+        self.unaccepted.clear();
         self.copies.clear();
         self.copies.extend(
             world_to_js
@@ -351,6 +398,7 @@ impl ScriptCopies {
     pub(crate) fn clear(&mut self) {
         self.copies.clear();
         self.on_demand.clear();
+        self.unaccepted.clear();
     }
 }
 
