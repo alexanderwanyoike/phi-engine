@@ -6,6 +6,10 @@ mod animation;
 mod fall;
 #[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
 mod glb;
+#[path = "rig_make/human_model.rs"]
+mod human_model;
+#[path = "rig_make/skin_size.rs"]
+mod skin_size;
 #[path = "rig_make/spine_model.rs"]
 mod spine_model;
 

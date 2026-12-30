@@ -9,6 +9,7 @@ use super::error::{hint, RigMakeError};
 use super::joint_angles::JointAngles;
 use super::model_source::ModelSource;
 use super::part_shape::part_shape;
+use super::skin_radii::SkinRadii;
 use super::RigMakeArgs;
 
 /// The limits of a ball for a model with no clips.
@@ -42,10 +43,11 @@ impl MadeRig {
                 bone(nodes, name, model_file)
             })
             .collect::<Result<Vec<usize>, _>>()?;
+        let skin_radii = SkinRadii::new(nodes, &bones, &source.skinned);
         let mut all_angles = Vec::new();
         let mut parts = Vec::with_capacity(bones.len());
         for &bone in &bones {
-            let shape = part_shape(nodes, bone, placement_scale)?;
+            let shape = part_shape(nodes, bone, skin_radii.of(bone), placement_scale)?;
             let name = nodes[bone].name.clone();
             let mut joint = None;
             if let Some(above) = part_above(nodes, &bones, bone) {

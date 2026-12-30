@@ -24,21 +24,23 @@ The parts of a rig never touch the character body of their model, so you do not 
 phi rig make prefabs/enemies/enemy.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
 ```
 
-Each part is a capsule along its bone to its child bone, and each part below another part gets a ball joint. The limits of each ball contain the angles of all clips of the model, with 5 degrees more on each side. The command prints the angles of each part, so you can see which part turns around one axis only. Such a part, for example a knee, can be a hinge. Change it by hand.
+Each part is a capsule along its bone to its child bone. The skin around the bone gives its radius. Each part below another part gets a ball joint. The limits of each ball contain the angles of all clips of the model, with 5 degrees more on each side. The command prints the angles of each part, so you can see which part turns around one axis only. Such a part, for example a knee, can be a hinge. Change it by hand.
 
-Check the masses by hand. The command gives each capsule the mass of water, and a capsule has a radius of one tenth of its bone. Hips and spine bones are short, so their parts get very small masses. On a game character with 28 bones, the command gave the hips 0.05 kg and the whole body 9.2 kg. A body of about 68 kg falls well, with these masses:
+The command gives each capsule the mass of water. A game character of 1.8 m with 28 bones and 11 parts gets 80 kg, with these masses:
 
-| Part           | Mass   |
-| -------------- | ------ |
-| Hips           | 11 kg  |
-| Lower spine    | 20 kg  |
-| Head           | 5 kg   |
-| Each thigh     | 8 kg   |
-| Each shin      | 4 kg   |
-| Each upper arm | 2.2 kg |
-| Each forearm   | 1.6 kg |
+| Part           | Mass          |
+| -------------- | ------------- |
+| Hips           | 11.7 kg       |
+| Spine          | 14.9 kg       |
+| Head           | 4.9 kg        |
+| Each thigh     | 9 to 10 kg    |
+| Each shin      | 9 to 10 kg    |
+| Each upper arm | 2.7 to 3.4 kg |
+| Each forearm   | 2.4 kg        |
 
-Keep each part at most 20 times as heavy as the lightest part that carries it. A heavy part on a light part makes a chain that shakes and stretches.
+Give each arm and each leg its parts. The skin of a bone with no part goes to the nearest part above it, so a torso with no arm parts below it gets too wide. A shin with no foot part also gets too wide, as in this table. Add a foot part, or make the shin smaller by hand. A model with no skin gets thin parts with a radius of one tenth of the bone, and their masses are too small. Set these masses by hand.
+
+If you change a mass, keep each part at most 20 times as heavy as the lightest part that carries it. A heavy part on a light part makes a chain that shakes and stretches.
 
 The block character of this page has no child bones below its arms and legs, so the command cannot make its rig. This rig is written by hand. Each block has a box part, and the legs are hinges at the hips:
 
