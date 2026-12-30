@@ -39,6 +39,7 @@ pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
 pub(crate) use phi_scene::{
     has_interpolated_body_3d as has_interpolated_body,
+    has_owned_pose_history_3d as has_owned_pose_history,
     validate_collider_shape_3d as validate_shape, world_transform_3d as world_transform,
     BodyImpulses3D as BodyImpulses, BodyPose3D as BodyPose, BodyPoses3D as BodyPoses,
     Collider3D as Collider, ColliderShape3D as ColliderShape,
