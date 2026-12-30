@@ -89,7 +89,7 @@ impl ClothSync {
                 // from the new place.
                 let piece = match found.map(|at| old.remove(at)) {
                     Some(piece) => {
-                        teleport(&piece, entry, bodies, rapier);
+                        teleport(&piece, bodies, rapier);
                         if piece.build == entry.build {
                             piece
                         } else {
@@ -282,12 +282,9 @@ fn physics_body(bodies: &BTreeMap<u32, PhysicsBody>, entity: Entity) -> Option<&
 
 /// After a teleport of the followed body, each particle moves with the change of the Rapier pose
 /// of that body since the last step, and stops. So the cloth keeps its shape and gets no speed.
-fn teleport(
-    piece: &SoftPiece,
-    entry: &ClothBodyPiece,
-    bodies: &BTreeMap<u32, PhysicsBody>,
-    rapier: &mut RapierWorld,
-) {
+/// The body is the one of the last step, because a ragdoll that starts or stops in the phase of
+/// the teleport changes the followed body, and the old body teleported with the character.
+fn teleport(piece: &SoftPiece, bodies: &BTreeMap<u32, PhysicsBody>, rapier: &mut RapierWorld) {
     let Some((followed, old)) = piece.followed_at_step_end else {
         return;
     };
@@ -295,7 +292,7 @@ fn teleport(
         return;
     };
     let new = *rapier.bodies[body.handle].position();
-    if entry.followed != Some(followed) || !body.teleport_since_step || new == old {
+    if !body.teleport_since_step || new == old {
         return;
     }
     let change = new * old.inverse();
