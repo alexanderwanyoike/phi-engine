@@ -20,4 +20,11 @@ impl ShapeSource {
             pinned_rows: piece.file.pinned_rows,
         }
     }
+
+    pub(crate) fn is_of(&self, piece: &RigClothPiece) -> bool {
+        self.name == piece.file.name
+            && self.bones == piece.bones
+            && self.columns == piece.file.columns
+            && self.pinned_rows == piece.file.pinned_rows
+    }
 }

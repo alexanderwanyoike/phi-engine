@@ -2,7 +2,6 @@ use phi_core::{Entity, World};
 use phi_scene::{ClothBody, RigCloth};
 
 use crate::cloth_rest::ClothRest;
-use crate::shape_source::ShapeSource;
 
 /// Gives the rest shapes and the entries of each model the order of the pieces of a new rig. A
 /// piece with the same name and grid keeps its rest shape, its build and its entry, and
@@ -23,8 +22,7 @@ pub(crate) fn follow_new_rig(world: &mut World) {
         ) else {
             continue;
         };
-        let sources: Vec<ShapeSource> = cloth.pieces.iter().map(ShapeSource::of).collect();
-        if rest.sources == sources {
+        if rest.is_of(cloth) {
             continue;
         }
         let Some(followed) = rest.follow(world, cloth) else {

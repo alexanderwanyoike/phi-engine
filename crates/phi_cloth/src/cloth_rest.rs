@@ -37,6 +37,16 @@ impl ClothRest {
         })
     }
 
+    /// Whether the rest shapes are those of the pieces of `cloth`, in their order.
+    pub(crate) fn is_of(&self, cloth: &RigCloth) -> bool {
+        self.sources.len() == cloth.pieces.len()
+            && self
+                .sources
+                .iter()
+                .zip(&cloth.pieces)
+                .all(|(source, piece)| source.is_of(piece))
+    }
+
     /// The rest shapes of the pieces of `cloth`. A piece with the source of an old piece keeps its
     /// shape and build. `None` if a script despawned a bone of a new piece.
     pub(crate) fn follow(&self, world: &World, cloth: &RigCloth) -> Option<Self> {
@@ -44,12 +54,11 @@ impl ClothRest {
         let mut shapes = Vec::new();
         let mut builds = Vec::new();
         for piece in &cloth.pieces {
-            let source = ShapeSource::of(piece);
-            let (shape, build) = match self.sources.iter().position(|old| *old == source) {
+            let (shape, build) = match self.sources.iter().position(|old| old.is_of(piece)) {
                 Some(old) => (self.shapes[old].clone(), self.builds[old]),
                 None => (RestShape::of(world, piece)?, None),
             };
-            sources.push(source);
+            sources.push(ShapeSource::of(piece));
             shapes.push(shape);
             builds.push(build);
         }
