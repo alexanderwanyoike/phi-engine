@@ -172,7 +172,8 @@ mod game_sky {
     }
 
     #[test]
-    fn game_sky_cubes_draw_again_for_params_reload_failure_and_colours_but_not_for_time_or_sun() {
+    fn game_sky_cubes_draw_again_for_params_reload_and_colours_but_not_for_time_sun_or_a_broken_save(
+    ) {
         for level in [RenderLevel::Full, RenderLevel::Standard] {
             let reader = MemoryReader::default();
             let mut world = world(&reader);
@@ -206,29 +207,22 @@ mod game_sky {
                 &mut world,
                 &format!("{TINT_SKY}\n// Saved again.\n"),
             );
-            assert_eq!(draw(FrameDesc::extract(&world)).0, 3, "{level:?}: reload");
+            let (count, good_pixels) = draw(FrameDesc::extract(&world));
+            assert_eq!(count, 3, "{level:?}: reload");
 
             save_shader(&reader, &mut world, TYPE_ERROR_SKY);
-            let failed = FrameDesc::extract(&world);
-            let (count, failed_pixels) = draw(failed.clone());
-            assert_eq!(count, 4, "{level:?}: failed shader");
-            assert_eq!(draw(failed.clone()).0, 4, "{level:?}: still failed");
-            let mut gradient = failed;
-            gradient.sky.material = None;
-            let gradient_pixels = HeadlessRenderer::new_with_level(16, 16, Some(level))
-                .unwrap()
-                .render_to_rgba8(&gradient, None)
-                .unwrap();
+            let (count, broken_pixels) = draw(FrameDesc::extract(&world));
+            assert_eq!(count, 3, "{level:?}: broken save");
             assert!(
-                failed_pixels == gradient_pixels,
-                "{level:?}: a failed sky does not light the scene as the gradient does"
+                broken_pixels == good_pixels,
+                "{level:?}: a broken save changed the sky light"
             );
 
             world.get_resource_mut::<Environment>().unwrap().sky_horizon =
                 Color::rgb(0.2, 0.9, 0.1);
             assert_eq!(
                 draw(FrameDesc::extract(&world)).0,
-                5,
+                4,
                 "{level:?}: sky colours"
             );
         }
