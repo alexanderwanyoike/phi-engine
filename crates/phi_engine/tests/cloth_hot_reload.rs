@@ -20,7 +20,7 @@ const SCENE: &str = "scenes/main.scn";
 fn tail(name: &str, tail: char) -> Value {
     json!({
         "name": name,
-        "bones": cloth_character::tail_bones(tail),
+        "bones": cloth_character::tail_bones(tail, cloth_character::TAIL_ROWS),
         "columns": cloth_character::TAIL_COLUMNS,
         "pinned_rows": 3,
     })
@@ -49,7 +49,11 @@ fn project() -> tempfile::TempDir {
          \"cloth\"]\n",
     )
     .unwrap();
-    fs::write(path.join(MODEL), cloth_character::cloth_character()).unwrap();
+    fs::write(
+        path.join(MODEL),
+        cloth_character::cloth_character(cloth_character::TAIL_ROWS),
+    )
+    .unwrap();
     fs::write(path.join(SCENE), scene(both_tails())).unwrap();
     folder
 }

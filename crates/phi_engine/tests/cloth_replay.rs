@@ -47,7 +47,11 @@ fn write_model_file() {
     let models = fixture().join("assets/models");
     std::fs::create_dir_all(&models).unwrap();
     let part = models.join(format!("cloth.glb.{}.part", std::process::id()));
-    std::fs::write(&part, cloth_character::cloth_character()).unwrap();
+    std::fs::write(
+        &part,
+        cloth_character::cloth_character(cloth_character::TAIL_ROWS),
+    )
+    .unwrap();
     std::fs::rename(&part, models.join("cloth.glb")).unwrap();
 }
 

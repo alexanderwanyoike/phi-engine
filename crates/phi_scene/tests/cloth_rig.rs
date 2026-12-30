@@ -23,7 +23,7 @@ const VERSION: u32 = 25;
 
 fn server() -> AssetServer {
     let reader = MemoryReader::default();
-    reader.insert(MODEL, cloth_character()).unwrap();
+    reader.insert(MODEL, cloth_character(TAIL_ROWS)).unwrap();
     reader.insert(FLAG, flag()).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
@@ -42,7 +42,7 @@ fn the_test_model_has_two_tails_below_the_neck_and_four_clips() {
     assert_eq!(names, ["idle", "walk", "turn", "jump"]);
     let neck = model.nodes().iter().position(|node| node.name == "Neck");
     for tail in ['A', 'B'] {
-        let bones = tail_bones(tail);
+        let bones = tail_bones(tail, TAIL_ROWS);
         assert_eq!(bones.len(), TAIL_ROWS * TAIL_COLUMNS);
         for bone in bones {
             let node = model.nodes().iter().find(|node| node.name == bone).unwrap();
@@ -88,7 +88,7 @@ fn world(ragdolls: bool, cloth: bool) -> World {
 }
 
 fn tail(name: &str, tail: char) -> Value {
-    json!({ "name": name, "bones": tail_bones(tail), "columns": TAIL_COLUMNS, "pinned_rows": 3 })
+    json!({ "name": name, "bones": tail_bones(tail, TAIL_ROWS), "columns": TAIL_COLUMNS, "pinned_rows": 3 })
 }
 
 /// A rig with no parts and the two tails.
@@ -147,7 +147,7 @@ fn a_rig_with_only_cloth_loads_with_the_cloth_plugin_and_no_ragdolls() {
         .map(|piece| piece.name.as_str())
         .collect();
     assert_eq!(names, ["tail_a", "tail_b"]);
-    assert_eq!(rig.file.cloth[0].bones, tail_bones('A'));
+    assert_eq!(rig.file.cloth[0].bones, tail_bones('A', TAIL_ROWS));
     assert_eq!(rig.file.cloth[0].columns, 3);
     assert_eq!(rig.file.cloth[0].pinned_rows, 3);
 }
@@ -175,7 +175,8 @@ fn a_rig_with_cloth_needs_the_cloth_plugin() {
 fn a_piece_has_the_defaults_of_the_design() {
     let mut world = world(false, true);
     let mut rig = cloth_rig();
-    rig["cloth"][0] = json!({ "name": "tail_a", "bones": tail_bones('A'), "columns": 3 });
+    rig["cloth"][0] =
+        json!({ "name": "tail_a", "bones": tail_bones('A', TAIL_ROWS), "columns": 3 });
     let root = try_spawn(&mut world, prefab(rig)).unwrap();
     let piece = model_rig(&world, root).file.cloth[0].clone();
     assert_eq!(piece.pinned_rows, 1);
@@ -543,7 +544,7 @@ fn the_placement_gives_each_piece_its_bones_and_each_free_bone_a_clip_pose_at_re
             .iter()
             .map(|&bone| world.get_component::<Name>(bone).unwrap().0.clone())
             .collect();
-        assert_eq!(names, tail_bones(tail));
+        assert_eq!(names, tail_bones(tail, TAIL_ROWS));
         for (index, &bone) in piece.bones.iter().enumerate() {
             let clip_pose = world.get_component::<ClipPose>(bone).map(|pose| pose.0);
             let rest: Option<Transform3D> = rest_transform(&world, bone);

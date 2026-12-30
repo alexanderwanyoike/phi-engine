@@ -1,5 +1,5 @@
-//! A character for cloth, made in code: `Root`, `Torso` and `Neck`, and two tails of
-//! `TAIL_ROWS` rows and `TAIL_COLUMNS` columns. Each tail bone is a child of `Neck`, and the bone
+//! A character for cloth, made in code: `Root`, `Torso` and `Neck`, and two tails of a given
+//! number of rows, normally `TAIL_ROWS`, and `TAIL_COLUMNS` columns. Each tail bone is a child of `Neck`, and the bone
 //! of tail `A`, row `r` and column `c` has the name `TailA_r_c`. Row 0 is at the neck, and each row
 //! is 0.025 below the row above it. The columns are 0.04 apart, and the two tails are 0.04
 //! apart, behind the torso.
@@ -42,9 +42,10 @@ const COLUMN_STEP: f32 = 0.04;
 const TAIL_BACK: f32 = -0.15;
 const TAIL_X: [(char, f32); 2] = [('A', -0.1), ('B', 0.02)];
 
-/// The bone names of tail `A` or `B`, in row order, as the `bones` of a cloth piece.
-pub fn tail_bones(tail: char) -> Vec<String> {
-    (0..TAIL_ROWS)
+/// The bone names of tail `A` or `B` with `rows` rows, in row order, as the `bones` of a cloth
+/// piece.
+pub fn tail_bones(tail: char, rows: usize) -> Vec<String> {
+    (0..rows)
         .flat_map(|row| (0..TAIL_COLUMNS).map(move |column| format!("Tail{tail}_{row}_{column}")))
         .collect()
 }
@@ -90,7 +91,8 @@ fn add_arms_and_cape(nodes: &mut Vec<Value>) {
     }
 }
 
-pub fn cloth_character() -> Vec<u8> {
+/// The model with `rows` rows in each tail.
+pub fn cloth_character(rows: usize) -> Vec<u8> {
     let mut nodes = vec![
         json!({ "name": "Root", "children": [1, 3] }),
         json!({ "name": "Torso", "translation": [0.0, 1.0, 0.0], "children": [NECK] }),
@@ -98,7 +100,7 @@ pub fn cloth_character() -> Vec<u8> {
         json!({ "name": "Tails", "mesh": 0, "skin": 0 }),
     ];
     for (tail, first_x) in TAIL_X {
-        for (index, name) in tail_bones(tail).into_iter().enumerate() {
+        for (index, name) in tail_bones(tail, rows).into_iter().enumerate() {
             let (row, column) = (index / TAIL_COLUMNS, index % TAIL_COLUMNS);
             let translation = [
                 first_x + COLUMN_STEP * column as f32,
@@ -124,7 +126,7 @@ pub fn cloth_character() -> Vec<u8> {
         "accessors": []
     });
     let mut bin = Vec::new();
-    add_tails_mesh(&mut root, &mut bin);
+    add_tails_mesh(&mut root, &mut bin, rows);
     let still = [NECK_REST, NECK_REST];
     neck_clip(
         &mut root,
@@ -190,12 +192,12 @@ fn turn(degrees: f32) -> [f32; 4] {
 }
 
 /// The place of each tail bone in the model, in the order of the joints of the skin.
-fn tail_places() -> Vec<Vec3> {
+fn tail_places(rows: usize) -> Vec<Vec3> {
     let neck = Vec3::new(0.0, 1.0, 0.0) + Vec3::from(NECK_REST);
     TAIL_X
         .iter()
         .flat_map(|&(_, first_x)| {
-            (0..TAIL_ROWS * TAIL_COLUMNS).map(move |index| {
+            (0..rows * TAIL_COLUMNS).map(move |index| {
                 let (row, column) = (index / TAIL_COLUMNS, index % TAIL_COLUMNS);
                 neck + Vec3::new(
                     first_x + COLUMN_STEP * column as f32,
@@ -207,8 +209,8 @@ fn tail_places() -> Vec<Vec3> {
         .collect()
 }
 
-fn add_tails_mesh(root: &mut Value, bin: &mut Vec<u8>) {
-    let places = tail_places();
+fn add_tails_mesh(root: &mut Value, bin: &mut Vec<u8>, rows: usize) {
+    let places = tail_places(rows);
     let count = places.len();
     let floats = |values: Vec<f32>| values.into_iter().flat_map(f32::to_le_bytes).collect();
     let positions = add_accessor(
@@ -245,11 +247,11 @@ fn add_tails_mesh(root: &mut Value, bin: &mut Vec<u8>) {
         floats([1.0, 0.0, 0.0, 0.0].repeat(count)),
         (5126, "VEC4", count),
     );
-    let tail = (TAIL_ROWS * TAIL_COLUMNS) as u16;
+    let tail = (rows * TAIL_COLUMNS) as u16;
     let columns = TAIL_COLUMNS as u16;
     let indices: Vec<u16> = (0..TAIL_X.len() as u16)
         .flat_map(|tail_index| {
-            (0..TAIL_ROWS as u16 - 1).flat_map(move |row| {
+            (0..rows as u16 - 1).flat_map(move |row| {
                 (0..columns - 1).flat_map(move |column| {
                     let a = tail_index * tail + row * columns + column;
                     let (b, c, d) = (a + 1, a + columns, a + columns + 1);

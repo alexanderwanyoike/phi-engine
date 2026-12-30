@@ -15,7 +15,7 @@ use phi_scene::{
 };
 use serde_json::{json, Value};
 
-use super::cloth_character::{cloth_character, tail_bones, TAIL_COLUMNS};
+use super::cloth_character::{cloth_character, tail_bones, TAIL_COLUMNS, TAIL_ROWS};
 
 pub const DT: f32 = 1.0 / 60.0;
 pub const MODEL: &str = "assets/models/cloth.glb";
@@ -25,7 +25,7 @@ pub fn rig() -> Value {
     let tail = |name: &str, tail: char| {
         json!({
             "name": name,
-            "bones": tail_bones(tail),
+            "bones": tail_bones(tail, TAIL_ROWS),
             "columns": TAIL_COLUMNS,
             "pinned_rows": PINNED_ROWS,
         })
@@ -86,7 +86,7 @@ pub fn app_of_scene(
     app.add_plugin(ClothPlugin);
     after(&mut app);
     let reader = MemoryReader::default();
-    reader.insert(MODEL, cloth_character()).unwrap();
+    reader.insert(MODEL, cloth_character(TAIL_ROWS)).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server.load::<Model>(MODEL).unwrap();
