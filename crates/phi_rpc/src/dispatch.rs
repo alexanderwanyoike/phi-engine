@@ -247,6 +247,7 @@ impl RpcDispatcher {
             "input.vibration" => crate::vibration::state(&app.world),
             "input.vibrate" => crate::vibration::play(&mut app.world, params),
             "input.stop_vibration" => crate::vibration::stop(&mut app.world),
+            "scene.set_parent" => crate::tree::set_parent(&mut app.world, params),
             "prefab.export" => crate::prefab_export::export(&app.world, &self.project, params),
             _ => self
                 .dispatch_validated(app, method, params)

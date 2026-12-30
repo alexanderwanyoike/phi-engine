@@ -9,6 +9,7 @@ use crate::physics_tool_schemas::physics_tool_definitions;
 use crate::ragdoll_tool_schemas::ragdoll_tool_definitions;
 use crate::save_tool_schemas::save_tool_definitions;
 use crate::settings_tool_schemas::settings_tool_definitions;
+use crate::tree_tool_schemas::tree_tool_definitions;
 use crate::vibration_tool_schemas::vibration_tool_definitions;
 
 pub(crate) fn raw_tool_definitions() -> Value {
@@ -372,8 +373,9 @@ pub(crate) fn raw_tool_definitions() -> Value {
         + 1;
     tools_list.splice(
         after_tree..after_tree,
-        animation_tool_definitions()
+        tree_tool_definitions()
             .into_iter()
+            .chain(animation_tool_definitions())
             .chain(particle_tool_definitions())
             .chain(physics_tool_definitions())
             .chain(ragdoll_tool_definitions())
