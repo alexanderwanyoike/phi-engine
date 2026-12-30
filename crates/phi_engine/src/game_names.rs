@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
-use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of};
+use phi_scene::{
+    effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of, ModelInstanceNode,
+};
 use phi_ui::UiAction;
 
 use crate::marker_names::MarkerNames;
@@ -38,6 +40,8 @@ pub struct GameNames {
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
     markers: MarkerNames,
+    /// The cloth names of the `physics_rig` of each placed model, from all its placements.
+    cloth: BTreeMap<String, BTreeSet<String>>,
     emitters: BTreeMap<String, BTreeSet<String>>,
     /// The kind of each material: `mesh`, `screen` or `sky`.
     materials: BTreeMap<String, String>,
@@ -78,6 +82,8 @@ impl GameNames {
         read_asset: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
     ) -> Result<Self, ProjectError> {
         let input = &manifest.input;
+        let placements = PlacementFiles::read(scenes, prefabs)?;
+        let placements = placements.placements();
         let mut names = Self {
             actions: input
                 .actions
@@ -107,7 +113,8 @@ impl GameNames {
             effects: BTreeSet::new(),
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
-            markers: MarkerNames::collect(PlacementFiles::read(scenes, prefabs)?.placements()),
+            markers: MarkerNames::collect(placements.iter().copied()),
+            cloth: cloth_names(&placements),
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
             cube_maps: BTreeSet::new(),
@@ -205,6 +212,11 @@ impl GameNames {
             .map(|(model, names)| (model, names.iter()));
         push_name_map(&mut text, "bones", bones);
         self.markers.push_typescript(&mut text);
+        let cloth = self
+            .cloth
+            .iter()
+            .map(|(model, names)| (model, names.iter()));
+        push_name_map(&mut text, "cloth", cloth);
         let emitters = self
             .emitters
             .iter()
@@ -221,6 +233,21 @@ impl GameNames {
         text.push_str(FOOTER);
         text
     }
+}
+
+fn cloth_names(placements: &[(&str, &ModelInstanceNode)]) -> BTreeMap<String, BTreeSet<String>> {
+    let mut models: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (_, placement) in placements {
+        let Some(rig) = &placement.physics_rig else {
+            continue;
+        };
+        if rig.cloth.is_empty() {
+            continue;
+        }
+        let names = models.entry(placement.model.to_string()).or_default();
+        names.extend(rig.cloth.iter().map(|piece| piece.name.clone()));
+    }
+    models
 }
 
 /// Writes `kind` as a union of `names`, or `never` when there are none.

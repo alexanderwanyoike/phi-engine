@@ -48,6 +48,7 @@ declare module "phi-engine/game" {
         "step": "Run" | "Walk";
       };
     };
+    cloth: Record<never, never>;
     images:
       | "assets/images/hero.png";
     sounds:

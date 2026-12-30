@@ -40,6 +40,7 @@ declare module "phi-engine/game" {
     };
     bones: Record<never, never>;
     markers: Record<never, never>;
+    cloth: Record<never, never>;
     emitters: Record<never, never>;
     materials: {
       "assets/materials/aurora-sky.mat": "sky";
