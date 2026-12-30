@@ -132,7 +132,8 @@ pub(crate) fn entry(
     shape: &RestShape,
 ) -> Option<ClothBodyPiece> {
     let anchor = world_transform_3d(world, shape.anchor)?;
-    let file = &piece.values();
+    let values = piece.values();
+    let file = &rig.map_or_else(|| values.clone(), |rig| values.in_rig(rig));
     Some(ClothBodyPiece {
         name: file.name.clone(),
         build: 0,
@@ -147,15 +148,8 @@ pub(crate) fn entry(
         bend_stiffness: file.bend_stiffness,
         damping: file.damping,
         mass: file.mass,
-        layers: file
-            .layers
-            .clone()
-            .or_else(|| rig.map(|rig| rig.layers.clone()))
-            .unwrap_or_default(),
-        mask: file
-            .mask
-            .clone()
-            .or_else(|| rig.map(|rig| rig.mask.clone())),
+        layers: file.layers.clone().unwrap_or_default(),
+        mask: file.mask.clone(),
         anchor: shape.anchor,
         followed: followed_body(world, shape.anchor),
         pins: piece_pins(world, piece)?,

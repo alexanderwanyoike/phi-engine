@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 use phi_scene::{
     apply_scene_command, live_cloth, rig_source_state, ClothError, ClothPieceFile,
-    MarkerSourceState, PhysicsRig, SceneCommand, SceneError, SetClothArgs,
+    MarkerSourceState, PhysicsRig, PhysicsRigFile, SceneCommand, SceneError, SetClothArgs,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -47,11 +47,8 @@ struct PieceValues {
 
 impl PieceValues {
     /// The live values have the mask of the rig for a piece with no mask.
-    fn live(piece: &ClothPieceFile, rig_mask: &[String]) -> Self {
-        Self {
-            mask: Some(piece.mask.clone().unwrap_or_else(|| rig_mask.to_vec())),
-            ..Self::file(piece)
-        }
+    fn live(piece: &ClothPieceFile, rig: &PhysicsRigFile) -> Self {
+        Self::file(&piece.in_rig(rig))
     }
 
     fn file(piece: &ClothPieceFile) -> Self {
@@ -88,7 +85,7 @@ fn report(world: &World, id: u64) -> Result<Value, RpcErrorObject> {
         .map(|piece| PieceReport {
             name: piece.file.name.clone(),
             enabled: piece.enabled,
-            values: PieceValues::live(&piece.values(), &rig.file.mask),
+            values: PieceValues::live(&piece.values(), &rig.file),
             file: PieceValues::file(&piece.file),
         })
         .collect();
