@@ -76,7 +76,7 @@ export class LampSwitch extends Component {
 
 A blueprint of `scene.spawn()` and the options of `scene.spawnPrefab()` also accept `visible`. With no `visible` option, a prefab keeps `hidden` of its file. `visible` of `Sprite2D` and `Mesh3D` is a different value. It hides only that shape, and it does not change `isVisibleInTree`.
 
-A value that is not `true` or `false` throws a `TypeError`. A write to an entity that is gone throws an error, as `setParent` does. A read of such an entity gives its last value.
+A value that is not `true` or `false` throws a `TypeError`. A write to an entity that is gone throws an error, as `setParent` does. A read of `visible` of such an entity gives its last value. Do not use `isVisibleInTree` of it, because it has no parent.
 
 In Rust, `visible = false` adds the `Hidden` component, and `true` removes it (see [Hidden trees](RENDERING.md#hidden-trees)). The scripts also see a change from `scene.update` or from Rust code (see [Changes from Other Tools](#changes-from-other-tools)).
 
