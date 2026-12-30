@@ -392,6 +392,9 @@ impl ScriptSession {
                 .host
                 .calls()
                 .with_context(context, || self.host.step(&payload));
+            if result.is_err() {
+                self.copies.retry(world, &context.js_to_world, &payload);
+            }
             transforms.reads = std::mem::take(&mut context.world_reads);
             (result, context, transforms)
         };
