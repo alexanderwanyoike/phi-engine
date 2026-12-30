@@ -5,19 +5,28 @@ use crate::{
     SceneError, SetClothArgs,
 };
 
-/// Changes the live state of one piece. The checks run before any change, so a bad value changes
-/// nothing.
-pub(crate) fn set(world: &mut World, args: SetClothArgs) -> Result<SceneCommandResult, SceneError> {
-    let model = Entity::from_u64(args.id);
+/// The cloth of the model `id`, in a game with the cloth plugin.
+///
+/// # Errors
+/// Returns an error if the entity is not live or has no cloth, or if the cloth plugin is off.
+pub fn live_cloth(world: &World, id: u64) -> Result<&RigCloth, SceneError> {
+    let model = Entity::from_u64(id);
     if !world.is_alive(model) {
-        return Err(SceneError::EntityNotFound(args.id));
+        return Err(SceneError::EntityNotFound(id));
     }
     if world.get_resource::<ClothEnabled>().is_none() {
         return Err(ClothError::PluginOff.into());
     }
-    let Some(cloth) = world.get_component::<RigCloth>(model) else {
-        return Err(ClothError::NoCloth(args.id).into());
-    };
+    world
+        .get_component::<RigCloth>(model)
+        .ok_or_else(|| ClothError::NoCloth(id).into())
+}
+
+/// Changes the live state of one piece. The checks run before any change, so a bad value changes
+/// nothing.
+pub(crate) fn set(world: &mut World, args: SetClothArgs) -> Result<SceneCommandResult, SceneError> {
+    let model = Entity::from_u64(args.id);
+    let cloth = live_cloth(world, args.id)?;
     let Some(index) = cloth
         .pieces
         .iter()

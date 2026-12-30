@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 use phi_scene::{
-    apply_scene_command, rig_source_state, ClothEnabled, ClothError, ClothPieceFile,
-    MarkerSourceState, PhysicsRig, RigCloth, SceneCommand, SceneError, SetClothArgs,
+    apply_scene_command, live_cloth, rig_source_state, ClothError, ClothPieceFile,
+    MarkerSourceState, PhysicsRig, SceneCommand, SceneError, SetClothArgs,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -70,19 +70,10 @@ pub(crate) fn state(world: &World, params: Value) -> Result<Value, RpcErrorObjec
 }
 
 fn report(world: &World, id: u64) -> Result<Value, RpcErrorObject> {
-    let model = Entity::from_u64(id);
-    if !world.is_alive(model) {
-        return Err(command_error(SceneError::EntityNotFound(id)));
-    }
-    if world.get_resource::<ClothEnabled>().is_none() {
-        return Err(command_error(ClothError::PluginOff.into()));
-    }
-    let (Some(cloth), Some(rig)) = (
-        world.get_component::<RigCloth>(model),
-        world.get_component::<PhysicsRig>(model),
-    ) else {
-        return Err(command_error(ClothError::NoCloth(id).into()));
-    };
+    let cloth = live_cloth(world, id).map_err(command_error)?;
+    let rig = world
+        .get_component::<PhysicsRig>(Entity::from_u64(id))
+        .ok_or_else(|| command_error(ClothError::NoCloth(id).into()))?;
     let pieces = cloth
         .pieces
         .iter()

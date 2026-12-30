@@ -185,6 +185,7 @@ pub use camera_limits::{CameraLimitError, CameraLimits, CAMERA_LIMITS};
 pub use clip_markers::{ClipMarker, ClipMarkers};
 pub use clip_plane::{ClipPlane, ClipPlaneError};
 pub use clock_span::ClockSpan;
+pub use cloth_command::live_cloth;
 pub use cloth_error::ClothError;
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
