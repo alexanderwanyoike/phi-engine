@@ -170,5 +170,6 @@ rig?.startRagdoll({ strength: 0.6 });
 
 - `ragdoll_start`, `ragdoll_stop` and `ragdoll_get_state` start, stop and read a ragdoll. `ragdoll_set_rig` gives a model a new rig, and `prefab_export_json` writes the rig of a prefab instance into its prefab file. `physics_set_joint` adds, changes or removes a joint. `phi rpc ragdoll <id>` prints the state.
 - `cloth_set` turns a piece of cloth off and on, tunes it and resets it, and `cloth_get_state` reads the pieces. `phi rpc cloth <id>` prints the state.
-- On the desktop, a saved prefab or a save of the current scene changes the rigs of the running game. A bad file keeps the last good rigs, and `ragdoll_get_state` gives its error as `file_error`.
+- On the desktop, a saved prefab or a save of the current scene changes the rigs of the running game. A bad file keeps the last good rigs, and `ragdoll_get_state` and `cloth_get_state` give its error as `file_error`.
 - A new rig stops the ragdoll of its model at once.
+- A new rig, from a save or from `ragdoll_set_rig`, starts again each piece of cloth that it changes, with the new values and with no values of `set()` or `cloth_set`. The piece keeps `enabled`. A piece that the new rig does not change stays as it is. The free bones of a piece that the new rig removes go back to the clip at once. A rig with only cloth needs no ragdoll plugin.

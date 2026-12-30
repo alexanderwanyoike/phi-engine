@@ -32,7 +32,7 @@ pub(crate) fn ragdoll_tool_definitions() -> Vec<Value> {
         json!({
             "name": "ragdoll_set_rig",
             "rpcMethod": "ragdoll.set_rig",
-            "description": format!("Give a model root a new physics rig, with the checks of a scene file. A new rig stops the ragdoll at once and makes new parts. The same rig changes nothing. A refused rig changes nothing. scene_export_json then writes the new rig. {STATE}"),
+            "description": format!("Give a model root a new physics rig, with the checks of a scene file. A new rig stops the ragdoll at once and makes new parts. A piece of cloth that the new rig changes starts again with the new values and loses the values of cloth_set, and the other pieces stay as they are. The same rig changes nothing. A rig with a cloth list and no parts needs only the cloth plugin, so it works in a game with ragdoll = false and cloth = true. A refused rig changes nothing. scene_export_json then writes the new rig. {STATE}"),
             "inputSchema": schema(&["id", "rig"], json!({
                 "id": model(),
                 "rig": {
