@@ -22,35 +22,54 @@ pub(crate) fn follow_cloth(world: &mut World) {
         .get_resource::<PhysicsInterpolationEnabled>()
         .is_none_or(|enabled| enabled.0);
     for model in models {
-        let (Some(cloth), Some(rest), Some(body)) = (
-            world.get_component::<RigCloth>(model).cloned(),
-            world.get_component::<ClothRest>(model).cloned(),
-            world.get_component::<ClothBody>(model).cloned(),
-        ) else {
+        // The pass takes the three components out for its run, as a clone of the bone names and
+        // the particles in each step costs more.
+        let cloth = world.remove_component::<RigCloth>(model);
+        let rest = world.remove_component::<ClothRest>(model);
+        let body = world.remove_component::<ClothBody>(model);
+        if let (Some(cloth), Some(rest), Some(body)) = (&cloth, &rest, &body) {
+            follow_model(world, cloth, rest, body, blends);
+        }
+        if let Some(cloth) = cloth {
+            world.insert_component(model, cloth);
+        }
+        if let Some(rest) = rest {
+            world.insert_component(model, rest);
+        }
+        if let Some(body) = body {
+            world.insert_component(model, body);
+        }
+    }
+}
+
+fn follow_model(
+    world: &mut World,
+    cloth: &RigCloth,
+    rest: &ClothRest,
+    body: &ClothBody,
+    blends: bool,
+) {
+    for ((piece, shape), entry) in cloth.pieces.iter().zip(&rest.shapes).zip(&body.pieces) {
+        // A command in a trigger callback can change the piece after the step.
+        let stepped = entry.build == rest.build && entry.positions.len() == piece.bones.len();
+        let Some(anchor) = entry.anchor_at_step_end.filter(|_| stepped) else {
             continue;
         };
-        for ((piece, shape), entry) in cloth.pieces.iter().zip(&rest.shapes).zip(&body.pieces) {
-            // A command in a trigger callback can change the piece after the step.
-            let stepped = entry.build == rest.build && entry.positions.len() == piece.bones.len();
-            let Some(anchor) = entry.anchor_at_step_end.filter(|_| stepped) else {
+        for free in &shape.free {
+            let bone = piece.bones[free.index];
+            let Some(&last) = world.get_component::<Transform3D>(bone) else {
                 continue;
             };
-            for free in &shape.free {
-                let bone = piece.bones[free.index];
-                let Some(&last) = world.get_component::<Transform3D>(bone) else {
-                    continue;
-                };
-                // A skipped bone stays at its last pose, so its blend stops there too.
-                let mut history = InterpolatedPose3D::new(last);
-                if let Some(pose) = free_pose(world, piece, shape, entry, anchor.0, free, last) {
-                    if let Some(&old) = world.get_component::<InterpolatedPose3D>(bone) {
-                        history = old;
-                    }
-                    history.advance(pose, blends);
-                    world.insert_component(bone, pose);
+            // A skipped bone stays at its last pose, so its blend stops there too.
+            let mut history = InterpolatedPose3D::new(last);
+            if let Some(pose) = free_pose(world, piece, shape, entry, anchor.0, free, last) {
+                if let Some(&old) = world.get_component::<InterpolatedPose3D>(bone) {
+                    history = old;
                 }
-                world.insert_component(bone, history);
+                history.advance(pose, blends);
+                world.insert_component(bone, pose);
             }
+            world.insert_component(bone, history);
         }
     }
 }
