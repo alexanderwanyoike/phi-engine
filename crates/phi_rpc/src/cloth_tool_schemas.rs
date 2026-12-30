@@ -27,7 +27,7 @@ pub(crate) fn cloth_tool_definitions() -> Vec<Value> {
         json!({
             "name": "cloth_get_state",
             "rpcMethod": "cloth.state",
-            "description": "Read the cloth of a model root. Gives the pieces in the order of the cloth list of the rig, source and file_error. Each piece has name, enabled, values (the values of now, with the values of cloth_set) and file (the values of the rig file): stretch_stiffness, bend_stiffness, damping, mass and mask. source gives the scene or prefab file and the JSON path of the placement, so an agent knows which file to save. file_error is the last error of a reload of that file, or null. Use render_capture_viewport to see the cloth.",
+            "description": "Read the cloth of a model root. Gives the pieces in the order of the cloth list of the rig, source and file_error. Each piece has name, enabled, values (the values of now, with the values of cloth_set) and file (the values of the rig file): stretch_stiffness, bend_stiffness, damping, mass and mask. A piece with no mask in the file has the mask of the rig in values and null in file. source gives the scene or prefab file and the JSON path of the placement, so an agent knows which file to save. file_error is the last error of a reload of that file, or null. Use render_capture_viewport to see the cloth.",
             "inputSchema": schema(&["id"], json!({ "id": model() }))
         }),
     ]

@@ -41,18 +41,26 @@ struct PieceValues {
     bend_stiffness: f32,
     damping: f32,
     mass: f32,
-    /// The mask of the piece, or the mask of the rig.
-    mask: Vec<String>,
+    /// `None` in the file values of a piece with no mask in the file.
+    mask: Option<Vec<String>>,
 }
 
 impl PieceValues {
-    fn of(piece: &ClothPieceFile, rig_mask: &[String]) -> Self {
+    /// The live values have the mask of the rig for a piece with no mask.
+    fn live(piece: &ClothPieceFile, rig_mask: &[String]) -> Self {
+        Self {
+            mask: Some(piece.mask.clone().unwrap_or_else(|| rig_mask.to_vec())),
+            ..Self::file(piece)
+        }
+    }
+
+    fn file(piece: &ClothPieceFile) -> Self {
         Self {
             stretch_stiffness: piece.stretch_stiffness,
             bend_stiffness: piece.bend_stiffness,
             damping: piece.damping,
             mass: piece.mass,
-            mask: piece.mask.clone().unwrap_or_else(|| rig_mask.to_vec()),
+            mask: piece.mask.clone(),
         }
     }
 }
@@ -80,8 +88,8 @@ fn report(world: &World, id: u64) -> Result<Value, RpcErrorObject> {
         .map(|piece| PieceReport {
             name: piece.file.name.clone(),
             enabled: piece.enabled,
-            values: PieceValues::of(&piece.values(), &rig.file.mask),
-            file: PieceValues::of(&piece.file, &rig.file.mask),
+            values: PieceValues::live(&piece.values(), &rig.file.mask),
+            file: PieceValues::file(&piece.file),
         })
         .collect();
     let (source, file_error) = rig_source_state(world, rig);
