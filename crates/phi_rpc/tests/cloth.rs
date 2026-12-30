@@ -106,6 +106,7 @@ impl Agent {
     }
 }
 
+/// The number of pixels that are not the same.
 fn changed(before: &image::RgbaImage, after: &image::RgbaImage) -> usize {
     before
         .pixels()
@@ -145,17 +146,20 @@ fn cloth_state_gives_each_piece_with_its_live_and_file_values_the_source_and_no_
 #[test]
 fn an_agent_turns_a_piece_off_tunes_it_resets_it_and_sees_it_in_a_capture() {
     let (mut agent, id) = Agent::new();
+    // The same game with no cloth call. The steps are the same, so only the calls change pixels.
+    let (mut control, _) = Agent::new();
     agent.step(60);
-    let swinging = agent.capture();
+    control.step(60);
+    assert_eq!(changed(&agent.capture(), &control.capture()), 0);
     let off = agent.call(
         "cloth.set",
         json!({ "id": id, "cloth": "tail_a", "enabled": false }),
     );
     assert_eq!(off["pieces"][0]["enabled"], false);
     agent.step(1);
-    let still = agent.capture();
+    control.step(1);
     assert!(
-        changed(&swinging, &still) > 30,
+        changed(&agent.capture(), &control.capture()) > 0,
         "the piece that is off follows the clip"
     );
     let tuned = agent.call(
@@ -166,9 +170,10 @@ fn an_agent_turns_a_piece_off_tunes_it_resets_it_and_sees_it_in_a_capture() {
     assert_eq!(tuned["pieces"][0]["values"]["damping"], 8.0);
     assert_eq!(tuned["pieces"][0]["file"]["damping"], 4.0);
     agent.step(30);
+    control.step(30);
     assert!(
-        changed(&still, &agent.capture()) > 30,
-        "the piece is on again"
+        changed(&agent.capture(), &control.capture()) > 0,
+        "the piece starts again from its rest shape with the new damping"
     );
     let reset = agent.call(
         "cloth.set",
