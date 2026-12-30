@@ -6,6 +6,7 @@
 //! Apache 2.0). Phi calculates all entities in each call, without change detection, and walks
 //! the tree without recursion.
 
+mod decompose;
 mod global_transform_2d;
 mod global_transform_3d;
 mod local_transform;

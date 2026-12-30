@@ -16,7 +16,6 @@ phi_input.workspace = true
 phi_audio.workspace = true
 phi_storage.workspace = true
 phi_ui.workspace = true
-glam.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
@@ -31,6 +30,7 @@ js-sys.workspace = true
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
+glam.workspace = true
 phi_animation.workspace = true
 phi_test_log.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }
