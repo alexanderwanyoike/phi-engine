@@ -223,3 +223,25 @@ fn a_wrong_call_gives_invalid_params_or_a_server_error_with_the_text_of_the_engi
         "no call changed the cloth"
     );
 }
+
+#[test]
+fn ragdoll_set_rig_changes_the_cloth_in_a_game_with_no_ragdoll_plugin() {
+    let (mut agent, id) = Agent::new();
+    agent.call(
+        "cloth.set",
+        json!({ "id": id, "cloth": "tail_a", "set": { "damping": 8 } }),
+    );
+    let mut rig = rig();
+    rig["cloth"][1]["damping"] = json!(3);
+    let report = agent.call("ragdoll.set_rig", json!({ "id": id, "rig": rig }));
+    assert_eq!(report["ragdoll"], "off");
+    let state = agent.call("cloth.state", json!({ "id": id }));
+    assert_eq!(state["pieces"][0]["values"], values(8.0), "tail_a stays");
+    assert_eq!(state["pieces"][1]["file"], file(3.0));
+
+    let torso = json!({ "capsule": { "radius": 0.13, "height": 0.66 } });
+    rig["parts"] = json!([{ "bone": "Torso", "shape": torso, "mass": 8 }]);
+    let (code, message) = agent.error("ragdoll.set_rig", json!({ "id": id, "rig": rig }));
+    assert_eq!(code, INVALID_PARAMS);
+    assert!(message.contains("ragdolls are off"), "{message}");
+}
