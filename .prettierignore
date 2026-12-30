@@ -58,5 +58,6 @@
 /tests/replay/platformer-2d/phi-names.d.ts
 /tests/guides/2d-physics/phi-names.d.ts
 /tests/guides/ragdolls/phi-names.d.ts
+/tests/guides/cloth/phi-names.d.ts
 /tests/guides/typed-names/phi-names.d.ts
 /tests/web/mouse-look-project/phi-names.d.ts

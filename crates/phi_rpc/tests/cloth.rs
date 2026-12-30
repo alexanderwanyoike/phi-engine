@@ -23,7 +23,7 @@ fn rig() -> Value {
     let tail = |name: &str, tail: char| {
         json!({
             "name": name,
-            "bones": cloth_character::tail_bones(tail),
+            "bones": cloth_character::tail_bones(tail, cloth_character::TAIL_ROWS),
             "columns": cloth_character::TAIL_COLUMNS,
             "pinned_rows": 3,
         })
@@ -44,7 +44,10 @@ impl Agent {
     fn new() -> (Self, u64) {
         let reader = MemoryReader::default();
         reader
-            .insert(MODEL, cloth_character::cloth_character())
+            .insert(
+                MODEL,
+                cloth_character::cloth_character(cloth_character::TAIL_ROWS),
+            )
             .unwrap();
         let mut server = AssetServer::new(reader);
         server.add_loader(GltfLoader);

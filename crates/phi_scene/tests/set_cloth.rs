@@ -13,20 +13,25 @@ use phi_scene::{
 };
 use serde_json::{json, Value};
 
-use cloth_character::{cloth_character, tail_bones, TAIL_COLUMNS};
+use cloth_character::{cloth_character, tail_bones, TAIL_COLUMNS, TAIL_ROWS};
 
 const MODEL: &str = "assets/models/cloth.glb";
 /// The free bones of a tail start after its 3 pinned rows.
 const FREE: usize = 3 * TAIL_COLUMNS;
 
 fn tail(name: &str, tail: char) -> Value {
-    json!({ "name": name, "bones": tail_bones(tail), "columns": TAIL_COLUMNS, "pinned_rows": 3 })
+    json!({
+        "name": name,
+        "bones": tail_bones(tail, TAIL_ROWS),
+        "columns": TAIL_COLUMNS,
+        "pinned_rows": 3
+    })
 }
 
 /// A world with the model `Body`, with two tails, and an entity `Floor` with no model.
 fn world() -> World {
     let reader = MemoryReader::default();
-    reader.insert(MODEL, cloth_character()).unwrap();
+    reader.insert(MODEL, cloth_character(TAIL_ROWS)).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server.load::<Model>(MODEL).unwrap();
@@ -276,7 +281,7 @@ fn an_entity_with_no_cloth_or_the_plugin_off_gives_an_error() {
 #[test]
 fn a_command_cannot_change_the_physics_of_a_free_bone_of_cloth() {
     let mut world = world();
-    let bones = tail_bones('A');
+    let bones = tail_bones('A', TAIL_ROWS);
     let free = bones.last().unwrap();
     let id = named(&world, free).to_u64();
     let commands = [

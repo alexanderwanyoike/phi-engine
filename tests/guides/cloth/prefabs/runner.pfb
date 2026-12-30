@@ -1,0 +1,83 @@
+{
+  "version": 25,
+  "root": {
+    "name": "Runner",
+    "transform3d": { "position": [0, 1.01, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+    "character_body": {},
+    "collider3d": {
+      "shape": { "capsule": { "radius": 0.3, "height": 2 } },
+      "layers": ["characters"],
+      "mask": ["world"]
+    },
+    "scripts": [{ "component": "Runner", "props": {} }],
+    "children": [
+      {
+        "name": "Body",
+        "model": "assets/models/runner.glb",
+        "transform3d": { "position": [0, -1.0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+        "physics_rig": {
+          "layers": ["parts"],
+          "mask": ["world", "cloth"],
+          "parts": [
+            {
+              "bone": "Torso",
+              "shape": { "capsule": { "radius": 0.13, "height": 0.66 } },
+              "offset": [0, 0.2, 0],
+              "mass": 8
+            }
+          ],
+          "cloth": [
+            {
+              "name": "tail_a",
+              "bones": [
+                "TailA_0_0",
+                "TailA_0_1",
+                "TailA_0_2",
+                "TailA_1_0",
+                "TailA_1_1",
+                "TailA_1_2",
+                "TailA_2_0",
+                "TailA_2_1",
+                "TailA_2_2",
+                "TailA_3_0",
+                "TailA_3_1",
+                "TailA_3_2",
+                "TailA_4_0",
+                "TailA_4_1",
+                "TailA_4_2"
+              ],
+              "columns": 3,
+              "pinned_rows": 2,
+              "layers": ["cloth"],
+              "mask": ["parts", "cloth"]
+            },
+            {
+              "name": "tail_b",
+              "bones": [
+                "TailB_0_0",
+                "TailB_0_1",
+                "TailB_0_2",
+                "TailB_1_0",
+                "TailB_1_1",
+                "TailB_1_2",
+                "TailB_2_0",
+                "TailB_2_1",
+                "TailB_2_2",
+                "TailB_3_0",
+                "TailB_3_1",
+                "TailB_3_2",
+                "TailB_4_0",
+                "TailB_4_1",
+                "TailB_4_2"
+              ],
+              "columns": 3,
+              "pinned_rows": 2,
+              "layers": ["cloth"],
+              "mask": ["parts", "cloth"]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

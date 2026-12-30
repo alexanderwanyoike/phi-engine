@@ -46,7 +46,7 @@ fn rig() -> Value {
     let tail = |name: &str, tail: char| {
         json!({
             "name": name,
-            "bones": cloth_character::tail_bones(tail),
+            "bones": cloth_character::tail_bones(tail, cloth_character::TAIL_ROWS),
             "columns": cloth_character::TAIL_COLUMNS,
             "pinned_rows": 3,
             "layers": ["cloth"],
@@ -136,7 +136,10 @@ fn build(walks: bool) -> App {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rig_character/scripts/index.ts");
     let reader = MemoryReader::default();
     reader
-        .insert(MODEL, cloth_character::cloth_character())
+        .insert(
+            MODEL,
+            cloth_character::cloth_character(cloth_character::TAIL_ROWS),
+        )
         .unwrap();
     let mut app = LoadedProject::from_sources(
         "[project]\nname = 'Cloth capture'\n[plugins]\ncloth = true\nragdoll = true\n\

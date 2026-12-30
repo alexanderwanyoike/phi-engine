@@ -26,7 +26,7 @@ fn cloth_rig() -> Value {
     let tail = |name: &str, tail: char| {
         json!({
             "name": name,
-            "bones": cloth_character::tail_bones(tail),
+            "bones": cloth_character::tail_bones(tail, cloth_character::TAIL_ROWS),
             "columns": cloth_character::TAIL_COLUMNS,
             "pinned_rows": 3,
         })
@@ -72,7 +72,10 @@ fn build(toml: &str, entities: Value) -> App {
     let scene = json!({ "version": 25, "entities": entities });
     let reader = MemoryReader::default();
     reader
-        .insert(MODEL, cloth_character::cloth_character())
+        .insert(
+            MODEL,
+            cloth_character::cloth_character(cloth_character::TAIL_ROWS),
+        )
         .unwrap();
     LoadedProject::from_sources(
         toml,
@@ -326,7 +329,7 @@ fn steps(app: &mut App, count: u32) -> Vec<Vec<Vec3>> {
 
     let bones: Vec<Entity> = ['A', 'B']
         .iter()
-        .flat_map(|&tail| cloth_character::tail_bones(tail))
+        .flat_map(|&tail| cloth_character::tail_bones(tail, cloth_character::TAIL_ROWS))
         .map(|bone| named(&app.world, &bone))
         .collect();
     (0..count)

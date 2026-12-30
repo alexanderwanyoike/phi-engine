@@ -191,7 +191,10 @@ const CLOTH_MODEL: &str = "assets/models/cloth.glb";
 fn cloth_world() -> (World, EntityHashMap<i64>) {
     let reader = MemoryReader::default();
     reader
-        .insert(CLOTH_MODEL, cloth_character::cloth_character())
+        .insert(
+            CLOTH_MODEL,
+            cloth_character::cloth_character(cloth_character::TAIL_ROWS),
+        )
         .unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
@@ -205,7 +208,7 @@ fn cloth_world() -> (World, EntityHashMap<i64>) {
     let tail = |name: &str, tail: char| {
         json!({
             "name": name,
-            "bones": cloth_character::tail_bones(tail),
+            "bones": cloth_character::tail_bones(tail, cloth_character::TAIL_ROWS),
             "columns": cloth_character::TAIL_COLUMNS,
             "pinned_rows": 3,
         })
