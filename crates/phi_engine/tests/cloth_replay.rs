@@ -183,6 +183,28 @@ fn the_tails_touch_each_other_and_go_through_nothing() {
     );
 }
 
+#[test]
+fn the_desktop_gives_the_committed_recording_of_the_browser_test() {
+    let path = fixture().join("recording.jsonl");
+    let states = &played().states;
+    if std::env::var_os("PHI_RECORD_CLOTH").is_some() {
+        let lines: Vec<String> = states
+            .iter()
+            .map(|state| serde_json::to_string(state).unwrap())
+            .collect();
+        std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+    }
+    let committed: Vec<GameState> = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        states, &committed,
+        "Run with PHI_RECORD_CLOTH=1 to write the recording again."
+    );
+}
+
 #[derive(Default)]
 struct StepStates(Vec<GameState>);
 
