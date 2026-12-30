@@ -19,6 +19,8 @@ export interface GameState {
   texts: string[];
   /** The values of the bars of the visible interface layers. */
   bars: number[];
+  /** The number of entities that share each key. Their values are not in the state. */
+  duplicates?: Record<string, number>;
 }
 
 /** The entities that the recording keeps of each state. */
@@ -50,3 +52,6 @@ const readRecording = async (file: string): Promise<Recording> => {
 export const readLampwardenRecording = (): Promise<Recording> => readRecording('lampwarden.jsonl');
 
 export const readJumpBufferRecording = (): Promise<Recording> => readRecording('jump-buffer.jsonl');
+
+export const readPlatformer2dRecording = (): Promise<Recording> =>
+  readRecording('platformer-2d.jsonl');

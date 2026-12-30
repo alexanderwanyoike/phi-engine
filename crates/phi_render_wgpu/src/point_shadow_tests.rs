@@ -79,3 +79,34 @@ fn six_faces_fit_in_the_atlas_for_every_shadowed_point_light() {
         assert!(layout.point_slot(count, 0).is_none());
     }
 }
+
+#[test]
+fn a_point_light_with_no_caster_layers_leaves_its_shadow_slot_to_a_farther_light() {
+    let mut world = World::new();
+    for x in [1.0, 2.0] {
+        let light = world.spawn();
+        world.insert_component(light, phi_core::Transform3D::from_xyz(x, 0.0, 0.0));
+        world.insert_component(
+            light,
+            PointLight {
+                shadows: true,
+                ..PointLight::new(phi_core::Color::WHITE, 5.0, 8.0)
+            },
+        );
+    }
+    let mut frame = FrameDesc::extract(&world);
+    frame.camera_3d.position = Vec3::ZERO;
+    let near = frame
+        .point_lights
+        .iter()
+        .position(|light| light.position.x == 1.0)
+        .unwrap();
+    frame.point_lights[near].shadow_caster_mask = phi_scene::ViewLayerNames::default()
+        .mask(&phi_scene::ViewLayerSelection::Names(Vec::new()))
+        .unwrap();
+    frame.graphics.max_shadowed_point_lights = ShadowedLightLimit::try_from(1).unwrap();
+    assert_eq!(
+        selected_point_lights(&frame, RenderLevel::Standard),
+        [1 - near]
+    );
+}

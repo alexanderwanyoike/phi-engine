@@ -298,7 +298,12 @@ fn scenes_and_prefabs_wait_for_each_clip_file() {
         "entities": [{ "model": HARROW, "animator": animator }]
     }))
     .unwrap();
-    let paths = scene.asset_paths(&PrefabLibrary::default()).unwrap();
+    let paths = scene
+        .asset_paths(
+            &PrefabLibrary::default(),
+            &phi_scene::CollisionLayerNames::default(),
+        )
+        .unwrap();
     assert!(paths.contains(&moves));
     let mut world = world_with(&[HARROW]);
     let error = load_scene_into_world(&mut world, &scene).unwrap_err();
@@ -498,13 +503,14 @@ fn a_scene_load_clears_the_marker_events() {
 fn the_prefab_export_keeps_the_key_order_of_the_file() {
     // The keys are not in sorted order, so a sorted map would write another text.
     let text = format!(
-        r#"{{"version":23,"root":{{"name":"Harrow","children":[{{"name":"Body","model":"{HARROW}","animator":{{"markers":{{"Walk":{{"step":0.5}}}}}},"hidden":true}}],"tag":"enemy"}}}}"#
+        r#"{{"version":{version},"root":{{"name":"Harrow","children":[{{"name":"Body","model":"{HARROW}","animator":{{"markers":{{"Walk":{{"step":0.5}}}}}},"hidden":true}}],"tag":"enemy"}}}}"#,
+        version = phi_scene::SCENE_VERSION
     );
     let mut world = world();
     let prefab: Value = serde_json::from_str(&text).unwrap();
     let harrow = try_spawn(&mut world, prefab).unwrap();
     let path = ProjectPath::new(PREFAB).unwrap();
     let exported =
-        phi_scene::export_instance_markers(&world, &path, harrow, text.as_bytes()).unwrap();
+        phi_scene::export_prefab_instance(&world, &path, harrow, text.as_bytes()).unwrap();
     assert_eq!(serde_json::to_string(&exported).unwrap(), text);
 }

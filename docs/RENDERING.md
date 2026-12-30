@@ -15,7 +15,7 @@ Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 bo
 
 GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
 
-A sprite in a scene or prefab can name a PNG or JPEG file. Its optional region gives pixel coordinates in the original image. The filter is `smooth` or `pixelated`. An image requires shape `quad`. The transform controls the sprite size, and color and emissive modify the sampled pixels. Full and Standard batch adjacent sprites with the same image and filter without changing the draw order. Basic uses tiny-skia patterns of the image region with nearest or bilinear filtering and blends the tinted pixels into the HDR scene. It retains CPU pixel data. The tiny-skia alpha pattern provides coverage. The renderer samples straight linear RGB at the same coordinates in float precision to preserve dark emissive gradients before blending. It drops cached regions that were not drawn in the previous frame.
+A sprite in a scene or prefab can name a PNG or JPEG file. Its optional region gives pixel coordinates in the original image. The filter is `smooth` or `pixelated`. An image requires shape `quad`. The transform controls the sprite size. At a scale of 1, an image goes from -1 to 1 on each axis, so it is 2 units wide and high. A shape without an image uses `shape_half_size`, which is 1 when the file does not give it. At a scale of 1, a quad goes from `-shape_half_size` to `shape_half_size` on each axis and has round corners. A circle has a radius of `shape_half_size`, and the four points of a diamond touch the same square. The outer edge of a ring is at 0.96 of `shape_half_size`. The tip of a triangle points to -X. The triangle goes from -0.97 to 0.48 of `shape_half_size` on X and from -0.84 to 0.84 on Y. The renderer draws the quad of a shape 1 / 0.82 times larger than `shape_half_size`, because the glow needs space around the shape. A sprite with an image does not use `shape_half_size`, and `shape_half_size` must be a finite number above 0. The step to scene version 24 writes 0.82 into each shape sprite with no image of an older scene or prefab, so the shape keeps the size that it had before. `color` and `emissive` modify the sampled pixels. Full and Standard batch adjacent sprites with the same image and filter without changing the draw order. Basic uses tiny-skia patterns of the image region with nearest or bilinear filtering and blends the tinted pixels into the HDR scene. It retains CPU pixel data. The tiny-skia alpha pattern provides coverage. The renderer samples straight linear RGB at the same coordinates in float precision to preserve dark emissive gradients before blending. It drops cached regions that were not drawn in the previous frame.
 
 Example sprite in a scene:
 
@@ -198,6 +198,9 @@ flowchart TD
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can have no sun shadow outside the main view cascades.
 - Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
+- The largest size of a texture depends on the GPU of the player. WebGL2 permits at least 2048 pixels on each axis, and WebGPU permits at least 8192. So a fixed size of at most 2048 by 2048 works on each device. `render.stats` gives the limit of the active GPU as `max_texture_size`.
+- A fixed size above the limit stops the game at the first frame, on the desktop and in the browser: `render texture "feed" in phi.toml has size 32768 by 32768, but this GPU permits at most 8192 pixels on each axis`. A headless run and `render.capture` give the same error. Another render level cannot fix the file, so the browser page shows the error and does not try a lower level.
+- A scaled size above the limit follows the window, so the game does not stop. The texture gets one smaller scale for both axes and keeps its aspect ratio, and the log gives one warning with the wanted and the used size. A new warning comes only after the texture fitted and then became too large again. Texture cameras, sprites, interface images, captures and `render.textures` use the used size.
 - Basic ignores texture views and draws only the main view.
 
 ### Clip a texture view at a plane
@@ -360,7 +363,7 @@ Each 2D texture view draws the 2D particles on its view layers in its own list, 
 - **`velocity`.** The instance gives the world velocity times `stretch` in `axis_rotation.xyz`. The quad has its y axis along this axis, with a length of `size + |axis|`, and its width is `size`. It turns around the axis to face the camera, as Godot `PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY`. The rotation of the particle does not apply. A particle at rest draws as a billboard. A stretch axis, or a streak side, with a square length of `1e-12` or less counts as zero on all levels (`MIN_SQUARED_LENGTH` in `particle_look.wesl` and `particle_axes.rs`). So a velocity that drag made very small draws a billboard and not a NaN.
 - **`flat`.** The quad lies in the X and Y axes of the emitter in this frame, which the draw uniform gives as unit world vectors. It turns in that plane with the rotation of the particle. The scale of the entity changes only the size.
 
-The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` and `particles_2d_flipbook_and_streaks` check a flipbook, a `pixelated` image, streaks and a flat ring on Full, Standard and Basic, in 3D and 2D.
+The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` and `particles_2d_flipbook_and_streaks` check a flipbook, a `pixelated` image, streaks and a flat ring on Full, Standard and Basic, in 3D and 2D. The cases `particles_large_flat_ring` and `particles_flat_quad_at_near_plane` check that a large flat ring and a flat quad that crosses the near plane cover nearly the same pixels on Basic and Full.
 
 ### Ribbons
 
@@ -370,7 +373,7 @@ A `ribbon` draw joins the instances of its emitter, oldest first, into one strip
 - **The side.** `vs_ribbon` in `particle.wesl` makes the side of each point normal to its tangent and to the direction to the camera, so the strip faces each camera, also in a texture view. In 2D, the side is the tangent turned by 90 degrees. A side with a square length of `1e-12` or less uses the camera up axis, or the 2D Y axis.
 - **The look.** An image maps `u` along the whole ribbon and `v` across it. A shape gives the profile across the ribbon, on the centre line of the shape. So the default `circle` gives a strip with soft edges.
 - **Order.** The extract and the texture views do not sort the points of a ribbon, because the strip needs the spawn order.
-- **Basic.** `ribbon_segment.rs` blends each segment as two triangles with the top-left rule of `rasterizer.rs`, so a pixel on their shared edge blends once. The corner values blend linearly on the screen, not with the perspective blend of the GPU. A segment with a point behind the camera does not draw.
+- **Basic.** `ribbon_segment.rs` blends each segment as two triangles with the top-left rule of `screen_triangle.rs`, so a pixel on their shared edge blends once. The corner values blend linearly on the screen, not with the perspective blend of the GPU. A segment with a point behind the camera does not draw.
 
 The screenshot cases `particles_ribbon` and `particles_2d_ribbon` check, on Full, Standard and Basic, that a ribbon behind a moving entity draws as one band with no gap at its corners. On Full and Standard they also check a ribbon in a 3D and in a 2D texture view.
 
@@ -378,12 +381,12 @@ The screenshot cases `particles_ribbon` and `particles_2d_ribbon` check, on Full
 
 `crates/phi_render_cpu/src/particles.rs` draws `FrameDesc.particles` at the half size of Basic, with the same draws as Full and Standard (`ParticleFrame::draws_3d` and `draws_2d`).
 
-- **3D.** The 3D draws on the camera layers come after the meshes and before the sprites, far to near by emitter. `particle_quad.rs` blends each particle as a parallelogram in scene pixels, with the depth of its centre. A billboard is a turned square. A streak or a flat quad goes between the screen points of its two corner axes from `particle_axes.rs`, so a large flat quad near the camera has no perspective inside it. When a corner axis of a streak or a flat quad ends behind the camera, Basic does not draw that particle, while Full and Standard clip it. A pixel draws only in front of the depth that `Scene3d::depth_at` gives, and particles write no depth. Basic draws blend meshes as opaque, so particles behind a glass mesh do not show. A frame with 3D particles and no mesh draws the sky and the particles.
-- **Blends and fog.** The `add` and `alpha` blends and the fog are the same as on Full. Each particle takes `fog_amount` of `lighting.rs` at its centre.
+- **3D.** The 3D draws on the camera layers come after the meshes and before the sprites, far to near by emitter. `particle_quad.rs` blends a billboard as a turned square in scene pixels, with the depth of its centre, because all of it has one depth. `world_quad.rs` blends a streak or a flat quad with the corner axes of `particle_axes.rs`. It uses the triangle path of the meshes in `screen_triangle.rs`, so the quad has perspective, a depth for each pixel and a clip at the near plane, as on Full and Standard. A pixel draws only in front of the depth that `Scene3d::depth_at` gives, and particles write no depth. Basic draws blend meshes as opaque, so particles behind a glass mesh do not show. A frame with 3D particles and no mesh draws the sky and the particles.
+- **Blends and fog.** The `add` and `alpha` blends and the fog are the same as on Full. A billboard takes `fog_amount` of `lighting.rs` at its centre, and a streak or a flat quad takes it at each pixel.
 - **Looks.** Shapes use the sprite distances of `shape_sdf.rs`, with an edge of one scene pixel. Images sample the full image region of `cpu_images.rs`. A flipbook samples the cell of the frame. Basic has no mip maps, so a small particle averages a grid of up to 4 × 4 samples over its pixel. A render texture image does not draw on Basic.
 - **2D.** `draw_sprites` in `scene_2d.rs` puts each 2D draw before the first sprite with a higher `draw_order_2d` key, as on Full and Standard. 2D particles have no fog.
 
-The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks, the 2D flipbook and streaks, and the ribbons have Basic references. Basic does not draw texture views, so the texture view cases have none.
+The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks, the large flat quads, the 2D flipbook and streaks, and the ribbons have Basic references. Basic does not draw texture views, so the texture view cases have none.
 
 ### Particles in fog
 
@@ -430,7 +433,7 @@ An entity in a scene or prefab can have one named `view_layer`. Without this fie
 
 Set `"layers": ["default"]` on `camera2d`, `camera3d`, `texture_camera2d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
 
-For example, the main camera can draw the portal layer while the texture camera draws only the default layer. Lights ignore layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. Layers do not hide the sky or the interface.
+For example, the main camera can draw the portal layer while the texture camera draws only the default layer. A light lights the meshes on all layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. See [Shadow caster layers](#shadow-caster-layers) to limit the shadows of a light to some layers. Layers do not hide the sky or the interface.
 
 Unknown layer names give a load error with the file, field and known names. For an entity, the error also gives its name.
 
@@ -453,7 +456,7 @@ flowchart LR
 - **Contents**: the 2D camera with its clear (the sky or a colour), the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky colours, the ambient light and the fog), the `Sky` of the scene (its sky material and params), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
-- **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
+- **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. An `InterpolatedPose3D` has an effect only on a moving 3D body, and an `InterpolatedPose2D` only on a moving 2D body. Each physics plugin supplies the pose history of its dimension. Animated model nodes use `RenderPose3D` when present and interpolation is on. A limp bone of a ragdoll, and a bone that blends back to its clip, has no `RenderPose3D`, and uses the `InterpolatedPose3D` of its part. In the first blend step, `phi_ragdoll` sets the first pose of the history of the hips to the pose that the last picture showed. It gives this pose below the parent as the next picture shows the parent. This stops a jump in the picture when the game moves the character to the hips. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
 - **Shared text**: the frame holds the same `Arc` of each shaped text as `UiLayout` (see `UiFrameDesc::texts`).
 - **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
@@ -469,11 +472,18 @@ Turn on the view in the project manifest.
 debug_view = true
 ```
 
-The physics plugin reads collider shapes and poses from the current scene in `PostUpdate`. A live capture refreshes the lines before it extracts the frame. Both paths use Rapier to draw the collider shapes without advancing the simulation.
+The view shows the colliders of the 3D world and of the 2D world, with the same colours. Each physics plugin reads the collider shapes and poses of its world from the current scene in `PostUpdate`, and adds them to `DebugLines::lines_3d` or `DebugLines::lines_2d`. A live capture refreshes the lines before it extracts the frame. Both paths use Rapier to draw the collider shapes without advancing the simulation.
 
-Full and Standard draw the lines over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures.
+`phi_render::debug_line_vertices` changes both kinds of line into clip space for the size of the target:
 
-The debug renderer uses Rapier's default collider style. It converts the [HSL colour](https://www.w3.org/TR/css-color-4/#hsl-to-rgb) to linear RGB for the frame.
+- A 3D line uses the view projection of the main 3D camera.
+- A 2D line uses the main 2D camera, with `(p - position) / (half_height * aspect, half_height)`. The `z` of a 2D entity has no effect. `half_height` has the lower limit of the main 2D view, 0.5, as the sprite passes of all three levels have (`Camera2DDesc::drawn`).
+
+Full and Standard draw both kinds over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures. Basic draws the same clip-space lines on the output picture, after it scales up the scene and before the interface. Its tiny-skia hairlines are one pixel wide with no anti-aliasing, as the line list of the GPU. Basic cuts each 3D line at the near and the far plane, as the GPU does, so a line that goes behind the camera keeps only its front part.
+
+Rapier gives the shapes of the lines, and Phi gives their colours. `phi_physics` selects the colour from the kind of the collider (`ColliderKind`): static, dynamic, sleeping dynamic, kinematic, character or sensor. A sensor has the sensor colour on all kinds of body. Only a dynamic body shows that it sleeps. `ColliderKind` gives the reasons and the source of the colours. The colours are constants, not a setting. Each enabled joint that physics makes adds white lines: one from the centre of each of its two bodies to the anchor, and one along a free axis in the picture (see [Joints](ARCHITECTURE.md#joints)). The [2D physics guide](../site/guide/2d-physics.md#see-the-colliders) gives the table of the colours.
+
+`debug_line_vertices` puts a black copy of each line one pixel down and to the right, before all the coloured lines. All edges come first, so that the edge of one collider cannot cover the line of a neighbour. The edge keeps a bright line easy to see on a light scene. On a line that goes down to the right, the edge is along the line, so the line hides most of it. The offset uses the size in pixels of the target that the lines are drawn on: the output target of Full and Standard, and the output picture of Basic.
 
 ## Renderer Crates
 
@@ -823,7 +833,7 @@ The template `shaders/material/sky.wesl` calls `hook_sky` of the built-in shim `
 - `fs_sky` makes the `SkyInput` of a view and returns `scene_color(color, 1.0, position)`, so Full keeps HDR for the bloom and Standard tone maps.
 - `fs_sky_light` makes the `SkyInput` of a cube face and returns `max(color, 0) / scale`.
 
-The main 3D view, the main 2D view, each texture view with `clear: "sky"` and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use. In 2D, the ray is `(0, 0, -1)`, the camera position is `(x, y, 0)` and `world_xy = plane.xy + ndc * plane.zw`. The plane holds the camera x and y, and half the width and half the height of the view in world units.
+The main 3D view, the main 2D view, each texture view with `clear: "sky"` and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. With a `sky_turn`, the ray, the camera position and the sun of a 3D view and of a cube face are in the space of the sky (see [The turn of the sky](#the-turn-of-the-sky)). The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use. In 2D, the ray is `(0, 0, -1)`, the camera position is `(x, y, 0)` and `world_xy = plane.xy + ndc * plane.zw`. The plane holds the camera x and y, and half the width and half the height of the view in world units. The main 2D view uses the half height that its sprites draw, at least 0.5 (`Camera2DDesc::drawn`). A 2D texture view uses its own half height, with no such limit.
 
 | View | Uniform | Pass and depth |
 | :--- | :--- | :--- |
@@ -890,6 +900,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 - `SkyKey` holds the three sky colours and, when the sky pipelines are ready, the material handle, its asset version, the scene params and the versions of the param images. The cubes draw again only when the key changes and `sky_light_intensity` is above 0. A change of time, sun or camera does not draw them again. A day cycle that shows the sun in its sky light must change a param when the sun moves far enough.
 - The scale stays the largest colour of the zenith and horizon plus the largest colour of the glow, at least 1. Full stores `Rgba16Float` and Standard stores `Rgba8Unorm`, so a game sky brighter than the scale clips in the sky light on Standard.
 - `sky_light_rotation` tilts the reflections of a game sky away from the visible sky. A game sky leaves it at 0.
+- A change of `sky_turn` draws the cubes again, because the sun that the shader gets turns with the sky (see [The turn of the sky](#the-turn-of-the-sky)).
 
 `tests/sky_light_game.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload, a failed shader and colour changes. `tests/sky_light.rs` checks the gradient sky light.
 
@@ -918,9 +929,35 @@ The scene names both files, as Bevy `EnvironmentMapLight` does:
 - **Scene.** The scene load waits for both cubes, as it waits for images and materials. The `Sky` resource keeps the two cube handles in `light_file`. Export writes `sky_light_file` when the scene has one. A change of `sky` through `render.environment` or a script keeps the file.
 - **GPU.** `SkyLight` uploads each file as an `Rgba16Float` cube with all its mips on Full and Standard, binds the two file cubes in place of the drawn cubes and draws nothing. The light scale is 1, and the last mip of the specular file sets the roughness mapping (`mip = roughness * last`), which is the mapping of the IBL Sampler. A new file, or a new version of a cube, uploads again, and each view makes its scene bind group again. A cube that loads or failed to load leaves the drawn cubes. WebGL2 filters half-float textures, so the browser uses the same loader and upload. Basic ignores the file.
 - **Direction.** Cube maps are left-handed, so the sampler turns world Z, as Bevy `environment_map.wgsl` does. Thus the `-Z` face of a file shows the sky behind a camera that looks along world -Z, and the `+Z` face shows the sky ahead of it. The drawn cubes follow the same rule, so a file cube and a drawn cube point the same way.
-- **Rotation.** `sky_light_rotation` tilts the file cubes about X as it tilts the drawn cubes.
+- **Rotation.** `sky_light_rotation` tilts the file cubes about X as it tilts the drawn cubes. `sky_turn` turns them about Y with the drawn sky (see [The turn of the sky](#the-turn-of-the-sky)).
 
 `crates/phi_scene/tests/cube_map_files.rs` loads small generated cubes and checks each error. The `sky_light::file_cubes_tests` unit test checks the device limit. `crates/phi_scene/tests/sky_light_files.rs` checks the scene wait, export and a sky change. `crates/phi_render_wgpu/tests/sky_light_file.rs` lights a sphere with a two-colour file and checks the face directions on Full and Standard. The `tests/web/fixtures/sky-light-file` project lights a rough sphere and a metal sphere with a file of six face colours, and its web test compares Chrome WebGL2 with the desktop Standard capture.
+
+### The turn of the sky
+
+`sky_turn` in `environment` turns the whole sky about world Y, in radians: the drawn sky, the drawn sky light cubes and the sky light file. A positive turn is counter-clockwise seen from above, as `Quat::from_rotation_y`. So a turn of `π/2` moves the sky at world +Z to world +X. Godot `Environment.sky_rotation` and the HDRI Sky `rotation` of Unity HDRP also turn the sky and its light together. Bevy has one rotation on `EnvironmentMapLight` and another on `Skybox`. Phi has one turn, so a turned light never shows the old sky behind it.
+
+A photo sky is a sky material that reads its image with `panorama_uv(input.ray)`, with a sky light file from the same photo. Give the turn that moves the sun of the photo to the direction of the scene sun:
+
+```json
+"environment": {
+  "sky": { "material": "assets/materials/storm-sky.mat" },
+  "sky_light_file": {
+    "diffuse": "assets/sky/storm-diffuse.ktx2",
+    "specular": "assets/sky/storm-specular.ktx2"
+  },
+  "sky_light_intensity": 0.6,
+  "sky_turn": 1.2
+}
+```
+
+- **Drawn sky.** In a 3D view and in a face of the sky light cube, the ray, the camera position and the sun direction of `SkyInput` are in the space of the sky. `SkyView::view` puts the inverse turn in front of the inverse view projection. So a sky shader that draws its sun from `input.sun_direction` draws it at the scene sun with any turn. A 2D view has no turn, and its ray stays `(0, 0, -1)`.
+- **Sky light.** The faces of the drawn cubes stay in the space of the sky. `sky_direction` in `ibl_sampling.wesl` takes away the tilt of `sky_light_rotation` first and then the turn, so the sky turns about its own vertical axis before the light tilts. The scene uniform gives the sine and the cosine of the turn in `sky_turn`. The diffuse light and the reflections both use it.
+- **Redraws.** The gradient is the same all around Y, and a sky light file has no faces to draw, so a turn draws nothing again for them. The faces of a game sky have the sun in the space of the sky, and the engine cannot know if the shader uses it. So a change of the turn draws the faces and the two filters again, as a change of a param does. A turn that changes in each frame, for example for slow clouds, costs that redraw in each frame. A turn that changes only now and then costs one redraw. On lavapipe, a CPU renderer, a game sky at 640 x 360 with a turn in each frame goes from about 18 to 7 fps on Full and from about 69 to 18 fps on Standard. A GPU is much faster, but no GPU numbers are measured yet.
+- **Basic** draws only the gradient and has no sky light, so the turn has no effect there.
+- A turn that is not a finite number is an error: `environment.sky_turn: sky_turn must be a finite number of radians`. JSON has no infinity, but a number past the range of an `f32`, such as `1e39`, gives this error.
+
+`crates/phi_scene/tests/sky_turn.rs` checks the file, export, the version and the error. `crates/phi_render_wgpu/tests/sky_light_file.rs` checks that a turned file lights and reflects on the turned side, and the order of the turn and the tilt, on Full and Standard. `tests/sky_light_game.rs` checks that a turned game sky draws its bright side where it lights a sphere, and that the drawn sun and its light stay on the scene sun. A unit test in `sky_light/cube_tests.rs` counts the redraws for a turn.
 
 ### The 2D sky
 
@@ -957,6 +994,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `ground_ambient` | `(0.04, 0.035, 0.03)` | The ambient light from below |
 | `sky_light_intensity` | `0` | Procedural image-based light intensity; zero keeps the legacy ambient light |
 | `sky_light_rotation` | `0` | Tilt of the sky light about world X, in radians |
+| `sky_turn` | `0` | Turn of the sky and its light about world Y, in radians. See [The turn of the sky](#the-turn-of-the-sky). |
 | `sky_light_file` | none | The diffuse and specular KTX2 cubes of the sky light, in place of the drawn cubes. See [The sky light file](#the-sky-light-file). |
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
@@ -974,10 +1012,10 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 ```
 
 - **Sky**: the gradient hook `default_sky` of `phi::sky` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height. See [The sky hook](#the-sky-hook).
-- **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
-- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours and the game sky invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. A scene with a `sky_light_file` uses its cubes in place of the drawn cubes (see [The sky light file](#the-sky-light-file)).
+- **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light). Full and Standard add an ambient reflection, which is stronger at low view angles, and Basic does not.
+- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours and the game sky invalidate the cubes. Intensity, rotation and `sky_turn` change the sample values and directions without a rebuild. Only a turn of a game sky draws its cubes again. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. A scene with a `sky_light_file` uses its cubes in place of the drawn cubes (see [The sky light file](#the-sky-light-file)).
 - **Fog**: `material/forward.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
-- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, `phi rpc fog <density>` for the fog density and `phi rpc sky` for the sky). A `sky` in the patch sets the sky material and its params, or `"gradient"` clears it. A `sky_light_file` sets the two light cubes, and `null` removes them (`phi rpc sky-light`). The command does not wait for files. It checks the kind of a loaded material, and it sets a material that still loads. `render.environment` waits for the files first. An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment with `sky`, `sky_light_file` and `sky_state`.
+- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, `phi rpc fog <density>` for the fog density and `phi rpc sky` for the sky). A `sky` in the patch sets the sky material and its params, or `"gradient"` clears it. A `sky_light_file` sets the two light cubes, and `null` removes them (`phi rpc sky-light`). A `sky_turn` turns the sky (`phi rpc sky-turn <radians>`). A turn that is not finite gives `sky_turn must be a finite number of radians, such as 1.5. It got inf.` The command does not wait for files. It checks the kind of a loaded material, and it sets a material that still loads. `render.environment` waits for the files first. An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment with `sky`, `sky_light_file` and `sky_state`. It always gives `sky_turn`, but a scene file has it only when it is not 0.
 
 ```mermaid
 flowchart LR
@@ -1036,13 +1074,13 @@ Version 8 adds prefab placements. A prefab of version 7 or later can contain phy
 }
 ```
 
-A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight`, `Body`, `Collider2D`, `Collider3D` and `CharacterBody`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
+A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight`, `Body`, `Collider2D`, `Collider3D`, `CharacterBody` and `Joint`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
 
 `load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order, except that bone mounts go back beside their models.
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. Version 21 adds the `particles` field of an entity: the `.vfx` effect path, `playing`, `seed`, `tint`, `despawn_when_done` and a patch for each emitter by name. Older scenes and prefabs load with no change. Version 22 moves `clear_color` of `camera2d` and of each `texture_camera2d` into `clear`, as on 3D cameras. The upgrade writes `{"color": ...}` with the old colour, in scenes and in prefabs. A version 22 file with `clear_color` gives an unknown field error. Version 23 adds the `animator` field of model nodes with animation markers. Its upgrade changes only the version. A scene or prefab below version 23 with an `animator` field gives an error. `scene.export` writes version 23. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. Version 21 adds the `particles` field of an entity: the `.vfx` effect path, `playing`, `seed`, `tint`, `despawn_when_done` and a patch for each emitter by name. Older scenes and prefabs load with no change. Version 22 moves `clear_color` of `camera2d` and of each `texture_camera2d` into `clear`, as on 3D cameras. The upgrade writes `{"color": ...}` with the old colour, in scenes and in prefabs. A version 22 file with `clear_color` gives an unknown field error. Version 23 adds the `animator` field of model nodes with animation markers. Its upgrade changes only the version. A scene or prefab below version 23 with an `animator` field gives an error. Version 24 adds `motion_mode` to `character_body`. Its upgrade changes only the version. A scene or prefab below version 24 with `motion_mode` gives an error, also in the props of a prefab instance. Version 24 also adds `shadow_caster_layers` on `point_light`, `spot_light` and `directional_light`. A scene or prefab below version 24 with this field gives an error. Version 24 also adds `sky_turn` in `environment`, which is 0 when it is absent. A scene below version 24 with `sky_turn` gives an error. Version 24 also adds `shape_half_size` on `sprite2d`, which is 1 when it is absent. Its upgrade writes 0.82 into each shape sprite with no image, in scenes and in prefabs, and into each prefab instance whose `props.Sprite2D` sets `image` to null. A scene or prefab below version 24 with `shape_half_size` gives an error, also in the props of a prefab instance. Version 24 also adds the `joint` field of an entity (see [Joints](ARCHITECTURE.md#joints)). A scene or prefab below version 24 with `joint` gives an error. Version 24 also adds the `physics_rig` field of a model node (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). A scene or prefab below version 24 with `physics_rig` gives an error. `scene.export` writes version 24. A scene with a later version gives an error.
 
 #### Model nodes
 
@@ -1233,7 +1271,7 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 `settings.toml` keeps the choices of the player. The engine writes it, and a person can also change it:
 
 ```toml
-version = 2
+version = 3
 
 [display]
 vsync = true
@@ -1269,17 +1307,20 @@ volume = 1.0
 volume = 0.6
 muted = false
 
+[input]
+vibration = 0.6
+
 [ui]
 text_scale = 1.5
 ```
 
-- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `[audio]` has the master volume, and the volume and the mute of each bus of `[audio.buses]`. `text_scale` is the size of the interface text, from 1 to 2. `version`, `text_scale`, the master volume and `muted` are only for this file. An unknown name in any table of `phi.toml` stops the game.
+- **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `[audio]` has the master volume, and the volume and the mute of each bus of `[audio.buses]`. `[input]` is not the input map of `phi.toml`. It has only `vibration`, the strength of all gamepad vibration, from 0 (off) to 1. With no value, it is 1. `text_scale` is the size of the interface text, from 1 to 2. `version`, `vibration`, `text_scale`, the master volume and `muted` are only for this file. An unknown name in any table of `phi.toml` stops the game.
 - **Order at start**: the values of `phi.toml`, then the settings file, then the options of the command line. All of them are in the world before the window opens and before the first step of a script.
 - **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost. If `settings.toml` is a link, the save replaces the link with a normal file.
 - **Values that can be absent**: `monitor`, `window_size` and `fullscreen_mode` are in the file only after the player selected them. Without them, the game uses the monitor that the system selects, the size of `[window]` in `phi.toml` and the current mode of the monitor.
 - **A bus that is not in `phi.toml`**: an update of the game can remove a bus. Phi logs this and does not use the saved volume of that bus, and the next save removes it from the file.
 - **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level. If the tool selects the level of `--render-level` again, a save does not write it.
-- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size`, `fullscreen_mode` and `[audio]`.
+- **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version. Version 2 added `monitor`, `window_size`, `fullscreen_mode` and `[audio]`. Version 3 added `[input]`. A file of version 2 loads with no change.
 
 A bad file does not stop the game:
 
@@ -1398,7 +1439,7 @@ The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_s
 
 A shadowed point light draws six 90-degree views into the same atlas. Full reserves up to eight point lights, and Standard reserves up to four. Each view uses its own square slot below the sun slots. The renderer selects the nearest emitting lights with shadows on, up to the level limit and the requested limit. The face with the largest absolute axis of the light-to-surface direction supplies the depth sample. The shader uses the same comparison filter as the sun. The normal offset scales with distance from the point light.
 
-Scene files use `shadows` (false by default), `shadow_depth_bias` (0.08) and `shadow_normal_bias` (0.6) in `point_light`. Scripts use `PointLight.shadows`, `shadowDepthBias` and `shadowNormalBias`. The Lampwarden light emitters use the caster marker because the light is inside the mesh.
+Scene files use `shadows` (false by default), `shadow_depth_bias` (0.08) and `shadow_normal_bias` (0.6) in `point_light`. Scripts use `PointLight.shadows`, `shadowDepthBias` and `shadowNormalBias`. The Lampwarden light emitters use the caster marker because the light is inside the mesh. Lampwarden puts the fittings next to a light on their own view layer, and that light leaves the layer out (see [Shadow caster layers](#shadow-caster-layers)).
 
 ### Spot light shadows
 
@@ -1409,6 +1450,29 @@ The spot light has `shadows` (false), `shadow_depth_bias` (0.02) and `shadow_nor
 See [ADR 0014](adr/0014-one-shadow-atlas.md) for the atlas layout.
 
 A mesh casts and receives shadows by default. The `NotShadowCaster` marker removes a mesh from the atlas depth pass. `NotShadowReceiver` lets the surface keep its full direct light. In a scene file, set `not_shadow_caster` or `not_shadow_receiver` to `true` on the entity. See [Scripting](SCRIPTING.md#mesh-shadow-markers) for live changes from a game.
+
+### Shadow caster layers
+
+Two fields decide which lights cast the shadow of a mesh:
+
+| Field | Where | Effect |
+| --- | --- | --- |
+| `not_shadow_caster` | On the mesh entity | The mesh casts no shadow from any light. |
+| `shadow_caster_layers` | On `point_light`, `spot_light` and `directional_light` | The light casts the shadows of the meshes on these view layers only. |
+
+`shadow_caster_layers` takes `"all"` or a list of view layer names from `[render] view_layers` in `phi.toml`. `"all"` is the default, and export does not write it. An empty list `[]` casts no shadow, the same as `"layers": []` on a camera draws no meshes. A point or spot light with `[]` takes no shadow slot, so a farther light with shadows can take that slot. An unknown name gives a load error with the path of the light, for example `entity "Lamp" at entities[0].point_light.shadow_caster_layers: unknown view layer "fitings"`.
+
+For example, a lamp post on the `lamp_fittings` layer does not cast a shadow from the light in its own lamp if that light has `"shadow_caster_layers": ["default"]`. The `directional_light` has `"all"`, so the post still casts a shadow from the sun.
+
+```json
+{ "name": "Lamp", "point_light": { "color": {"r": 1, "g": 0.8, "b": 0.5, "a": 1}, "intensity": 8, "radius": 6, "shadows": true, "shadow_caster_layers": ["default"] } }
+```
+
+Scripts use `PointLight.shadowCasterLayers` and `SpotLight.shadowCasterLayers`. See [Shadow caster layers of a light](SCRIPTING.md#shadow-caster-layers-of-a-light).
+
+A mesh has one view layer, and this layer also decides which texture cameras see the mesh. If a light must not shadow a mesh and a texture camera must not see it, put the mesh on one layer for both.
+
+The sun, each point light and each spot light in `FrameDesc` have a `shadow_caster_mask`. A mesh casts into the shadow views of a light only if that mask includes the view layer of the mesh. Two meshes with the same mesh data stay in one instanced draw, and each shadow view draws only the instances on its layers. The sun depth range reads only the casters in the sun mask, so the mask of a local light does not change it.
 
 ## Graphics Settings
 
@@ -1457,8 +1521,17 @@ A laptop with two GPUs can give a web game the weaker GPU. The page asks for the
 
 - **When the GPU is chosen**: the browser sets the GPU of a WebGL2 context when the page makes the context. `wgpu` makes the context in `create_surface`, before `request_adapter`. So the power preference of the adapter request comes too late for WebGL2.
 - **The option**: `GlBackendOptions::webgl_power_preference` gives the power preference to the instance. The WebGL2 back end of `wgpu` gives it to the browser when it makes the context. `WindowedRenderer::new` gives `PowerPreference::HighPerformance` to this option and to the adapter request. The desktop back ends do not use the option. On WebGPU, `wgpu` already gives the power preference of the adapter request to the browser.
-- **The patch**: `wgpu` 30 does not have the option. Phi takes `wgpu-types` and `wgpu-hal` with the option from the [Phi fork of `wgpu`](https://github.com/alexanderwanyoike/wgpu) (branch `phi/webgl-power-preference-30`, on top of the v30.0.2 tag), at a fixed commit through `[patch.crates-io]`. The comment at that table in `Cargo.toml` gives the commit, the other crates that come from it, and the steps to remove the patch when a `wgpu` release has the option. Each `wgpu` upgrade must check the patch. The owner approved this design and the fork on 2026-12-04. The change is not sent to the `wgpu` project yet.
+- **The patch**: `wgpu` 30 does not have the option. Phi takes `wgpu-types` and `wgpu-hal` with the option from the [Phi fork of `wgpu`](https://github.com/alexanderwanyoike/wgpu) (branch `phi/vulkan-loader-lock-30`, on top of the v30.0.2 tag), at a fixed commit through `[patch.crates-io]`. The comment at that table in `Cargo.toml` gives the commits, the other crates that come from the fork, and the steps to remove the patch when a `wgpu` release has the option. Each `wgpu` upgrade must check the patch. The owner approved this design and the fork on 2026-12-04. The change is not sent to the `wgpu` project yet.
 - **Browsers**: the attribute is a request, and the browser can ignore it. Chrome on Linux does not change the GPU for it. The real check needs a Windows or macOS laptop with two GPUs. The browser test `tests/web/powerPreference.spec.ts` checks the context attributes of the game canvas.
+
+### Vulkan Loader Lock
+
+The Vulkan loader is the system library between `wgpu` and the GPU driver. Versions before 1.4.345 can crash when one thread makes an instance, or makes or destroys a GPU device, while another thread uses a different device. Ubuntu 26.04 has version 1.4.341.
+
+- **Cause**: the loader keeps a list of its devices. `vkCreateDevice` and `vkDestroyDevice` change the list under one lock, and `loader_get_icd_and_device` reads it under a different lock. A new device is in the list before it is complete. A thread that reads it at that moment stops with SIGSEGV. If a thread that names an object or makes a swapchain does not find its own device, the loader stops the process with SIGABRT. The list of the GPU drivers has the same fault: the loader changes it for a new instance and for an adapter search.
+- **Where the loader reads the list**: when `wgpu` gives a name to a GPU object (`vkSetDebugUtilsObjectNameEXT`, only in debug builds), makes a swapchain (`vkCreateSwapchainKHR`), or loads a device function that the loader does not know.
+- **The lock**: the [Phi fork of `wgpu`](https://github.com/alexanderwanyoike/wgpu) has one lock in `wgpu-hal` around these calls. The same lock is around the calls that make an instance, look for adapters, and make or destroy a device. It applies to the window and to all headless renderers in the process. The number of instances makes no difference, because the loader looks through the devices of all instances.
+- **When to remove it**: [commit 5ee27b30](https://github.com/KhronosGroup/Vulkan-Loader/pull/1866) corrects the loader, and 1.4.345 is the first version with it. Remove the lock when all supported systems have that version. Each `wgpu` upgrade must keep the lock until then.
 
 ### WebGPU first-frame check
 

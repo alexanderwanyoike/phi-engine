@@ -3,6 +3,7 @@ use std::path::Path;
 
 use phi_core::{App, Name, Quat, Transform3D, Vec3};
 use phi_engine::LoadedProject;
+use phi_scene::world_transform_3d;
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -148,6 +149,22 @@ fn a_script_impulse_in_update_moves_a_crate_on_the_next_fixed_step() {
 }
 
 #[test]
+fn an_impulse_at_the_point_of_a_ray_hit_also_turns_a_crate() {
+    let mut app = build_app_with_script(Some("ImpulseAtPoint"), false);
+    app.step_frames(1, DT);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+    let pose = transform(&app, "Crate");
+    let moved = pose.position.x - 2.0;
+    assert!((moved - 3.0 * DT).abs() < 1e-4, "{moved}");
+    // The crate is 1 unit wide and has a mass of 1, so its inertia is 1/6. The spin is
+    // -0.25 * 3 / (1/6) = -4.5 radians each second around z.
+    let expected = Quat::from_rotation_z(-4.5 * DT);
+    let rotation = pose.rotation;
+    assert!(rotation.abs_diff_eq(expected, 1e-4), "{rotation}");
+}
+
+#[test]
 fn first_fixed_colour_edit_keeps_the_exact_initial_quaternion() {
     let mut scripted = build_app(true);
     let mut control = build_app(false);
@@ -224,7 +241,7 @@ fn invalid_physics_values_are_refused_at_the_script_call() {
     app.step_frames(1, DT);
     let witness = position(&app, "Witness");
     assert_eq!(
-        witness.x, 14.0,
+        witness.x, 15.0,
         "each invalid physics input reports its field, value and example"
     );
     assert_eq!(witness.y, 1.0, "invalid assignments keep the old settings");
@@ -265,4 +282,45 @@ fn collider_shapes_and_offsets_are_read_only_values() {
         None
     );
     assert_eq!(position(&app, "Witness"), Vec3::new(3.0, 1.0, 1.0));
+}
+
+/// The script changes the parent and the kind of the box in one `onFixedUpdate`.
+#[test]
+fn a_thrown_box_flies_on_with_the_speed_of_the_hand() {
+    let mut app = build_app_with_script(Some("ThrowProbe"), false);
+    let mut places = Vec::new();
+    for _ in 0..20 {
+        app.step_frames(1, DT);
+        let names = app.world.query::<Name>();
+        let (entity, _) = names.into_iter().find(|(_, name)| name.0 == "Box").unwrap();
+        places.push(
+            world_transform_3d(&app.world, entity)
+                .unwrap()
+                .0
+                .translation
+                .x,
+        );
+    }
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+
+    let steps: Vec<f32> = places.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    let one_step = 3.0 * DT;
+    for (index, step) in steps.iter().enumerate() {
+        // In the step of the throw, the hand moves the box and then the physics does.
+        let expected = if index == 2 { 2.0 * one_step } else { one_step };
+        assert!((step - expected).abs() < 1e-4, "{index}: {steps:?}");
+    }
+}
+
+#[test]
+fn a_box_that_a_script_teleports_and_releases_in_one_step_stays_at_the_new_place() {
+    let mut app = build_app_with_script(Some("TeleportThrowProbe"), false);
+    app.step_frames(20, DT);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+    // The hand made 4 steps to the right before it let the box go.
+    let expected = Vec3::new(1.0 + 4.0 * 3.0 * DT, 40.0, 0.0);
+    let found = position(&app, "Box");
+    assert!(found.abs_diff_eq(expected, 1e-4), "{found}");
 }

@@ -3,9 +3,9 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use phi_core::App;
+use phi_input::Vibration;
 use phi_input::{Cursor, CursorState};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-#[cfg(target_arch = "wasm32")]
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
@@ -18,10 +18,6 @@ use phi_render::{RenderLevel, RenderSettings};
 use phi_render_cpu::CpuWindowRenderer;
 #[cfg(all(target_arch = "wasm32", feature = "basic"))]
 use phi_render_cpu::{CpuCanvasRenderer, CpuRenderError};
-#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-use phi_render_wgpu::RenderError;
-#[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
-use phi_render_wgpu::SurfaceFrameError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 #[cfg(not(target_arch = "wasm32"))]
@@ -53,6 +49,7 @@ use crate::cursor_grab::CursorGrab;
 use crate::display_clock::DisplayClock;
 use crate::focus_pause::FocusPause;
 use crate::frame_error_log::FrameErrorLog;
+use crate::frame_error_stops::frame_error_stops;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
@@ -63,6 +60,7 @@ use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::last_saves::finish_last_saves;
+use crate::motor_output::MotorOutput;
 use crate::mouse_motion::mouse_motion;
 #[cfg(target_arch = "wasm32")]
 use crate::page_display::page_display;
@@ -97,7 +95,6 @@ pub(crate) struct WindowedHost<L: HostListener> {
     listener: L,
     window: Option<Arc<Window>>,
     renderer: Option<ActiveRenderer>,
-    #[cfg(target_arch = "wasm32")]
     first_frame_submitted: bool,
     #[cfg(target_arch = "wasm32")]
     pointer_lock: Option<WebPointerLock>,
@@ -114,6 +111,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
     pacer: FramePacer,
+    motors: MotorOutput,
     #[cfg(not(target_arch = "wasm32"))]
     cursor_grab: CursorGrab,
     #[cfg(not(target_arch = "wasm32"))]
@@ -155,7 +153,6 @@ impl<L: HostListener> WindowedHost<L> {
             listener,
             window: None,
             renderer: None,
-            #[cfg(target_arch = "wasm32")]
             first_frame_submitted: false,
             #[cfg(target_arch = "wasm32")]
             pointer_lock: None,
@@ -175,6 +172,7 @@ impl<L: HostListener> WindowedHost<L> {
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
             pacer: FramePacer::new(None),
+            motors: MotorOutput::new(Instant::now()),
             #[cfg(not(target_arch = "wasm32"))]
             cursor_grab: CursorGrab::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -223,8 +221,7 @@ impl<L: HostListener> WindowedHost<L> {
         self.listener
     }
 
-    /// Lets the RPC server answer its requests when they come and before each frame, with no
-    /// focus pause.
+    /// Lets the RPC server answer its requests when they come, with no focus pause.
     #[cfg(feature = "live_tools")]
     pub(crate) fn control_remotely(&mut self, mut rpc_server: RpcTcpServer) {
         let proxy = self.proxy.clone();
@@ -255,6 +252,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.app
             .world
             .resource_or_default::<Cursor>()
+            .use_window_host();
+        self.app
+            .world
+            .resource_or_default::<Vibration>()
             .use_window_host();
         #[cfg(target_arch = "wasm32")]
         let attributes = self.attributes.clone();
@@ -307,33 +308,40 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.start_canvas_renderer(event_loop);
     }
 
-    /// Each way out of the event loop comes here: the close button, a quit of the scripts and an
-    /// error.
+    /// Each way out of the event loop comes here: the close button, a quit of the scripts, a quit
+    /// of an RPC tool and an error.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
         self.app
             .world
             .resource_or_default::<DisplayControl>()
             .window_lost();
-        // winit panics if the system refuses the mode of the desktop, and a panic must not lose
-        // a save.
-        finish_last_saves(&mut self.app.world);
+        // The saves come before the close of the window modes, because winit panics if the
+        // system refuses the mode of the desktop, and a panic must not lose a save.
+        #[cfg(not(target_arch = "wasm32"))]
+        let wait = std::thread::sleep;
+        // A page cannot block, and `reset()` reaches the browser at once.
+        #[cfg(target_arch = "wasm32")]
+        let wait = |_| {};
+        self.motors
+            .leave(&mut self.app.world, Instant::now, finish_last_saves, wait);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(modes) = &mut self.window_modes {
             modes.close();
         }
     }
 
-    /// A hidden window draws no frame, and its display change must end in time too.
-    #[cfg(not(target_arch = "wasm32"))]
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        self.advance_display_clock();
-        let next = self.update_window_modes();
-        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+        self.play_motors();
+        self.follow_display(event_loop);
     }
 
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, _cause: StartCause) {
         self.pointer.new_events();
+        // The wait before these events goes to the pulses that played in it. Without this, a
+        // pulse that the next frame starts would also count the wait, for example the start of
+        // the renderer.
+        self.play_motors();
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
@@ -346,7 +354,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             HostEvent::RendererReady(Err(err)) => {
                 self.handle_graphics_failure(event_loop, err.into());
             }
-            // A hidden window draws no frames, so the host answers each request when it comes.
+            // On X11, winit gives the events of the window first, so the answer uses them. An
+            // answer after the wait for the frame limit would not know the events of this wait.
             #[cfg(feature = "live_tools")]
             HostEvent::RpcRequest => self.answer_rpc_requests(event_loop),
             #[cfg(target_arch = "wasm32")]
@@ -551,8 +560,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
                 #[cfg(feature = "live_tools")]
-                self.answer_requests();
-                #[cfg(feature = "live_tools")]
                 if self.apply_render_level(event_loop) {
                     return;
                 }
@@ -604,34 +611,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                 renderer.record_frame_timing(interval, cpu_time);
                                 self.app.world.insert_resource(renderer.stats());
                             }
-                            #[cfg(target_arch = "wasm32")]
                             if outcome == FramePresentation::Submitted
                                 && !self.first_frame_submitted
                             {
                                 self.first_frame_submitted = true;
+                                // The desktop reports its start when the renderer is ready.
+                                #[cfg(target_arch = "wasm32")]
                                 self.listener.started();
                             }
                         }
                         Err(err) => {
-                            let fatal = match &err {
-                                // wgpu reports Lost after the WebGPU canvas rejects configuration.
-                                #[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
-                                HostError::Graphics(RenderError::NoSurfaceFrame(
-                                    SurfaceFrameError::Lost,
-                                )) => !self.first_frame_submitted,
-                                #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-                                HostError::Graphics(error) => matches!(
-                                    error,
-                                    RenderError::DeviceLost(_)
-                                        | RenderError::SurfaceConfiguration(_)
-                                        | RenderError::GpuValidation(_)
-                                        | RenderError::GpuInternal(_)
-                                        | RenderError::GpuOutOfMemory(_)
-                                ),
-                                #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
-                                HostError::CpuGraphics(_) => true,
-                                _ => false,
-                            };
+                            let fatal = frame_error_stops(&err, self.first_frame_submitted);
                             if fatal {
                                 self.handle_graphics_failure(event_loop, err);
                                 return;
@@ -665,10 +655,30 @@ impl<L: HostListener> WindowedHost<L> {
         self.presentation_clock.reset();
     }
 
+    /// A hidden window draws no frame, and its display change must end in time too.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn follow_display(&mut self, event_loop: &ActiveEventLoop) {
+        self.advance_display_clock();
+        let next = self.update_window_modes();
+        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    }
+
+    /// A page has no window modes, and its frames follow the browser.
+    #[cfg(target_arch = "wasm32")]
+    fn follow_display(&mut self, _event_loop: &ActiveEventLoop) {}
+
     fn advance_display_clock(&mut self) {
         self.display_clock.advance(
             Instant::now(),
             self.app.world.resource_or_default::<DisplayControl>(),
+        );
+    }
+
+    fn play_motors(&mut self) {
+        self.motors.play(
+            Instant::now(),
+            &mut self.app.world,
+            self.focus.has_window_focus(),
         );
     }
 
@@ -805,17 +815,13 @@ impl<L: HostListener> WindowedHost<L> {
         if self.renderer.is_none() {
             return;
         }
-        self.answer_requests();
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
+        }
         if quit_requested(&self.app.world) {
             event_loop.exit();
         } else {
             self.apply_render_level(event_loop);
-        }
-    }
-
-    fn answer_requests(&mut self) {
-        if let Some(rpc) = self.rpc_server.as_mut() {
-            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
         }
     }
 

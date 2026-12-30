@@ -3,7 +3,7 @@ use std::cell::Cell;
 use super::*;
 use crate::{SpotCone, SpotLightDesc};
 use phi_core::{Color, Mat4, World};
-use phi_scene::{Material3D, MeshShape3D, MeshSource3D};
+use phi_scene::{LayerMask, Material3D, MeshShape3D, MeshSource3D};
 
 thread_local! {
     pub(super) static SPOT_PREPARATIONS: Cell<usize> = const { Cell::new(0) };
@@ -38,6 +38,7 @@ fn many_meshes_share_the_spot_cones_and_keep_the_first_sixteen_reaching_indices(
             shadows: false,
             shadow_depth_bias: 0.0,
             shadow_normal_bias: 0.0,
+            shadow_caster_mask: LayerMask::ALL,
         })
         .collect();
     SPOT_PREPARATIONS.set(0);

@@ -9,8 +9,8 @@ use phi_engine::storage::{Storage, StorageTarget};
 use phi_engine::LoadedProject;
 use phi_input::{InputState, KeyCode};
 use phi_render::{
-    Confirm, DisplayControl, DisplayMode, DisplayPatch, DisplaySupport, DisplayValues, WindowMode,
-    WindowSize,
+    Confirm, DisplayControl, DisplayMode, DisplayPatch, DisplaySupport, DisplayValues,
+    MonitorLists, WindowMode, WindowSize,
 };
 use phi_script::{ScriptChanges, ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
@@ -115,6 +115,7 @@ fn a_script_gets_the_display_in_its_first_step() {
                 "frameLimit": true,
             },
             "monitors": [monitor("headless-1", true), monitor("headless-2", false)],
+            "windowMonitor": "headless-1",
             "modes": [mode(1920, 1080, 144), mode(1920, 1080, 60), mode(1280, 720, 60)],
             "current": {
                 "windowMode": "windowed",
@@ -127,6 +128,43 @@ fn a_script_gets_the_display_in_its_first_step() {
             "change": { "state": "none" },
         })
     );
+}
+
+/// The host reads the monitors again after the window moved to another monitor.
+fn move_window(app: &mut App, window_monitor: Option<&str>, modes: &[DisplayMode]) {
+    let control = display(app);
+    let monitors = control.monitors().to_vec();
+    control.show_monitors(MonitorLists {
+        monitors,
+        window_monitor: window_monitor.map(str::to_owned),
+        modes: modes.to_vec(),
+    });
+}
+
+#[test]
+fn a_script_reads_the_monitor_of_the_window_and_its_modes_in_the_next_step_after_a_move() {
+    let folder = tempfile::tempdir().unwrap();
+    let app = calls(&json!([[], [{ "call": "save" }], []]));
+    let mut app = with_settings_in(folder.path(), app);
+    app.tick(DT);
+    assert_eq!(report(&app, "frame 1")["windowMonitor"], "headless-1");
+
+    move_window(&mut app, Some("headless-2"), &[HD]);
+    app.tick(DT);
+
+    let frame = report(&app, "frame 2");
+    assert_eq!(frame["windowMonitor"], "headless-2");
+    let hd = json!({ "width": 1280, "height": 720, "refreshRate": 60 });
+    assert_eq!(frame["modes"], json!([hd]));
+    // The monitor of the window is not a value of the player, so the file gets no monitor.
+    assert_eq!(frame["current"]["monitor"], Value::Null);
+    let file = settings_file(&mut app, folder.path());
+    assert!(!file.contains("monitor"), "{file}");
+
+    // A monitor that is not in the list gives no monitor.
+    move_window(&mut app, Some("DP-9"), &[HD]);
+    app.tick(DT);
+    assert_eq!(report(&app, "frame 3")["windowMonitor"], Value::Null);
 }
 
 #[test]

@@ -3,8 +3,8 @@ use phi_core::{Entity, Name, Tag, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AnimatorFile, AnimatorMarkers, ModelPath, SceneError, Transform3DOverride, ViewLayer,
-    ViewLayerError, ViewLayerNames,
+    AnimatorFile, AnimatorMarkers, ModelPath, PhysicsRig, PhysicsRigFile, SceneError,
+    Transform3DOverride, ViewLayer, ViewLayerError, ViewLayerNames,
 };
 
 /// A model placement in a scene or prefab file.
@@ -24,6 +24,8 @@ pub struct ModelInstanceNode {
     pub hidden: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animator: Option<AnimatorFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub physics_rig: Option<PhysicsRigFile>,
 }
 
 impl ModelInstanceNode {
@@ -98,6 +100,9 @@ impl ModelInstance {
             animator: world
                 .get_component::<AnimatorMarkers>(root)
                 .and_then(|markers| markers.to_file(&self.path)),
+            physics_rig: world
+                .get_component::<PhysicsRig>(root)
+                .map(|rig| rig.file.clone()),
         })
     }
 }

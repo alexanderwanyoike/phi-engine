@@ -116,36 +116,36 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 24 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 25 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 24, but this version of Phi reads scenes up to version 23"
+        "the scene has version 25, but this version of Phi reads scenes up to version 24"
     );
 }
 
 #[test]
-fn a_prefab_reads_up_to_version_23() {
+fn a_prefab_reads_up_to_version_24() {
     let prefab = |version: u32| {
         serde_json::from_value::<PrefabDocument>(serde_json::json!({
             "version": version,
             "root": { "name": "hero" }
         }))
     };
-    assert_eq!(prefab(22).unwrap().version, 22);
     assert_eq!(prefab(23).unwrap().version, 23);
+    assert_eq!(prefab(24).unwrap().version, 24);
     assert_eq!(
-        prefab(24).unwrap_err().to_string(),
-        "the prefab has version 24, but this version of Phi reads prefabs up to version 23"
+        prefab(25).unwrap_err().to_string(),
+        "the prefab has version 25, but this version of Phi reads prefabs up to version 24"
     );
 }
 
 #[test]
-fn a_scene_of_each_older_version_loads_as_version_23() {
+fn a_scene_of_each_older_version_loads_as_version_24() {
     for version in [
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
     ] {
         let entity = if version < 4 {
             serde_json::json!({ "id": 7, "name": "hero" })
@@ -492,4 +492,105 @@ fn export_writes_the_main_2d_background_of_a_version_21_scene_in_clear() {
         serde_json::json!({ "color": serde_json::from_str::<serde_json::Value>(CLEAR).unwrap() })
     );
     assert!(exported["camera2d"].get("clear_color").is_none());
+}
+
+/// The half size that each shape sprite drew at before `shape_half_size`.
+const OLD_SHAPE_HALF_SIZE: f32 = 0.82;
+
+#[test]
+fn the_shape_sprites_of_a_version_23_scene_keep_their_size_and_its_image_sprite_does_not_change() {
+    let file = include_str!("fixtures/template_2d_version_23.scn");
+    let scene: SceneDocument = serde_json::from_str(file).unwrap();
+
+    let scene = serde_json::to_value(&scene).unwrap();
+    let entities = scene["entities"].as_array().unwrap();
+    let (images, shapes): (Vec<_>, Vec<_>) = entities
+        .iter()
+        .map(|entity| &entity["sprite2d"])
+        .partition(|sprite| sprite.get("image").is_some());
+    assert_eq!((images.len(), shapes.len()), (1, 122));
+    assert!(images[0].get("shape_half_size").is_none(), "{}", images[0]);
+    for sprite in shapes {
+        assert_eq!(
+            sprite["shape_half_size"],
+            f64::from(OLD_SHAPE_HALF_SIZE),
+            "{sprite}"
+        );
+    }
+}
+
+#[test]
+fn the_shape_sprites_of_a_version_23_prefab_keep_their_size() {
+    let prefab: PrefabDocument = serde_json::from_str(
+        r#"{ "version": 23, "root": {
+            "name": "hero",
+            "sprite2d": { "color": { "r": 1, "g": 1, "b": 1, "a": 1 }, "emissive": 1, "shape": "quad", "visible": true,
+                "image": "assets/images/hero.png" },
+            "children": [{ "name": "glow",
+                "sprite2d": { "color": { "r": 1, "g": 1, "b": 1, "a": 1 }, "emissive": 2, "shape": "circle", "visible": true } }]
+        } }"#,
+    )
+    .unwrap();
+
+    let prefab = serde_json::to_value(&prefab).unwrap();
+    assert!(prefab["root"]["sprite2d"].get("shape_half_size").is_none());
+    assert_eq!(
+        prefab["root"]["children"][0]["sprite2d"]["shape_half_size"],
+        f64::from(OLD_SHAPE_HALF_SIZE)
+    );
+}
+
+#[test]
+fn a_version_23_prefab_placement_that_removes_the_image_keeps_the_old_shape_size() {
+    let scene: SceneDocument = serde_json::from_str(
+        r#"{ "version": 23, "entities": [
+            { "prefab": "prefabs/hero.pfb", "props": { "Sprite2D": { "image": null } } },
+            { "prefab": "prefabs/hero.pfb", "props": { "Sprite2D": { "emissive": 2 } } }
+        ] }"#,
+    )
+    .unwrap();
+
+    let scene = serde_json::to_value(&scene).unwrap();
+    // A placement keeps its props as JSON, so the file gets the number that the step writes.
+    assert_eq!(
+        scene["entities"][0]["props"]["Sprite2D"]["shape_half_size"],
+        0.82
+    );
+    assert!(scene["entities"][1]["props"]["Sprite2D"]
+        .get("shape_half_size")
+        .is_none());
+}
+
+#[test]
+fn a_version_23_file_with_a_shape_half_size_is_an_error() {
+    let sprite = r#"{ "color": { "r": 1, "g": 1, "b": 1, "a": 1 }, "emissive": 1, "shape": "quad", "visible": true, "shape_half_size": 1 }"#;
+    let scene = serde_json::from_str::<SceneDocument>(&format!(
+        r#"{{ "version": 23, "entities": [{{ "sprite2d": {sprite} }}] }}"#
+    ));
+    let placement = serde_json::from_str::<SceneDocument>(
+        r#"{ "version": 23, "entities": [{ "prefab": "prefabs/hero.pfb", "props": { "Sprite2D": { "shape_half_size": 1 } } }] }"#,
+    );
+    let prefab = serde_json::from_str::<PrefabDocument>(&format!(
+        r#"{{ "version": 23, "root": {{ "sprite2d": {sprite} }} }}"#
+    ));
+
+    let needs = "shape_half_size needs";
+    assert_eq!(
+        scene.err().map(|error| error.to_string()),
+        Some(format!(
+            "entities[0].sprite2d.shape_half_size: {needs} scene version 24"
+        ))
+    );
+    assert_eq!(
+        placement.err().map(|error| error.to_string()),
+        Some(format!(
+            "entities[0].props.Sprite2D.shape_half_size: {needs} scene version 24"
+        ))
+    );
+    assert_eq!(
+        prefab.err().map(|error| error.to_string()),
+        Some(format!(
+            "root.sprite2d.shape_half_size: {needs} prefab version 24"
+        ))
+    );
 }

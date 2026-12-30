@@ -8,6 +8,10 @@ scripts_entry = "scripts/index.ts"
 width = 1280
 height = 720
 
+[physics]
+# A top-down game has no gravity. Without this line, dynamic 2D bodies fall down.
+gravity_2d = [0.0, 0.0]
+
 [post_process]
 bloom_enabled = true
 bloom_threshold = 0.85

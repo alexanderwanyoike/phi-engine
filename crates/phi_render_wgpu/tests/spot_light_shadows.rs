@@ -2,22 +2,17 @@ use image::RgbaImage;
 use phi_render::{RenderLevel, ShadowQuality};
 use phi_render_wgpu::HeadlessRenderer;
 
+#[path = "support/darkened_pixels.rs"]
+mod darkened_pixels;
 #[path = "support/point_shadow_scene.rs"]
 mod point_shadow_scene;
 #[path = "support/spot_shadow_scene.rs"]
 mod spot_shadow_scene;
 
+use darkened_pixels::darkened_pixels;
+
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 192;
-
-fn darkened_pixels(lit: &[u8], shadowed: &[u8]) -> usize {
-    lit.as_chunks::<4>()
-        .0
-        .iter()
-        .zip(shadowed.as_chunks::<4>().0)
-        .filter(|(a, b)| i16::from(a[0]) - i16::from(b[0]) > 20)
-        .count()
-}
 
 #[test]
 fn both_gpu_levels_cast_spot_light_shadows() {

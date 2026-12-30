@@ -206,7 +206,12 @@ fn the_scene_load_waits_for_the_sky_material_and_its_images() {
     }))
     .unwrap();
     assert_eq!(
-        scene.asset_paths(&PrefabLibrary::default()).unwrap(),
+        scene
+            .asset_paths(
+                &PrefabLibrary::default(),
+                &phi_scene::CollisionLayerNames::default()
+            )
+            .unwrap(),
         [SKY, STARS]
             .into_iter()
             .map(|path| AssetPath::new(path).unwrap())

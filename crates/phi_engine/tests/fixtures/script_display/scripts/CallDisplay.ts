@@ -31,7 +31,7 @@ export class CallDisplay extends Component {
       if (call.call === 'fail') throw new Error('This step fails.');
       return errorOf(() => CALLS[call.call as keyof typeof CALLS](call)) ?? [];
     });
-    const { change, current } = Display;
-    report(this, `frame ${this.frame}`, { errors, change, current });
+    const { change, current, windowMonitor, modes } = Display;
+    report(this, `frame ${this.frame}`, { errors, change, current, windowMonitor, modes });
   }
 }

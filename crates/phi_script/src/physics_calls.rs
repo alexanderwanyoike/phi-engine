@@ -1,284 +1,65 @@
-use crate::phase_calls::PhaseCalls;
-use std::collections::HashMap;
+// `dim2` and `dim3` load `requests.rs` on purpose, each with its own module `dim`.
+#![allow(clippy::duplicate_mod)]
 
-use crate::script_phase::ScriptPhase;
-use phi_core::{Entity, EntityHashMap, Quat, Vec3};
-use phi_physics::{
-    CharacterMove3D, CharacterMoveError, CharacterMovement3D, PhysicsQueryError, QueryOptions3D,
-    RayHit3D, RayQuery3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
-};
-use phi_scene::CharacterBody;
-use phi_scene::ColliderShape3D;
+mod dim2;
+mod dim3;
+
+use std::collections::HashMap;
+use std::fmt::Display;
+
+use phi_core::{Entity, EntityHashMap};
 use serde::{Deserialize, Serialize};
+
+use crate::phase_calls::PhaseCalls;
+use crate::script_phase::ScriptPhase;
 
 pub(crate) const PHYSICS_GLOBAL: &str = "__phiPhysics";
 
+/// The dimension is on the outside, so one read gives the request with its types.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct WireQueryOptions {
-    mask: Option<Vec<String>>,
-    #[serde(default)]
-    exclude: Vec<i64>,
-    #[serde(default)]
-    include_sensors: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
-    IntersectRay {
-        dimension: u8,
-        from: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        options: WireQueryOptions,
-    },
-    CastShape {
-        dimension: u8,
-        shape: ColliderShape3D,
-        from: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        options: WireQueryOptions,
-    },
-    IntersectShape {
-        dimension: u8,
-        shape: ColliderShape3D,
-        position: Vec3,
-        options: WireQueryOptions,
-    },
-    MoveAndSlide {
-        entity: i64,
-        position: Vec3,
-        rotation: Quat,
-        velocity: Vec3,
-        settings: CharacterBody,
-    },
+    #[serde(rename = "2d")]
+    Two(dim2::Request),
+    #[serde(rename = "3d")]
+    Three(dim3::Request),
 }
 
-#[derive(Serialize)]
-struct WireHit {
-    entity: i64,
-    point: Vec3,
-    normal: Vec3,
-    distance: f32,
-}
-
-#[derive(Serialize)]
-struct WireSlideCollision {
-    entity: i64,
-    point: Vec3,
-    normal: Vec3,
-}
-
-#[derive(Serialize)]
-struct WireCharacterMovement {
-    position: Vec3,
-    velocity: Vec3,
-    floor_normal: Option<Vec3>,
-    wall_normal: Option<Vec3>,
-    on_ceiling: bool,
-    collisions: Vec<WireSlideCollision>,
-}
-
-#[derive(Serialize)]
-#[serde(untagged)]
-enum Response {
-    Hit(Option<WireHit>),
-    Overlaps(Vec<i64>),
-    Character(WireCharacterMovement),
-}
-
-impl WireCharacterMovement {
-    fn from_movement(
-        movement: CharacterMovement3D,
-        ids: &EntityHashMap<i64>,
-    ) -> Result<Self, PhysicsCallError> {
-        let collisions = movement
-            .collisions
-            .into_iter()
-            .map(|hit| {
-                let entity = ids
-                    .get(&hit.entity)
-                    .copied()
-                    .ok_or(PhysicsCallError::UnknownEntity(hit.entity))?;
-                Ok(WireSlideCollision {
-                    entity,
-                    point: hit.point,
-                    normal: hit.normal,
-                })
-            })
-            .collect::<Result<_, PhysicsCallError>>()?;
-        Ok(Self {
-            position: movement.position,
-            velocity: movement.velocity,
-            floor_normal: movement.floor_normal,
-            wall_normal: movement.wall_normal,
-            on_ceiling: movement.on_ceiling,
-            collisions,
-        })
-    }
-}
-
-#[derive(Debug, thiserror::Error)]
-enum PhysicsCallError {
-    #[error("Physics can only run during a script phase.")]
-    OutsidePhase,
-    #[error("The project has no 3D physics world.")]
-    NoWorld,
-    #[error("{call} needs dimension 3. It got {dimension}.")]
-    Dimension { call: &'static str, dimension: u8 },
-    #[error("Invalid physics request: {0}")]
-    Request(#[from] serde_json::Error),
-    #[error(transparent)]
-    Query(#[from] PhysicsQueryError),
-    #[error(transparent)]
-    Character(#[from] CharacterMoveError),
-    #[error("CharacterBody3D.moveAndSlide works only in onFixedUpdate.")]
-    WrongPhase,
-    #[error(
-        "CharacterBody3D.moveAndSlide needs a body in physics. Entity {0} joins at the next sync."
-    )]
-    UnknownCharacter(i64),
-    #[error("The physics hit entity {0:?} is not in the script scene.")]
-    UnknownEntity(Entity),
-}
-
-impl WireQueryOptions {
-    fn resolve(self, ids: &HashMap<i64, Entity>) -> QueryOptions3D {
-        QueryOptions3D {
-            mask: self.mask,
-            exclude: self
-                .exclude
-                .iter()
-                .filter_map(|id| ids.get(id).copied())
-                .collect(),
-            include_sensors: self.include_sensors,
-        }
-    }
-}
-
-fn require_3d(call: &'static str, dimension: u8) -> Result<(), PhysicsCallError> {
-    if dimension == 3 {
-        Ok(())
-    } else {
-        Err(PhysicsCallError::Dimension { call, dimension })
-    }
-}
-
-fn script_id(ids: &EntityHashMap<i64>, entity: Entity) -> Result<i64, PhysicsCallError> {
-    ids.get(&entity)
-        .copied()
-        .ok_or(PhysicsCallError::UnknownEntity(entity))
-}
-
-fn wire_hit(hit: Option<RayHit3D>, ids: &EntityHashMap<i64>) -> Result<Response, PhysicsCallError> {
-    hit.map(|hit| {
-        Ok(WireHit {
-            entity: script_id(ids, hit.entity)?,
-            point: hit.point,
-            normal: hit.normal,
-            distance: hit.distance,
-        })
-    })
-    .transpose()
-    .map(Response::Hit)
+/// What a call reads from the script phase, besides the physics world.
+pub(crate) struct CallScene<'a> {
+    pub(crate) phase: ScriptPhase,
+    pub(crate) fixed_dt: f32,
+    pub(crate) js_to_world: &'a HashMap<i64, Entity>,
+    pub(crate) world_to_js: &'a EntityHashMap<i64>,
 }
 
 impl PhaseCalls {
     pub(crate) fn call(&self, input: &str) -> String {
-        let response = self.dispatch(input).map_err(|error| error.to_string());
-        serde_json::to_string(&response).expect("physics responses contain only JSON values")
-    }
-
-    fn dispatch(&self, input: &str) -> Result<Response, PhysicsCallError> {
         let mut slot = self.0.borrow_mut();
-        let context = slot.as_mut().ok_or(PhysicsCallError::OutsidePhase)?;
-        let physics = context.physics.as_mut().ok_or(PhysicsCallError::NoWorld)?;
-        match serde_json::from_str(input)? {
-            Request::IntersectRay {
-                dimension,
-                from,
-                direction,
-                max_distance,
-                options,
-            } => {
-                require_3d("Physics.intersectRay", dimension)?;
-                let query = RayQuery3D {
-                    from,
-                    direction,
-                    max_distance,
-                    options: options.resolve(&context.js_to_world),
-                };
-                wire_hit(physics.intersect_ray(&query)?, &context.world_to_js)
-            }
-            Request::CastShape {
-                dimension,
-                shape,
-                from,
-                direction,
-                max_distance,
-                options,
-            } => {
-                require_3d("Physics.castShape", dimension)?;
-                let query = ShapeCastQuery3D {
-                    shape,
-                    ray: RayQuery3D {
-                        from,
-                        direction,
-                        max_distance,
-                        options: options.resolve(&context.js_to_world),
-                    },
-                };
-                wire_hit(physics.cast_shape(&query)?, &context.world_to_js)
-            }
-            Request::IntersectShape {
-                dimension,
-                shape,
-                position,
-                options,
-            } => {
-                require_3d("Physics.intersectShape", dimension)?;
-                let query = ShapeOverlapQuery3D {
-                    shape,
-                    position,
-                    options: options.resolve(&context.js_to_world),
-                };
-                let entities = physics.intersect_shape(&query)?;
-                entities
-                    .into_iter()
-                    .map(|entity| script_id(&context.world_to_js, entity))
-                    .collect::<Result<Vec<_>, _>>()
-                    .map(Response::Overlaps)
-            }
-            Request::MoveAndSlide {
-                entity,
-                position,
-                rotation,
-                velocity,
-                settings,
-            } => {
-                if context.phase != ScriptPhase::FixedUpdate {
-                    return Err(PhysicsCallError::WrongPhase);
-                }
-                let entity = context
-                    .js_to_world
-                    .get(&entity)
-                    .copied()
-                    .ok_or(PhysicsCallError::UnknownCharacter(entity))?;
-                let movement = physics.move_and_slide(&CharacterMove3D {
-                    entity,
-                    position,
-                    rotation,
-                    velocity,
-                    settings,
-                    fixed_dt: context.fixed_dt,
-                })?;
-                Ok(Response::Character(WireCharacterMovement::from_movement(
-                    movement,
-                    &context.world_to_js,
-                )?))
-            }
+        let Some(context) = slot.as_mut() else {
+            return refuse("Physics can only run during a script phase.");
+        };
+        let request = match serde_json::from_str(input) {
+            Ok(request) => request,
+            Err(error) => return refuse(format!("Invalid physics request: {error}")),
+        };
+        let scene = CallScene {
+            phase: context.phase,
+            fixed_dt: context.fixed_dt,
+            js_to_world: &context.js_to_world,
+            world_to_js: &context.world_to_js,
+        };
+        match request {
+            Request::Two(request) => answer(request.run(context.physics.two.as_mut(), &scene)),
+            Request::Three(request) => answer(request.run(context.physics.three.as_mut(), &scene)),
         }
     }
+}
+
+fn refuse(error: impl Display) -> String {
+    answer::<()>(Err(error))
+}
+
+fn answer<Response: Serialize>(result: Result<Response, impl Display>) -> String {
+    let result = result.map_err(|error| error.to_string());
+    serde_json::to_string(&result).expect("physics answers contain only JSON values")
 }

@@ -62,6 +62,9 @@ struct SkyKey {
     horizon: Color,
     glow: Color,
     game: Option<GameSkyKey>,
+    /// The engine cannot know if a game sky draws the sun, which is in the space of the sky. The
+    /// gradient is the same all around Y, so its key has no turn.
+    turn: f32,
 }
 
 impl SkyKey {
@@ -71,6 +74,7 @@ impl SkyKey {
             horizon: env.sky_horizon,
             glow: env.sky_horizon_glow,
             game: game.cloned(),
+            turn: game.map_or(0.0, |_| crate::sky_turn::sky_turn(env)),
         }
     }
 
@@ -268,11 +272,11 @@ impl SkyLight {
             }));
             // A texel of a left-handed cube shows the sky of its direction with Z turned, as
             // `cube_direction` in ibl_sampling.wesl samples it.
-            let world = |cube: Vec3| Vec3::new(cube.x, cube.y, -cube.z);
+            let sky = |cube: Vec3| Vec3::new(cube.x, cube.y, -cube.z);
             for (index, buffer) in self.source_views.iter().enumerate() {
                 let face = CubeFace::at(index);
                 let view = SkyView::face(
-                    [world(face.direction), world(face.right), world(face.down)],
+                    [sky(face.direction), sky(face.right), sky(face.down)],
                     environment,
                     sun,
                     scale,

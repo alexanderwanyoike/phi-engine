@@ -1,6 +1,6 @@
 # ADR 0021: A FixedLast stage ends each fixed step
 
-- **Status**: Accepted
+- **Status**: Accepted. Amended by [ADR 0025](0025-ragdolls-are-an-opt-in-plugin.md), which moves the clip pose before the physics step. `onMarker` stays in `FixedLast`
 - **Date**: 2026-12-20
 
 ## Context

@@ -196,6 +196,7 @@ fn the_state_of_the_engine_has_the_environment() {
     let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
 
     let mut expected = serde_json::to_value(Environment::default()).unwrap();
+    expected["sky_turn"] = json!(0.0);
     expected["sky"] = json!("gradient");
     expected["sky_light_file"] = json!(null);
     expected["sky_state"] = json!(null);
@@ -419,4 +420,46 @@ fn the_state_of_the_engine_gives_the_shader_and_param_errors_of_the_sky() {
             json!({ "state": "failed", "error": error.to_string() })
         );
     }
+}
+
+#[test]
+fn the_environment_method_turns_the_sky_and_the_state_gives_the_turn() {
+    let (mut app, mut rpc) = game();
+
+    rpc.dispatch(&mut app, "render.environment", json!({ "sky_turn": 1.5 }))
+        .unwrap();
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    assert_eq!(state["environment"]["sky_turn"], 1.5);
+}
+
+#[test]
+fn the_environment_method_refuses_a_turn_that_is_not_a_finite_number() {
+    let (mut app, mut rpc) = game();
+
+    let error = rpc
+        .dispatch(&mut app, "render.environment", json!({ "sky_turn": 1e39 }))
+        .unwrap_err();
+
+    assert!(
+        error.contains("sky_turn must be a finite number of radians"),
+        "{error}"
+    );
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+    assert_eq!(state["environment"]["sky_turn"], 0.0);
+}
+
+#[test]
+fn the_environment_result_gives_a_turn_of_0() {
+    let (mut app, mut rpc) = game();
+
+    let result = rpc
+        .dispatch(
+            &mut app,
+            "render.environment",
+            json!({ "fog_density": 0.1 }),
+        )
+        .unwrap();
+
+    assert_eq!(result["sky_turn"], 0.0, "{result}");
 }

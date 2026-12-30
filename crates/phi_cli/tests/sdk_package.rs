@@ -74,11 +74,17 @@ const MODULE_NAMES: [(&str, &[&str]); 13] = [
         "phi-engine/physics",
         &[
             "Body",
+            "Body2D",
+            "Body3D",
             "CharacterBody2D",
             "CharacterBody3D",
             "Collider2D",
             "Collider3D",
+            "Joint2D",
+            "Joint3D",
             "Physics",
+            "Physics2D",
+            "PhysicsRig",
         ],
     ),
     (

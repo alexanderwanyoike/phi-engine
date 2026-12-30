@@ -2,9 +2,10 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    mesh_command, view_layer_names, Mesh3D, MeshLinks, PointLight, RenderTextures,
-    SceneCommandResult, SceneError, SpotLight, Sprite2D, SpriteAssetError, SpriteFile,
-    TextureCamera2D, TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile, ViewLayer,
+    mesh_command, view_layer_names, Mesh3D, MeshLinks, PointLight, PointLightFile, RenderTextures,
+    SceneCommandResult, SceneError, SpotLight, SpotLightFile, Sprite2D, SpriteAssetError,
+    SpriteFile, TextureCamera2D, TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile,
+    ViewLayer,
 };
 
 /// One whole component in its file form.
@@ -21,8 +22,8 @@ pub enum ComponentFile {
     Sprite2D(SpriteFile),
     #[serde(rename = "mesh3d")]
     Mesh3D(Box<MeshLinks>),
-    PointLight(PointLight),
-    SpotLight(SpotLight),
+    PointLight(PointLightFile),
+    SpotLight(SpotLightFile),
     ViewLayer(String),
     #[serde(rename = "texture_camera2d")]
     TextureCamera2D(TextureCamera2DFile),
@@ -95,8 +96,12 @@ fn resolve(
         ComponentFile::Mesh3D(mesh) => {
             Component::Mesh3D(mesh_command::resolve(world, entity, *mesh)?)
         }
-        ComponentFile::PointLight(light) => Component::PointLight(light),
-        ComponentFile::SpotLight(light) => Component::SpotLight(light.normalized()),
+        ComponentFile::PointLight(light) => {
+            Component::PointLight(light.resolve(view_layer_names(world))?)
+        }
+        ComponentFile::SpotLight(light) => {
+            Component::SpotLight(light.resolve(view_layer_names(world))?.normalized())
+        }
         ComponentFile::ViewLayer(name) => {
             Component::ViewLayer(view_layer_names(world).layer(&name)?)
         }

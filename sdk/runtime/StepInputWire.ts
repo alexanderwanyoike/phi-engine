@@ -9,13 +9,15 @@ import type {
   MarkerEventWire,
 } from './AnimationWire';
 import type { ParticlesUpdateWire, ParticlesWire } from './ParticlesWire';
+import type { PrefabRigWire, RigUpdateWire } from './RigWire';
 import { type WirePhysicsData } from './PhysicsWire';
-import { type WireInterpolatedPose3D } from './InterpolationHistory';
+import type { WireInterpolatedPose2D, WireInterpolatedPose3D } from './InterpolationHistory';
 import type { AssetStateWire } from './AssetStateWire';
 import type { InputSnapshotWire } from './InputSnapshotWire';
 import type { SettingsSaveState } from '../settings/SettingsSaveState';
 import type { PauseReason } from '../game/PauseReason';
 import type { ViewportWire } from './ViewportWire';
+import type { VibrationWire } from './VibrationWire';
 import type { UiEventWire } from './UiEventWire';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 import { type ImageSizesWire } from './ImageSizes';
@@ -34,7 +36,16 @@ export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderD
 
 export type WirePrefabNode = Omit<WireEntity, 'id' | 'parent'> & {
   parent_index: number | null;
+  rig?: PrefabRigWire;
 };
+export interface WireBodyPose2D {
+  id: number;
+  position: [number, number];
+  rotation: number;
+  linear_velocity: [number, number];
+  angular_velocity: number;
+}
+
 export interface WireBodyPose3D {
   id: number;
   position: [number, number, number];
@@ -44,7 +55,7 @@ export interface WireBodyPose3D {
 }
 
 export interface WirePhysicsEvent {
-  kind: 'trigger_enter' | 'trigger_exit';
+  kind: 'trigger_enter' | 'trigger_exit' | 'contact_enter' | 'contact_exit';
   first: number;
   second: number;
 }
@@ -71,6 +82,7 @@ export interface StepInputWire {
   saves?: SavesWire;
   /** The state of the last save of the settings. */
   settings_save: SettingsSaveState;
+  vibration: VibrationWire;
   /** Only in the first step, after a change and after a step that failed. */
   display?: DisplayWire;
   /** The current data of the entities that the scripts have not accepted, in tree order. */
@@ -82,6 +94,8 @@ export interface StepInputWire {
   animator_updates: AnimatorUpdateWire[];
   /** The particles of the known entities whose particles changed. */
   particles_updates: ParticlesUpdateWire[];
+  /** The rigs that changed since the scripts accepted them. Rust leaves out an empty list. */
+  rig_updates?: RigUpdateWire[];
   world_links: { id: number; use_local: boolean }[];
   local_transforms: WireTransformUpdate[];
   /** The components that other tools changed after the scripts last had them. */
@@ -90,10 +104,12 @@ export interface StepInputWire {
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   body_poses: WireBodyPose3D[];
+  body_poses_2d: WireBodyPose2D[];
   physics_events?: WirePhysicsEvent[];
   /** The markers of the fixed step, in the markers phase only. */
   marker_events?: MarkerEventWire[];
   interpolated_poses: WireInterpolatedPose3D[];
+  interpolated_poses_2d: WireInterpolatedPose2D[];
   rejected_spawns: number[];
   /** Entities that left the world without a script despawn and refused spawns, sorted by id. */
   dead_ids: number[];

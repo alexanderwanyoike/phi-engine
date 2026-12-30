@@ -15,6 +15,7 @@ tracing.workspace = true
 [dev-dependencies]
 glam.workspace = true
 phi_input.workspace = true
+phi_physics.workspace = true
 phi_render.workspace = true
 phi_scene.workspace = true
 phi_storage.workspace = true

@@ -2,10 +2,11 @@ import type { TextureCamera2DOptions } from '../render/TextureCamera2DOptions';
 import type { TextureCamera3DOptions } from '../render/TextureCamera3DOptions';
 import type { ViewLayer } from '../render/ViewLayer';
 import type { BlueprintParticles } from '../particles/BlueprintParticles';
-import type { BodyOptions } from '../physics/Body';
+import type { BodyOptions } from '../physics/BodyOptions';
 import type { Collider2DOptions } from '../physics/Collider2D';
 import type { Collider3DOptions } from '../physics/Collider3D';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
+import type { Joint2DOptions, Joint3DOptions } from '../physics/JointOptions';
 import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
@@ -33,12 +34,16 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   transform3d?: Transform3DOptions;
   mesh3d?: Mesh3DOptions;
   pointLight?: Pick<PointLight, 'color' | 'intensity' | 'radius'> &
-    Partial<Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
+    Partial<
+      Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias' | 'shadowCasterLayers'>
+    >;
   spotLight?: SpotLightOptions;
   body?: BodyOptions;
   collider2d?: Collider2DOptions;
   collider3d?: Collider3DOptions;
   characterBody?: CharacterBodyOptions;
+  /** Joins the body to the nearest body above it. `Joint2DOptions` are for a 2D body. */
+  joint?: Joint2DOptions | Joint3DOptions;
   particles?: BlueprintParticles;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
@@ -69,6 +74,17 @@ type CheckTransform<T, Options> = T extends Transform2D | Transform3D
     ? { [K in keyof T]: K extends keyof Options ? T[K] : never }
     : T;
 
+type KeysOfEach<U> = U extends unknown ? keyof U : never;
+
+/** Each kind of joint has its own options, so `kind` selects the fields that a joint can have. */
+type CheckJoint<J> = J extends { kind: infer K }
+  ? {
+      [F in keyof J]: F extends KeysOfEach<Extract<Joint2DOptions | Joint3DOptions, { kind: K }>>
+        ? J[F]
+        : never;
+    }
+  : J;
+
 export type CheckedEntityBlueprint<B> = {
   [K in keyof B]: K extends 'components'
     ? CheckComponents<B[K]>
@@ -78,7 +94,9 @@ export type CheckedEntityBlueprint<B> = {
         ? CheckTransform<B[K], Transform2DOptions>
         : K extends 'transform3d'
           ? CheckTransform<B[K], Transform3DOptions>
-          : B[K];
+          : K extends 'joint'
+            ? CheckJoint<B[K]>
+            : B[K];
 };
 
 export interface SceneAccessor {

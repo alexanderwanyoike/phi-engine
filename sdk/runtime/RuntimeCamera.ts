@@ -1,6 +1,7 @@
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import { cameraLayers, cameraNumber, cameraVector } from '../render/CameraValues';
+import { cameraNumber, cameraVector } from '../render/CameraValues';
+import { checkViewLayerSelection } from '../render/checkViewLayerSelection';
 import type { CameraService } from '../render/CameraService';
 import type { MainCamera2D } from '../render/MainCamera2D';
 import type { Camera2DOptions } from '../render/Camera2DOptions';
@@ -20,7 +21,7 @@ function optionalLayers(
   method: string,
   layers: ViewLayerSelection | undefined,
 ): ViewLayerSelection | undefined {
-  return layers === undefined ? undefined : cameraLayers(`${method} layers`, layers);
+  return layers === undefined ? undefined : checkViewLayerSelection(`${method} layers`, layers);
 }
 
 function checkOptions(

@@ -3,14 +3,14 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use phi_core::{Entity, EntityHashMap};
-use phi_physics::PhysicsWorld3D;
 use phi_render::DisplayControl;
 
+use crate::physics_worlds::PhysicsWorlds;
 use crate::script_phase::ScriptPhase;
 
 pub(crate) struct PhaseContext {
     pub world_reads: crate::world_reads::WorldReads,
-    pub physics: Option<PhysicsWorld3D>,
+    pub physics: PhysicsWorlds,
     pub display: DisplayControl,
     pub phase: ScriptPhase,
     pub fixed_dt: f32,

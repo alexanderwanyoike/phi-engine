@@ -157,6 +157,7 @@ fn scripts_send_a_change_to_each_field() {
             shadows: true,
             shadow_depth_bias: 0.02,
             shadow_normal_bias: 1.8,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     let body = world.spawn();

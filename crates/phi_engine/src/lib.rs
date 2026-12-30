@@ -22,6 +22,7 @@ mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
 mod frame_error_log;
+mod frame_error_stops;
 #[cfg(not(target_arch = "wasm32"))]
 mod frame_pacer;
 mod frame_requests;
@@ -50,6 +51,7 @@ mod manifest_value;
 mod marker_names;
 #[cfg(not(target_arch = "wasm32"))]
 mod model_reload_notices;
+mod motor_output;
 mod mouse_motion;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file;
@@ -62,6 +64,7 @@ mod page_display;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_files;
 mod player_settings;
+mod plugins_meta;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pointer_lock_change;
 #[cfg(not(target_arch = "wasm32"))]
@@ -79,6 +82,8 @@ mod render_level_option;
 mod renderer_start;
 mod replay_input;
 mod request_frame;
+#[cfg(not(target_arch = "wasm32"))]
+mod rig_files;
 #[cfg(feature = "live_tools")]
 mod rpc_requests;
 #[cfg(not(target_arch = "wasm32"))]
@@ -93,6 +98,7 @@ mod script_watch;
 mod test_hook;
 #[cfg(target_arch = "wasm32")]
 mod user_activation;
+mod vibration_clock;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
 #[cfg(target_arch = "wasm32")]
@@ -127,6 +133,7 @@ pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
 pub use phi_physics as physics;
+pub use phi_ragdoll as ragdoll;
 #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
 pub use phi_render_cpu as render_cpu;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -178,6 +185,7 @@ pub use names_file::{check_names_file, write_names_file, NAMES_FILE};
 pub use names_file_report::NamesFileReport;
 #[cfg(not(target_arch = "wasm32"))]
 pub use names_file_state::NamesFileState;
+pub use plugins_meta::PluginsMeta;
 pub use project::{
     LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
 };

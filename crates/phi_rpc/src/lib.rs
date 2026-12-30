@@ -20,12 +20,17 @@ mod environment_state;
 mod game_lock;
 mod graphics_status;
 mod line_reader;
+mod line_writer;
 mod particle_effects;
 mod particle_tool_schemas;
 mod particles;
+mod physics;
+mod physics_tool_schemas;
 mod prefab_export;
 mod project_folder;
 mod protocol;
+mod ragdoll;
+mod ragdoll_tool_schemas;
 mod request_line;
 mod save_entry;
 mod save_tool_schemas;
@@ -42,6 +47,10 @@ mod token;
 mod tool_registry;
 mod tool_schemas;
 mod ui;
+mod vibrate_params;
+mod vibration;
+mod vibration_answer;
+mod vibration_tool_schemas;
 
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
@@ -53,6 +62,7 @@ pub use server::RpcTcpServer;
 pub use session::RpcSession;
 pub use token::RpcToken;
 pub use tool_registry::{map_tool_to_rpc_method, tool_definitions, validate_rpc_params};
+pub use vibrate_params::VibrateParams;
 
 #[cfg(test)]
 mod tests {

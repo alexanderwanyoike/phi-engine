@@ -9,10 +9,14 @@
 mod global_transform_2d;
 mod global_transform_3d;
 mod local_transform;
+mod mirror;
+mod pose_below;
 mod world_position;
 
-pub use global_transform_2d::GlobalTransform2D;
+pub use global_transform_2d::{GlobalTransform2D, SingularParentTransform2D};
 pub use global_transform_3d::{GlobalTransform3D, SingularParentTransform3D};
+pub use mirror::{mirrored_angle, mirrored_rotation};
+pub(crate) use pose_below::{pose_below_2d, pose_below_3d, pose_below_3d_from, pose_below_3d_with};
 pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosition};
 
 use local_transform::LocalTransform;
@@ -45,14 +49,35 @@ pub fn invertible_parent_transform_3d(
     world: &World,
     entity: Entity,
 ) -> Result<Option<(Entity, GlobalTransform3D)>, SingularParentTransform3D> {
+    invertible_parent::<Transform3D>(world, entity, |global| global.0.matrix3.determinant())
+        .map_err(|parent| SingularParentTransform3D { parent })
+}
+
+/// The current 2D parent space if the immediate parent has a transform.
+///
+/// # Errors
+/// Returns the parent entity when its world transform cannot be inverted.
+pub fn invertible_parent_transform_2d(
+    world: &World,
+    entity: Entity,
+) -> Result<Option<(Entity, GlobalTransform2D)>, SingularParentTransform2D> {
+    invertible_parent::<Transform2D>(world, entity, |global| global.affine.matrix2.determinant())
+        .map_err(|parent| SingularParentTransform2D { parent })
+}
+
+fn invertible_parent<L: LocalTransform>(
+    world: &World,
+    entity: Entity,
+    determinant: fn(&L::Global) -> f32,
+) -> Result<Option<(Entity, L::Global)>, Entity> {
     let Some(parent) = live_parent(world, entity) else {
         return Ok(None);
     };
-    let Some(global) = world_transform_3d(world, parent) else {
+    let Some(global) = world_transform_now::<L>(world, parent) else {
         return Ok(None);
     };
-    if !local_transform::invertible(global.0.matrix3.determinant()) {
-        return Err(SingularParentTransform3D { parent });
+    if !local_transform::invertible(determinant(&global)) {
+        return Err(parent);
     }
     Ok(Some((parent, global)))
 }
@@ -134,10 +159,23 @@ fn local_keeping_world<L: LocalTransform>(
     let Some(kept) = world_transform_now::<L>(world, entity) else {
         return Ok(None);
     };
+    // A matrix shows only if the number of its mirrors is odd, so the signs come from the chains,
+    // as the physics does. The product of the signs of a chain is the sign of its determinant,
+    // so the signs always agree with the relative matrix.
+    let signs = world_signs::<L>(world, entity)
+        * parent.map_or(L::NO_MIRROR, |parent| world_signs::<L>(world, parent));
     let parent = parent.and_then(|parent| world_transform_now::<L>(world, parent));
-    L::local_for(&kept, parent.as_ref())
+    L::local_for(&kept, parent.as_ref(), signs)
         .map(Some)
         .ok_or(HierarchyError::SingularTransform(entity.to_u64()))
+}
+
+/// The product of the scale signs from `entity` to the root of its chain.
+fn world_signs<L: LocalTransform>(world: &World, entity: Entity) -> L::Signs {
+    std::iter::once(entity)
+        .chain(ancestors(world, entity))
+        .map_while(|entity| world.get_component::<L>(entity))
+        .fold(L::NO_MIRROR, |signs, local| signs * local.scale_signs())
 }
 
 fn propagate<L: LocalTransform>(world: &mut World, fraction: f32) {

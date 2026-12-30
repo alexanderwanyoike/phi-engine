@@ -171,3 +171,39 @@ fn a_wrong_texture_name_or_basic_capture_does_not_make_a_file() {
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn a_capture_with_a_render_texture_above_the_gpu_limit_gives_its_name_and_size() {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("huge_texture_capture_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut app = App::new();
+    // No GPU permits 65536 pixels on an axis.
+    let textures =
+        RenderTextures::new([("huge".to_owned(), RenderTextureSize::Pixels(65536, 16))].into())
+            .unwrap();
+    app.insert_resource(textures)
+        .insert_resource(RenderSettings {
+            level: RenderPreference::Standard,
+        });
+    let mut rpc = RpcDispatcher::new(96, 64, ProjectFolder::new(&folder));
+
+    for params in [
+        json!({}),
+        json!({"file_name": "huge.png", "render_texture": "huge"}),
+    ] {
+        let error = rpc
+            .dispatch(&mut app, "render.capture", params)
+            .unwrap_err()
+            .to_string();
+
+        assert!(
+            error.contains(
+                "render texture \"huge\" in phi.toml has size 65536 by 16, but this GPU permits at \
+                 most"
+            ),
+            "{error}"
+        );
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}

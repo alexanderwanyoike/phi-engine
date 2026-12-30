@@ -1,29 +1,43 @@
+use phi_engine::input::VibrationStrength;
 use serde_json::{json, Value};
 
-use crate::flags::Word;
+use crate::rpc_flag::RpcFlag;
+use crate::rpc_line::RpcLine;
+use crate::rpc_params::{finite_number, json_number};
 use crate::rpc_request_error::RpcRequestError;
 
-/// The commands of the settings tools. The game checks the limits of the text scale.
+const SET_FLAGS: &[RpcFlag] = &[
+    RpcFlag::value("--text-scale", "text_scale", json_number),
+    RpcFlag::value("--vibration", "vibration", strength),
+];
+
+/// The commands of the settings tools. The command checks the vibration strength, and the game
+/// checks the limits of the text scale.
 pub(crate) fn request(
     command: &str,
-    args: &[Word],
+    line: &mut RpcLine,
 ) -> Result<(&'static str, Value), RpcRequestError> {
-    Ok(match (command, args) {
-        ("settings-state", []) => ("settings.state", json!({})),
-        (
-            "settings-set",
-            [Word::Flag("--text-scale"), Word::Value(scale) | Word::Attached(scale)],
-        ) => ("settings.set", json!({ "text_scale": number(scale)? })),
-        ("settings-save", []) => ("settings.save", json!({})),
-        ("settings-reset", []) => ("settings.reset", json!({})),
+    let flags = if command == "settings-set" {
+        SET_FLAGS
+    } else {
+        &[]
+    };
+    let args = line.read(command, flags)?;
+    let method = match (command, args.values().as_slice()) {
+        ("settings-state", []) => "settings.state",
+        ("settings-set", []) if args.has_fields() => "settings.set",
+        ("settings-save", []) => "settings.save",
+        ("settings-reset", []) => "settings.reset",
         _ => return Err(RpcRequestError::InvalidArguments),
-    })
+    };
+    Ok((method, args.params(json!({}))))
 }
 
-/// JSON has no NaN and no infinity.
-fn number(text: &str) -> Result<f64, RpcRequestError> {
-    text.parse()
-        .ok()
-        .filter(|number: &f64| number.is_finite())
-        .ok_or(RpcRequestError::InvalidArguments)
+fn strength(text: &str) -> Result<Value, RpcRequestError> {
+    let strength = finite_number(text)?;
+    VibrationStrength::new(strength as f32).map_err(|_| RpcRequestError::InvalidArguments)?;
+    Ok(json!(strength))
 }
+
+#[cfg(test)]
+mod tests;

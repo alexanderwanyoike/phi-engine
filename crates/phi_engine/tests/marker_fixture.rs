@@ -50,7 +50,9 @@ fn quickjs_log() -> CallbackLog {
         .and_then(ScriptRuntime::first_error)
         .map(str::to_owned);
     assert_eq!(error, None);
-    let mut log: Vec<String> = GameState::of(&app.world)
+    let state = GameState::of(&app.world);
+    assert!(state.duplicates.is_empty(), "{:?}", state.duplicates);
+    let mut log: Vec<String> = state
         .positions
         .into_keys()
         .filter(|name| name.starts_with("log "))

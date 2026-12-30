@@ -9,6 +9,7 @@ const COMMANDS: &[&str] = &[
     "build",
     "types",
     "asset",
+    "rig",
     "--version",
     "-V",
     "--help",

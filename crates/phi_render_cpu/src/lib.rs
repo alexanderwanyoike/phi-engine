@@ -6,6 +6,7 @@ mod canvas;
 mod clip;
 mod cpu_images;
 mod cpu_renderer;
+mod debug_lines;
 mod error;
 mod hdr_image;
 mod image_sprite;
@@ -21,6 +22,7 @@ mod ribbon_segment;
 mod ribbons;
 mod scene_2d;
 mod scene_3d;
+mod screen_triangle;
 mod shape_sdf;
 mod sky;
 mod sprite_placement;
@@ -29,6 +31,7 @@ mod ui_pass;
 mod ui_pixel;
 #[cfg(not(target_arch = "wasm32"))]
 mod windowed;
+mod world_quad;
 
 #[cfg(target_arch = "wasm32")]
 pub use canvas::CpuCanvasRenderer;

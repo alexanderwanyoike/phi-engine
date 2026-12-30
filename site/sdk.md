@@ -20,7 +20,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/assets`](./reference/assets/)       | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath`                                                                                                                                                                                                                                                                                                                        |
 | [`phi-engine/audio`](./reference/audio/)         | `Audio` and the types `AudioService`, `AudioBus`, `AudioBusName`, `PlayingSound`, `SoundOptions`, `FadeOptions` and `StopOptions`                                                                                                                                                                                                                                                                                                                                                               |
 | [`phi-engine/particles`](./reference/particles/) | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace`                                                                                                                                                                                                       |
-| [`phi-engine/physics`](./reference/physics/)     | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`                                                                                                                                                                                                                                                                                                                   |
+| [`phi-engine/physics`](./reference/physics/)     | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Joint2D`, `Joint3D`, `Physics`, `Physics2D` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`                                                                                                                                                                                                                                                                    |
 | [`phi-engine/render`](./reference/render/)       | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | [`phi-engine/save`](./reference/save/)           | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades`                                                                                                                                                                                                                                                                                                                                                                                    |
 | [`phi-engine/settings`](./reference/settings/)   | `Settings`, `Display` and the types `SettingsSaveState`, `SettingsService`, `DisplayService`, `DisplayChange`, `DisplayMode`, `DisplayMonitor`, `DisplayPatch`, `DisplaySize`, `DisplayState`, `DisplaySupport` and `WindowMode`                                                                                                                                                                                                                                                                |
@@ -37,6 +37,7 @@ Extend [`Component`](./reference/scene/classes/Component.md) and add the methods
 | `onStart()`                                     | One time, before the first fixed or frame update of the component                                                                                                                                          |
 | `onFixedUpdate(dt)`                             | 60 times for each second of game time, for movement and game rules                                                                                                                                         |
 | `onTriggerEnter(other)`, `onTriggerExit(other)` | After a fixed step when this entity enters or leaves a sensor, or detects another collider                                                                                                                 |
+| `onContactEnter(other)`, `onContactExit(other)` | After a fixed step when this entity touches or leaves another solid collider, if one of the two has `contactEvents: true` and one is dynamic                                                               |
 | `Animator.onMarker(name, callback)`             | Not a method to add. Call it in a hook. The callback runs after the animation of each fixed step that passes the marker. The calling component owns it, and it is removed when that component is destroyed |
 | `onUpdate(dt)`                                  | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true`                                                               |
 | `onDestroy()`                                   | When a script destroys the entity, or after another tool removes it                                                                                                                                        |
@@ -49,7 +50,7 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 
 | Service                                                              | Use                                                                                                                                                                                                                                               |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`Input`](./reference/input/interfaces/InputService.md)              | Ask questions about actions and keys with `Press`. Read axes and mouse input. Request and read the cursor with `Input.setCursor()` and `Input.cursor()`.                                                                                          |
+| [`Input`](./reference/input/interfaces/InputService.md)              | Ask questions about actions and keys with `Press`, as in [Let TypeScript check your names](./guide/typed-names). Read axes and mouse input. Request and read the cursor with `Input.setCursor()` and `Input.cursor()`.                            |
 | [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                                                                                                                                                                                         |
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number (read-only)                                                                                                                                                                                                |
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Read and move the main cameras. Set view layers.                                                                                                                                                                                                  |
@@ -83,7 +84,7 @@ Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to mak
 
 ## Physics
 
-Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
+Use `this.get(Body3D)` and `this.get(Collider3D)` to read physics data in a component. Use `Body2D` and `Collider2D` for a 2D entity. Read the latest body pose with `this.transform3d` or `this.transform2d`, and the velocities with `linearVelocity` and `angularVelocity` of the body. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step, and `Physics2D.applyImpulse(entity, impulse)` does this for a 2D body. A third value, such as `hit.point`, gives the point where the impulse acts. A point away from the centre of mass also turns the body. See the [physics reference](./reference/physics/). The guide [Add 2D physics](./guide/2d-physics) makes a small 2D game with these calls.
 
 For a player with a character body and a collider, call `moveAndSlide()` during the fixed step. Velocity is in world space. Movement changes the local transform under the parent.
 
@@ -132,9 +133,9 @@ class GroundProbe extends Component {
 }
 ```
 
-A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders.
+A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders. `Physics2D.intersectRay()` does the same for 2D colliders with `Vector2` values. Each service finds only the colliders of its own dimension.
 
-Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport. The call gives the current pose if interpolation is off.
+Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport. It accepts a moving root body, a character below a parent and a dynamic body on an enabled joint. `Physics2D` has the same two calls for a 2D body. `interpolatedPosition` gives the current position if interpolation is off.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. A ray hit still gives the child collider entity.
 
@@ -161,7 +162,7 @@ class CameraArm extends Component {
 }
 ```
 
-`Physics.intersectShape()` returns the entities that overlap a shape. Both calls accept the same options as a ray.
+`Physics.intersectShape()` returns the entities that overlap a shape. Both calls accept the same options as a ray. `Physics2D` has the same two calls for 2D shapes.
 
 ## Interface elements
 
@@ -197,7 +198,7 @@ The `outline` of a text is a stroke under its letters, with a width above 0 and 
 
 ```ts
 const clock = new Text('02:41', { size: 64, outline: { width: 4, color: INK } });
-clock.outline = { width: 6, color: Color.DANGER_RED };
+clock.outline = { width: 6, color: new Color(1, 0.18, 0.28) };
 ```
 
 A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow. The `emissive` of a text in that layer multiplies its colour, so a value above 1 glows more and a value below 1 is darker. Basic has no bloom and draws the layer as a normal layer:

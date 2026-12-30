@@ -226,6 +226,25 @@ impl RpcDispatcher {
             "settings.save" => crate::settings::save(&mut app.world),
             "settings.reset" => crate::settings::reset(&mut app.world),
             "ui.fonts" => crate::ui::fonts(&app.world),
+            "ragdoll.start" => crate::ragdoll::start(&mut app.world, params),
+            "ragdoll.stop" => crate::ragdoll::stop(&mut app.world, params),
+            "ragdoll.state" => crate::ragdoll::state(&app.world, params),
+            "ragdoll.set_rig" => crate::ragdoll::set_rig(&mut app.world, params),
+            "physics.ray_cast" => crate::physics::ray_cast(&mut app.world, params),
+            "physics.shape_cast" => crate::physics::shape_cast(&mut app.world, params),
+            "physics.overlap" => crate::physics::overlap(&mut app.world, params),
+            "physics.apply_impulse" => crate::physics::apply_impulse(&mut app.world, params),
+            "physics.set_body" => crate::physics::set_body(&mut app.world, params),
+            "physics.set_character_body" => {
+                crate::physics::set_character_body(&mut app.world, params)
+            }
+            "physics.set_collider" => crate::physics::set_collider(&mut app.world, params),
+            "physics.set_joint" => crate::physics::set_joint(&mut app.world, params),
+            "physics.settings" => crate::physics::settings(&app.world),
+            "physics.set_settings" => crate::physics::set_settings(&mut app.world, params),
+            "input.vibration" => crate::vibration::state(&app.world),
+            "input.vibrate" => crate::vibration::play(&mut app.world, params),
+            "input.stop_vibration" => crate::vibration::stop(&mut app.world),
             "prefab.export" => crate::prefab_export::export(&app.world, &self.project, params),
             _ => self
                 .dispatch_validated(app, method, params)

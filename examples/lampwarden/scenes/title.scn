@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 24,
   "camera3d": {
     "position": [3.0, 3.4, 9.0],
     "target": [-2.2, 1.1, -0.5],
@@ -579,7 +579,8 @@
         "color": { "r": 1.0, "g": 0.55, "b": 0.26, "a": 1.0 },
         "intensity": 14.0,
         "radius": 10.0,
-        "shadows": true
+        "shadows": true,
+        "shadow_caster_layers": ["default", "lamp_fittings"]
       }
     },
     {
@@ -612,7 +613,8 @@
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
         "intensity": 12.0,
         "radius": 9.0,
-        "shadows": true
+        "shadows": true,
+        "shadow_caster_layers": ["default", "hearth_fittings"]
       }
     },
     {

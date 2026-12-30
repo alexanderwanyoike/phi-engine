@@ -1,8 +1,10 @@
 mod player_audio_settings;
 mod player_bus_settings;
 mod player_display_settings;
+mod player_input_settings;
 mod player_render_settings;
 mod player_ui_settings;
+mod player_vibration;
 mod player_volume;
 mod short_form;
 mod start_settings;
@@ -12,6 +14,7 @@ mod text_scale;
 
 use phi_audio::AudioMixer;
 use phi_core::World;
+use phi_input::Vibration;
 use phi_render::{DisplayControl, GraphicsPatch, GraphicsSettings, RenderSettings};
 use phi_storage::{SettingsActions, SettingsError, SettingsFault, Storage};
 use phi_ui::UiViewport;
@@ -21,6 +24,7 @@ use serde_json::{json, Value};
 use crate::render_level_option::player_level;
 use player_audio_settings::PlayerAudioSettings;
 use player_display_settings::PlayerDisplaySettings;
+use player_input_settings::PlayerInputSettings;
 use player_render_settings::PlayerRenderSettings;
 use player_ui_settings::PlayerUiSettings;
 pub(crate) use start_settings::StartSettings;
@@ -39,6 +43,9 @@ pub(crate) struct PlayerSettings {
     /// It has no value in an app with no mixer.
     #[serde(skip_serializing_if = "is_default")]
     audio: PlayerAudioSettings,
+    /// It has no value in an app with no input.
+    #[serde(skip_serializing_if = "is_default")]
+    input: PlayerInputSettings,
     ui: PlayerUiSettings,
 }
 
@@ -57,7 +64,7 @@ struct FileVersion {
 impl PlayerSettings {
     /// Each release that adds a name to the file adds 1. An older game then sees the file as
     /// newer and not as damaged.
-    const VERSION: u32 = 2;
+    const VERSION: u32 = 3;
 
     fn parse(text: &[u8]) -> Result<Self, SettingsFault> {
         let damaged = |reason: String| SettingsFault::Damaged { reason };
@@ -100,6 +107,7 @@ impl PlayerSettings {
             world.resource_or_default::<RenderSettings>().level = level;
         }
         self.audio.apply(world);
+        self.input.apply(world);
         self.ui.apply(world.resource_or_default::<UiViewport>());
     }
 }
@@ -113,6 +121,7 @@ impl From<&World> for PlayerSettings {
         let graphics = world.get_resource::<GraphicsSettings>();
         let mixer = world.get_resource::<AudioMixer>();
         let viewport = world.get_resource::<UiViewport>();
+        let vibration = world.get_resource::<Vibration>();
         Self {
             version: Self::VERSION,
             display: display
@@ -124,6 +133,7 @@ impl From<&World> for PlayerSettings {
                 level: Some(player_level(world)),
             },
             audio: mixer.map(PlayerAudioSettings::from).unwrap_or_default(),
+            input: vibration.map(PlayerInputSettings::from).unwrap_or_default(),
             ui: (&viewport.copied().unwrap_or_default()).into(),
         }
     }

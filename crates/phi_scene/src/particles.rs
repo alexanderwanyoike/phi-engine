@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use phi_asset::{AssetServer, Handle};
+use phi_asset::{AssetError, AssetServer, Handle};
 use phi_core::{Color, Entity, Name, World};
 
 use crate::{
@@ -121,16 +121,25 @@ pub fn patched_emitters(
         }
         None => bad.map(|bad| bad.to_string()),
     };
-    let error = error.map(|error| format!("{}: {error}", entity_label(world, entity)));
+    let error = error.map(|error| entity_error(world, entity, &error));
     (emitters, error)
 }
 
-/// The load error of the effect file of the `Particles` on `entity`. After a failed reload the
-/// effect plays with the last good file, and the error stays until a load is ready.
-pub fn effect_load_error(world: &World, entity: Entity) -> Option<String> {
-    let effect = world.get_component::<Particles>(entity)?.effect;
-    let error = world.get_resource::<AssetServer>()?.load_error(effect)?;
-    Some(format!("{}: {error}", entity_label(world, entity)))
+/// The load error of the effect file, or else of the first image that the file links. After a
+/// failed reload the effect plays with the last good file, and the error stays until a load is
+/// ready.
+pub fn effect_load_error(
+    server: &AssetServer,
+    effect: Handle<ParticleEffect>,
+) -> Option<AssetError> {
+    server
+        .load_error(effect)
+        .or_else(|| server.linked_load_error(server.path(effect)?))
+}
+
+/// The error with the name and the id of `entity` in front, as each error of `Particles` starts.
+pub fn entity_error(world: &World, entity: Entity, error: &dyn std::fmt::Display) -> String {
+    format!("{}: {error}", entity_label(world, entity))
 }
 
 fn entity_label(world: &World, entity: Entity) -> String {

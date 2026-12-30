@@ -116,6 +116,7 @@ fn a_game_light_hook_receives_each_light_and_its_attenuation() {
             shadows: false,
             shadow_depth_bias: 0.02,
             shadow_normal_bias: 1.8,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     let mut frame = FrameDesc::extract(&world);

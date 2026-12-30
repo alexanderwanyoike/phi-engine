@@ -10,3 +10,5 @@ export { Key } from './Key';
 export type { KeyName } from './KeyName';
 export { Press } from './Press';
 export type { PressQuestion } from './PressQuestion';
+export type { Pulse } from './Pulse';
+export type { VibrationStatus } from './VibrationStatus';

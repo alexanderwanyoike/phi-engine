@@ -129,3 +129,14 @@ fn a_reset_that_changes_the_window_tells_an_agent_to_confirm_before_the_save() {
     let reset = call(&mut app, "settings.reset", json!({}));
     assert_eq!(reset.get("display"), None);
 }
+
+#[test]
+fn the_state_gives_the_vibration_strength_that_an_agent_set() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = Game::new(folder.path()).start();
+
+    call(&mut app, "settings.set", json!({ "vibration": 0.25 }));
+
+    let state = call(&mut app, "settings.state", json!({}));
+    assert_eq!(state["settings"]["input"], json!({ "vibration": 0.25 }));
+}

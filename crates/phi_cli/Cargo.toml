@@ -17,6 +17,7 @@ prebuilt-web-engine = []
 
 [dependencies]
 flate2.workspace = true
+lexopt.workspace = true
 phi_engine.workspace = true
 phi_json.workspace = true
 phi_mcp.workspace = true
@@ -33,3 +34,6 @@ which.workspace = true
 glam.workspace = true
 image = { workspace = true, features = ["png"] }
 gltf-json = { version = "1.4.1", features = ["names"] }
+phi_core.workspace = true
+phi_physics.workspace = true
+phi_scene.workspace = true

@@ -10,8 +10,8 @@ Each new or changed name of the public script API follows the [script API style 
 | :--- | :--- | :--- | :--- |
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
-| `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
-| `FixedLast` | After the animation of a fixed step that passed animation markers | `Animator.onMarker(name, callback)` callbacks | Footsteps, hits, sounds at a clip time |
+| `FixedPostUpdate` | After a fixed physics step with trigger or contact events | `onTriggerEnter(other)`, `onTriggerExit(other)`, `onContactEnter(other)`, `onContactExit(other)` | React to sensors and hits |
+| `FixedLast` | After the physics step of a fixed step whose clips passed animation markers | `Animator.onMarker(name, callback)` callbacks | Footsteps, hits, sounds at a clip time |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
 | Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
@@ -97,12 +97,14 @@ export class ModelRoomBuilder extends Component {
   }
 
   override onFixedUpdate(): void {
-    if (!this.spawned && Assets.isReady('prefabs/model-room.pfb')) {
-      const room = this.scene.spawnPrefab('prefabs/model-room.pfb');
-      const body = room.findChild('body');
-      if (body) body.transform3d.y = 2;
-      this.spawned = true;
-    }
+    if (this.spawned) return;
+    const load = Assets.state('prefabs/model-room.pfb');
+    if (load.state === 'failed') throw new Error(`The room did not load: ${load.reason}`);
+    if (load.state !== 'ready') return;
+    const room = this.scene.spawnPrefab('prefabs/model-room.pfb');
+    const body = room.findChild('body');
+    if (body) body.transform3d.y = 2;
+    this.spawned = true;
   }
 }
 ```
@@ -111,7 +113,7 @@ export class ModelRoomBuilder extends Component {
 
 Use `entity.worldTransform2d` or `entity.worldTransform3d` for a read-only position, rotation and scale. The 2D result also gives `z`. The 3D rotation is a `Quaternion`.
 
-Rust calculates a child's world transform at the start of fixed update and update. If a script moves a parent in that phase, the next phase shows the child's new world transform. A root shows its current local transform immediately.
+Rust calculates a child's world transform at the start of each script phase. If a script moves a parent in that phase, the next phase shows the child's new world transform. A root shows its current local transform immediately.
 
 `setWorldPosition2d(position)` and `setWorldPosition3d(position)` ask Rust to move the entity. Rust applies the move after the local changes from that phase. The new local and world positions are available in the next fixed update or update. Each method and getter throws an error with the entity name when it has no transform of that kind.
 
@@ -261,6 +263,30 @@ export class MouseTurn extends Component {
 ```
 
 A headless game needs no platform confirmation of the cursor lock. On the desktop, the window locks and hides the cursor when it has the focus. If the lock waits, a click or key press can start it. That press does not also trigger a game action. Escape or a lost focus releases the lock. The cursor stays pending until the player clicks or presses a key other than Escape. The Escape key still reaches the game and its pause action. If neither grab mode is available, the cursor is hidden and raw mouse movement still works. In a browser, `Cursor.Pending` waits for a click or key press on the canvas. The state becomes `Cursor.Locked` when the browser confirms the lock. That press does not also trigger a game action. In a browser, Escape gives the cursor back and sends one Escape tap to the game. A lost focus frees the cursor without an Escape tap.
+
+### Gamepad vibration
+
+`Input.vibrate(pulse)` plays a pulse on the gamepad that the player used last. A pulse has one `strength` for both motors, or a `low` and a `high` level, and a time in `seconds`. `low` is the large motor in the left grip, and `high` is the small motor in the right grip. The types refuse a pulse with a `strength` and the levels together, and in plain JavaScript such a pulse gives a `TypeError` at the call. Each level is from 0 to 1, and the time is more than 0 and at most 5 seconds. A wrong value gives a `RangeError` at the call, with a correct example, such as `Input.vibrate() needs a strength from 0 to 1, such as { strength: 0.5, seconds: 0.2 }. It got 1.5.`
+
+```ts
+import { Input, type Pulse } from "phi-engine/input";
+
+const GLOOM_HIT: Pulse = { low: 0.9, high: 0.35, seconds: 0.25 };
+
+Input.vibrate(GLOOM_HIT);
+Input.vibrate({ strength: 0.5, seconds: 0.15 });
+```
+
+- A pulse adds to the pulses that play now. The engine adds the levels for each motor, up to 1, and then multiplies them by the strength of the player.
+- `Settings.vibration` from `phi-engine/settings` is the strength of the player, from 0 to 1. A new strength changes the pulses that play now, and 0 ends them. `Settings.save()` keeps it, and `Settings.reset()` gives 1. A value outside 0 to 1 gives an error at the call.
+- `Input.stopVibration()` stops all pulses.
+- `Input.vibration` tells if a pulse can play: `ready`, `off` (the player set the strength to 0), `no-gamepad`, `no-motors` or `unsupported`. It has the value from the start of the script step. It differs between computers, as `Input.lastDevice` does, so use it for menus and not for game rules. A pulse where vibration is not possible does nothing and gives no error.
+- The status tells only about the gamepad and the strength of the player. A pulse can also end or not play when the status is `ready`. A game pause ends the pulses from before the pause, and a pulse that a script plays during the pause plays, for example in a pause menu. When the window has no focus or a load holds the game, all pulses end and a new pulse does not play. `Input.vibration` does not show these cases.
+- On the desktop, a pulse plays on gamepads on Linux and Windows, and the pulses move on with the real time. A window that never had the focus plays no pulse. When the game ends, the engine stops the motors. If the process is killed or crashes, a motor on Linux stops by itself after at most 100 ms, and a motor on Windows can stay on.
+- In a browser, a pulse plays on the gamepad that the player used last, with the `dual-rumble` effect. Chrome, Edge and Safari have this effect. A browser with no vibration of a gamepad, such as Firefox, gives `unsupported`. A page that never had the focus can play a pulse, because the browser shows a gamepad to a page only after a press on it. When the page loses the focus or the game stops, the engine stops the pulses. When the player closes the tab, the browser stops them.
+- A pulse starts after the script step, in the same frame. The engine keeps the last 256 pulses with their fixed step in a log, also with no gamepad, so a test or an agent can read them.
+- A step that fails loses its pulses and its stops, and the pulses from before play to their end. A scene change stops all pulses after `onDestroy()` of the old scene, so call `Input.vibrate` in `onStart` to play a pulse at the start of a scene. A script reload stops all pulses. The log stays.
+- A replay plays the same pulses at the same steps, because the scripts call `Input.vibrate` again.
 
 Rust computes the button facts of each phase in `phi_input`. `InputSnapshot::of` also reads the cursor resource. The engine sends this snapshot in the `input` part of the step data:
 
@@ -636,7 +662,7 @@ export class RiftGate extends Component {
 | `clear()` | Removes the live particles at once |
 | `emitter(name)` | The `ParticleEmitter` with that name in the effect file |
 | `reset()` | Removes the emitter values of this entity, also for emitter names that the effect does not have. Each emitter has the values of the effect file again. The live particles stay |
-| `error` | The load error of the effect file, or else the first emitter patch of this entity that the effect refused at the last step, or null. A saved effect file that does not parse gives its error with the file and the JSON path. The effect plays with the last good file until a save fixes the file, and then the error clears. Rust checks the patches at each step, so the error clears at the next step when no patch is refused. For an emitter name that the effect does not have, only `reset()` of the `Particles` clears it, because `emitter(name)` refuses the name. For a refused value of a known emitter, `reset()` of the `Particles` or of the emitter clears it, and so does a `set(patch)` that makes the values valid |
+| `error` | The load error of the effect file, or else of the first image of the effect, in path order, that did not load, or else the first emitter patch of this entity that the effect refused at the last step, or null. A saved effect file that does not parse gives its error with the file and the JSON path. The effect plays with the last good file until a save fixes the file, and then the error clears. A missing image gives the error of the image with its path, for each entity that plays the effect, and a save of a good image clears it. Rust checks the patches at each step, so the error clears at the next step when no patch is refused. For an emitter name that the effect does not have, only `reset()` of the `Particles` clears it, because `emitter(name)` refuses the name. For a refused value of a known emitter, `reset()` of the `Particles` or of the emitter clears it, and so does a `set(patch)` that makes the values valid |
 
 `ParticleEmitter` has `name`, `count` (the live particles) and `emitting`. Set `emitting` to start or stop one emitter. `burst(count)` spawns particles at the next step, also when the emitter does not emit. `set(patch)` changes the values of the emitter for this entity only. `reset()` gives the emitter the values of the effect file again, `emitting` too.
 
@@ -694,7 +720,7 @@ The mesh keeps its normal lighting when it stops casting shadows. To stop it fro
 
 ## Preload assets
 
-`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds, effect files, material files and `.ktx2` cube files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A material file (`.mat`) holds its shaders and the images of its params, so a sky material draws at once when a script sets it. A failed file ends its hold but is not ready.
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds, effect files, material files and `.ktx2` cube files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A material file (`.mat`) holds its shaders and the images of its params, so a sky material draws at once when a script sets it. A failed file ends its hold, but it is not ready until a save fixes it. So a script that waits for `isReady` also checks `Assets.state(path)` for `failed`.
 
 Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
 
@@ -719,7 +745,7 @@ export class RoomLoader extends Component {
 
 The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
 
-To find out why a file does not become ready, use `Assets.state(path)`. It gives the state at the start of the current script step, as `isReady` does. The state is `unknown` before Phi starts to load the file, then `loading`, then `ready` or `failed`. A failed state has a `reason`, for example that the file is not in the project or is not a valid image. A prefab is `loading` until all its files are ready, also before a preload. It fails with the reason of one of its failed files.
+To find out why a file does not become ready, use `Assets.state(path)`. It gives the state at the start of the current script step, as `isReady` does. The state is `unknown` before Phi starts to load the file, then `loading`, then `ready` or `failed`. A failed state has a `reason`, for example that the file is not in the project or is not a valid image. A prefab is `loading` until all its files are ready, also before a preload. It fails with the reason of one of its failed files. In the same way, a material file or an effect file is `loading` until its images are ready, and fails with the reason of a failed image, for example `assets/images/spark.png: the file is not in the project`. A save of a good image makes it `ready`. Until then, an image that loaded before keeps its last good version in the picture. A script that gives an image path to `Mesh3D` or to an emitter patch reads the load of that image with `Assets.state(path)`.
 
 ```ts
 const load = Assets.state('prefabs/room.pfb');
@@ -735,12 +761,12 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `PrefabPath`, `PrefabSpawnOptions`, `ScenePath`, `SceneAccessor`, `SceneService` and `ShadowMarkerPatch` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
-| `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
+| `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode`, `CursorState`, `Pulse` and `VibrationStatus` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions`, `MarkerClip`, `MarkerEvent`, `MarkerName` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
-| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
+| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Joint2D`, `Joint3D`, `Physics`, `Physics2D`, `PhysicsRig` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`, and the rig types `PhysicsRigKey`, `RagdollState`, `StartRagdollOptions` and `StopRagdollOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
 | `phi-engine/settings` | `Settings`, `Display` and the types `SettingsSaveState`, `SettingsService`, `DisplayService`, `DisplayChange`, `DisplayMode`, `DisplayMonitor`, `DisplayPatch`, `DisplaySize`, `DisplayState`, `DisplaySupport` and `WindowMode` |
@@ -750,7 +776,7 @@ Many constructors take an options object, such as `new Sprite2D({ ... })` or `ne
 
 ### Image sprites
 
-A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape.
+A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape. An image is 2 units wide and high at a scale of 1. `shapeHalfSize` (default 1) sets the half size of a shape with no image at a scale of 1, so a quad or a circle with the default is also 2 units wide and high. A value that is not a finite number above 0 throws a RangeError. A sprite with an image does not use `shapeHalfSize`. Scripts made before this field drew their shapes at 0.82 of this size. Give `shapeHalfSize: 0.82` to keep that size.
 
 An invalid image path or a path to a different file type gives an error at the assignment. A missing file with valid path syntax gives an asset load error. A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
 
@@ -835,6 +861,8 @@ Props set the fields of a game component. Do not set a member that `Component` s
 
 ### Named Values
 
+`Color` has 7 game colours: `NEON_CYAN`, `NEON_MAGENTA`, `NEON_ORANGE`, `NEON_LIME`, `NEON_GOLD`, `DANGER_RED` and `SLATE_METAL`. They are deprecated, and the next minor release removes them. A game gives its own colours, for example in a `palette.ts` of the game.
+
 `phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Quaternion.Identity`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
 
 - A write such as `Vector3.Up.y = 2` is a TypeScript error.
@@ -895,7 +923,7 @@ export class Turret extends Component {
 - The order is one of the six orders of glam `EulerRot`: `XYZ`, `XZY`, `YXZ`, `YZX`, `ZXY` and `ZYX`. Each turn is around a local axis of the entity after the turns before it. The default is `YXZ` (yaw, then pitch, then roll), as in Godot 4.
 - Near a pitch of 90 degrees in the default order, the yaw and the roll turn around the same axis. Then `Euler.fromQuaternion()` gives all of that turn to the yaw and a roll of 0, as glam does. The angles give the same rotation, but they can be different from the angles that you set.
 - Phi 0.5.0 and older gave `rotX`, `rotY` and `rotZ` in the `XYZ` order. A script that kept those angles gives `new Euler(rotX, rotY, rotZ, "XYZ")`.
-- `transform2d.rotation` stays one angle in radians.
+- `transform2d.rotation` stays one angle in radians. Two angles can give the same direction, and physics gives a 2D body that turns an angle from -pi to pi. So compare two angles by their difference, for example `Math.cos(a - b) > 0.999`, and not with `===`.
 
 ### The Names of the Game
 
@@ -1338,8 +1366,9 @@ export class TextSizeMenu extends Component {
 | `Settings` member | Use |
 | :--- | :--- |
 | `textScale` | The text size that the player selects, from 1 to 2. See [Text Size](#text-size). |
-| `save()` | Saves all settings of the player, which are the text size, the volumes and the mutes of `Audio`, the display, the graphics and the render level. During a fade of a bus, it saves the volume at the end of the fade. A change with no save is only for this run. |
-| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml`, the text size 1, a master volume of 1 and no mute. A `reset()` alone does not change the settings file, so call `save()` after it. |
+| `vibration` | The strength of all gamepad vibration that the player selects, from 0 (off) to 1. It multiplies each pulse of `Input.vibrate`, also the pulses that play now. At 0, `Input.vibration` is `off`. See [Gamepad vibration](#gamepad-vibration). |
+| `save()` | Saves all settings of the player, which are the text size, the vibration strength, the volumes and the mutes of `Audio`, the display, the graphics and the render level. During a fade of a bus, it saves the volume at the end of the fade. A change with no save is only for this run. |
+| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml`, the text size 1, the vibration strength 1, a master volume of 1 and no mute. A `reset()` alone does not change the settings file, so call `save()` after it. |
 | `saveState` | Tells what happened to the last save in this run. |
 
 | `saveState.state` | The last save |
@@ -1350,11 +1379,11 @@ export class TextSizeMenu extends Component {
 | `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
 
 - **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. A script confirms with `Display.confirm()` (see [Change the display](#change-the-display)).
-- **Values after a `reset()`**: only `textScale` has its start value at once. The volumes and mutes of `Audio`, and the values of `Display`, are new in the next step. So a menu that also shows volumes sets its sliders again in that step.
+- **Values after a `reset()`**: only `textScale` and `vibration` have their start values at once. The volumes and mutes of `Audio`, and the values of `Display`, are new in the next step. So a menu that also shows volumes sets its sliders again in that step.
 - **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
-- `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
-- If a step fails, Phi keeps the changes of the text size and of the volumes of `Audio`, the resets and the saves that the scripts made in it before the error.
-- **In a browser**: a page saves the text size, the volumes, the graphics and the window mode in its storage, and uses them again after a reload. It does not save the other display values and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
+- `save()`, `reset()` and a set of `textScale` or `vibration` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
+- If a step fails, Phi keeps the changes of the text size, of the vibration strength and of the volumes of `Audio`, the resets and the saves that the scripts made in it before the error.
+- **In a browser**: a page saves the text size, the vibration strength, the volumes, the graphics and the window mode in its storage, and uses them again after a reload. It does not save the other display values and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
 - A run with no window keeps the settings only in memory, unless `--saves` gives a folder.
 
 [RENDERING.md](RENDERING.md#the-settings-file) describes the file.
@@ -1433,7 +1462,8 @@ export class DisplayMenu extends Component {
 | :--- | :--- |
 | `supports` | What `apply()` can change here: `windowModes` (a list), `modes`, `sizes`, `monitors`, `vsync` and `frameLimit`. A menu shows only these options. |
 | `monitors` | The monitors, each with `id`, `width`, `height` and `primary`. The `id` is not a name for the player. Show the position in the list and the size, such as `Monitor 1 (2560 x 1440)`. |
-| `modes` | The video modes for exclusive fullscreen, largest first. |
+| `windowMonitor` | The `id` of the item of `monitors` that has the window, also when the player selected no monitor. It is `null` when the display gives no list of monitors, as in a browser or on Wayland, or when the system gives no monitor of the list for the window. After `apply({ monitor })`, `current.monitor` has the new monitor at once, and `windowMonitor` has the old one until the window moved. When the window moves, the next step has the new value. The game does not save it. |
+| `modes` | The video modes for exclusive fullscreen, largest first. When the window moves to another monitor, `windowMonitor` and `modes` change in the same step. |
 | `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. When the player moves or resizes the window, `monitor` and `size` follow it. When the monitor goes away, `monitor` is `null` until the player selects it again. |
 | `apply(patch, options)` | Changes the values of the patch. The other values stay. |
 | `confirm()` | Keeps the change that waits. Call `Settings.save()` after it to save the change. |
@@ -1785,8 +1815,9 @@ import { Color } from "phi-engine/math";
 import { Text } from "phi-engine/ui";
 
 const INK = new Color(0.05, 0.06, 0.1);
+const RED = new Color(1, 0.18, 0.28);
 const clock = new Text("02:41", { size: 64, outline: { width: 4, color: INK } });
-clock.outline = { width: 6, color: Color.DANGER_RED }; // A wider red outline.
+clock.outline = { width: 6, color: RED }; // A wider red outline.
 clock.outline = null; // No outline.
 ```
 
@@ -1823,6 +1854,7 @@ hud.bloom = false; // The layer draws over the scene again.
 | Rust to script | `viewport` in the step data | `width` and `height` in UI units, `scale` and `text_scale` |
 | Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
 | Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
+| Script to Rust | `set_vibration` | `strength`, from 0 to 1 |
 | Script to Rust | `set_paused` | `paused`, true or false |
 | Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"`, `"loading"` or null |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
@@ -1847,7 +1879,7 @@ The web loader fetches the project prefabs before startup. It supplies their tex
 
 ### The Same Game on Both Targets
 
-A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,693 values is equal on both targets. These rules keep the two targets equal:
+A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,701 values is equal on both targets. These rules keep the two targets equal:
 
 - **Strict mode.** All the scripts run in strict mode on both targets. The page runs the bundle as a classic `<script>`. A classic script is not strict without a `"use strict"` directive, so the bundle starts with one (the `--banner` option of `bun build`). The modules of the game are ES modules, which are strict, so the bundle keeps their mode. QuickJS also runs the bundle as strict code. A class body is always strict. In the browser, other code is strict only because of the directive. Thus a mistake that strict mode finds stops the game on both targets, also in a function outside a class. For example, a write to a frozen value throws a `TypeError`. A write to a variable that the scripts did not declare throws a `ReferenceError`.
 - **Fixed updates from the first update.** A replay gives the input of each fixed update (`ReplayInput::step_fixed`). It starts at the first update of the game. The frame time is different in each browser, so a replay never gives input for each frame.
@@ -1887,6 +1919,10 @@ The `spawn` command takes `particles`, with the fields of the `particles` of a s
 
 `particles_updates` in the step data has `{ id, particles }` for each known entity whose particles changed since the last step that the scripts accepted. `particles` is `null` when the entity no longer has `Particles`. A new entity gets no update, because its data has its particles. A failed step sends the same updates again.
 
+`rig_updates` in the step data has `{ id, rig }` for each model with a physics rig whose rig changed since the scripts accepted it. Rust leaves the field out when it is empty. `rig` has `model` (the model path), `state` (`off`, `limp`, `powered` or `blending`), `settled` (`phi_ragdoll::is_settled`) and `parts`, in the order of the rig file. Each part has the script `id` of its bone, `bone`, `above` (the index of the nearest part above it, or `null`), `started` (the part is free of the clip, also in a blend) and `kind`, the `Body.kind` of the part. The state is `off` with no started part, `blending` when a part blends back, `powered` when a part is powered, and else `limp`. A failed step sends all rigs again. The step after a `start_ragdoll` or `stop_ragdoll` sends the rig of its model again, also after a refused one. The model node of a prefab has `rig` with `model` and its `parts`, with `node` (the index of the node of the bone), `bone` and `above`. The rig of a new prefab is `off`, with kinematic parts. The SDK puts the kind of each part on its `Body3D` with no edit command, and a started part can reset its interpolation, as in Rust. `startRagdoll()` and `stopRagdoll()` of [`PhysicsRig`](#ragdolls) change the kinds of the parts in the same way, and send the op.
+
+Scripts send `start_ragdoll` with `id`, `from` (a bone name or `null`) and `strength`, and `stop_ragdoll` with `id` and `blend`. Each command makes one `SceneCommand::StartRagdoll` or `StopRagdoll`, so a script and an agent get the same checks and messages. A script ID that is not a known entity gives `the scripts cannot start or stop the ragdoll of unknown entity 12`. A failed script phase does not send its rig commands again.
+
 Scripts send `set_particles`, `clear_particles`, `set_particle_emitter` and `burst_particles`. They take the arguments of the RPC methods `particles.set`, `particles.clear`, `particles.set_emitter` and `particles.burst` (see [MCP_SPEC.md](MCP_SPEC.md)), with the script ID in `id`. Each command makes one `SceneCommand`. So a script and an agent get the same checks and messages. `set_particles` with `playing: true` plays a finished effect from the start. A stopped effect is finished when all its particles died, so a stop and then a play after that time also start the cycle again, with the bursts at time 0, the prewarm and the duration. A refused command does not stop the other commands of the phase, and a failed script phase does not send its particles commands again.
 
 ### Render view data
@@ -1907,32 +1943,205 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 ### Physics Data
 
-Import physics data classes from `phi-engine/physics`. Use `entity.get(Body)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The character class matches the dimension of its collider.
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body3D)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. A bone with a part of a physics rig has a `Body3D` and a `Collider3D`. A script can read them, but a change gives an error. Change the `physics_rig` field of the model (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). The body class and the character class match the dimension of the entity. So a 2D entity has a `Body2D`, and `get(Body3D)` gives `null` for it. An entity without a collider is 2D if it has only a 2D transform. Use `Physics2D.applyImpulse()` with a `Vector2` for a 2D body, and `Physics.applyImpulse()` with a `Vector3` for a 3D body. A call for a body of the wrong dimension gives an error with the name of the correct service. `Physics2D` also has the calls of [Ray Queries](#ray-queries), [Shape Queries](#shape-queries) and [Physics Interpolation](#physics-interpolation).
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
-import { Body, Physics } from "phi-engine/physics";
+import { Body3D, Physics } from "phi-engine/physics";
 import { Component } from "phi-engine/scene";
 
 export class Crate extends Component {
   override onStart(): void {
-    if (this.get(Body)?.kind === "dynamic") {
+    if (this.get(Body3D)?.kind === "dynamic") {
       Physics.applyImpulse(this.entity, new Vector3(0, 2, 0));
     }
   }
 }
 ```
 
-Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic 3D body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
+An impulse acts at the centre of mass, so it moves the body and does not turn it. Give a point in the world as the third value to push the body at that point. The body then gets the same velocity, and a point away from the centre of mass also turns it. The point of a ray hit works directly, for example for a shot at an entity with a body:
+
+```typescript
+const hit = Physics.intersectRay(muzzle, direction, 50);
+if (hit?.entity.get(Body3D)?.kind === "dynamic") {
+  Physics.applyImpulse(hit.entity, direction.scale(4), hit.point);
+}
+```
+
+`Physics2D.applyImpulse()` takes a `Vector2` as the point. A point that is not finite gives an error at the call, such as `Physics.applyImpulse needs a finite point, such as hit.point. It got (NaN, 0, 0).` If the ray hits a collider part, `hit.entity` is the part. Give the entity with the body to `applyImpulse()`, with the same point. A body with `lockRotation` or with no collider does not turn.
+
+Use `body`, `collider2d`, `collider3d`, `characterBody` and `joint` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. Without a shape, a 2D collider is a rectangle with half extents of 1, which covers a sprite with an image. A 3D collider is a box with half extents of 0.5, which covers a cube. An impulse needs a dynamic body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. All its parts move with that body, but a ray gives the entity of the collider part that it hits. A character uses its own collider for `moveAndSlide()`. Other attached parts still take part in Rapier collisions.
 
-Physics sends changed dynamic 3D poses and velocities before each script phase, as well as the local poses of character bodies under parents. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
+`Body` is the old name of `Body3D`. The next minor release removes it, so use `Body3D` in new code.
 
+Physics sends changed dynamic poses and velocities before each script phase, as well as the local poses of character bodies under parents. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `linearVelocity` and `angularVelocity` of a body give the latest velocities. They are copies of two `Vector3` values on a `Body3D`. On a `Body2D`, they are a copy of a `Vector2` and a number in radians per second. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
+
+
+### Carry and Throw a Body
+
+A kinematic body goes where its parent or a script moves it. A body that changes from `kinematic` to `dynamic` keeps the velocity of the last fixed step. So a thrown object flies on with the speed of the hand:
+
+```typescript
+import { Body3D } from "phi-engine/physics";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Hand extends Component {
+  /** Call it from `onFixedUpdate()`. */
+  throwObject(object: Entity): void {
+    const body = object.get(Body3D);
+    if (!body) return;
+    object.setParent(null);
+    body.kind = "dynamic";
+  }
+}
+```
+
+- **Move the hand in `onFixedUpdate()`.** Only the motion of a fixed step gives a velocity. A move in another hook is a teleport, and it gives no velocity.
+- **The start place.** With a new parent, the object starts at its current world position. If it keeps its parent and the parent moves in the same `onFixedUpdate()`, the object starts at its place before that move, and its own velocity then moves it.
+- **A teleport.** Call `resetPhysicsInterpolation()` for the entity that teleports, for example the character with the hand ([Teleport a Body](#teleport-a-body)). The kinematic bodies below it then get no velocity from the jump. A dynamic body on a chain of enabled joints to it goes with it, also with no velocity, so a drone keeps its panels. A body that becomes dynamic before the same physics step starts at the new place with no velocity, also if it leaves its parent. A body that was dynamic before stays where it is.
+
+A body that changes from `static` to `dynamic` starts with no velocity. A body with `lockRotation` keeps its linear velocity and does not turn.
+
+### Teleport a Body
+
+A position edit of a kinematic body or a character in `onFixedUpdate()` is a motion. Physics gives it the speed of the jump, and a crate that touches it at the old place then flies away. Call `Physics.resetPhysicsInterpolation()` after the edit, or the call of `Physics2D`. Physics then treats the edit as a teleport, and the crate stays where it is. An edit of a dynamic body is always a teleport. Call the reset also for it, so that the picture does not show the jump as a motion and the bodies on its joints go with it.
+
+The call accepts these bodies. Each other entity gives an error:
+
+- A moving root body
+- A character below a parent
+- A dynamic body on an enabled [joint](#joints)
+
+A character does not go with its parent. To teleport a platform and the character on it, move the platform and reset both before the next physics step. The character then keeps its local place, so it still stands on the platform. It gets no velocity from the jump:
+
+```typescript
+import { Physics } from "phi-engine/physics";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Lift extends Component {
+  /** Call it from `onFixedUpdate()`. The passenger is a character below the lift. */
+  returnToStart(passenger: Entity): void {
+    this.transform3d.y = 0;
+    Physics.resetPhysicsInterpolation(this.entity);
+    Physics.resetPhysicsInterpolation(passenger);
+  }
+}
+```
+
+### Joints
+
+A joint holds the body of an entity to the nearest body above it. Give it in the blueprint of a new entity. This drone has a panel on a hinge at the left edge of the panel:
+
+```ts
+import { Vector3 } from "phi-engine/math";
+import { Joint3D } from "phi-engine/physics";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Drone extends Component {
+  private panel: Entity | null = null;
+
+  override onStart(): void {
+    this.panel = this.scene.spawn({
+      name: "Panel",
+      parent: this.entity, // The drone has a body.
+      transform3d: { x: 0.5 },
+      body: { kind: "dynamic" },
+      collider3d: { shape: { kind: "box", halfExtents: new Vector3(0.5, 0.05, 0.2) } },
+      joint: {
+        kind: "hinge",
+        anchor: new Vector3(-0.5, 0, 0),
+        axis: new Vector3(0, 0, 1),
+        limitsDegrees: [-80, 10],
+      },
+    });
+  }
+
+  dropPanel(): void {
+    const joint = this.panel?.get(Joint3D);
+    if (joint) joint.enabled = false;
+  }
+}
+```
+
+The anchor and the axis are in the space of the entity. The angles are in degrees, as in a scene file. An angle or a distance of 0 is the pose of the entity when it spawns.
+
+| `kind` | Free motion | Options |
+| :--- | :--- | :--- |
+| `"fixed"` | None | |
+| `"hinge"` | It turns around `axis`. | `axis`, `limitsDegrees` |
+| `"ball"` | It turns in each direction. | `axis` (the y axis if you do not give it), `swingDegrees`, `twistDegrees` |
+| `"slider"` | It moves along `axis`. | `axis`, `limits` |
+
+- **Dimension.** A 3D body has a `Joint3D`, and a 2D body has a `Joint2D` with `Vector2` values. 2D has no ball, and a 2D hinge has no axis.
+- **Changes.** `get(Joint3D)` gives the joint, or `null`. Set `enabled`, `anchor`, `axis` or a limit to change it. `null` in a limit means no limit. A field that the kind does not have is `null`. A change keeps the rest pose, so the limits keep their zero.
+- **Vectors.** `anchor` and `axis` are read-only values. To change one, make a new vector and set the field to it.
+- **Errors.** TypeScript refuses an option that the kind does not have. A setter checks its value at the call. A wrong value throws a `RangeError` and changes nothing, such as `Joint3D.swingDegrees: a hinge has no swing_degrees.`
+- **The kind.** `kind` is read-only. For another kind, spawn a new entity. An agent can change the kind with [`physics_set_joint`](MCP_SPEC.md#add-and-change-a-joint).
+- **A broken joint.** Set `enabled` to `false`. The body then falls or flies on with its velocity. With `true`, the joint holds the bodies again where they are.
+- **The two bodies.** The new entity needs a `body`, or `spawn()` throws an error. If no entity above it has a body, Rust refuses the entity at the end of the phase with an error.
+- **A physics rig.** The rig owns the joints of its parts. If a script changes one, the error names the `physics_rig` field of the model.
+
+[Joints](ARCHITECTURE.md#joints) in ARCHITECTURE.md tells how physics uses them.
+
+### Ragdolls
+
+[PHYSICS_RIGS.md](PHYSICS_RIGS.md) has the fields of a rig and the rules for a game.
+
+A model with a `physics_rig` has hit boxes on its bones (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). `PhysicsRig` of `phi-engine/physics` starts and stops its ragdoll. Make a key with `PhysicsRig.of(model)` and get the rig from the model entity with `entity.get(key)`. The call gives `null` if the entity has no rig, and an error if its model is another model, as `Animator.of()` does. This enemy is powered for a short time after a hit, and goes limp after a lethal hit:
+
+```ts
+import type { Vector3 } from "phi-engine/math";
+import { Physics, PhysicsRig, type RayHit } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export const HarrowRig = PhysicsRig.of("assets/models/characters/harrow.glb");
+
+export class HarrowHits extends Component {
+  private recover = 0;
+
+  hit(hit: RayHit, push: Vector3, lethal: boolean): void {
+    const rig = this.entity.findChild("Body")?.get(HarrowRig);
+    if (!rig) return;
+    if (lethal) {
+      rig.startRagdoll();
+      this.recover = 0; // Or the dead enemy gets up again.
+    } else {
+      rig.startRagdoll({ strength: 0.6 });
+      this.recover = 0.4;
+    }
+    Physics.applyImpulse(hit.entity, push, hit.point);
+  }
+
+  override onFixedUpdate(dt: number): void {
+    if (this.recover <= 0) return;
+    this.recover -= dt;
+    if (this.recover <= 0) this.entity.findChild("Body")?.get(HarrowRig)?.stopRagdoll({ blend: 0.3 });
+  }
+}
+```
+
+- `startRagdoll({ strength, from })` makes the parts free of the clip. `strength` is from 0 (limp, the default) to 1 (stiff), so the parts follow the clip with a spring. `from` starts only the part on that bone and the parts below it. A second start adds the parts that have not started and sets the strength on all started parts.
+- The started parts are `dynamic` in `Body3D.kind` at once, so `Physics.applyImpulse()` on a part in the same phase moves it. This change is no edit of the part.
+- `stopRagdoll({ blend })` blends the started parts back to the clip in `blend` seconds (default 0.2). A stop of a rig that is off changes nothing.
+- `ragdoll` is `'off'`, `'limp'`, `'powered'` or `'blending'`, and `settled` is `true` when the rig is limp or powered and each started part sleeps. Both give the state at the start of the script phase, so a start shows in the next phase. A part on a moving lift never sleeps, so a game that removes bodies also needs a timer.
+- If the step of a start or a stop throws, Rust does not get the command, and the next phase has the rig and the kinds of its parts as Rust has them.
+
+| Call | Error |
+| :--- | :--- |
+| `startRagdoll({ strength: 2 })` | `RangeError: PhysicsRig.startRagdoll needs a strength from 0 to 1. It got 2.` |
+| `startRagdoll({ from })`, a bone with no part | `RangeError: The rig of assets/models/characters/harrow.glb has no part on neck. It has Hips, Spine02, Head.` |
+| `startRagdoll()`, a part below another with no joint | `Error: The part Head has no joint, so this rig cannot start a ragdoll. Add a joint to its part in physics_rig.` |
+| `stopRagdoll({ blend: -1 })` | `RangeError: PhysicsRig.stopRagdoll needs a finite blend time of 0 or more seconds. It got -1.` |
+
+A wrong call throws and changes nothing.
 
 ### Character movement
 
-Use a 3D character body with a collider and no separate body. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
+Use a character body with a collider and no separate body. An entity with a 2D collider has a `CharacterBody2D`, and an entity with a 3D collider has a `CharacterBody3D`. `get()` with the class of the other dimension gives `null`, as it does for `Body2D` and `Body3D`. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
+
+A corner can come nearer to the character than the safe margin, but it does not go into the character. If the character is in a collider at the start of the call, the call first moves it out, by at most a quarter of its height. The push goes along another collider, and it never goes through it. A dynamic body that slides against a character can thus push the character away. Use boxes for large floors and walls, or rectangles in 2D. A character can go into a floor of another shape, such as a polygon, a cylinder, a capsule or a sphere, when that shape is very large. In the tests, this started at a half size of 100 units for a 2D polygon and at a radius of 100 units for a 3D cylinder. Divide such a floor into smaller shapes.
 
 ```typescript
 import { CharacterBody3D } from "phi-engine/physics";
@@ -1949,6 +2158,68 @@ export class Player extends Component {
 }
 ```
 
+`CharacterBody2D` has the same calls and rules. Its velocity, normals and hit points are `Vector2` values, and up is (0, 1). A platformer player has a capsule `collider2d`, the action `jump` and the axis `move_x`:
+
+```typescript
+import { Input, Press } from "phi-engine/input";
+import { Vector2 } from "phi-engine/math";
+import { CharacterBody2D, Physics2D } from "phi-engine/physics";
+import { Camera } from "phi-engine/render";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class PlatformPlayer extends Component {
+  public speed = 6;
+
+  public jumpSpeed = 9;
+
+  public gravity = 24;
+
+  public coins = 0;
+
+  override onFixedUpdate(dt: number): void {
+    const body = this.get(CharacterBody2D);
+    if (!body) return;
+
+    const jumps = body.isOnFloor() && Input.action("jump", Press.WasPressed);
+    const vertical = jumps ? this.jumpSpeed : body.velocity.y - this.gravity * dt;
+    body.velocity = new Vector2(Input.axis("move_x") * this.speed, vertical);
+    body.moveAndSlide();
+  }
+
+  override onTriggerEnter(other: Entity): void {
+    if (other.tag !== "coin") return;
+    this.coins += 1;
+    other.destroy();
+  }
+
+  override onUpdate(_dt: number): void {
+    const position = Physics2D.interpolatedPosition(this.entity) ?? this.transform2d.position;
+    Camera.set2D(position.x, position.y, { halfHeight: 8 });
+  }
+}
+```
+
+A character that stands on a kinematic body, such as a moving platform, moves with it, as in Godot. The first `moveAndSlide()` of each step adds the motion of the platform, also when the velocity of the character is zero. Move the platform in `onFixedUpdate()`. A change in another hook is a teleport, so it does not carry a character. The rules are:
+
+- **`velocity` stays the velocity of the script.** It does not include the motion of the platform. A platform that turns moves the character along the circle, but it does not turn the character.
+- **The motion is the motion of the platform in the last step.** Thus the order of the scripts of the platform and the character has no effect. When the platform starts or stops, the character follows one step later.
+- **A character that leaves the platform gets its velocity one time.** This occurs when a move ends with no floor and no wall, for example after a jump or a walk over the edge. A jump from a platform that goes down is thus lower. A script that sets `velocity.x` in each step, as `PlatformPlayer` does, replaces the sideways part in the next step.
+- **Other colliders stop the character.** A wall or a ceiling that the platform carries the character into is a hit of the move. It does not change `velocity`.
+- **A teleport ends the hold.** The platform also lets go when it is destroyed or gets another body kind, and when the character becomes floating. Each edit of the position of the character by a script is a teleport. When the script of a platform moves it to another place in `onFixedUpdate()`, for example back to its start, call `Physics.resetPhysicsInterpolation()` for the platform (or the call of `Physics2D`). Without the call, the jump is a motion, and the character gets it.
+- **The ground snap must reach the change of the platform motion in one step.** With the default `floorSnapLength` of 0.1 and 60 steps each second, a lift can start down at almost 6 units each second, or turn from almost 3 up to 3 down. Use a larger value for a lift with a larger change.
+- **One floor carries the character.** When the character stands on two floors of the same height, the physics engine selects one of them.
+
+A lift can crush a character against a ceiling. The character then stays below the ceiling, the lift goes into it, and `isOnFloor()` and `isOnCeiling()` are both `true`. The engine does nothing more, so a script decides what a crush does:
+
+```typescript
+body.moveAndSlide();
+if (body.isOnFloor() && body.isOnCeiling()) this.entity.destroy();
+```
+
+A character that pushes a flat wall does not drift along it. A character that walks straight at the exact middle of a round obstacle can stay there, because the walk has no part to a side. Give an enemy a direction around an obstacle if it must always arrive.
+
+A 2D character can turn around with a negative x scale, as [Fixed-Step Physics](ARCHITECTURE.md#fixed-step-physics-phi_physics) tells for colliders.
+
 Set the limits on the character before a move. Distances use engine units.
 
 ```typescript
@@ -1958,18 +2229,40 @@ body.floorSnapLength = 0.1;
 body.floorMaxAngle = Math.PI / 4;
 ```
 
-A step height of zero disables automatic steps. A snap length of zero disables ground snap. Ground snap can follow a small drop while the player moves down or along the floor. It does not apply during a jump.
+A snap length of zero disables ground snap. Ground snap can follow a small drop while the player moves down or along the floor. It does not apply during a jump.
 
-The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a wall or a ceiling. When the move touches the floor and the velocity does not point up, the call sets `velocity.y` to 0 and keeps the horizontal velocity, as Godot does. The entity position and velocity change before the call returns.
+A character that walks into a step takes it, at each speed, angle and step rate. A step height of zero disables automatic steps. The rules are:
+
+- **The step must have a place for the character.** The step is not higher than `maxStepHeight`, with `safeMargin` as the tolerance. The way up is free, and the character can stand on the floor at `minStepWidth` further on, straight into the step. If one of these is not true, the step is a wall.
+- **A step that the character takes is not a wall.** `isOnWall()` is `false`, `isOnFloor()` is `true` and the character keeps its horizontal velocity. In a jump, `isOnFloor()` stays `false`. `getSlideCollision(index)` still gives the hit, so a script can find the step there.
+- **A slow character goes a little further at the step.** A walk that is shorter than the gap between the character and the step goes forward by up to two times `safeMargin`, one time for each step. This does not occur in a jump.
+- **A large round character needs a larger `minStepWidth` for a high step.** Its side touches the edge of the step first, and at `minStepWidth` further on it is still on the edge. The surface there must not be steeper than `floorMaxAngle`. With the default values, this is the limit for a circle or a sphere with a radius of 0.5 at a step of 0.3, so it does not always take the step. Use 0.15 for this character. A larger value also needs a deeper ledge.
+
+The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a ceiling. A wall is a surface that is steeper than `floorMaxAngle` and is not a ceiling or a step that the character takes. On a wall, the call keeps the vertical velocity and removes only the horizontal part into the wall, as Godot does with `floor_block_on_wall`. Thus a character does not climb a steep slope, and it slides down a steep slope with the speed of its fall. When a move touches two or more walls and no floor, and the sum of the wall normals is in `floorMaxAngle`, the sum is the floor normal, as in Godot. Thus a character can stand in a V of two steep slopes. When the move touches the floor and the velocity does not point up, the call sets `velocity.y` to 0 and keeps the horizontal velocity, as Godot does. The entity position and velocity change before the call returns.
 
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
 
-A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error.
+A body that a joint joins to the character is not in the way of the character. The call does not see it, so it is no wall, no floor and no moving platform. This is not true for a joint with `enabled` set to `false`. A ray or a shape cast still finds the body.
 
+A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error, such as `CharacterBody2D.moveAndSlide works only in onFixedUpdate.` A call after `destroy()` gives `CharacterBody2D.moveAndSlide needs a live character.`, with the name of the class. The move of a failed script phase does not go into physics in that step. The scripts keep the new position and send it again with the next step, as for each other change (see [How Data Moves Between Rust and the Scripts](#how-data-moves-between-rust-and-the-scripts)).
+
+A top-down or flying character has no floor. Set `motionMode = 'floating'` on it, or `"motion_mode": "floating"` in the scene file. The default is `'grounded'`. A floating character follows `_move_and_slide_floating` of Godot. Each surface that it hits is a wall, and the call does not change its `velocity`. A hit less than 15 degrees plus 0.01 rad from straight on stops the move.
+
+| Rule | `'grounded'` | `'floating'` |
+| --- | --- | --- |
+| Slides in one call | 20, as in Rapier | 4 in 2D and 6 in 3D, as in Godot |
+| `isOnFloor()` and `isOnCeiling()` | From the angle of the surface | Always `false` |
+| `isOnWall()` | From the angle of the surface | `true` after each hit |
+| `velocity` after the call | Changes at a hit | Does not change |
+| `floorMaxAngle`, `floorSnapLength`, `maxStepHeight` and `minStepWidth` | Used | Not used. They keep their values. |
+| `safeMargin` | Used | Used |
+| A moving platform | Carries the character | Only pushes it out |
+
+A change of `motionMode` has no effect on the results of the last call. Thus `isOnFloor()` can stay `true` after a change to `'floating'`, until the next `moveAndSlide()`. A value that is not `'grounded'` or `'floating'` gives an error that names the two modes, such as `CharacterBody2D.motionMode needs 'grounded' or 'floating'. It got "flying".`
 
 ### Trigger Events
 
-A 3D collider with `sensor: true` detects overlaps without applying force. The layer masks must match. Sensors can detect fixed, kinematic and dynamic colliders. After the fixed step, Phi sends enter and exit events to both entities.
+A 2D or 3D collider with `sensor: true` detects overlaps without applying force. Sensors can detect fixed, kinematic and dynamic colliders. Phi calls `onTriggerEnter(other)` when an overlap starts and `onTriggerExit(other)` when it ends.
 
 ```typescript
 import { Component, type Entity } from "phi-engine/scene";
@@ -1981,11 +2274,73 @@ export class Pickup extends Component {
 }
 ```
 
-The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. Phi skips an entity that is destroyed before its callback. When a script destroys an entity, or the parent of an entity, no entity gets an exit or a later event for it, also when the destroy waits for the end of the step. Unity does the same. A step with no trigger events calls no physics script phase.
+A fast dynamic body that crosses a thin static sensor in one step gives an enter and then an exit. If the sensor moves, the fast body needs `ccd` for this.
+
+### Contact Events
+
+Two solid colliders that touch call `onContactEnter(other)`, and `onContactExit(other)` when they part. They do this only if one of the two asks for it with `contactEvents: true` (`contact_events` in a scene file), as `contact_monitor` of Godot does. With the field off on both, the pair gives no contact events and costs nothing more.
+
+```typescript
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Bottle extends Component {
+  override onContactEnter(other: Entity): void {
+    if (other.tag === "bullet") this.entity.destroy();
+  }
+}
+```
+
+- **One of the two bodies must be dynamic.** Two bodies that are static, kinematic or characters give no contact events. A character reads its floors and walls from `getSlideCollision(i)`. A dynamic body that touches a character gives the events.
+- **A small gap is a touch.** A contact starts at a gap from 0 to 0.02 units, and it can stay until the gap is about 0.07 units. If an edit of a collider comes when the gap is between the two, the pair can give an exit.
+- **A body that rests keeps its contact**, also when it sleeps. It gives no exit until it leaves.
+- **A bullet gives its enter.** Phi sweeps a fast dynamic body against the static bodies, and a body with `ccd` against all bodies but other dynamic bodies with `ccd`. Two fast bodies with `ccd` can thus go through each other. The enter can come one step after the hit.
+- **Bodies that never touch give no events.** These are two bodies on an enabled joint, two bodies with a collision exception, and a part of a physics rig and the nearest body above its model. If the bodies touch when this starts, they get an exit.
+- **A sensor gives only trigger events.** `contactEvents` has no effect on it. A solid collider that becomes a sensor during a touch gives a contact exit and, if they overlap, a trigger enter.
+- **An edit of `contactEvents` during a touch** gives an exit when no collider of the pair asks for the events now, and an enter when the first one asks.
+- **A new body kind** gives an exit when the pair has no dynamic body now, and an enter when it has one again.
+
+### Rules of Trigger and Contact Events
+
+These rules are the same for both kinds of events.
+
+- After the fixed step, Phi calls the hook of both entities. Each hook receives the other entity. Phi skips an entity that is destroyed before its callback. If the first of the two destroys itself, the second still gets its call, and `other.isAlive` is `false` at the latest after the step. A step with no events calls no physics script phase.
+- The layers and masks of the two colliders must match.
+- An event goes to the entities that have the colliders. A child collider thus gives its own events, and the body above it gets none for it. The colliders of one body give no events to each other. A child that goes to the body that it touches gives an exit.
+- Phi sorts the events of each dimension in a step by kind (trigger enter, trigger exit, contact enter, contact exit), then by the entity indices.
+- A new size, another edit of a collider, a new parent or a teleport gives no event if the pair still touches after it. If the pair does not touch then, it gives an exit.
+- If a collider is removed and its entity stays, both entities receive the exit.
+- When a script destroys an entity, or the parent of an entity, no entity gets an exit or a later event for it, also when the destroy waits for the end of the step. Unity does the same. This is also true when the script phase of the destroy fails. Rust then still has the entity in the physics step, and the next script phase sends the despawn again.
+
+A script that keeps its partners must thus look for the destroyed ones. A counter of enters and exits stays too high after a destroy.
+
+```typescript
+import { Component, type Entity } from "phi-engine/scene";
+
+export class PressurePlate extends Component {
+  private readonly touching = new Set<Entity>();
+
+  override onContactEnter(other: Entity): void {
+    this.touching.add(other);
+  }
+
+  override onContactExit(other: Entity): void {
+    this.touching.delete(other);
+  }
+
+  isPressed(): boolean {
+    for (const other of this.touching) {
+      if (!other.isAlive) this.touching.delete(other);
+    }
+    return this.touching.size > 0;
+  }
+}
+```
+
+Phi poses the clips of a fixed step after `onFixedUpdate()` and before the physics step. So a trigger or contact hook sees the bones and the clip clocks of its step, and a collider on a bone attachment is at the bone pose of the step. A kinematic body below a bone attachment moves with its speed, so it pushes bodies. A `play()` in such a hook starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive. A clip pose replaces a write to a bone that the clip moves. A write in `onFixedUpdate()` therefore has no effect, and a write in such a hook stays until the clip pose of the next step. See [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md).
 
 ### Ray Queries
 
-`Physics.intersectRay(from, direction, maxDistance, options)` gives the first 3D hit or `null`. The hit has the entity, point, surface normal and distance. The direction does not need a length of one.
+`Physics.intersectRay(from, direction, maxDistance, options)` gives the first 3D hit or `null`. `Physics2D.intersectRay()` does the same in 2D, with `Vector2` values. The hit is a `RayHit` in 3D and a `RayHit2D` in 2D. It has the entity, point, surface normal and distance. The direction does not need a length of one.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2005,13 +2360,33 @@ export class WallProbe extends Component {
 }
 ```
 
+This probe finds the ground below a 2D entity.
+
+```typescript
+import { Vector2 } from "phi-engine/math";
+import { Physics2D } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class GroundProbe extends Component {
+  override onFixedUpdate(): void {
+    const from = this.transform2d.position;
+    const hit = Physics2D.intersectRay(from, new Vector2(0, -1), 5, {
+      exclude: [this.entity],
+    });
+    if (hit) this.log(`The ground is ${hit.distance} below.`);
+  }
+}
+```
+
+Each service finds only the colliders of its own world. A 2D query never finds a 3D collider, and a 3D query never finds a 2D collider. This is not an error, because a query has no body of one dimension.
+
 The optional `mask` selects layer names from `phi.toml`. Omit it to query all layers. An empty mask selects none. The optional `exclude` list leaves out entities. Set `includeSensors: true` to query sensors too. Sensors are off by default.
 
 Queries work in all script phases. They see the physics state and scene edits from before the phase. A script spawn, move or removal in this phase appears in the next phase. A layer name that is not in the project, a zero direction or a non-finite value causes a script error.
 
 ### Physics Interpolation
 
-The renderer blends the last two fixed poses of a moving 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
+The renderer blends the last two fixed poses of a moving 2D or 3D body. Child entities follow that render pose. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` for a 3D body or `Physics2D.interpolatedPosition(entity)` for a 2D body to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2027,7 +2402,22 @@ export class FollowCamera extends Component {
 }
 ```
 
-The position is `null` for an entity without a moving root 3D body. A moving root body with a 3D collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off.
+In 2D, a camera that reads `transform2d` moves only at each fixed step, so the picture shakes. Read the shown position:
+
+```typescript
+import { Physics2D } from "phi-engine/physics";
+import { Camera } from "phi-engine/render";
+import { Component } from "phi-engine/scene";
+
+export class FollowCamera2D extends Component {
+  override onUpdate(): void {
+    const position = Physics2D.interpolatedPosition(this.entity);
+    if (position) Camera.set2D(position.x, position.y);
+  }
+}
+```
+
+The position is `null` for an entity without a moving root body of the dimension of the service. A moving root body with a collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` or `Physics2D.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off ([Teleport a Body](#teleport-a-body)). This also applies to the kinematic bodies below the entity ([Carry and Throw a Body](#carry-and-throw-a-body)). A reset for a body of the wrong dimension gives an error with the name of the correct service.
 
 Interpolation is on by default. Set `interpolation = false` in the `[physics]` section of `phi.toml` to turn it off. When off, the call and the renderer give the current world position. A script position edit in the current phase takes precedence. The render pose can be one fixed step behind the simulation when interpolation is on.
 
@@ -2040,9 +2430,9 @@ Rust keeps a copy of the shared data that the scripts last had ([ADR 0018](adr/0
 - A tool change and a script change to two different components both stay.
 - If a script sets its old value again, the scripts send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, x is 0 in Rust.
 
-Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed`. A render part also gives all render data of the entity, and a physics part gives all physics data. A body pose is not a change, because the scripts get it in `body_poses`. A NaN value in a render or physics part is not equal to itself, so Rust sends that part again in each phase until the value changes.
+Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed`. A render part also gives all render data of the entity, and a physics part gives all physics data. A body pose is not a change, because the scripts get it in `body_poses` or `body_poses_2d`. A NaN value in a render or physics part is not equal to itself, so Rust sends that part again in each phase until the value changes.
 
-The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera, view layer, body, collider or character body, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values. When another tool changes the collider of a character from 2D to 3D, or from 3D to 2D, `get(Type)` gives a new character body of the other class.
+The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera, view layer, body, collider or character body, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values. When another tool changes the dimension of an entity, `get(Type)` gives a new body or character body of the other class. The kept object of the old class then keeps its old values, as after a removal.
 
 If the SDK refuses a render value of a new entity, that component is `null` in the scripts. The entity gets its other components, and Rust keeps the refused value. This is also true for the nodes of `spawnPrefab`. The phase reports a lifecycle error that names the entity and the component, and the other scripts continue. If the SDK refuses a value from another tool, for example a light bias that is not finite, that component keeps its script value. The other components of the update still change, and the phase reports a lifecycle error that names the entity and the component. Rust keeps the tool value and does not send it again until it changes. A NaN value is the exception, because Rust sends that part again in each phase, so the phase reports the error again each time. A later script change to that component sends the script value to Rust. A transform update replaces that transform and keeps edits to other components. A full update can replace all shared data of the entity. If Rust refuses an individual render command, a later move does not retry that render edit. Correct the rejected field and send the change again.
 
@@ -2055,7 +2445,7 @@ If the SDK refuses a render value of a new entity, that component is `null` in t
 
 ### Shape Queries
 
-Use `Physics.castShape(shape, from, direction, maxDistance, options)` to move a 3D shape through the query snapshot. It gives the first hit or `null`. The distance is how far the shape moves, and the point and normal belong to the surface that it hits.
+Use `Physics.castShape(shape, from, direction, maxDistance, options)` to move a 3D shape through the query snapshot. Use `Physics2D.castShape()` with a 2D shape and `Vector2` values in 2D. The call gives the first hit or `null`. The distance is how far the shape moves, and the point and normal belong to the surface that it hits. If the shape starts in a collider, the distance is 0. For large floors and walls, use boxes, or rectangles in 2D. The distance to another large shape, such as a polygon or a cylinder, is less precise at a flat angle. In the tests, at 10 degrees, the error was up to 0.014 units at a half size of 20, and up to 0.14 units at a half size of 100.
 
 ```typescript
 import { Vector3 } from "phi-engine/math";
@@ -2079,7 +2469,24 @@ export class CameraArm extends Component {
 }
 ```
 
-`Physics.intersectShape(shape, position, options)` gives the unique entities that overlap the shape in entity index order. Both calls use the ray options for masks, exclusions and sensors. Shapes use the same typed sizes as colliders and have no rotation.
+`Physics.intersectShape(shape, position, options)` and `Physics2D.intersectShape(shape, position, options)` give the unique entities that overlap the shape in entity index order. All these calls use the ray options for masks, exclusions and sensors. Shapes use the same typed sizes as colliders and have no rotation.
+
+This bomb finds each 2D entity in a circle.
+
+```typescript
+import { Physics2D } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class Bomb extends Component {
+  explode(): void {
+    const blast = { kind: "circle", radius: 2 } as const;
+    const hits = Physics2D.intersectShape(blast, this.transform2d.position, {
+      exclude: [this.entity],
+    });
+    for (const entity of hits) entity.destroy();
+  }
+}
+```
 
 
 ## Spot Lights
@@ -2159,6 +2566,19 @@ if (light) {
 
 The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.
 
+### Shadow caster layers of a light
+
+`shadowCasterLayers` on `PointLight` and `SpotLight` gives the view layers whose meshes cast a shadow from this light. It takes `'all'` (the default) or a list of view layer names from `[render] view_layers` in `phi.toml`. An empty list casts no shadow. The [Shadow caster layers](RENDERING.md#shadow-caster-layers) section of RENDERING.md tells how this works with `not_shadow_caster`.
+
+```ts
+const lamp = this.get(PointLight);
+if (lamp) {
+  lamp.shadowCasterLayers = ['default'];
+}
+```
+
+The field is also optional in the point light and spot light of a scene spawn. An unknown name throws an error. The error gives the known names, and the light does not change. A change to another field of the light keeps the layers.
+
 
 ### Sky and sky light
 
@@ -2172,6 +2592,10 @@ import { Component, registerComponents } from 'phi-engine/scene';
 class Rift extends Component {
   override onStart(): void {
     Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
+  }
+
+  turnTowardsTheSun(): void {
+    Environment.set({ skyTurn: 1.2 });
   }
 
   open(): void {
@@ -2209,5 +2633,6 @@ registerComponents({ Rift });
 - `skyLightFile` is a `SkyLightFile`, `{ diffuse, specular }`, or `null`. The two cubes light the meshes in place of the cubes that Phi draws from the sky, as `environment.sky_light_file` in a scene file does (see "The sky light file" in [RENDERING.md](RENDERING.md#the-sky-light-file)). `null` removes the file. Each path is a `CubeMapPath`, a `.ktx2` file from the `cubeMaps` list of `phi-names.d.ts`. A misspelt cube path is a TypeScript error. With no names file, no cube path is valid.
 - The call checks the file before it sends the patch. A value that is not an object or `null`, or a path that is not a named `.ktx2` file in the assets folder, throws a `RangeError`, for example `Environment.set skyLightFile.diffuse needs a cube path, such as assets/sky/storm-diffuse.ktx2. It got "assets/images/sky.png".` An unknown key throws a `TypeError` with the nearest key.
 - Preload the cubes with `Assets.preload(['assets/sky/storm-diffuse.ktx2', 'assets/sky/storm-specular.ktx2'])` before the change. A cube that has not loaded, or that cannot load, leaves the drawn cubes.
-- `skyLightIntensity` and `skyLightRotation` must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
+- `skyTurn` turns the sky and its light about world Y, in radians, as `environment.sky_turn` in a scene file does (see "The turn of the sky" in [RENDERING.md](RENDERING.md#the-turn-of-the-sky)). A positive turn is counter-clockwise seen from above. A sky shader gets its ray and its sun in the space of the sky, so a sun that the shader draws stays on the scene sun. A change of the turn draws the sky light of a sky material again. So a turn in each frame, for example for slow clouds, costs that redraw in each frame. On lavapipe at 640 x 360, a sky material goes from about 18 to 7 fps on Full and from about 69 to 18 fps on Standard. A turn of the gradient or of a sky light file costs nothing.
+- `skyLightIntensity`, `skyLightRotation` and `skyTurn` must be finite numbers that fit a Rust `f32`. A value that is not, such as `NaN`, throws a `RangeError`, for example `Environment.set skyTurn needs a finite number, such as 0.5. It got NaN.` The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
 - Phi 0.11 and older called `EnvironmentPatch` `SkyLightPatch`.

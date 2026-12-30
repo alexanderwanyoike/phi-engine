@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 /// The display for the scripts. All display data has the names of the script API, so that an
 /// error about a value has the name that the script wrote.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct WireDisplay {
     supports: WireDisplaySupport,
     monitors: Vec<DisplayMonitor>,
+    window_monitor: Option<String>,
     modes: Vec<WireDisplayMode>,
     #[serde(flatten)]
     state: WireDisplayState,
@@ -28,6 +30,7 @@ impl WireDisplay {
                 frame_limit: support.frame_limit,
             },
             monitors: display.monitors().to_vec(),
+            window_monitor: display.window_monitor().map(str::to_owned),
             modes: display.modes().iter().copied().map(Into::into).collect(),
             state: WireDisplayState::new(display),
         }

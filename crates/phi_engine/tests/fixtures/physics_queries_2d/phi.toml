@@ -1,0 +1,5 @@
+[project]
+name = 'Physics queries 2D'
+
+[physics]
+layers = ['world', 'props']

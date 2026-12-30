@@ -48,7 +48,7 @@ fn clips(names: &[&str]) -> Vec<u8> {
 /// The Harrow prefab file, with a model member that has markers and fields that are not markers.
 fn harrow_prefab() -> Value {
     json!({
-        "version": 23,
+        "version": phi_scene::SCENE_VERSION,
         "root": {
             "name": "Harrow",
             "tag": "enemy",
@@ -68,7 +68,7 @@ fn harrow_prefab() -> Value {
 /// that a typed export would write in another form: a default written out and a short number.
 fn prefab_with_other_fields() -> Value {
     json!({
-        "version": 23,
+        "version": phi_scene::SCENE_VERSION,
         "root": {
             "name": "Harrow",
             "body": { "kind": "dynamic" },
@@ -234,7 +234,7 @@ fn the_export_changes_only_the_markers_of_the_prefab_file() {
 }
 
 #[test]
-fn a_version_22_prefab_exports_as_version_23_and_loads_again_with_the_markers() {
+fn a_version_22_prefab_exports_at_the_current_version_and_loads_again_with_the_markers() {
     let mut old = harrow_prefab();
     old["version"] = json!(22);
     old["root"]["children"][0]
@@ -248,7 +248,7 @@ fn a_version_22_prefab_exports_as_version_23_and_loads_again_with_the_markers() 
         json!({ "id": body, "clip": "Walk", "markers": { "step": 0.25 } }),
     );
     let exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
-    assert_eq!(exported["version"], 23);
+    assert_eq!(exported["version"], phi_scene::SCENE_VERSION);
 
     let mut loaded = Agent::new(&exported);
     let (_, body) = loaded.spawn(&exported);

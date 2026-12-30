@@ -53,6 +53,18 @@ fn a_script_error_makes_the_screenshot_run_fail_with_the_first_error() {
     assert!(!report.contains("a later error"), "{report}");
 }
 
+/// The start of the error of a render texture above the limit. The limit depends on the GPU.
+const TOO_LARGE: &str =
+    "render texture \"huge\" in phi.toml has size 65536 by 16, but this GPU permits at most";
+
+#[test]
+fn a_render_texture_above_the_gpu_limit_makes_the_screenshot_run_fail_with_its_name_and_size() {
+    let (output, _) = run_screenshot("huge_render_texture");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(stderr.contains(TOO_LARGE), "stderr: {stderr}");
+}
+
 #[test]
 fn a_run_with_no_script_error_saves_the_picture() {
     let (output, picture) = run_screenshot("screenshot_ok");

@@ -3,28 +3,47 @@
 #[cfg(feature = "live_tools")]
 mod agent;
 mod audio;
+mod colliders;
 mod display;
+mod drawn;
 mod game;
+mod ground;
 mod hud;
 mod journey;
+#[path = "../level_render/mod.rs"]
+mod level_render;
+mod obstacles;
+mod parts;
 mod pause;
+mod pictures;
 mod project;
 mod replay;
 mod screens;
 mod settings;
+mod shadows;
 #[path = "../support/mod.rs"]
 mod support;
 mod title;
+mod vibration;
 
 use std::collections::{HashMap, HashSet};
 
 use phi_core::{Name, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
-use phi_scene::{descendants, Camera3D, NotShadowCaster};
+use phi_scene::{Camera3D, CharacterBody};
 
-use game::{Device, Game, FRAME, LAMPS, SCENE_CHANGE};
+use game::{frames, Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 use project::{project_dir, set_property};
+
+/// Physics keeps the warden this far from a surface.
+pub fn safe_margin(game: &Game, name: &str) -> f32 {
+    game.app
+        .world
+        .get_component::<CharacterBody>(game.entity(name))
+        .unwrap()
+        .safe_margin
+}
 
 #[test]
 fn the_warden_walks_until_a_wall_stops_it() {
@@ -46,24 +65,45 @@ fn the_warden_walks_until_a_wall_stops_it() {
     assert!((game.position("Warden").x - stopped.x).abs() < 0.01);
 }
 
-/// The base of the hearth is solid, from the first step.
-#[test]
-fn the_warden_walks_until_the_base_of_the_hearth_stops_it() {
-    let mut game = Game::start_without_glooms();
-    game.walk(0.0, -1.0);
-    game.run(3.0);
+/// Two steps of `f32` at the place that is most far from the origin, 7.6 m.
+const FLOAT_ERROR: f32 = 1.0e-6;
 
-    let gap = game.position("Warden").z - game.position("Hearth").z;
-    // The base has a radius of 0.9 m, and the warden has a radius of 0.45 m.
+/// Walks north at the centre of a round base, which is solid in each frame. A head-on push
+/// can slide around the round base, but not into it. During the slide, the gap can be smaller than
+/// the safe margin.
+fn walk_north_at_round_base(game: &mut Game, center: &str, radius: f32, seconds: f32) {
+    let center = game.position(center);
+    // The warden has a radius of 0.45 m.
+    let touch = radius + 0.45;
+    let margin = safe_margin(game, "Warden");
+    let mut nearest = f32::INFINITY;
+    game.walk(0.0, -1.0);
+    for frame in 0..frames(seconds) {
+        game.run(FRAME);
+        let warden = game.position("Warden");
+        let gap = Vec2::new(warden.x - center.x, warden.z - center.z).length();
+        assert!(
+            gap >= touch - FLOAT_ERROR,
+            "in frame {frame} the warden is {gap} m from the centre of the base"
+        );
+        nearest = nearest.min(gap);
+    }
     assert!(
-        (gap - 1.35).abs() < 0.01,
-        "the warden stopped {gap} m from the hearth"
+        nearest < touch + margin + 0.005,
+        "the warden did not get to the base: it came {nearest} m near its centre"
     );
 }
 
-/// The base of a lamp stops the warden at its stand, not at the world origin.
+/// The base of the hearth is solid, from the first step.
 #[test]
-fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
+fn the_warden_does_not_go_into_the_base_of_the_hearth_when_it_walks_at_it() {
+    let mut game = Game::start_without_glooms();
+    walk_north_at_round_base(&mut game, "Hearth", 0.9, 3.0);
+}
+
+/// The base of a lamp is at its stand, not at the world origin.
+#[test]
+fn the_warden_does_not_go_into_the_base_of_a_lamp_when_it_walks_at_it() {
     let mut game = Game::start_without_glooms();
     // North of the hearth, on the line to the third lamp.
     let warden = game.entity("Warden");
@@ -73,15 +113,7 @@ fn the_warden_walks_until_the_base_of_a_lamp_stops_it() {
         .unwrap()
         .position
         .z = -4.0;
-    game.walk(0.0, -1.0);
-    game.run(2.0);
-
-    let gap = game.position("Warden").z - game.position("Lamp3").z;
-    // The base has a radius of 0.4 m, and the warden has a radius of 0.45 m.
-    assert!(
-        (gap - 0.85).abs() < 0.01,
-        "the warden stopped {gap} m from the lamp"
-    );
+    walk_north_at_round_base(&mut game, "Lamp3", 0.4, 2.0);
 }
 
 #[test]
@@ -163,75 +195,6 @@ fn a_lamp_becomes_dim_and_then_goes_out() {
 
     game.run(40.0);
     assert_eq!(game.brightness("Lamp2"), 0.0);
-}
-
-/// The tray and the post are just below the shadowed light of the lamp, so as casters they
-/// would put a wide dark disc on the ground under a lit lamp.
-#[test]
-fn the_tray_and_the_post_of_each_lamp_cast_no_shadow() {
-    for (scene, game, lamps) in scenes() {
-        for lamp in lamps {
-            let stand = format!("LampStand{}", lamp.trim_start_matches("Lamp"));
-            for part in ["LampTray", "LampPost"] {
-                assert!(
-                    !casts_shadow(&game, &stand, part),
-                    "{part} of {stand} casts a shadow in {scene}"
-                );
-            }
-        }
-    }
-}
-
-/// The light of the hearth is 0.5 m above its rim, so as casters the base, the rim and the
-/// coals would put a dark band on the ground around the hearth.
-#[test]
-fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
-    for (scene, game, _) in scenes() {
-        for part in ["HearthBase", "HearthRim", "Coals"] {
-            assert!(
-                !casts_shadow(&game, "Fireplace", part),
-                "{part} casts a shadow in {scene}"
-            );
-        }
-    }
-}
-
-/// The logs and the flame are just below or around the light of the hearth, so as casters they
-/// would put dark spokes on the paving.
-#[test]
-fn the_logs_and_the_flame_of_the_hearth_cast_no_shadow() {
-    for (scene, game, _) in scenes() {
-        for part in ["Log1", "Log2", "Log3", "FlameCore"] {
-            assert!(
-                !casts_shadow(&game, "Fireplace", part),
-                "{part} casts a shadow in {scene}"
-            );
-        }
-    }
-}
-
-/// The game scene and the title scene, with the lamps that each one shows. The title shows the
-/// hearth and the lamp at the house in the same light as the game.
-fn scenes() -> [(&'static str, Game, &'static [&'static str]); 2] {
-    [
-        ("main.scn", Game::start_without_glooms(), &LAMPS),
-        ("title.scn", Game::from_title(), &["Lamp3"]),
-    ]
-}
-
-/// Whether the part of a prefab instance casts a shadow. The parts of each instance have the
-/// same names, so the instance root tells them apart.
-fn casts_shadow(game: &Game, instance: &str, part: &str) -> bool {
-    let world = &game.app.world;
-    let entity = descendants(world, game.entity(instance))
-        .into_iter()
-        .find(|&child| {
-            world
-                .get_component::<Name>(child)
-                .is_some_and(|name| name.0 == part)
-        })
-        .unwrap_or_else(|| panic!("{instance} has no part named {part}"));
-    world.get_component::<NotShadowCaster>(entity).is_none()
 }
 
 #[test]

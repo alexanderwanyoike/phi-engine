@@ -3,12 +3,13 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use glam::Affine3A;
 use phi_core::{App, Entity, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
 use phi_engine::asset::AssetServer;
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::{ReplayInput, RunOptions};
 use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
-use phi_scene::{Particles, ParticlesState, PointLight};
+use phi_scene::{GlobalTransform3D, Particles, ParticlesState, PointLight};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -20,6 +21,8 @@ pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 /// The time that a scene change and the start of the new scene take.
 pub const SCENE_CHANGE: f32 = 0.1;
+/// The careful player takes two choices as equal when they differ by less than this distance.
+const TIE_DISTANCE: f32 = 0.01;
 /// The UI action that presses the focused button.
 const ACCEPT: &str = "ui_accept";
 pub const TITLE_SCENE: &str = "scenes/title.scn";
@@ -111,6 +114,14 @@ impl Game {
                 .expect("the replay assets finish loading");
             self.assert_no_script_error();
         }
+    }
+
+    /// Moves the time by half a fixed step with no fixed update. Each later frame of `run` then
+    /// draws the game at a fixed fraction of 0.5, between two fixed steps.
+    pub fn draw_between_steps(&mut self) {
+        let half_step = self.app.world.resource_or_default::<Time>().fixed_dt * 0.5;
+        self.app.tick(half_step);
+        self.assert_no_script_error();
     }
 
     pub fn assert_no_script_error(&self) {
@@ -294,6 +305,15 @@ impl Game {
         project::entity(&self.app.world, name)
     }
 
+    /// The pose in the picture, which physics blends between the last two fixed steps.
+    pub fn drawn(&self, entity: Entity) -> Affine3A {
+        self.app
+            .world
+            .get_component::<GlobalTransform3D>(entity)
+            .unwrap()
+            .0
+    }
+
     pub fn position(&self, name: &str) -> Vec3 {
         project::position(&self.app.world, name)
     }
@@ -402,14 +422,20 @@ impl Game {
             *is_refilling = false;
         }
 
+        // The courtyard is a mirror image, so two lamps can be at almost the same distance.
+        // Then they go in the order of LAMPS.
         let lamp = LAMPS
             .into_iter()
             .filter(|lamp| self.brightness(lamp) == 0.0)
-            .min_by(|a, b| {
-                let a = ground_distance(self.position(a)).length();
-                let b = ground_distance(self.position(b)).length();
-                a.total_cmp(&b)
-            });
+            .map(|lamp| (lamp, ground_distance(self.position(lamp)).length()))
+            .reduce(|nearest, next| {
+                if next.1 < nearest.1 - TIE_DISTANCE {
+                    next
+                } else {
+                    nearest
+                }
+            })
+            .map(|(lamp, _)| lamp);
         let (goal, stop_distance) = match lamp {
             Some(lamp) if !*is_refilling => (self.position(lamp), 1.5),
             _ => (self.position("Hearth"), 2.2),
@@ -459,8 +485,14 @@ impl Game {
 
     /// Walks to the lamp and holds the light action until the lamp burns.
     pub fn light(&mut self, lamp: &str) {
+        self.light_or_wait_at(lamp, true);
+    }
+
+    /// Walks to the lamp and stays there for the time that lights it, with the light action held
+    /// or not.
+    pub fn light_or_wait_at(&mut self, lamp: &str, held: bool) {
         self.walk_to(lamp, 1.4);
-        self.hold("light", true);
+        self.hold("light", held);
         self.run(1.5);
         self.hold("light", false);
     }
@@ -553,7 +585,9 @@ fn around_hearth(direction: Vec2, to_hearth: Vec2) -> Vec2 {
         return direction;
     }
     let side = to_hearth.perp().normalize();
-    if side.dot(direction) < 0.0 {
+    // On the line through the hearth both sides are equal, so the warden takes a fixed side.
+    let miss_distance = to_hearth.length() * side.dot(direction);
+    if miss_distance < -TIE_DISTANCE {
         -side
     } else {
         side

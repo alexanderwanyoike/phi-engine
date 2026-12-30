@@ -4,6 +4,8 @@ import type { EffectPath } from '../assets/EffectPath';
 import type { Particles } from '../particles/Particles';
 import type { ParticlesKey } from '../particles/ParticlesKey';
 import type { ModelPath } from '../assets/ModelPath';
+import type { PhysicsRig } from '../physics/PhysicsRig';
+import type { PhysicsRigKey } from '../physics/PhysicsRigKey';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from './WorldTransform2D';
@@ -39,6 +41,7 @@ export interface Entity {
     type: AnimatorKey<M, L>,
   ): Animator<M, L> | null;
   get<E extends EffectPath>(type: ParticlesKey<E>): Particles<E> | null;
+  get<M extends ModelPath>(type: PhysicsRigKey<M>): PhysicsRig<M> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   addComponent<T extends Component>(
     ComponentType: ComponentConstructor<T>,

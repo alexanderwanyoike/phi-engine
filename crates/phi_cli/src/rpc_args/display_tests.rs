@@ -1,14 +1,11 @@
 use serde_json::{json, Value};
 
-use super::{check_rpc_flags, rpc_command};
-use crate::flags::split_words;
+use super::request_of;
 
 /// The method and the parameters of the line `phi rpc <line>`.
 fn request(line: &str) -> Option<(&'static str, Value)> {
-    let line: Vec<&str> = line.split_whitespace().collect();
-    let words = split_words(&line);
-    check_rpc_flags(&words).ok()?;
-    rpc_command(words[0].text(), &words[1..]).ok()
+    let words: Vec<&str> = line.split_whitespace().collect();
+    request_of(&words).ok()
 }
 
 #[test]

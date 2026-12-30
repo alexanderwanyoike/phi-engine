@@ -1,0 +1,130 @@
+{
+  "version": 7,
+  "entities": [
+    {
+      "name": "Sensor",
+      "transform2d": {
+        "position": [
+          1,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.5,
+              0.5
+            ]
+          }
+        },
+        "sensor": true
+      }
+    },
+    {
+      "name": "Player",
+      "transform2d": {
+        "position": [
+          2,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.5,
+              0.5
+            ]
+          }
+        },
+        "layers": [
+          "props"
+        ]
+      }
+    },
+    {
+      "name": "Wall",
+      "transform2d": {
+        "position": [
+          4,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      },
+      "collider2d": {
+        "shape": {
+          "rectangle": {
+            "half_extents": [
+              0.5,
+              0.5
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Solid",
+      "transform3d": {
+        "position": [
+          2,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Done",
+      "transform2d": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": [
+          1,
+          1
+        ],
+        "z": 0
+      }
+    },
+    {
+      "name": "Probe",
+      "scripts": [
+        {
+          "component": "QueryProbe",
+          "props": {}
+        }
+      ]
+    }
+  ]
+}

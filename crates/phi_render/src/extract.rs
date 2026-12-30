@@ -87,6 +87,7 @@ impl FrameDesc {
                 shadows: sun.shadows,
                 shadow_depth_bias: sun.shadow_depth_bias,
                 shadow_normal_bias: sun.shadow_normal_bias,
+                shadow_caster_mask: sun.shadow_caster_layers,
             },
             point_lights: point_lights(world, transform_3d),
             spot_lights: spot_lights(world, transform_3d),
@@ -138,6 +139,7 @@ fn point_lights(
                 shadows: light.shadows,
                 shadow_depth_bias: light.shadow_depth_bias,
                 shadow_normal_bias: light.shadow_normal_bias,
+                shadow_caster_mask: light.shadow_caster_layers,
             })
         })
         .collect()
@@ -167,6 +169,7 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
                 shadows: light.shadows,
                 shadow_depth_bias: light.shadow_depth_bias,
                 shadow_normal_bias: light.shadow_normal_bias,
+                shadow_caster_mask: light.shadow_caster_layers,
             })
         })
         .collect()
@@ -314,6 +317,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
                     image: sprite.image,
                     region: sprite.region,
                     filter: sprite.filter,
+                    shape_half_size: sprite.shape_half_size,
                     layer_bit: layer_bit(world, entity),
                 },
             ))

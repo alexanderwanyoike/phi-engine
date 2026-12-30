@@ -59,6 +59,26 @@ pub enum RuntimeCommand {
     ApplyImpulse {
         id: i64,
         impulse: [f32; 3],
+        #[serde(default)]
+        at: Option<[f32; 3]>,
+    },
+    #[serde(rename = "apply_impulse_2d")]
+    ApplyImpulse2D {
+        id: i64,
+        impulse: [f32; 2],
+        #[serde(default)]
+        at: Option<[f32; 2]>,
+    },
+    StartRagdoll {
+        id: i64,
+        #[serde(default)]
+        from: Option<String>,
+        #[serde(default)]
+        strength: f32,
+    },
+    StopRagdoll {
+        id: i64,
+        blend: f32,
     },
     Despawn {
         id: i64,
@@ -134,6 +154,17 @@ pub enum RuntimeCommand {
         mode: CursorMode,
         free_in_menus: bool,
     },
+    /// A pulse with the levels of the two motors. The SDK changes one strength into two levels.
+    Vibrate {
+        low: f32,
+        high: f32,
+        seconds: f32,
+    },
+    StopVibration,
+    /// The vibration strength of the player.
+    SetVibration {
+        strength: f32,
+    },
     SetTextScale {
         scale: f32,
     },
@@ -176,6 +207,15 @@ impl RuntimeCommand {
                 | Self::SetBus(_)
                 | Self::StopBus(_)
         )
+    }
+
+    /// The model of a start or a stop. The scripts change their copy of the rig at the call, so
+    /// Rust sends the rig again after the step, also when it refused the command.
+    pub(crate) fn rig_id(&self) -> Option<i64> {
+        match self {
+            Self::StartRagdoll { id, .. } | Self::StopRagdoll { id, .. } => Some(*id),
+            _ => None,
+        }
     }
 
     /// The script ids of the entities that this command spawns.

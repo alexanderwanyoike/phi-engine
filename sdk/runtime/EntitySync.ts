@@ -1,4 +1,6 @@
 import type { EntityChange } from './EntityChange';
+import type { BodyKind } from '../physics/BodyOptions';
+import { engineData } from './internal';
 import type { Component } from '../scene/Component';
 import { type DataKey, EntityValues } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
@@ -197,6 +199,23 @@ export class EntitySync {
     values?.accept(entity, applyPhysicsChanges(entity, update, kept, refused));
   }
 
+  /**
+   * Sets the kind of a body as Rust has it, with no edit command. A body change of the script that
+   * Rust does not have yet stays unsent, so the flush sends it with this kind.
+   */
+  setRustBodyKind(entity: RuntimeEntity, kind: BodyKind): void {
+    const { body } = entity[engineData];
+    if (!body || body.kind === kind) return;
+    const values = this.sharedValues.get(entity.id);
+    const unsent =
+      this.pendingKeys.get(entity)?.has('body') === true ||
+      values?.incompleteKeys?.has('body') === true ||
+      values?.matches(entity, 'body') === false;
+    body.kind = kind;
+    if (unsent) this.changedEntities.add(entity);
+    else values?.accept(entity, ['body']);
+  }
+
   removeEntity(id: number): void {
     this.entities.delete(id);
     this.sharedValues.delete(id);
@@ -206,10 +225,16 @@ export class EntitySync {
     return entity.isAlive && this.entities.get(entity.id) === entity;
   }
 
-  hasPendingPosition(entity: RuntimeEntity): boolean {
+  hasPendingPosition2d(entity: RuntimeEntity): boolean {
+    const change = this.pending.get(entity);
+    if (change && change !== 'transform3d') return true;
+    return this.sharedValues.get(entity.id)?.hasPositionChange2d(entity) !== false;
+  }
+
+  hasPendingPosition3d(entity: RuntimeEntity): boolean {
     const change = this.pending.get(entity);
     if (change && change !== 'transform2d') return true;
-    return this.sharedValues.get(entity.id)?.hasPositionChange(entity) !== false;
+    return this.sharedValues.get(entity.id)?.hasPositionChange3d(entity) !== false;
   }
 
   finishStep(failed: boolean): void {

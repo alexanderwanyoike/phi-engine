@@ -2,8 +2,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, EntityHashMap, PauseReason, Time, World};
-use phi_input::InputSnapshot;
-use phi_physics::PhysicsWorld3D;
+use phi_input::{stop_vibration, InputSnapshot};
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
     SceneDocument,
@@ -19,6 +18,7 @@ use crate::bridge::{
 use crate::command_error::CommandError;
 use crate::image_sizes::ImageSizes;
 use crate::phase_calls::PhaseContext;
+use crate::physics_worlds::PhysicsWorlds;
 use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
@@ -32,13 +32,15 @@ use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::wire_animation::{AnimatorMarkerNames, AnimatorTargets};
-use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
+use crate::wire_body_pose::WireBodyPoses;
 use crate::wire_display::WireDisplay;
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::read_marker_events;
 use crate::wire_particles::{read_particles_updates, AcceptedParticles};
 use crate::wire_physics_event::read_physics_events;
+use crate::wire_rig::{read_rig_updates, AcceptedRigs};
+use crate::wire_vibration::WireVibration;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost, SoundPaths};
 
@@ -60,7 +62,7 @@ pub struct ScriptSession {
     last_accepted_id: i64,
     last_step_failed: bool,
     prefab_snapshots: PrefabSnapshots,
-    last_body_poses: HashMap<i64, WireBodyPose3D>,
+    last_body_poses: WireBodyPoses,
     rejected_spawns: Vec<i64>,
     /// The ids of the entities that left the world and of the refused spawns since the last
     /// accepted step, sorted.
@@ -71,13 +73,7 @@ pub struct ScriptSession {
     accepted_animation_targets: AnimatorTargets,
     accepted_animator_markers: AnimatorMarkerNames,
     accepted_particles: AcceptedParticles,
-}
-
-/// A script step takes the physics world out for its queries, so each way out puts it back.
-fn put_back_physics(world: &mut World, physics: Option<PhysicsWorld3D>) {
-    if let Some(physics) = physics {
-        world.insert_resource(physics);
-    }
+    accepted_rigs: AcceptedRigs,
 }
 
 impl ScriptSession {
@@ -98,7 +94,7 @@ impl ScriptSession {
             last_accepted_id: 0,
             last_step_failed: false,
             prefab_snapshots: PrefabSnapshots::default(),
-            last_body_poses: HashMap::new(),
+            last_body_poses: WireBodyPoses::default(),
             rejected_spawns: Vec::new(),
             dead_ids: Vec::new(),
             asset_states: AssetStates::default(),
@@ -107,12 +103,14 @@ impl ScriptSession {
             accepted_animation_targets: AnimatorTargets::default(),
             accepted_animator_markers: AnimatorMarkerNames::default(),
             accepted_particles: AcceptedParticles::default(),
+            accepted_rigs: AcceptedRigs::default(),
         }
     }
 
     /// Removes what the scripts of this session made in the world.
     pub fn stop(self, world: &mut World) {
         self.sounds.stop_all(world);
+        stop_vibration(world);
         let spawned: HashSet<_> = self.script_spawned.iter().copied().collect();
         for &entity in &self.script_spawned {
             let children = world
@@ -163,6 +161,8 @@ impl ScriptSession {
             }
         })?;
         let ended = self.step(world, ScriptPhase::EndScene);
+        // After `onDestroy()`, so that a pulse of the old scene does not play in the new one.
+        stop_vibration(world);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.
         world.remove_resource::<SceneChange>();
@@ -181,10 +181,11 @@ impl ScriptSession {
         }
         self.js_to_world.clear();
         self.world_to_js.clear();
-        self.last_body_poses.clear();
+        self.last_body_poses = WireBodyPoses::default();
         self.accepted_animation_targets.clear();
         self.accepted_animator_markers.clear();
         self.accepted_particles.clear();
+        self.accepted_rigs.clear();
         self.script_spawned.clear();
         self.transforms.reset_for_scene(ended.is_err());
         self.copies.clear();
@@ -239,12 +240,10 @@ impl ScriptSession {
         )?;
         let views = WireMainViews::from_world(world)?;
         let (display, is_new_display) = self.display.take(world);
-        let mut physics = world.remove_resource::<PhysicsWorld3D>();
-        if let Some(physics) = &mut physics {
-            physics.prepare_queries(world);
-        }
+        let physics = PhysicsWorlds::take(world);
         let current_body_poses;
         let particles_snapshot;
+        let rig_snapshot;
         let (cmds_result, context, transforms) = {
             let (new_entities, mut transforms) = {
                 self.dead_ids.extend(forget_removed_entities(
@@ -262,7 +261,7 @@ impl ScriptSession {
                 ) {
                     Ok(entities) => entities,
                     Err(error) => {
-                        put_back_physics(world, physics);
+                        physics.put_back(world);
                         return Err(error.into());
                     }
                 };
@@ -279,7 +278,14 @@ impl ScriptSession {
                 );
                 (new_entities, transforms)
             };
-            current_body_poses = read_body_poses(world, &self.world_to_js);
+            current_body_poses = WireBodyPoses::read(world, &self.world_to_js);
+            rig_snapshot = read_rig_updates(
+                world,
+                physics.three.as_ref(),
+                &self.world_to_js,
+                &self.accepted_rigs,
+                self.last_step_failed,
+            );
             particles_snapshot = read_particles_updates(
                 world,
                 &self.world_to_js,
@@ -295,16 +301,13 @@ impl ScriptSession {
                 {
                     Ok(updates) => updates,
                     Err(error) => {
-                        put_back_physics(world, physics);
+                        physics.put_back(world);
                         return Err(error.into());
                     }
                 }
             };
-            let body_poses = current_body_poses
-                .iter()
-                .copied()
-                .filter(|pose| self.last_body_poses.get(&pose.id) != Some(pose))
-                .collect();
+            let body_poses = current_body_poses.changed_since(&self.last_body_poses);
+            let interpolated_poses = read_interpolated_poses(world, &self.world_to_js);
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -337,6 +340,7 @@ impl ScriptSession {
                 audio: audio.as_ref(),
                 saves: self.saves.changes(world),
                 settings_save: script_settings::save_state(world),
+                vibration: WireVibration::of(world),
                 display: is_new_display.then(|| WireDisplay::new(&display)),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
@@ -345,6 +349,7 @@ impl ScriptSession {
                 animation_models: animation_snapshot.models.as_ref(),
                 animator_updates: animator_snapshot.updates,
                 particles_updates: particles_snapshot.updates,
+                rig_updates: rig_snapshot.updates,
                 world_links: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 entity_updates,
@@ -352,7 +357,8 @@ impl ScriptSession {
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
                 dead_ids: &self.dead_ids,
-                body_poses,
+                body_poses: body_poses.three,
+                body_poses_2d: body_poses.two,
                 physics_events: if phase == ScriptPhase::Physics {
                     read_physics_events(world, &self.world_to_js)
                 } else {
@@ -363,7 +369,8 @@ impl ScriptSession {
                 } else {
                     Vec::new()
                 },
-                interpolated_poses: read_interpolated_poses(world, &self.world_to_js),
+                interpolated_poses: interpolated_poses.three,
+                interpolated_poses_2d: interpolated_poses.two,
                 rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };
@@ -385,7 +392,7 @@ impl ScriptSession {
         };
         self.js_to_world = context.js_to_world;
         self.world_to_js = context.world_to_js;
-        put_back_physics(world, context.physics);
+        context.physics.put_back(world);
 
         self.last_step_failed = cmds_result.is_err();
         let cmds = match cmds_result {
@@ -406,6 +413,7 @@ impl ScriptSession {
             animator_snapshot.markers,
         );
         self.accepted_particles = particles_snapshot.current;
+        self.accepted_rigs = rig_snapshot.current;
         self.sounds.accept(audio);
         self.saves.accept(saves_revision);
         self.display.accept(context.display);
@@ -419,16 +427,20 @@ impl ScriptSession {
         if let Some(revision) = sound_paths_revision {
             self.sound_paths_revision = Some(revision);
         }
-        self.last_body_poses.clear();
-        self.last_body_poses
-            .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
+        self.last_body_poses = current_body_poses;
         self.rejected_spawns.clear();
         let spawn_ids: Vec<i64> = cmds
             .iter()
             .flat_map(|cmd| cmd.spawn_ids())
             .copied()
             .collect();
+        let rig_ids: Vec<i64> = cmds.iter().filter_map(RuntimeCommand::rig_id).collect();
         let mut errors = self.apply(world, cmds);
+        for id in rig_ids {
+            if let Some(model) = self.js_to_world.get(&id) {
+                self.accepted_rigs.remove(model);
+            }
+        }
         self.rejected_spawns
             .extend(errors.iter().filter_map(|error| match error {
                 CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),

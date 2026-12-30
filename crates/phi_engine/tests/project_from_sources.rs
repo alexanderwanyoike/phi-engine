@@ -221,7 +221,9 @@ fn phi_toml_refuses_the_display_values_that_only_a_player_can_know() {
 #[test]
 fn the_render_table_sets_the_maximum_level() {
     use phi_engine::render::{RenderPreference, RenderSettings};
-    let manifest = format!("{}\n[render]\nlevel = \"standard\"\n", read("phi.toml"));
+    // Lampwarden has a render table for its view layers.
+    let manifest = read("phi.toml").replace("[render]\n", "[render]\nlevel = \"standard\"\n");
+    assert!(manifest.contains("level = \"standard\""));
     let project =
         LoadedProject::from_sources(&manifest, scenes(), prefabs(), fonts(), scripts()).unwrap();
     let app = project.build_app(true).unwrap();

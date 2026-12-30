@@ -1,9 +1,9 @@
 use crate::script_phase::ScriptPhase;
 use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_audio::WireAudio;
-use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D};
 use crate::wire_display::WireDisplay;
-use crate::wire_interpolated_pose::WireInterpolatedPose3D;
+use crate::wire_interpolated_pose::{WireInterpolatedPose2D, WireInterpolatedPose3D};
 use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::WireMarkerEvent;
 use crate::wire_particles::{WireParticles, WireParticlesUpdate};
@@ -13,6 +13,7 @@ use crate::wire_prefab::WirePrefabs;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_saves::WireSaves;
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
+use crate::wire_vibration::WireVibration;
 use crate::wire_viewport::WireViewport;
 use phi_core::{Entity, EntityHashMap, Name, PauseReason, Tag, Transform2D, Transform3D, World};
 use phi_input::InputSnapshot;
@@ -85,6 +86,7 @@ pub struct StepPayload<'a> {
     pub(crate) saves: Option<WireSaves<'a>>,
     /// The state of the last save of the settings.
     pub(crate) settings_save: SettingsState,
+    pub(crate) vibration: WireVibration,
     /// The display, until the scripts accept the change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) display: Option<WireDisplay>,
@@ -97,6 +99,9 @@ pub struct StepPayload<'a> {
     pub animator_updates: Vec<WireAnimatorUpdate>,
     /// The particles of the entities whose particles changed, by ID.
     pub particles_updates: Vec<WireParticlesUpdate>,
+    /// The rigs that changed since the scripts accepted them, by the ID of the model.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rig_updates: Vec<crate::wire_rig::WireRigUpdate>,
     pub(crate) world_links: &'a [crate::wire_transforms::WorldLink],
     pub(crate) local_transforms: &'a [TransformUpdate],
     /// The components that other tools changed after the scripts last had them.
@@ -105,11 +110,13 @@ pub struct StepPayload<'a> {
     pub(crate) removed_ids: &'a [i64],
     pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
     pub body_poses: Vec<WireBodyPose3D>,
+    pub body_poses_2d: Vec<WireBodyPose2D>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub physics_events: Vec<WirePhysicsEvent>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub marker_events: Vec<WireMarkerEvent<'a>>,
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
+    pub interpolated_poses_2d: Vec<WireInterpolatedPose2D>,
     pub rejected_spawns: &'a [i64],
     /// Entities removed without a script despawn since the last accepted step.
     /// This also includes spawns that Rust refused for a reason other than physics.

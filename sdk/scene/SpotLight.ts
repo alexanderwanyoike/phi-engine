@@ -1,12 +1,16 @@
 import type { Color } from '../math/Color';
 import { checkShadowBias } from './checkShadowBias';
 import { checkOptions } from '../runtime/checkOptions';
+import { checkViewLayerSelection } from '../render/checkViewLayerSelection';
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 
 export type SpotLightOptions = Pick<
   SpotLight,
   'color' | 'intensity' | 'range' | 'innerAngle' | 'outerAngle'
 > &
-  Partial<Pick<SpotLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
+  Partial<
+    Pick<SpotLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias' | 'shadowCasterLayers'>
+  >;
 
 const OptionFields = Object.keys({
   color: true,
@@ -17,6 +21,7 @@ const OptionFields = Object.keys({
   shadows: true,
   shadowDepthBias: true,
   shadowNormalBias: true,
+  shadowCasterLayers: true,
 } satisfies Record<keyof SpotLightOptions, true>);
 
 function checkAngle(call: string, value: number, min: number, max: number): void {
@@ -48,6 +53,8 @@ export class SpotLight {
 
   private normalBias = 1.8;
 
+  private casterLayers: ViewLayerSelection = 'all';
+
   constructor(options: SpotLightOptions) {
     checkOptions(
       'SpotLight',
@@ -70,6 +77,7 @@ export class SpotLight {
     this.shadows = options.shadows ?? false;
     this.shadowDepthBias = options.shadowDepthBias ?? this.depthBias;
     this.shadowNormalBias = options.shadowNormalBias ?? this.normalBias;
+    this.shadowCasterLayers = options.shadowCasterLayers ?? this.casterLayers;
   }
 
   get innerAngle(): number {
@@ -106,5 +114,14 @@ export class SpotLight {
   set shadowNormalBias(value: number) {
     checkShadowBias('SpotLight.shadowNormalBias', value, 1.8);
     this.normalBias = value;
+  }
+
+  /** The view layers whose meshes cast a shadow from this light. `[]` casts no shadow. */
+  get shadowCasterLayers(): ViewLayerSelection {
+    return this.casterLayers;
+  }
+
+  set shadowCasterLayers(value: ViewLayerSelection) {
+    this.casterLayers = checkViewLayerSelection('SpotLight.shadowCasterLayers', value);
   }
 }

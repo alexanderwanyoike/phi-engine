@@ -27,7 +27,13 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "collider3d": {
+          "shape": {
+            "cylinder": { "radius": 0.5, "height": 1.0 }
+          },
+          "layers": ["obstacle"]
+        },
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "HearthRim",
@@ -47,7 +53,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Coals",
@@ -67,7 +73,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Log1",
@@ -87,7 +93,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Log2",
@@ -107,7 +113,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "Log3",
@@ -127,7 +133,7 @@
           },
           "visible": true
         },
-        "not_shadow_caster": true
+        "view_layer": "hearth_fittings"
       },
       {
         "name": "FlameCore",

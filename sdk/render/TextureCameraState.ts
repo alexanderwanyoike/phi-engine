@@ -1,4 +1,4 @@
-import { cameraLayers } from './CameraValues';
+import { checkViewLayerSelection } from './checkViewLayerSelection';
 import { checkRenderTextureName } from '../runtime/ViewNames';
 import type { RenderTextureName } from './RenderTextureName';
 import type { ViewLayerSelection } from './ViewLayerSelection';
@@ -70,6 +70,6 @@ export class TextureCameraState {
   }
 
   set layers(value: ViewLayerSelection) {
-    this.layerValue = cameraLayers(`${this.kind}.layers`, value);
+    this.layerValue = checkViewLayerSelection(`${this.kind}.layers`, value);
   }
 }

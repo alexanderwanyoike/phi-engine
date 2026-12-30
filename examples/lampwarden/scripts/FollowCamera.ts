@@ -1,4 +1,5 @@
 import { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
 import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
@@ -34,7 +35,9 @@ export class FollowCamera extends Component {
   }
 
   private desiredTarget(): Vector3 {
-    const { x, z } = this.warden.transform3d;
+    // A moving body is drawn between its last two fixed poses, so the camera follows that place.
+    const { x, z } =
+      Physics.interpolatedPosition(this.warden.entity) ?? this.warden.transform3d.position;
     return new Vector3(x * this.follow, 0, z * this.follow);
   }
 }

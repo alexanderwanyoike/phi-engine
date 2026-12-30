@@ -7,8 +7,8 @@ use phi_render::{
     Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
 };
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessSettings, Shape2D, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, LayerMask, Material3D, Mesh3D, MeshShape3D,
+    PointLight, PostProcessSettings, Shape2D, Sprite2D,
 };
 use phi_ui::{
     Element, ElementId, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiColor,
@@ -39,6 +39,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         shadows: true,
         shadow_depth_bias: 0.1,
         shadow_normal_bias: 2.0,
+        shadow_caster_layers: phi_scene::LayerMask::ALL,
     };
     let environment = Environment {
         sky_zenith: Color::rgb(0.0, 0.1, 0.4),
@@ -50,6 +51,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         fog_density: 0.03,
         sky_light_intensity: 1.5,
         sky_light_rotation: 0.2,
+        sky_turn: 0.7,
     };
     let post = PostProcessSettings {
         exposure: 1.4,
@@ -100,6 +102,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             shadows: sun.shadows,
             shadow_depth_bias: sun.shadow_depth_bias,
             shadow_normal_bias: sun.shadow_normal_bias,
+            shadow_caster_mask: LayerMask::ALL,
         }
     );
     assert_eq!(frame.post, post);
@@ -153,7 +156,8 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         rotation: 0.5,
         ..Transform2D::from_xy(-4.0, 3.0).with_scale(2.0, 3.0)
     };
-    let glow = Sprite2D::neon(Color::NEON_CYAN, 3.0, Shape2D::Circle);
+    const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
+    let glow = Sprite2D::new(CYAN, 3.0, Shape2D::Circle);
     let plain = Sprite2D {
         shape: Shape2D::Diamond,
         ..Default::default()
@@ -182,6 +186,7 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         image: sprite.image,
         region: sprite.region,
         filter: sprite.filter,
+        shape_half_size: sprite.shape_half_size,
     };
     assert_eq!(
         frame.sprites,
@@ -223,10 +228,8 @@ fn the_frame_has_the_visible_meshes_with_a_position() {
         rotation: Quat::from_rotation_y(0.7),
         scale: Vec3::new(2.0, 1.0, 0.5),
     };
-    let mesh = Mesh3D::new(
-        MeshShape3D::Cylinder,
-        Material3D::emissive(Color::NEON_MAGENTA, 2.0),
-    );
+    const MAGENTA: Color = Color::rgb(1.0, 0.12, 0.68);
+    let mesh = Mesh3D::new(MeshShape3D::Cylinder, Material3D::emissive(MAGENTA, 2.0));
     let shown = world.spawn();
     world.insert_component(shown, transform);
     world.insert_component(shown, mesh);
@@ -281,6 +284,7 @@ fn the_frame_has_the_point_lights_with_a_position() {
             shadows: false,
             shadow_depth_bias: 0.08,
             shadow_normal_bias: 0.6,
+            shadow_caster_mask: LayerMask::ALL,
         }]
     );
 }
@@ -355,6 +359,7 @@ fn a_spot_cone_points_along_the_rotated_local_negative_z_axis() {
             shadows: false,
             shadow_depth_bias: 0.02,
             shadow_normal_bias: 1.8,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     let frame = FrameDesc::extract(&world);
@@ -411,6 +416,7 @@ fn the_frame_draws_children_at_their_world_transforms() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
@@ -470,6 +476,7 @@ fn a_spot_light_keeps_its_beam_when_its_own_scale_changes() {
                 inner_angle: 0.25,
                 outer_angle: 0.5,
                 shadows: false,
+                shadow_caster_layers: phi_scene::LayerMask::ALL,
             },
         );
         set_parent(&mut world, spot, parent, KeepTransform::Local).unwrap();

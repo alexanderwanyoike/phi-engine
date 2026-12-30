@@ -1,0 +1,9 @@
+{
+  "version": 7,
+  "entities": [
+    {"name": "Floor", "transform3d": {"position": [0.0, -0.5, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 1.0, 1.0]}, "collider3d": {"shape": {"box": {"half_extents": [8.0, 0.5, 0.5]}}}},
+    {"name": "Crate 1", "transform3d": {"position": [0.0, 1.5, 0.0], "rotation": [0.0, 0.0, 0.2474039593, 0.9689124217], "scale": [1.0, 1.0, 1.0]}, "body": {"kind": "dynamic"}, "collider3d": {"shape": {"box": {"half_extents": [0.5, 0.5, 0.5]}}}},
+    {"name": "Crate 2", "transform3d": {"position": [0.4, 3.0, 0.0], "rotation": [0.0, 0.0, 0.2474039593, 0.9689124217], "scale": [1.0, 1.0, 1.0]}, "body": {"kind": "dynamic"}, "collider3d": {"shape": {"box": {"half_extents": [0.5, 0.5, 0.5]}}}},
+    {"name": "Crate 3", "transform3d": {"position": [-0.3, 4.5, 0.0], "rotation": [0.0, 0.0, 0.2474039593, 0.9689124217], "scale": [1.0, 1.0, 1.0]}, "body": {"kind": "dynamic"}, "collider3d": {"shape": {"box": {"half_extents": [0.5, 0.5, 0.5]}}}}
+  ]
+}

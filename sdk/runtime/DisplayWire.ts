@@ -13,5 +13,6 @@ export interface DisplayStateWire {
 export interface DisplayWire extends DisplayStateWire {
   readonly supports: DisplaySupport;
   readonly monitors: readonly DisplayMonitor[];
+  readonly windowMonitor: string | null;
   readonly modes: readonly DisplayMode[];
 }

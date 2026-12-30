@@ -121,7 +121,8 @@ phi-engine/
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes
 │   ├── phi_audio/        # Plays WAV and Ogg Vorbis files with kira. Works headless with no audio device
 │   ├── phi_animation/    # glTF clip playback, crossfades and layers
-│   ├── phi_physics/      # 3D physics with Rapier
+│   ├── phi_physics/      # 2D and 3D physics with Rapier
+│   ├── phi_ragdoll/      # Ragdolls on the bones of a model, an opt-in plugin
 │   ├── phi_ui/           # Game interface: layout, text, focus and HUD
 │   ├── phi_render/       # Backend-independent frame description and renderer interface
 │   ├── phi_render_wgpu/  # GPU rendering, shaders, bloom, grading and interface drawing
@@ -132,7 +133,7 @@ phi-engine/
 │   ├── phi_mcp/          # Thin MCP adapter over phi_rpc
 │   ├── phi_web/          # Browser start point of the web engine
 │   ├── phi_engine/       # phi.toml project loader, window host, headless runner
-│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi types`, `phi asset inspect`, `phi --version`)
+│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi types`, `phi asset inspect`, `phi rig make`, `phi --version`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)

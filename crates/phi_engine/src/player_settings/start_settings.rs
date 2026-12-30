@@ -1,5 +1,6 @@
 use phi_audio::AudioSettings;
 use phi_core::World;
+use phi_input::{Vibration, VibrationStrength};
 use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPreference, WindowMode};
 use phi_ui::UiViewport;
 
@@ -44,7 +45,8 @@ impl StartSettings {
         DisplayControl::new(self.display)
     }
 
-    /// Puts the settings back. `phi.toml` has no text scale, so the interface gives its own.
+    /// Puts the settings back. `phi.toml` has no text scale and no vibration strength, so the
+    /// interface and the input give their own.
     pub(super) fn restore(self, world: &mut World) {
         world
             .resource_or_default::<DisplayControl>()
@@ -56,5 +58,8 @@ impl StartSettings {
             audio.apply(world);
         }
         world.resource_or_default::<UiViewport>().text_scale = UiViewport::default().text_scale;
+        world
+            .resource_or_default::<Vibration>()
+            .set_strength(VibrationStrength::default());
     }
 }

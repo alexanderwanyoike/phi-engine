@@ -69,6 +69,25 @@ A photo sky looks best with a prefiltered sky light. The Khronos glTF IBL Sample
 
 `docs/RENDERING.md` in the repository gives the IBL Sampler commands and the errors of the loader.
 
+## Turn the sky
+
+`sky_turn` turns the sky and its light about the vertical axis, in radians. A positive turn is counter-clockwise when you look down from above. Turn a photo sky until its sun is in the direction of the scene sun:
+
+```json
+"environment": {
+  "sky": { "material": "assets/materials/storm-sky.mat" },
+  "sky_light_file": {
+    "diffuse": "assets/sky/storm-diffuse.ktx2",
+    "specular": "assets/sky/storm-specular.ktx2"
+  },
+  "sky_turn": 1.2
+}
+```
+
+The drawn sky and the sky light turn together. A sky shader gets `input.sun_direction` in the space of the sky, so a sun that the shader draws stays on the scene sun. A turn of a sky shader draws its sky light again.
+
+A script turns the sky while the game runs with `Environment.set({ skyTurn: 1.2 })`, and an agent with `phi rpc sky-turn 1.2`. A turn in each frame draws the sky light of a sky shader in each frame, so it costs much more than a turn now and then. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#sky-and-sky-light) give the numbers.
+
 ## A portal with an unlit disk
 
 A texture camera draws into a render texture. A mesh shows the texture in its emissive map. The project names the render texture and a view layer for the things that only the portal shows:
@@ -143,7 +162,7 @@ The camera of the 2D scene moves with the `pan_x` axis:
 
 ## Change the sky from a script
 
-`Environment.set` changes the sky, its params and the sky light file while the game runs. The gallery changes the glow of the aurora when the player presses `change_sky`:
+`Environment.set` changes the sky, its params, the sky light file and the turn while the game runs. The gallery changes the glow of the aurora when the player presses `change_sky`:
 
 <<< ../../examples/material_gallery/scripts/SkyColour.ts
 

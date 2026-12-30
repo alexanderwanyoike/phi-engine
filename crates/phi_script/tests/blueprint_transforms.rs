@@ -2,8 +2,8 @@ use std::path::Path;
 
 use phi_core::{App, Name, Transform2D, Transform3D, Vec2, Vec3};
 use phi_scene::{
-    Collider2D, Collider3D, Mesh3D, PrefabDocument, PrefabLibrary, ScenePlugin, ScriptAttachment,
-    ScriptComponents, Sprite2D,
+    Collider2D, Collider3D, ColliderShape2D, Mesh3D, PrefabDocument, PrefabLibrary, ScenePlugin,
+    ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -57,7 +57,14 @@ fn blueprints_place_their_meshes_sprites_and_colliders_in_rust_and_scripts() {
     assert_eq!(transform.position, Vec2::new(6.0, 7.0));
     assert_eq!(transform.scale, Vec2::new(2.0, 3.0));
     assert!(app.world.get_component::<Sprite2D>(two).is_some());
-    assert!(app.world.get_component::<Collider2D>(two).is_some());
+    let collider = app.world.get_component::<Collider2D>(two).unwrap();
+    assert_eq!(
+        collider.shape,
+        ColliderShape2D::Rectangle {
+            half_extents: Vec2::ONE
+        }
+    );
+    assert_eq!(collider, &Collider2D::default());
     let copy = app
         .world
         .get_component::<Transform3D>(named("copy"))

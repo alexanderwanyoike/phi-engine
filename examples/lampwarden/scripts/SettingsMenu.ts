@@ -1,3 +1,4 @@
+import { Input } from 'phi-engine/input';
 import { Settings } from 'phi-engine/settings';
 import {
   type Anchor,
@@ -13,6 +14,7 @@ import { DisplayMenu } from './DisplayMenu';
 import { menuLayer } from './menuLayer';
 import { nearestIndex } from './nearestIndex';
 import { SaveNotice } from './SaveNotice';
+import { vibrationSlider, vibrationValue } from './vibrationSlider';
 
 /** The text scale of each option of the text size. */
 const TEXT_SCALES = [1, 1.5, 2];
@@ -39,6 +41,8 @@ export class SettingsMenu {
 
   private readonly effects = busSlider('Effects', 'effects');
 
+  private readonly vibration = vibrationSlider();
+
   constructor(ui: ComponentUi, menu: Layer, anchor: Anchor = 'center') {
     this.menu = menu;
     this.notice = new SaveNotice(menu);
@@ -48,6 +52,8 @@ export class SettingsMenu {
       this.music,
       this.effects,
     ];
+    // A player can connect a gamepad later, so only a system with no vibration hides the slider.
+    if (Input.vibration !== 'unsupported') items.push(this.vibration);
     if (DisplayMenu.isSupported) {
       items.push(new Button('Display', () => this.display.open()));
     }
@@ -65,6 +71,7 @@ export class SettingsMenu {
     this.textSize.selected = nearestIndex(TEXT_SCALES, Settings.textScale);
     this.music.value = sliderValue('music');
     this.effects.value = sliderValue('effects');
+    this.vibration.value = vibrationValue();
     this.menu.visible = false;
     this.layer.visible = true;
   }

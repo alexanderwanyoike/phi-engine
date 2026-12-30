@@ -155,7 +155,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
-    let sky_light = ibl_light(n, v, surface.albedo.rgb, f0, metallic, roughness, scene.sky_light);
+    let sky_light = ibl_light(n, v, surface.albedo.rgb, f0, metallic, roughness, scene.sky_light, scene.sky_turn.xy);
     @if(full_level)
     var indirect_visibility = 1.0;
     @if(full_level)

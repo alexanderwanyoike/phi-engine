@@ -22,6 +22,7 @@ export const physicsRotation = Symbol('physicsRotation');
 export const physicsVelocity = Symbol('physicsVelocity');
 
 export const bindCharacter = Symbol('bindCharacter');
+export const copyJointValues = Symbol('copyJointValues');
 export const attachComponent = Symbol('attachComponent');
 export const markEntityDestroyed = Symbol('markEntityDestroyed');
 export const componentName = Symbol('componentName');
@@ -36,6 +37,12 @@ export const syncAnimator = Symbol('syncAnimator');
 export const createLayer = Symbol('createLayer');
 export const declareLayers = Symbol('declareLayers');
 export const layerBones = Symbol('layerBones');
+
+export const createRig = Symbol('createRig');
+export const updateRig = Symbol('updateRig');
+export const syncRig = Symbol('syncRig');
+export const startedRigPart = Symbol('startedRigPart');
+export const physicsRigKey = Symbol('physicsRigKey');
 
 export const particlesKey = Symbol('particlesKey');
 export const createParticles = Symbol('createParticles');

@@ -9,8 +9,10 @@ use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
-use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec3, World};
-use phi_input::Cursor;
+use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec2, Vec3, World};
+use phi_input::{
+    stop_vibration, vibrate, Cursor, MotorLevels, Pulse, Vibration, VibrationStrength,
+};
 use phi_render::DisplayControl;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
@@ -104,9 +106,10 @@ pub fn apply_runtime_commands(
                 transform2d,
                 transform3d,
                 render,
-                physics,
+                mut physics,
                 particles,
             } => {
+                let joint = physics.joint.take();
                 let parent_entity = match script_parent(world, js_to_world, parent) {
                     Ok(parent) => parent,
                     Err(error) => {
@@ -163,6 +166,16 @@ pub fn apply_runtime_commands(
                     }
                     transforms.reparented(world, entity, local_id, parent, false);
                 }
+                // A joint needs the body above it, so it comes after the parent.
+                if joint.is_some() {
+                    let id = entity.to_u64();
+                    let command = SceneCommand::SetJoint { id, joint };
+                    if let Err(source) = apply_scene_command(world, command) {
+                        errors.push(CommandError::SpawnPhysics { local_id, source });
+                        despawn_tree(world, entity);
+                        continue;
+                    }
+                }
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
                 script_spawned.push(entity);
@@ -216,20 +229,54 @@ pub fn apply_runtime_commands(
                 ),
                 None => errors.push(CommandError::UnknownInterpolationBody(id)),
             },
-            RuntimeCommand::ApplyImpulse { id, impulse } => match js_to_world.get(&id) {
-                Some(entity) => errors.extend(
-                    apply_scene_command(
-                        world,
-                        SceneCommand::ApplyImpulse {
-                            id: entity.to_u64(),
-                            impulse: Vec3::from_array(impulse),
-                        },
-                    )
-                    .err()
-                    .map(CommandError::from),
-                ),
-                None => errors.push(CommandError::UnknownImpulseBody(id)),
-            },
+            RuntimeCommand::ApplyImpulse { id, impulse, at } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownImpulseBody,
+                    |id| SceneCommand::ApplyImpulse {
+                        id,
+                        impulse: Vec3::from_array(impulse),
+                        at: at.map(Vec3::from_array),
+                    },
+                )
+                .err(),
+            ),
+            RuntimeCommand::ApplyImpulse2D { id, impulse, at } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownImpulseBody,
+                    |id| SceneCommand::ApplyImpulse2D {
+                        id,
+                        impulse: Vec2::from_array(impulse),
+                        at: at.map(Vec2::from_array),
+                    },
+                )
+                .err(),
+            ),
+            RuntimeCommand::StartRagdoll { id, from, strength } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownRigModel,
+                    |id| SceneCommand::StartRagdoll { id, from, strength },
+                )
+                .err(),
+            ),
+            RuntimeCommand::StopRagdoll { id, blend } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownRigModel,
+                    |id| SceneCommand::StopRagdoll { id, blend },
+                )
+                .err(),
+            ),
             RuntimeCommand::Despawn { id } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     for removed in descendants(world, entity).into_iter().rev().chain([entity]) {
@@ -450,6 +497,21 @@ pub fn apply_runtime_commands(
                     .resource_or_default::<Cursor>()
                     .set_mode(mode, free_in_menus);
             }
+            RuntimeCommand::Vibrate { low, high, seconds } => {
+                let pulse =
+                    MotorLevels::new(low, high).and_then(|levels| Pulse::new(levels, seconds));
+                match pulse {
+                    Ok(pulse) => vibrate(world, pulse),
+                    Err(error) => errors.push(error.into()),
+                }
+            }
+            RuntimeCommand::StopVibration => stop_vibration(world),
+            RuntimeCommand::SetVibration { strength } => match VibrationStrength::new(strength) {
+                Ok(strength) => world
+                    .resource_or_default::<Vibration>()
+                    .set_strength(strength),
+                Err(error) => errors.push(CommandError::VibrationStrength(error)),
+            },
             RuntimeCommand::SetTextScale { scale } => {
                 let viewport = world.resource_or_default::<UiViewport>();
                 let error = viewport.set_text_scale(scale).err();
@@ -517,6 +579,19 @@ pub fn apply_runtime_commands(
         }
     }
     errors
+}
+
+/// A scene command on the entity of the script id `id`, or the error `unknown`.
+fn apply_to_entity(
+    world: &mut World,
+    js_to_world: &HashMap<i64, Entity>,
+    id: i64,
+    unknown: fn(i64) -> CommandError,
+    command: impl FnOnce(u64) -> SceneCommand,
+) -> Result<(), CommandError> {
+    let entity = js_to_world.get(&id).ok_or(unknown(id))?;
+    apply_scene_command(world, command(entity.to_u64()))?;
+    Ok(())
 }
 
 fn apply_physics_fields(

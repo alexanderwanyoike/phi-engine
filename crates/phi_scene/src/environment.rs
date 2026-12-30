@@ -20,6 +20,10 @@ pub struct Environment {
     pub sky_light_intensity: f32,
     /// The tilt of the sky light about the world X axis, in radians.
     pub sky_light_rotation: f32,
+    /// The turn of the sky and its light about the world Y axis, in radians. A positive turn is
+    /// counter-clockwise seen from above, as `Quat::from_rotation_y`.
+    #[serde(skip_serializing_if = "is_zero", deserialize_with = "deserialize_turn")]
+    pub sky_turn: f32,
     /// The colour of the fog. The alpha is the part of the colour that the fog gives to a surface
     /// at a very large distance, as in `DistanceFog` of Bevy (MIT or Apache 2.0).
     pub fog_color: Color,
@@ -40,8 +44,37 @@ impl Default for Environment {
             ground_ambient: Color::rgb(0.04, 0.035, 0.03),
             sky_light_intensity: 0.0,
             sky_light_rotation: 0.0,
+            sky_turn: 0.0,
             fog_color: horizon,
             fog_density: 0.0,
         }
     }
+}
+
+fn is_zero(value: &f32) -> bool {
+    *value == 0.0
+}
+
+fn deserialize_turn<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f32, D::Error> {
+    let turn = f32::deserialize(input)?;
+    if turn.is_finite() {
+        Ok(turn)
+    } else {
+        Err(serde::de::Error::custom(
+            "sky_turn must be a finite number of radians",
+        ))
+    }
+}
+
+/// Writes the lighting values of a live state, such as `engine.state`. A live state always has
+/// `sky_turn`, so an agent can tell a turn of 0 from a field that is not there.
+pub fn serialize_live_lighting<S: serde::Serializer>(
+    lighting: &Environment,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let mut value = serde_json::to_value(lighting).map_err(serde::ser::Error::custom)?;
+    if let Some(fields) = value.as_object_mut() {
+        fields.insert("sky_turn".to_owned(), lighting.sky_turn.into());
+    }
+    value.serialize(serializer)
 }

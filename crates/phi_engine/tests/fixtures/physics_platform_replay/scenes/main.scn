@@ -1,0 +1,26 @@
+{
+  "version": 7,
+  "entities": [
+    {
+      "name": "Lift",
+      "transform3d": { "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "body": { "kind": "kinematic" },
+      "collider3d": { "shape": { "box": { "half_extents": [3, 0.5, 3] } } },
+      "scripts": [{"component": "TurningLift", "props": {}}]
+    },
+    {
+      "name": "Rider",
+      "transform3d": { "position": [2, 1.01, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "character_body": {},
+      "collider3d": { "shape": { "box": { "half_extents": [0.25, 0.5, 0.25] } } },
+      "scripts": [{"component": "Rider", "props": {}}]
+    },
+    {
+      "name": "Jumper",
+      "transform3d": { "position": [-1.5, 1.01, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "character_body": {},
+      "collider3d": { "shape": { "capsule": { "radius": 0.25, "height": 1 } } },
+      "scripts": [{"component": "Jumper", "props": {}}]
+    }
+  ]
+}

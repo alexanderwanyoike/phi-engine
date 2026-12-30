@@ -43,12 +43,18 @@ pub enum CommandError {
     },
     #[error("the scripts cannot apply an impulse to unknown entity {0}")]
     UnknownImpulseBody(i64),
+    #[error("the scripts cannot start or stop the ragdoll of unknown entity {0}")]
+    UnknownRigModel(i64),
     #[error("the scripts cannot reset physics interpolation for unknown entity {0}")]
     UnknownInterpolationBody(i64),
     #[error(transparent)]
     Sprite(#[from] SpriteAssetError),
     #[error(transparent)]
     Sound(#[from] SoundCommandError),
+    #[error("the scripts cannot play a pulse: {0}")]
+    Vibration(#[from] phi_input::VibrationError),
+    #[error("the scripts cannot set the vibration strength: {0}")]
+    VibrationStrength(#[source] phi_input::VibrationError),
     #[error("the scripts cannot change a save: {0}")]
     Save(#[from] SaveCommandError),
     #[error(

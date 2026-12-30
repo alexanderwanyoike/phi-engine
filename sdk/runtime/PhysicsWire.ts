@@ -1,6 +1,8 @@
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import { Body, bodyOptionFields, type BodyKind } from '../physics/Body';
+import type { Body2D } from '../physics/Body2D';
+import type { Body3D } from '../physics/Body3D';
+import { bodyOptionFields, type BodyKind } from '../physics/BodyOptions';
 import { CharacterBody2D } from '../physics/CharacterBody2D';
 import { CharacterBody3D } from '../physics/CharacterBody3D';
 import { Collider2D, collider2dOptionFields } from '../physics/Collider2D';
@@ -15,8 +17,11 @@ import { bindCharacter, engineData } from './internal';
 import {
   characterBodyOptionFields,
   type CharacterBodyOptions,
+  type MotionMode,
 } from '../physics/CharacterBodyOptions';
 import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
+import { makeBody, matchBodyClass } from './bodyClass';
+import { copyJoint, jointFromWire, makeJoint, writeJoint, type WireJoint } from './JointWire';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { WireDataKey } from './WireEntityUpdate';
 import { validateColliderLayers } from './validateCollisionLayers';
@@ -31,6 +36,7 @@ interface WireBody {
 }
 
 interface WireCharacterBody {
+  motion_mode: MotionMode;
   floor_max_angle: number;
   floor_snap_length: number;
   safe_margin: number;
@@ -62,6 +68,7 @@ type WireShape3D =
 
 export function writeCharacter(characterBody: Required<CharacterBodyOptions>): WireCharacterBody {
   return {
+    motion_mode: characterBody.motionMode,
     floor_max_angle: characterBody.floorMaxAngle,
     floor_snap_length: characterBody.floorSnapLength,
     safe_margin: characterBody.safeMargin,
@@ -75,6 +82,7 @@ export interface WirePhysicsData {
   collider2d?: WireCollider & { shape: WireShape2D; offset: [number, number] };
   collider3d?: WireCollider & { shape: WireShape3D; offset: [number, number, number] };
   character_body?: WireCharacterBody;
+  joint?: WireJoint;
 }
 
 function readShape2D(shape: WireShape2D): ColliderShape2D {
@@ -92,7 +100,7 @@ function readShape3D(shape: WireShape3D): ColliderShape3D {
   return { kind: 'cylinder', ...shape.cylinder };
 }
 
-function writeShape2D(shape: ColliderShape2D): WireShape2D {
+export function writeShape2D(shape: ColliderShape2D): WireShape2D {
   switch (shape.kind) {
     case 'rectangle':
       return { rectangle: { half_extents: [shape.halfExtents.x, shape.halfExtents.y] } };
@@ -142,14 +150,19 @@ function writeCollider(collider: Collider2D | Collider3D): WireCollider {
   };
 }
 
-function makeCharacter3D(entity: RuntimeEntity, options: CharacterBodyOptions): CharacterBody3D {
-  const body = new CharacterBody3D(options);
+function makeCharacter(
+  entity: RuntimeEntity,
+  options: CharacterBodyOptions,
+): CharacterBody2D | CharacterBody3D {
+  const body = entity[engineData].collider2d
+    ? new CharacterBody2D(options)
+    : new CharacterBody3D(options);
   body[bindCharacter](entity);
   return body;
 }
 
-function bodyFromWire(b: WireBody): Body {
-  return new Body({
+function bodyFromWire(entity: RuntimeEntity, b: WireBody): Body2D | Body3D {
+  return makeBody(entity, {
     kind: b.kind,
     linearDamping: b.linear_damping,
     angularDamping: b.angular_damping,
@@ -180,23 +193,23 @@ function characterFromWire(
   c: WireCharacterBody,
 ): CharacterBody2D | CharacterBody3D {
   const options = {
+    motionMode: c.motion_mode,
     floorMaxAngle: c.floor_max_angle,
     floorSnapLength: c.floor_snap_length,
     safeMargin: c.safe_margin,
     maxStepHeight: c.max_step_height,
     minStepWidth: c.min_step_width,
   };
-  return entity[engineData].collider2d
-    ? new CharacterBody2D(options)
-    : makeCharacter3D(entity, options);
+  return makeCharacter(entity, options);
 }
 
 export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData): void {
   const data = entity[engineData];
-  if (wire.body) data.body = bodyFromWire(wire.body);
   if (wire.collider2d) data.collider2d = collider2dFromWire(wire.collider2d);
   if (wire.collider3d) data.collider3d = collider3dFromWire(wire.collider3d);
+  if (wire.body) data.body = bodyFromWire(entity, wire.body);
   if (wire.character_body) data.characterBody = characterFromWire(entity, wire.character_body);
+  if (wire.joint) data.joint = jointFromWire(entity, wire.joint);
 }
 
 /** Copies the option values. `Object.assign` uses the setters, which check each value. */
@@ -211,8 +224,8 @@ function copyOptions<T extends object>(fields: readonly (keyof T)[]) {
 const physicsParts: Partial<Record<WireDataKey, WirePart<WirePhysicsData>>> = {
   body: (entity, wire) => {
     const data = entity[engineData];
-    const next = wire.body ? bodyFromWire(wire.body) : null;
-    data.body = keepHeldObject(data.body, next, copyOptions<Body>(bodyOptionFields));
+    const next = wire.body ? bodyFromWire(entity, wire.body) : null;
+    data.body = keepHeldObject(data.body, next, copyOptions<Body2D | Body3D>(bodyOptionFields));
   },
   collider2d: (entity, wire) => {
     const data = entity[engineData];
@@ -241,6 +254,11 @@ const physicsParts: Partial<Record<WireDataKey, WirePart<WirePhysicsData>>> = {
       copyOptions<CharacterBody2D | CharacterBody3D>(characterBodyOptionFields),
     );
   },
+  joint: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.joint ? jointFromWire(entity, wire.joint) : null;
+    data.joint = keepHeldObject(data.joint, next, copyJoint);
+  },
 };
 
 /**
@@ -256,7 +274,7 @@ function characterClassDiffersFromCollider(entity: RuntimeEntity): boolean {
 
 /**
  * Gives the entity the physics values of the keys from Rust, as `applyWireParts` says. A new
- * collider dimension also gives a new character body class.
+ * dimension also gives a new body class or character body class.
  */
 export function applyPhysicsChanges(
   entity: RuntimeEntity,
@@ -265,6 +283,7 @@ export function applyPhysicsChanges(
   refused: string[],
 ): WireDataKey[] {
   const applied = applyWireParts(entity, wire, keys, physicsParts, refused);
+  matchBodyClass(entity);
   if (
     !keys.includes('character_body') &&
     wire.character_body !== undefined &&
@@ -277,7 +296,10 @@ export function applyPhysicsChanges(
 
 export function spawnPhysicsData(
   entity: RuntimeEntity,
-  blueprint: Pick<EntityBlueprint, 'body' | 'collider2d' | 'collider3d' | 'characterBody'>,
+  blueprint: Pick<
+    EntityBlueprint,
+    'body' | 'collider2d' | 'collider3d' | 'characterBody' | 'joint'
+  >,
 ): void {
   const data = entity[engineData];
   if (
@@ -289,21 +311,25 @@ export function spawnPhysicsData(
         `It got body ${Boolean(blueprint.body)}, collider2d ${Boolean(blueprint.collider2d)}, collider3d ${Boolean(blueprint.collider3d)}.`,
     );
   }
-  if (blueprint.body !== undefined) data.body = new Body(blueprint.body);
+  if (blueprint.joint !== undefined && blueprint.body === undefined) {
+    throw new RangeError(
+      "this.scene.spawn with joint needs a body, such as { body: { kind: 'dynamic' }, joint: { kind: 'fixed' } }.",
+    );
+  }
   if (blueprint.collider2d !== undefined) data.collider2d = new Collider2D(blueprint.collider2d);
   if (blueprint.collider3d !== undefined) data.collider3d = new Collider3D(blueprint.collider3d);
+  if (blueprint.body !== undefined) data.body = makeBody(entity, blueprint.body);
   if (blueprint.characterBody !== undefined) {
-    data.characterBody = data.collider2d
-      ? new CharacterBody2D(blueprint.characterBody)
-      : makeCharacter3D(entity, blueprint.characterBody);
+    data.characterBody = makeCharacter(entity, blueprint.characterBody);
   }
+  if (blueprint.joint !== undefined) data.joint = makeJoint(entity, blueprint.joint);
 }
 
 export function serializePhysicsData(
   entity: RuntimeEntity,
   layers: readonly string[],
 ): WirePhysicsData {
-  const { body, collider2d, collider3d, characterBody } = entity[engineData];
+  const { body, collider2d, collider3d, characterBody, joint } = entity[engineData];
   const data: WirePhysicsData = {};
   if (body) {
     data.body = {
@@ -338,5 +364,6 @@ export function serializePhysicsData(
   if (characterBody) {
     data.character_body = writeCharacter(characterBody);
   }
+  if (joint) data.joint = writeJoint(joint);
   return data;
 }

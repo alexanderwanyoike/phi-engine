@@ -7,8 +7,8 @@ import type {
   SetParticlesWire,
 } from './ParticlesWire';
 import type { EnvironmentPatch } from '../render/EnvironmentPatch';
+import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
-import type { ShapeHit } from '../physics/ShapeHit';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import type { PlaySoundWire, SetBusWire } from './AudioWire';
 import type { DisplayCommandWire } from './DisplayCommandWire';
@@ -16,11 +16,13 @@ import type { MarkSaveDamagedWire, WriteSaveWire } from './SavesWire';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
+import type { VibrateWire } from './VibrateWire';
+import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { CharacterMovement } from './moveCharacter';
-import type { RayHit } from '../physics/RayHit';
-import type { RayOptions } from '../physics/RayOptions';
+import type { CharacterSpace } from './CharacterSpace';
+import type { PhysicsQueries } from './PhysicsQueries';
 
 export interface EngineOutputBus {
   playAnimation(args: PlayAnimationWire): void;
@@ -37,28 +39,20 @@ export interface EngineOutputBus {
   setBus(change: SetBusWire): void;
   stopBus(bus: string, fadeSeconds: number): void;
   preloadAssets(paths: readonly string[]): void;
-  intersectRay(
-    from: Vector3,
-    direction: Vector3,
-    maxDistance: number,
-    options: RayOptions,
-  ): RayHit | null;
+  readonly queries2d: PhysicsQueries<Vector2, [number, number], ColliderShape2D>;
+  readonly queries3d: PhysicsQueries<Vector3, [number, number, number], ColliderShape3D>;
   interpolatedPosition(id: number): Vector3 | null;
+  interpolatedPosition2d(id: number): Vector2 | null;
   resetPhysicsInterpolation(id: number): void;
-  moveCharacter(
+  resetPhysicsInterpolation2d(id: number): void;
+  moveCharacter<Vector, Numbers extends readonly number[]>(
+    space: CharacterSpace<Vector, Numbers>,
     entity: Entity,
-    velocity: Vector3,
+    velocity: Vector,
     settings: Required<CharacterBodyOptions>,
-  ): CharacterMovement;
-  castShape(
-    shape: ColliderShape3D,
-    from: Vector3,
-    direction: Vector3,
-    maxDistance: number,
-    options: RayOptions,
-  ): ShapeHit | null;
-  intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[];
-  applyImpulse(id: number, impulse: [number, number, number]): void;
+  ): CharacterMovement<Vector>;
+  applyImpulse(id: number, impulse: [number, number, number], at?: [number, number, number]): void;
+  applyImpulse2d(id: number, impulse: [number, number], at?: [number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void;
   setCamera3D(
     pos: [number, number, number],
@@ -70,6 +64,9 @@ export interface EngineOutputBus {
   setEnvironment(patch: EnvironmentPatch): void;
   setPaused(paused: boolean): void;
   setCursor(mode: CursorMode, freeInMenus: boolean): void;
+  vibrate(pulse: VibrateWire): void;
+  stopVibration(): void;
+  setVibration(strength: number): void;
   setTextScale(scale: number): void;
   saveSettings(): void;
   resetSettings(): void;

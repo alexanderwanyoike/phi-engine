@@ -7,7 +7,7 @@ import { readParticlesOptions } from '../particles/readParticlesOptions';
 import { spawnedParticles } from '../particles/spawnedParticles';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
-import { applyPrefabTransforms } from './applyPrefabTransforms';
+import { applyPrefabTransforms, withPlacedTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
 import type { CheckedEntityBlueprint, EntityBlueprintInput } from '../scene/SceneAccessor';
@@ -25,11 +25,17 @@ import {
   queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
+  engineData,
   setUseWorldSnapshot,
+  startedRigPart,
   syncAnimator,
   syncParticles,
+  syncRig,
   watchEntity,
 } from './internal';
+import type { BodyKind } from '../physics/BodyOptions';
+import type { RigHost } from '../physics/RigHost';
+import type { PrefabRigWire } from './RigWire';
 import { assetBridge } from './AssetBridge';
 import { setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
@@ -44,7 +50,7 @@ import { MarkerCallbacks } from './MarkerCallbacks';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
-export class RuntimeWorld implements EntityWorld {
+export class RuntimeWorld implements EntityWorld, RigHost {
   phase = 0;
 
   readonly sync = new EntitySync();
@@ -173,7 +179,7 @@ export class RuntimeWorld implements EntityWorld {
         const nodeParent = node.parent_index === null ? parent : entities[node.parent_index];
         const entity = this.addWorldEntity(
           {
-            ...node,
+            ...(node.parent_index === null ? withPlacedTransforms(node, transforms) : node),
             id,
             parent: nodeParent?.id ?? null,
             scripts: node.scripts?.map(({ component, props }) => ({
@@ -190,12 +196,13 @@ export class RuntimeWorld implements EntityWorld {
         if (nodeParent) entity[setUseWorldSnapshot](true);
         this.sync.sharedValues.delete(id);
       }
+      nodes.forEach((node, index) => {
+        if (node.rig) this.spawnRig(entities[index], node.rig, entities);
+      });
       const [root] = entities;
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
       applyPrefabTransforms(root, transforms);
-      if (transforms.transform2d) root.hasTransform2d = true;
-      if (transforms.transform3d) root.hasTransform3d = true;
       const data = serializeEntity(root, this.collisionLayers);
       this.pendingSpawns.push({
         op: 'spawn_prefab',
@@ -389,6 +396,11 @@ export class RuntimeWorld implements EntityWorld {
     );
   }
 
+  /** A query uses the poses of the phase start, so it can hit an entity that left since then. */
+  findQueryEntity(id: number): RuntimeEntity | undefined {
+    return this.sync.entities.get(id) ?? this.destroyedDuringPhase.get(id);
+  }
+
   findByName(name: string): Entity | null {
     for (const e of this.sync.entities.values()) {
       if (e.isAlive && e.name === name) return e;
@@ -451,6 +463,37 @@ export class RuntimeWorld implements EntityWorld {
     this.sync.addEntity(entity);
     this.sync.sharedValues.set(we.id, values);
     return entity;
+  }
+
+  setPart(id: number, kind: BodyKind, started: boolean): void {
+    const entity = this.sync.entities.get(id);
+    if (!entity) return;
+    this.sync.setRustBodyKind(entity, kind);
+    entity[startedRigPart] = started;
+  }
+
+  hasJoint(id: number): boolean {
+    return this.sync.entities.get(id)?.[engineData].joint != null;
+  }
+
+  startRagdoll(id: number, from: string | null, strength: number): void {
+    this.output.pendingCommands.push({ op: 'start_ragdoll', id, from, strength });
+  }
+
+  stopRagdoll(id: number, blend: number): void {
+    this.output.pendingCommands.push({ op: 'stop_ragdoll', id, blend });
+  }
+
+  /** The rig of a new model of a prefab is off, with kinematic parts. */
+  private spawnRig(model: RuntimeEntity, rig: PrefabRigWire, entities: RuntimeEntity[]): void {
+    const parts = rig.parts.map(({ node, bone, above }) => ({
+      id: entities[node].id,
+      bone,
+      above,
+      started: false,
+      kind: 'kinematic' as const,
+    }));
+    model[syncRig]({ model: rig.model, state: 'off', settled: false, parts }, this);
   }
 
   [markEntityChanged](entity: RuntimeEntity): void {

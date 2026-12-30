@@ -13,7 +13,7 @@ use crate::input_snapshot::InputSnapshot;
 use crate::synthetic_actions::SyntheticActions;
 
 /// A stick that moves this far from the centre counts as a press.
-const STICK_PRESS: f32 = 0.5;
+pub(crate) const STICK_PRESS: f32 = 0.5;
 
 /// Complete per-frame input state tracking raw hardware devices, previous-frame edges
 /// (`just_pressed` / `just_released`), data-driven `InputMap` bindings, and synthetic overrides.

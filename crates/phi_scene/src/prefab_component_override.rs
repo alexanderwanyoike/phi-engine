@@ -3,8 +3,8 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 
 use crate::{
-    Body, CharacterBody, Collider2D, Collider3D, EntityNode, MeshFile, ParticlesFile, PointLight,
-    SpotLight, SpriteAssetError, SpriteFile,
+    Body, CharacterBody, Collider2D, Collider3D, EntityNode, JointFile, MeshFile, ParticlesFile,
+    PointLightFile, SpotLightFile, SpriteAssetError, SpriteFile,
 };
 use phi_json::{child_path, path_text};
 
@@ -12,12 +12,13 @@ pub(crate) enum PrefabComponentOverride {
     Sprite(SpriteFile),
     // The mesh material makes this variant much larger than the others.
     Mesh(Box<MeshFile>),
-    PointLight(PointLight),
-    SpotLight(SpotLight),
+    PointLight(PointLightFile),
+    SpotLight(SpotLightFile),
     Body(Body),
     Collider2D(Collider2D),
     Collider3D(Collider3D),
     CharacterBody(CharacterBody),
+    Joint(JointFile),
     Particles(ParticlesFile),
 }
 
@@ -46,11 +47,13 @@ impl PrefabComponentOverride {
                 .transpose(),
             "PointLight" => root
                 .point_light
-                .map(|base| with_properties(base, props, false, true).map(Self::PointLight))
+                .clone()
+                .map(|base| with_properties(base, props, true, true).map(Self::PointLight))
                 .transpose(),
             "SpotLight" => root
                 .spot_light
-                .map(|base| with_properties(base, props, false, true).map(Self::SpotLight))
+                .clone()
+                .map(|base| with_properties(base, props, true, true).map(Self::SpotLight))
                 .transpose(),
             "Body" => root
                 .body
@@ -74,6 +77,11 @@ impl PrefabComponentOverride {
                 .character_body
                 .map(|base| with_properties(base, props, false, false).map(Self::CharacterBody))
                 .transpose(),
+            "Joint" => root
+                .joint
+                .clone()
+                .map(|base| with_properties(base, props, true, false).map(Self::Joint))
+                .transpose(),
             "Particles" => root
                 .particles
                 .as_ref()
@@ -93,6 +101,7 @@ impl PrefabComponentOverride {
             Self::Collider2D(value) => root.collider2d = Some(value),
             Self::Collider3D(value) => root.collider3d = Some(value),
             Self::CharacterBody(value) => root.character_body = Some(value),
+            Self::Joint(value) => root.joint = Some(value),
             Self::Particles(value) => root.particles = Some(value),
         }
     }

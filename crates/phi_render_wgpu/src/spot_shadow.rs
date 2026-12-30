@@ -83,7 +83,10 @@ pub(crate) fn selected_spot_lights(frame: &FrameDesc, level: RenderLevel) -> Vec
         .take(MAX_FRAME_LIGHTS.saturating_sub(frame.point_lights.len()))
         .enumerate()
         .filter(|(_, light)| {
-            light.shadows && light.intensity > 0.0 && projection_direction(light).is_some()
+            light.shadows
+                && !light.shadow_caster_mask.is_empty()
+                && light.intensity > 0.0
+                && projection_direction(light).is_some()
         })
         .map(|(index, light)| (index, light.position));
     nearest_light_indices(

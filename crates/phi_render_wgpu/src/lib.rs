@@ -52,6 +52,7 @@ mod skin_vertex;
 mod sky_hook_tests;
 mod sky_light;
 mod sky_pass;
+mod sky_turn;
 mod sky_view;
 mod soft_edges;
 mod sprite_batch;
@@ -110,7 +111,14 @@ mod tests {
 
         let e = world.spawn();
         world.insert_component(e, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
-        world.insert_component(e, Sprite2D::neon(Color::NEON_CYAN, 3.2, Shape2D::Circle));
+        const CYAN: Color = Color::rgb(0.08, 0.92, 1.0);
+        world.insert_component(
+            e,
+            Sprite2D {
+                shape_half_size: 0.82,
+                ..Sprite2D::new(CYAN, 3.2, Shape2D::Circle)
+            },
+        );
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer
@@ -154,6 +162,7 @@ mod tests {
         world.insert_resource(DirectionalLight::default());
         world.insert_resource(PostProcessSettings::default());
 
+        const MAGENTA: Color = Color::rgb(1.0, 0.12, 0.68);
         let orb = world.spawn();
         world.insert_component(
             orb,
@@ -161,12 +170,9 @@ mod tests {
         );
         world.insert_component(
             orb,
-            Mesh3D::new(
-                MeshShape3D::Sphere,
-                Material3D::emissive(Color::NEON_MAGENTA, 3.2),
-            ),
+            Mesh3D::new(MeshShape3D::Sphere, Material3D::emissive(MAGENTA, 3.2)),
         );
-        world.insert_component(orb, PointLight::new(Color::NEON_MAGENTA, 8.0, 14.0));
+        world.insert_component(orb, PointLight::new(MAGENTA, 8.0, 14.0));
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer
@@ -188,6 +194,7 @@ mod tests {
 mod point_shadow;
 mod shadow_atlas_layout;
 mod shadow_pass;
+mod shadow_view;
 mod shadowed_lights;
 mod spot_shadow;
 mod sun_projection;
@@ -196,6 +203,8 @@ mod sun_projection;
 mod particle_batch_tests;
 #[cfg(test)]
 mod prepared_particles_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod render_texture_targets_tests;
 #[cfg(test)]
 mod shadow_atlas_tests;
 #[cfg(test)]

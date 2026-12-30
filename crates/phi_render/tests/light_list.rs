@@ -3,7 +3,7 @@
 use phi_core::{Color, Mat4, Quat, Vec3};
 use phi_render::{LightList, MAX_FRAME_LIGHTS};
 use phi_render::{MeshInstanceDesc, PointLightDesc};
-use phi_scene::{Material3D, MeshShape3D};
+use phi_scene::{LayerMask, Material3D, MeshShape3D};
 
 fn cube(position: Vec3, scale: Vec3, rotation: Quat) -> MeshInstanceDesc {
     MeshInstanceDesc {
@@ -31,6 +31,7 @@ fn light(position: Vec3, intensity: f32, radius: f32) -> PointLightDesc {
         shadows: false,
         shadow_depth_bias: 0.08,
         shadow_normal_bias: 0.6,
+        shadow_caster_mask: LayerMask::ALL,
     }
 }
 
@@ -156,6 +157,7 @@ fn spot(position: Vec3) -> phi_render::SpotLightDesc {
         shadows: false,
         shadow_depth_bias: 0.02,
         shadow_normal_bias: 1.8,
+        shadow_caster_mask: LayerMask::ALL,
     }
 }
 

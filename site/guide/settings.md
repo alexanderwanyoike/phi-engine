@@ -4,7 +4,7 @@ title: Keep the settings of the player
 
 # Keep the settings of the player
 
-A player sets the text size, the volumes and the display one time, and wants the same values at the next start. `Settings.save()` saves all of them. Phi uses them again before the first step of the game, so your game has no code to load them.
+A player sets the text size, the volumes, the gamepad vibration and the display one time, and wants the same values at the next start. `Settings.save()` saves all of them. Phi uses them again before the first step of the game, so your game has no code to load them.
 
 The code on this page is the code of the 3D game in `examples/lampwarden`. CI runs its menus on the desktop, so the code is always correct for this version of Phi. A 2D game can use the same menus.
 
@@ -15,6 +15,7 @@ The title and the pause menu open the same settings:
 <<< ../../examples/lampwarden/scripts/SettingsMenu.ts
 
 - `Settings.textScale` and `Audio.bus(name).volume` change the game at once, so the player sees and hears each change.
+- `Settings.vibration` also changes at once. [Make the gamepad vibrate](./vibration) shows its slider.
 - `close()` saves when the player goes back. One save writes all the settings, so the menu does not save each change.
 - `open()` reads the values again, because a tool or another menu can change them while the menu is closed.
 - A saved value can be between two options, such as a text size of 140%. The menu shows the nearest option, and it changes the setting only when the player selects an option.
@@ -37,6 +38,7 @@ One function makes the rows of the page:
 
 - `Display.supports` tells what works on this computer or in this browser. The page has a row only for these options.
 - The `id` of a monitor is not for players. It can be a long technical name. Show the position and the size, such as `Monitor 1 (2560 x 1440)`.
+- `Display.current.monitor` is `null` until the player selects a monitor or moves the window. The Monitor row then shows `Display.windowMonitor`, the monitor that has the window. The system can open the window on a monitor that is not the primary one.
 - The choice of a resolution only selects it. The button applies it, so the player can go past a mode that does not work.
 
 The page makes new rows each time that it opens and when a change waits for an answer, because each monitor has its own list of modes and a browser possibly does not start fullscreen:
@@ -60,7 +62,7 @@ A wrong video mode can give a black screen, and then the player cannot go back i
 
 ## Know the rules of a browser
 
-- A page can change only between `windowed` and `fullscreen`. It has no list of modes and no monitors, so the menu has no rows for them.
+- A page can change only between `windowed` and `fullscreen`. It has no list of modes and no monitors, so the menu has no rows for them, and `Display.windowMonitor` is `null`.
 - A browser starts fullscreen only after a click or a key press. The press of a gamepad does not count, so the prompt asks for a click or a key.
 - Escape leaves fullscreen. During the wait, this is a revert.
 - After a reload, the text size and the volumes are there at once. Saved fullscreen starts at the first click or key press.

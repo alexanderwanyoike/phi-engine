@@ -37,6 +37,7 @@ pub(crate) fn selected_point_lights(frame: &FrameDesc, level: RenderLevel) -> Ve
         .enumerate()
         .filter(|(_, light)| {
             light.shadows
+                && !light.shadow_caster_mask.is_empty()
                 && light.intensity > 0.0
                 && light.position.is_finite()
                 && light.range().is_finite()

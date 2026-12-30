@@ -255,6 +255,7 @@ fn light() -> PointLight {
         shadows: false,
         shadow_depth_bias: 0.0,
         shadow_normal_bias: 0.0,
+        shadow_caster_layers: phi_scene::LayerMask::ALL,
     }
 }
 
@@ -402,7 +403,15 @@ fn a_kept_body_reference_sees_a_tool_change_to_the_body_kind() {
 fn scripts_see_a_tool_change_to_a_collider_size() {
     let mut app = start();
     let entity = add_scripted(&mut app, "ColliderReporter");
-    app.world.insert_component(entity, Collider2D::default());
+    app.world.insert_component(
+        entity,
+        Collider2D {
+            shape: ColliderShape2D::Rectangle {
+                half_extents: Vec2::splat(0.5),
+            },
+            ..Default::default()
+        },
+    );
     run(&mut app);
     assert_eq!(x(&app, entity), 0.5);
 

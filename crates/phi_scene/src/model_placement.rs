@@ -5,11 +5,15 @@ use phi_core::{Entity, Name, Tag, World};
 use crate::imported_model_node::ImportedModelNode;
 use crate::marker_check::check_animator;
 use crate::model_placement_node::model_placement_nodes;
+use crate::physics::set_joint_rests;
+use crate::rig_check::check_rig;
+use crate::rig_placement::place_rig_parts;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
     propagate_transforms, set_parent, AnimationTarget, Animator, AnimatorMarkers, HierarchyError,
-    KeepTransform, MarkerSource, ModelInstance, ModelInstanceNode, SceneError, SkinnedMesh3D,
+    KeepTransform, MarkerSource, ModelInstance, ModelInstanceNode, PhysicsRig, SceneError,
+    SkinnedMesh3D,
 };
 
 /// Places a ready model from the world asset store under an optional live parent. Gives its root.
@@ -26,10 +30,12 @@ pub fn spawn_model(
     instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
     let prepared = PreparedModels::new(world, [instance])?;
     check_animator(world, instance, "model")?;
-    let root =
-        spawn_prepared_model(world, prepared.get(&instance.model), instance, parent, None)[0];
+    check_rig(world, instance, prepared.get(&instance.model), "model")?;
+    let tree = spawn_prepared_model(world, prepared.get(&instance.model), instance, parent, None);
+    place_rig_parts(world, &tree[..1]);
+    set_joint_rests(world, &tree);
     propagate_transforms(world);
-    Ok(root)
+    Ok(tree[0])
 }
 
 pub(crate) fn spawn_prepared_model(
@@ -108,6 +114,15 @@ pub(crate) fn spawn_prepared_model(
         world.insert_component(
             entity,
             SkinnedMesh3D::new(skin.handle, spawned[0], joints, skin.binding),
+        );
+    }
+    if let Some(rig) = &instance.physics_rig {
+        world.insert_component(
+            spawned[0],
+            PhysicsRig {
+                file: rig.clone(),
+                source: source.clone(),
+            },
         );
     }
     if prepared.animated() {

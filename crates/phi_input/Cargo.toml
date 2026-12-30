@@ -13,5 +13,11 @@ tracing.workspace = true
 # On the web, gilrs reads navigator.getGamepads().
 gilrs.workspace = true
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# The Gamepad API calls for the vibration on a page.
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
 [dev-dependencies]
 serde_json.workspace = true

@@ -156,10 +156,16 @@ test('the packaged Basic setting selects Basic before downloading an engine', as
       body: body.replace('data-render-level="auto"', 'data-render-level="basic"'),
     });
   });
+  const manifests: string[] = [];
   await page.route('**/build/game/phi.toml', async (route) => {
     const response = await route.fetch();
     const manifest = await response.text();
-    await route.fulfill({ response, body: `${manifest}\n[render]\nlevel = "basic"\n` });
+    manifests.push(manifest);
+    // Lampwarden has a render table for its view layers, and TOML does not allow a second one.
+    await route.fulfill({
+      response,
+      body: manifest.replace('\n[render]\n', '\n[render]\nlevel = "basic"\n'),
+    });
   });
   const requested: string[] = [];
   page.on('request', (request) => {
@@ -169,6 +175,12 @@ test('the packaged Basic setting selects Basic before downloading an engine', as
   await prepareGamePage(page);
   await page.goto(`${LOADER}?play&level=standard`);
 
+  await expect
+    .poll(() => manifests.length, { message: 'the loader did not read phi.toml' })
+    .toBeGreaterThan(0);
+  expect(manifests[0], 'the phi.toml of the game has no [render] table for the level').toContain(
+    '\n[render]\n',
+  );
   await expectGameRuns(page);
   expect(requested).toEqual(['/build/basic/phi_web_bg.wasm']);
 });
@@ -487,6 +499,27 @@ test('a browser without GPU graphics downloads only Basic and draws Lampwarden',
     }),
   ).toBeGreaterThan(500);
   expect(artifacts).toEqual(['/build/basic/phi_web_bg.wasm']);
+});
+
+test('a render texture above the GPU limit stops startup with its name, size and the limit', async ({
+  page,
+}) => {
+  // No GPU permits 65536 pixels on an axis, so the first frame cannot draw.
+  await page.route('**/build/game/phi.toml', async (route) => {
+    const response = await route.fetch();
+    const manifest = `${await response.text()}\n[render_textures.huge]\nsize = [65536, 16]\n`;
+    await route.fulfill({ response, body: manifest });
+  });
+
+  await page.goto(`${LOADER}?play&level=standard`);
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('The engine stopped with an error');
+  await expect(alert).toContainText(
+    'render texture "huge" in phi.toml has size 65536 by 16, but this GPU permits at most',
+  );
+  await expect(alert).toContainText('pixels on each axis');
+  await expect(reloadButton(page)).toBeFocused();
 });
 
 test('a failure on the first canvas frame stops startup with a graphics error', async ({

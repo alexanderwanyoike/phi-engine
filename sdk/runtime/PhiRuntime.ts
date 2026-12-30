@@ -2,14 +2,20 @@ import { syncViewNames } from './ViewNames';
 import { commandText } from './commandText';
 import type { AnimatorUpdateWire } from './AnimationWire';
 import type { ParticlesUpdateWire } from './ParticlesWire';
+import type { RigUpdateWire } from './RigWire';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentConstructor } from '../scene/Component';
 import { withCleanupErrors } from './scriptErrors';
 import type { DataKey } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Quaternion } from '../math/Quaternion';
+import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
+import { Body2D } from '../physics/Body2D';
+import { Body3D } from '../physics/Body3D';
 import { runtimePhysics } from '../physics/Physics';
+import { runtimePhysics2d } from '../physics/Physics2D';
+import { runtimeCharacters } from '../physics/RuntimeCharacters';
 import {
   markEntityDestroyed,
   engineData,
@@ -19,6 +25,7 @@ import {
   setUseWorldSnapshot,
   syncAnimator,
   syncParticles,
+  syncRig,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import { runtimeAudio } from './RuntimeAudio';
@@ -36,7 +43,13 @@ import { runtimeSettings } from './RuntimeSettings';
 import { stepBus } from './StepBus';
 import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
-import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from './StepInputWire';
+import type {
+  WireEntity,
+  StepInputWire,
+  WireBodyPose2D,
+  WireBodyPose3D,
+  WirePhysicsEvent,
+} from './StepInputWire';
 import { spawnIds } from './StepInputWire';
 import { RuntimeWorld } from './RuntimeWorld';
 
@@ -50,6 +63,7 @@ const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'delete_save',
   'mark_save_damaged',
   'set_text_scale',
+  'set_vibration',
   'set_audio_volume',
   'set_bus',
   'reset_settings',
@@ -59,7 +73,14 @@ const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'revert_display',
 ];
 
-function dispatchTrigger(
+const physicsHooks = {
+  trigger_enter: 'onTriggerEnter',
+  trigger_exit: 'onTriggerExit',
+  contact_enter: 'onContactEnter',
+  contact_exit: 'onContactExit',
+} as const satisfies Record<WirePhysicsEvent['kind'], keyof Component>;
+
+function dispatchPhysicsEvent(
   world: RuntimeWorld,
   entity: RuntimeEntity,
   other: RuntimeEntity,
@@ -68,10 +89,7 @@ function dispatchTrigger(
 ): void {
   for (const component of components) {
     if (world.isLeaving(entity)) break;
-    world.callHook(component, () => {
-      if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
-      else component.onTriggerExit?.(other);
-    });
+    world.callHook(component, () => component[physicsHooks[kind]]?.(other));
   }
 }
 
@@ -97,6 +115,8 @@ export class PhiRuntime {
 
   constructor() {
     runtimePhysics.attach(this.output);
+    runtimePhysics2d.attach(this.output);
+    runtimeCharacters.attach(this.output);
     runtimeAudio.attach(this.output);
     assetBridge.attach(this.output);
     runtimeCamera.attach(this.output);
@@ -147,11 +167,32 @@ export class PhiRuntime {
         entity.transform3d.y = y;
         entity.transform3d.z = z;
         entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
-        entity[engineData].body?.[physicsVelocity](
-          new Vector3(...pose.linear_velocity),
-          new Vector3(...pose.angular_velocity),
-        );
+        const { body } = entity[engineData];
+        if (body instanceof Body3D) {
+          body[physicsVelocity](
+            new Vector3(...pose.linear_velocity),
+            new Vector3(...pose.angular_velocity),
+          );
+        }
         this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
+      }
+    }
+  }
+
+  private applyBodyPoses2d(poses: WireBodyPose2D[]): void {
+    for (const pose of poses) {
+      const entity = this.sync.entities.get(pose.id);
+      if (entity) {
+        const [x, y] = pose.position;
+        entity.hasTransform2d = true;
+        entity.transform2d.x = x;
+        entity.transform2d.y = y;
+        entity.transform2d.rotation = pose.rotation;
+        const { body } = entity[engineData];
+        if (body instanceof Body2D) {
+          body[physicsVelocity](new Vector2(...pose.linear_velocity), pose.angular_velocity);
+        }
+        this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose2d(entity);
       }
     }
   }
@@ -321,8 +362,8 @@ export class PhiRuntime {
       const first = this.sync.entities.get(event.first);
       const second = this.sync.entities.get(event.second);
       if (first && second && !this.world.isLeaving(first) && !this.world.isLeaving(second)) {
-        dispatchTrigger(this.world, first, second, event.kind, active.get(first) ?? []);
-        dispatchTrigger(this.world, second, first, event.kind, active.get(second) ?? []);
+        dispatchPhysicsEvent(this.world, first, second, event.kind, active.get(first) ?? []);
+        dispatchPhysicsEvent(this.world, second, first, event.kind, active.get(second) ?? []);
       }
     }
   }
@@ -360,6 +401,11 @@ export class PhiRuntime {
     }
   }
 
+  private applyRigUpdates(updates: readonly RigUpdateWire[] = []): void {
+    for (const update of updates)
+      this.sync.entities.get(update.id)?.[syncRig](update.rig, this.world);
+  }
+
   private applyParticlesUpdates(updates: readonly ParticlesUpdateWire[]): void {
     for (const update of updates) {
       this.sync.entities.get(update.id)?.[syncParticles](update.particles, this.output);
@@ -381,7 +427,9 @@ export class PhiRuntime {
     runtimeSaves.sync(payload.saves);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
-    this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
+    const { interpolation_enabled: interpolates } = payload;
+    this.output.interpolation2d.sync(payload.interpolated_poses_2d, interpolates);
+    this.output.interpolation3d.sync(payload.interpolated_poses, interpolates);
     this.world.collisionLayers = payload.collision_layers;
     this.syncRustIds(payload);
     for (const id of this.world.destroyedDuringPhase.keys()) {
@@ -395,9 +443,13 @@ export class PhiRuntime {
       payload.fixed_fraction,
     );
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
-    runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
+    runtimeInput.sync(payload.input, payload.vibration, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
-    runtimeSettings.sync(payload.viewport.text_scale, payload.settings_save);
+    runtimeSettings.sync(
+      payload.viewport.text_scale,
+      payload.vibration.strength,
+      payload.settings_save,
+    );
     runtimeDisplay.sync(payload.display);
     interfaceBridge.begin(payload.last_step_failed);
     this.sync.finishStep(payload.last_step_failed);
@@ -418,6 +470,7 @@ export class PhiRuntime {
       this.addNewEntities(payload.new_entities, false);
       this.applyAnimatorUpdates(payload.animator_updates);
       this.applyParticlesUpdates(payload.particles_updates);
+      this.applyRigUpdates(payload.rig_updates);
       this.endScene();
       this.world.destroyedDuringPhase.clear();
       return commandText(this.output.pendingCommands);
@@ -432,6 +485,7 @@ export class PhiRuntime {
     for (const message of this.sync.applyRustChanges(payload.entity_updates)) {
       this.output.pendingCommands.push({ op: 'lifecycle_error', message });
     }
+    this.applyRigUpdates(payload.rig_updates);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
       this.removeMissingEntities(payload.removed_ids, payload.dead_ids);
@@ -446,6 +500,7 @@ export class PhiRuntime {
     }
 
     this.applyBodyPoses(payload.body_poses);
+    this.applyBodyPoses2d(payload.body_poses_2d);
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.
@@ -500,12 +555,15 @@ export class PhiRuntime {
     // All local changes must reach Rust before tree and world position commands.
     this.output.pendingCommands.push(...this.world.pendingTreeCommands);
     for (const id of this.output.pendingInterpolationResets) {
-      if (this.output.canInterpolate(this.sync.entities.get(id)))
+      const entity = this.sync.entities.get(id);
+      if (entity && !this.world.isLeaving(entity) && this.output.canResetInterpolation(entity)) {
         this.output.pendingCommands.push({ op: 'reset_interpolation', id });
+      }
     }
     const impulses = this.output.pendingImpulses.filter(({ id }) => {
       const entity = this.sync.entities.get(id);
-      return entity?.isAlive && entity[engineData].body?.kind === 'dynamic';
+      if (!entity || this.world.isLeaving(entity)) return false;
+      return entity[engineData].body?.kind === 'dynamic';
     });
     this.output.pendingCommands.push(...impulses, ...interfaceBridge.flush());
     return commandText(this.output.pendingCommands);

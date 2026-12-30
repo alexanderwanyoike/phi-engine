@@ -1,3 +1,4 @@
+use phi_input::VibrationStrength;
 use phi_ui::UiViewport;
 use serde_json::{json, Value};
 
@@ -6,22 +7,27 @@ pub(crate) fn settings_tool_definitions() -> Vec<Value> {
         json!({
             "name": "settings_state",
             "rpcMethod": "settings.state",
-            "description": "Read the settings of the player. settings has the values that settings.save writes: version (of the file), display, graphics, render, audio and ui. A display change that waits for a confirm is not in them. save_state gives the state of the last save in this run: none, saving, saved or failed with a reason.",
+            "description": "Read the settings of the player. settings has the values that settings.save writes: version (of the file), display, graphics, render, audio, input (the vibration strength) and ui. A display change that waits for a confirm is not in them. save_state gives the state of the last save in this run: none, saving, saved or failed with a reason.",
             "inputSchema": no_arguments()
         }),
         json!({
             "name": "settings_set",
             "rpcMethod": "settings.set",
-            "description": "Set the text scale of the player. It changes no file, so call settings.save to keep it. The scripts and the picture get the value in the next step of the game. render.set_display, render.set_graphics, render.level, audio.set_volume and audio.set_bus change the other settings. Gives the fields of settings.state.",
+            "description": "Set the text scale or the vibration strength of the player, or both. Give one of them at least. A wrong value changes nothing. It changes no file, so call settings.save to keep it. The scripts and the picture get the values in the next step of the game, and a new strength changes the pulses that play now. render.set_display, render.set_graphics, render.level, audio.set_volume and audio.set_bus change the other settings. Gives the fields of settings.state.",
             "inputSchema": {
                 "type": "object",
-                "required": ["text_scale"],
                 "properties": {
                     "text_scale": {
                         "type": "number",
                         "minimum": UiViewport::TEXT_SCALES.start(),
                         "maximum": UiViewport::TEXT_SCALES.end(),
                         "description": "The size of all text in the interface. 1.5 makes it 50 percent larger."
+                    },
+                    "vibration": {
+                        "type": "number",
+                        "minimum": VibrationStrength::RANGE.start(),
+                        "maximum": VibrationStrength::RANGE.end(),
+                        "description": "The strength of all gamepad vibration. 0 is off, and 0.5 makes each pulse half as strong."
                     }
                 },
                 "additionalProperties": false

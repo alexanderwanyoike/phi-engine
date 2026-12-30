@@ -6,9 +6,18 @@ use crate::Environment;
 
 pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
 pub(crate) const ANIMATOR_SCENE_VERSION: u32 = 23;
+const MOTION_MODE_SCENE_VERSION: u32 = 24;
+const SHADOW_CASTER_LAYERS_SCENE_VERSION: u32 = 24;
+const SKY_TURN_SCENE_VERSION: u32 = 24;
+const SHAPE_HALF_SIZE_SCENE_VERSION: u32 = 24;
+const JOINT_SCENE_VERSION: u32 = 24;
+/// The first scene and prefab version with the `physics_rig` field of a model node.
+pub const PHYSICS_RIG_SCENE_VERSION: u32 = 24;
+/// The half size that each shape sprite drew at before the files had `shape_half_size`.
+const OLD_SHAPE_HALF_SIZE: f64 = 0.82;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub const SCENE_VERSION: u32 = 23;
+pub const SCENE_VERSION: u32 = 24;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -20,6 +29,7 @@ const VERSION_1_ENVIRONMENT: Environment = Environment {
     ground_ambient: Color::rgb(0.09, 0.05, 0.14),
     sky_light_intensity: 0.0,
     sky_light_rotation: 0.0,
+    sky_turn: 0.0,
     fog_color: Color::rgba(0.06, 0.05, 0.14, 0.55),
     fog_density: 0.016,
 };
@@ -42,10 +52,26 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < u64::from(PHYSICS_SCENE_VERSION) {
         check_legacy_physics(scene)?;
     }
-    if version < u64::from(ANIMATOR_SCENE_VERSION) {
-        let entities = scene.get("entities").and_then(Value::as_array);
-        check_no_animators(entities.map_or(&[][..], Vec::as_slice), "entities", "scene")?;
+    if version < u64::from(SKY_TURN_SCENE_VERSION)
+        && scene
+            .get("environment")
+            .and_then(|environment| environment.get("sky_turn"))
+            .is_some_and(|turn| !turn.is_null())
+    {
+        return Err(format!(
+            "environment.sky_turn: sky_turn needs scene version {SKY_TURN_SCENE_VERSION}"
+        ));
     }
+    if let Some(sun) = scene.get("directional_light") {
+        check_shadow_caster_layers(sun, "directional_light", "scene", version)?;
+    }
+    let entities = scene.get("entities").and_then(Value::as_array);
+    check_new_fields(
+        entities.map_or(&[][..], Vec::as_slice),
+        "entities",
+        "scene",
+        version,
+    )?;
     if version < 2 {
         version_1_to_2(scene);
     }
@@ -112,6 +138,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 23 {
         scene.insert("version".to_owned(), Value::from(23_u32));
     }
+    if version < 24 {
+        version_23_to_24(scene);
+    }
     Ok(())
 }
 
@@ -154,24 +183,156 @@ fn clear_color_to_clear(camera: &mut Map<String, Value>) -> bool {
     true
 }
 
-/// Refuses an `animator` field in a prefab below version 23.
-pub(crate) fn check_prefab_animators(root: &Value) -> Result<(), String> {
-    check_no_animator(root, "root", "prefab")?;
-    check_no_animators(children(root), "root.children", "prefab")
+/// Version 24 gives each shape sprite the half size that it drew at before.
+fn version_23_to_24(scene: &mut Map<String, Value>) {
+    if let Some(Value::Array(entities)) = scene.get_mut("entities") {
+        for entity in entities {
+            node_version_23_to_24(entity);
+        }
+    }
+    scene.insert("version".to_owned(), Value::from(24_u32));
 }
 
-/// Refuses an `animator` field in a file below version 23, so that an older file does not get
-/// a field that its version does not have. `file` is "scene" or "prefab".
-fn check_no_animators(roots: &[Value], prefix: &str, file: &str) -> Result<(), String> {
+/// Writes the old half size into each shape sprite in the node tree, and into each prefab
+/// placement that removes the image of its sprite. Returns whether a node changed.
+pub(crate) fn node_version_23_to_24(node: &mut Value) -> bool {
+    let Some(node) = node.as_object_mut() else {
+        return false;
+    };
+    let mut changed = false;
+    if let Some(Value::Object(sprite)) = node.get_mut("sprite2d") {
+        if sprite.get("image").is_none_or(Value::is_null) {
+            sprite.insert("shape_half_size".to_owned(), OLD_SHAPE_HALF_SIZE.into());
+            changed = true;
+        }
+    }
+    if let Some(Value::Object(sprite)) = node
+        .get_mut("props")
+        .and_then(|props| props.get_mut("Sprite2D"))
+    {
+        if sprite.get("image").is_some_and(Value::is_null) {
+            sprite.insert("shape_half_size".to_owned(), OLD_SHAPE_HALF_SIZE.into());
+            changed = true;
+        }
+    }
+    if let Some(Value::Array(children)) = node.get_mut("children") {
+        for child in children {
+            changed |= node_version_23_to_24(child);
+        }
+    }
+    changed
+}
+
+/// Refuses each field of a prefab that is newer than `version`.
+pub(crate) fn check_prefab_fields(root: &Value, version: u64) -> Result<(), String> {
+    check_node_fields(root, "root", "prefab", version)?;
+    check_new_fields(children(root), "root.children", "prefab", version)
+}
+
+/// Refuses each field that is newer than `version`, so that an older file does not get a field
+/// that its version does not have. `file` is "scene" or "prefab".
+fn check_new_fields(roots: &[Value], prefix: &str, file: &str, version: u64) -> Result<(), String> {
     visit_nodes_at(roots, prefix, children, |node, path| {
-        check_no_animator(node, path, file)
+        check_node_fields(node, path, file, version)
     })
 }
 
-fn check_no_animator(node: &Value, path: &str, file: &str) -> Result<(), String> {
-    if node.get("animator").is_some_and(|value| !value.is_null()) {
+fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Result<(), String> {
+    if version < u64::from(ANIMATOR_SCENE_VERSION)
+        && node.get("animator").is_some_and(|value| !value.is_null())
+    {
         return Err(format!(
             "{path}.animator: animator needs {file} version {ANIMATOR_SCENE_VERSION}"
+        ));
+    }
+    if version < u64::from(MOTION_MODE_SCENE_VERSION) {
+        // A prefab instance can set the field in the props of its root.
+        for (field, character) in [
+            ("character_body", node.get("character_body")),
+            (
+                "props.CharacterBody",
+                node.get("props")
+                    .and_then(|props| props.get("CharacterBody")),
+            ),
+        ] {
+            if character
+                .and_then(|character| character.get("motion_mode"))
+                .is_some_and(|value| !value.is_null())
+            {
+                return Err(format!(
+                    "{path}.{field}.motion_mode: motion_mode needs {file} version {MOTION_MODE_SCENE_VERSION}"
+                ));
+            }
+        }
+    }
+    let props = node.get("props");
+    // The name `Joint` in `props` can also be a script component, so it is no version error.
+    if version < u64::from(JOINT_SCENE_VERSION)
+        && node.get("joint").is_some_and(|value| !value.is_null())
+    {
+        return Err(format!(
+            "{path}.joint: joint needs {file} version {JOINT_SCENE_VERSION}"
+        ));
+    }
+    if version < u64::from(PHYSICS_RIG_SCENE_VERSION)
+        && node
+            .get("physics_rig")
+            .is_some_and(|value| !value.is_null())
+    {
+        return Err(format!(
+            "{path}.physics_rig: physics_rig needs {file} version {PHYSICS_RIG_SCENE_VERSION}"
+        ));
+    }
+    if version < u64::from(SHAPE_HALF_SIZE_SCENE_VERSION) {
+        for (field, sprite) in [
+            ("sprite2d", node.get("sprite2d")),
+            (
+                "props.Sprite2D",
+                props.and_then(|props| props.get("Sprite2D")),
+            ),
+        ] {
+            if sprite
+                .and_then(|sprite| sprite.get("shape_half_size"))
+                .is_some_and(|value| !value.is_null())
+            {
+                return Err(format!(
+                    "{path}.{field}.shape_half_size: shape_half_size needs {file} version {SHAPE_HALF_SIZE_SCENE_VERSION}"
+                ));
+            }
+        }
+    }
+    for (field, light) in [
+        ("point_light", node.get("point_light")),
+        ("spot_light", node.get("spot_light")),
+        (
+            "props.PointLight",
+            props.and_then(|props| props.get("PointLight")),
+        ),
+        (
+            "props.SpotLight",
+            props.and_then(|props| props.get("SpotLight")),
+        ),
+    ] {
+        if let Some(light) = light {
+            check_shadow_caster_layers(light, &format!("{path}.{field}"), file, version)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_shadow_caster_layers(
+    light: &Value,
+    path: &str,
+    file: &str,
+    version: u64,
+) -> Result<(), String> {
+    if version < u64::from(SHADOW_CASTER_LAYERS_SCENE_VERSION)
+        && light
+            .get("shadow_caster_layers")
+            .is_some_and(|value| !value.is_null())
+    {
+        return Err(format!(
+            "{path}.shadow_caster_layers: shadow_caster_layers needs {file} version {SHADOW_CASTER_LAYERS_SCENE_VERSION}"
         ));
     }
     Ok(())

@@ -10,11 +10,11 @@ use crate::components::{
     PostProcessSettings, Shape2D, Sprite2D,
 };
 use crate::{
-    animation_command, animation_layer_command, collider_command, components_command, despawn_tree,
-    invertible_parent_transform_3d, particles_command, set_parent, set_world_position_2d,
-    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D,
-    BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D, Collider3D, Environment,
-    EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsFields, PlayAnimationArgs,
+    animation_command, animation_layer_command, components_command, despawn_tree,
+    particles_command, physics_command, physics_dimension, set_parent, set_world_position_2d,
+    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body,
+    BurstParticlesArgs, CharacterBody, Collider2D, Collider3D, Environment, EnvironmentPatch,
+    JointFile, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields, PlayAnimationArgs,
     ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
     SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
     Tonemap, WorldPosition,
@@ -44,6 +44,8 @@ pub struct SpawnEntityArgs {
     pub emissive: f32,
     #[serde(default)]
     pub shape: Shape2D,
+    #[serde(default = "default_one")]
+    pub shape_half_size: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,6 +115,8 @@ pub struct UpdateEntityArgs {
     pub emissive: Option<f32>,
     #[serde(default)]
     pub shape: Option<Shape2D>,
+    #[serde(default)]
+    pub shape_half_size: Option<f32>,
     #[serde(default)]
     pub visible: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -195,6 +199,11 @@ pub enum SceneCommand {
     /// Puts whole components on an entity. `UpdateEntity` changes some fields of components that
     /// the entity has.
     SetComponents(SetComponentsArgs),
+    /// Adds, changes or removes the body. `SetPhysics` can only add and change.
+    SetBody {
+        id: u64,
+        body: Option<Body>,
+    },
     #[serde(rename = "set_collider2d")]
     SetCollider2D {
         id: u64,
@@ -204,6 +213,16 @@ pub enum SceneCommand {
     SetCollider3D {
         id: u64,
         collider: Option<Collider3D>,
+    },
+    SetCharacterBody {
+        id: u64,
+        character_body: Option<CharacterBody>,
+    },
+    /// Adds, changes or removes the joint of a body. A new joint rests in the pose of this moment. A
+    /// changed joint keeps its rest pose if `joint` gives no other.
+    SetJoint {
+        id: u64,
+        joint: Option<Box<JointFile>>,
     },
     UpdateEntity(UpdateEntityArgs),
     SetShadowMarkers {
@@ -217,9 +236,43 @@ pub enum SceneCommand {
     ResetPhysicsInterpolation {
         id: u64,
     },
+    /// Makes each part of the physics rig of the model `id` a limp body that falls, or only the
+    /// parts from the part on the bone `from` down. The bones keep their pose and the velocity of
+    /// the last fixed step.
+    StartRagdoll {
+        id: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        /// From 0 to 1. A part with a strength above 0 drives toward its clip pose, and 0 is limp.
+        /// A second start sets it on all started parts.
+        #[serde(default, skip_serializing_if = "is_limp")]
+        strength: f32,
+    },
+    /// Makes the started parts of the rig of the model `id` kinematic, and blends their bones back
+    /// to the clip in `blend` seconds. A stop in a blend can only make the blend shorter.
+    StopRagdoll {
+        id: u64,
+        blend: f32,
+    },
+    /// Gives the model `id` a new rig, with the checks of a load. It stops the ragdoll at once,
+    /// removes the parts and makes the new ones. The same rig changes nothing.
+    SetPhysicsRig {
+        id: u64,
+        rig: crate::PhysicsRigFile,
+    },
+    /// `at` is a point in the world. Without it, the impulse acts at the centre of mass.
     ApplyImpulse {
         id: u64,
         impulse: Vec3,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Vec3>,
+    },
+    #[serde(rename = "apply_impulse_2d")]
+    ApplyImpulse2D {
+        id: u64,
+        impulse: Vec2,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Vec2>,
     },
     DespawnEntity {
         id: u64,
@@ -293,6 +346,8 @@ pub enum SceneError {
     Animation(#[from] AnimationError),
     #[error(transparent)]
     Particles(#[from] crate::ParticlesError),
+    #[error(transparent)]
+    Ragdoll(#[from] crate::RagdollError),
     #[error("entity {id} is not an instance of prefab {path}")]
     NotPrefabInstance { id: u64, path: String },
     #[error("the world has no asset store for mesh {0}")]
@@ -359,6 +414,8 @@ pub enum SceneError {
     InvalidVignette(f64),
     #[error("a 3D rotation must be finite and not zero")]
     InvalidRotation,
+    #[error("sky_turn must be a finite number of radians, such as 1.5. It got {0}.")]
+    InvalidSkyTurn(f32),
     #[error(transparent)]
     Hierarchy(#[from] crate::HierarchyError),
     #[error(transparent)]
@@ -371,12 +428,20 @@ pub enum SceneError {
     Physics(#[from] ScenePhysicsError),
     #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
     ImpulseBody(u64),
-    #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]
+    #[error("entity {0} needs a dynamic 2D body to receive an impulse")]
+    ImpulseBody2D(u64),
+    #[error("entity {0} needs a moving root body, a character below a parent or a dynamic body on an enabled joint to reset physics interpolation")]
     InterpolationBody(u64),
+    #[error("entity {0} needs a moving root 2D body, a 2D character below a parent or a dynamic 2D body on an enabled joint to reset physics interpolation")]
+    InterpolationBody2D(u64),
+    #[error("entity {0} needs a moving root 3D body, a 3D character below a parent or a dynamic 3D body on an enabled joint to reset physics interpolation")]
+    InterpolationBody3D(u64),
     #[error("entity {id} cannot receive an impulse under singular parent {parent}")]
     ImpulseParent { id: u64, parent: u64 },
     #[error("entity {0} needs a finite impulse")]
     ImpulseValue(u64),
+    #[error("entity {0} needs a finite point for an impulse, such as the point of a ray hit")]
+    ImpulsePoint(u64),
 }
 
 pub(crate) fn validate_vignette(value: f64) -> Result<f32, SceneError> {
@@ -424,17 +489,36 @@ pub fn apply_scene_command(
         SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
         SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
         SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
+        SceneCommand::SetBody { id, body } => {
+            physics_command::set_component(world, id, "body", body, |node, body| node.body = body)
+        }
+        SceneCommand::SetCharacterBody { id, character_body } => physics_command::set_component(
+            world,
+            id,
+            "character_body",
+            character_body,
+            |node, character_body| node.character_body = character_body,
+        ),
         SceneCommand::SetCollider2D { id, collider } => {
-            collider_command::set_collider(world, id, collider, |node, collider| {
+            physics_command::set_component(world, id, "collider2d", collider, |node, collider| {
                 node.collider2d = collider
             })
         }
         SceneCommand::SetCollider3D { id, collider } => {
-            collider_command::set_collider(world, id, collider, |node, collider| {
+            physics_command::set_component(world, id, "collider3d", collider, |node, collider| {
                 node.collider3d = collider
             })
         }
+        SceneCommand::SetJoint { id, joint } => physics_command::set_joint(world, id, joint),
         SceneCommand::SpawnEntity(args) => {
+            let sprite = Sprite2D {
+                color: Color::rgba(args.color[0], args.color[1], args.color[2], args.color[3]),
+                emissive: args.emissive,
+                shape: args.shape,
+                shape_half_size: args.shape_half_size,
+                ..Default::default()
+            };
+            sprite.validate()?;
             let entity = world.spawn();
             if let Some(name) = args.name {
                 world.insert_component(entity, Name(name));
@@ -451,16 +535,7 @@ pub fn apply_scene_command(
                     z: args.z,
                 },
             );
-            world.insert_component(
-                entity,
-                Sprite2D {
-                    color: Color::rgba(args.color[0], args.color[1], args.color[2], args.color[3]),
-                    emissive: args.emissive,
-                    shape: args.shape,
-                    visible: true,
-                    ..Default::default()
-                },
-            );
+            world.insert_component(entity, sprite);
             Ok(SceneCommandResult::Spawned {
                 id: entity.to_u64(),
             })
@@ -544,6 +619,20 @@ pub fn apply_scene_command(
             } else {
                 None
             };
+            if let (Some(shape_half_size), Some(sprite)) = (
+                args.shape_half_size,
+                world.get_component::<Sprite2D>(entity),
+            ) {
+                Sprite2D {
+                    shape_half_size,
+                    ..*sprite
+                }
+                .validate()
+                .map_err(|source| crate::SpriteAssetError::Entity {
+                    entity: args.id,
+                    source: Box::new(source),
+                })?;
+            }
             if let (Some(shape), Some(sprite)) =
                 (args.shape, world.get_component::<Sprite2D>(entity))
             {
@@ -555,7 +644,9 @@ pub fn apply_scene_command(
                     .into());
                 }
             }
+            let mut pose_changed_2d = false;
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
+                let old = *tr;
                 if let Some(x) = args.x {
                     tr.position.x = x;
                 }
@@ -574,8 +665,12 @@ pub fn apply_scene_command(
                 if let Some(sy) = args.scale_y {
                     tr.scale.y = sy;
                 }
+                pose_changed_2d = old.position != tr.position || old.rotation != tr.rotation;
             }
-            let mut pose_changed = false;
+            if pose_changed_2d {
+                crate::physics::reset_interpolation_2d(world, entity);
+            }
+            let mut pose_changed_3d = false;
             if let Some(tr3) = world.get_component_mut::<Transform3D>(entity) {
                 let old = *tr3;
                 if let Some(x) = args.x {
@@ -590,10 +685,10 @@ pub fn apply_scene_command(
                 if let Some(rotation) = rotation3d {
                     tr3.rotation = rotation;
                 }
-                pose_changed = old.position != tr3.position || old.rotation != tr3.rotation;
+                pose_changed_3d = old.position != tr3.position || old.rotation != tr3.rotation;
             }
-            if pose_changed {
-                crate::physics::reset_interpolation(world, entity);
+            if pose_changed_3d {
+                crate::physics::reset_interpolation_3d(world, entity);
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
                 if let Some(c) = args.color {
@@ -604,6 +699,9 @@ pub fn apply_scene_command(
                 }
                 if let Some(shape) = args.shape {
                     sprite.shape = shape;
+                }
+                if let Some(shape_half_size) = args.shape_half_size {
+                    sprite.shape_half_size = shape_half_size;
                 }
                 if let Some(visible) = args.visible {
                     sprite.visible = visible;
@@ -632,9 +730,7 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             fields.apply(world, entity)?;
-            if !crate::has_interpolated_body_3d(world, entity) {
-                world.remove_component::<crate::InterpolatedPose3D>(entity);
-            }
+            crate::physics::remove_unused_poses(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::ResetPhysicsInterpolation { id } => {
@@ -642,39 +738,31 @@ pub fn apply_scene_command(
             if !world.is_alive(entity) {
                 return Err(SceneError::EntityNotFound(id));
             }
-            if !crate::physics::reset_interpolation(world, entity) {
-                return Err(SceneError::InterpolationBody(id));
+            let is_reset = crate::physics::reset_interpolation_2d(world, entity)
+                || crate::physics::reset_interpolation_3d(world, entity);
+            if !is_reset {
+                return Err(match physics_dimension(world, entity) {
+                    Some(PhysicsDimension::Two) => SceneError::InterpolationBody2D(id),
+                    Some(PhysicsDimension::Three) => SceneError::InterpolationBody3D(id),
+                    None => SceneError::InterpolationBody(id),
+                });
             }
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::ApplyImpulse { id, impulse } => {
-            let entity = Entity::from_u64(id);
-            if !world.is_alive(entity) {
-                return Err(SceneError::EntityNotFound(id));
-            }
-            if !impulse.is_finite() {
-                return Err(SceneError::ImpulseValue(id));
-            }
-            if !world
-                .get_component::<Body>(entity)
-                .is_some_and(|body| body.kind == BodyKind::Dynamic)
-                || world.get_component::<Collider2D>(entity).is_some()
-                || (world.get_component::<Transform3D>(entity).is_none()
-                    && world.get_component::<Collider3D>(entity).is_none())
-            {
-                return Err(SceneError::ImpulseBody(id));
-            }
-            invertible_parent_transform_3d(world, entity).map_err(|error| {
-                SceneError::ImpulseParent {
-                    id,
-                    parent: error.parent.to_u64(),
-                }
-            })?;
-            world
-                .resource_or_default::<BodyImpulses3D>()
-                .0
-                .push(BodyImpulse3D { entity, impulse });
+        SceneCommand::StartRagdoll { id, from, strength } => {
+            crate::ragdoll_command::start(world, id, from.as_deref(), strength)
+        }
+        SceneCommand::StopRagdoll { id, blend } => crate::ragdoll_command::stop(world, id, blend),
+        SceneCommand::SetPhysicsRig { id, rig } => {
+            crate::set_physics_rig::set_physics_rig(world, id, rig)
+        }
+        SceneCommand::ApplyImpulse { id, impulse, at } => {
+            crate::physics::apply_impulse_3d(world, id, impulse, at)?;
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::ApplyImpulse2D { id, impulse, at } => {
+            crate::physics::apply_impulse_2d(world, id, impulse, at)?;
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::DespawnEntity { id } => {
@@ -725,6 +813,9 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::PostProcessUpdated(pp))
         }
         SceneCommand::SetEnvironment(patch) => {
+            if let Some(turn) = patch.sky_turn.filter(|turn| !turn.is_finite()) {
+                return Err(SceneError::InvalidSkyTurn(turn));
+            }
             // Both parts resolve before either changes the world, so an error changes nothing.
             let light_file = patch
                 .sky_light_file
@@ -815,4 +906,8 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Camera3DUpdated(file))
         }
     }
+}
+
+fn is_limp(strength: &f32) -> bool {
+    *strength == 0.0
 }

@@ -66,6 +66,7 @@ fn step(
         audio: None,
         saves: None,
         settings_save: phi_storage::SettingsState::None,
+        vibration: crate::wire_vibration::WireVibration::default(),
         display: None,
         new_entities: entities,
         image_sizes: Default::default(),
@@ -74,6 +75,7 @@ fn step(
         animation_models: None,
         animator_updates: updates,
         particles_updates: Vec::new(),
+        rig_updates: Vec::new(),
         world_links: &[],
         local_transforms: &[],
         entity_updates: Vec::new(),
@@ -81,9 +83,11 @@ fn step(
         removed_ids: &[],
         parent_updates: &[],
         body_poses: Vec::new(),
+        body_poses_2d: Vec::new(),
         physics_events: Vec::new(),
         marker_events: Vec::new(),
         interpolated_poses: Vec::new(),
+        interpolated_poses_2d: Vec::new(),
         rejected_spawns: rejected,
         dead_ids: &[],
         last_step_failed: false,
@@ -167,6 +171,7 @@ fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
         entity: EntityNode::default(),
         animator: Some(AnimatorState::idle(&path)),
         animator_targets: Vec::new(),
+        rig: None,
     };
     let prefab = serde_json::to_value(WirePrefabNode::from(&expanded)).unwrap();
     for value in [live, prefab] {

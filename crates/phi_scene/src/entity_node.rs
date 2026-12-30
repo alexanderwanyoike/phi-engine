@@ -2,15 +2,18 @@ use phi_asset::{AssetPath, AssetServer};
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
-use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
+use crate::components::{
+    Mesh3D, PointLight, PointLightFile, ScriptAttachment, ScriptComponents, Sprite2D,
+};
 use crate::export_siblings::export_siblings;
+use crate::physics::{check_scene_entity, live_joint_file, BodiesAbove, NodeParts};
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
-    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
-    MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile, RenderTextures,
-    SceneError, SceneNode, SpotLight, SpriteFile, TextureCamera2D, TextureCamera2DFile,
-    TextureCamera3D, TextureCamera3DFile, ViewLayer,
+    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, JointFile, JointRest,
+    MeshFile, MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile,
+    RenderTextures, SceneError, SceneNode, SpotLight, SpotLightFile, SpriteFile, TextureCamera2D,
+    TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile, ViewLayer,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -50,9 +53,9 @@ pub struct EntityNode<Child = SceneNode> {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub not_shadow_receiver: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub point_light: Option<PointLight>,
+    pub point_light: Option<PointLightFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spot_light: Option<SpotLight>,
+    pub spot_light: Option<SpotLightFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Body>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -61,6 +64,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub collider3d: Option<Collider3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub character_body: Option<CharacterBody>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint: Option<JointFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub particles: Option<ParticlesFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -103,16 +108,36 @@ impl EntityNode {
             .chain(self.particles.iter().flat_map(ParticlesFile::asset_paths))
     }
 
-    /// The node of `entity` with the nodes of its live children, in their order.
-    pub(crate) fn from_tree(world: &World, entity: Entity) -> Result<Self, SceneError> {
-        let siblings = world
+    /// The file form of `entity` and the entities below it. `above` has the bodies above it in the
+    /// file, so that the export refuses what the loader refuses.
+    pub(crate) fn from_tree(
+        world: &World,
+        entity: Entity,
+        above: &BodiesAbove,
+    ) -> Result<Self, SceneError> {
+        let children = world
             .get_component::<Children>(entity)
             .map_or(&[][..], Children::as_slice);
-        let children = export_siblings(world, siblings, Some(entity))?;
-        Ok(Self {
-            children,
-            ..Self::from_entity(world, entity)?
-        })
+        Self::from_entity(world, entity)?
+            .with_checked_children(world, entity, children, entity, above)
+    }
+
+    /// Checks this node, the file form of `entity`, as the loader does, and then gives it the file
+    /// forms of `children`, which `parent` holds in the world.
+    pub(crate) fn with_checked_children(
+        self,
+        world: &World,
+        entity: Entity,
+        children: &[Entity],
+        parent: Entity,
+        above: &BodiesAbove,
+    ) -> Result<Self, SceneError> {
+        check_scene_entity(&self, &exported_place(world, entity), above)?;
+        let below = above.of_children(&NodeParts::new(&self), || {
+            format!("entity {}", entity.to_u64())
+        });
+        let children = export_siblings(world, children, Some(parent), &below)?;
+        Ok(Self { children, ..self })
     }
 }
 
@@ -146,6 +171,7 @@ impl<Child> EntityNode<Child> {
             collider2d: self.collider2d,
             collider3d: self.collider3d,
             character_body: self.character_body,
+            joint: self.joint,
             particles: self.particles,
             scripts: self.scripts,
             children,
@@ -204,12 +230,19 @@ impl EntityNode {
                 .transpose()?,
             not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
             not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
-            point_light: world.get_component::<PointLight>(entity).copied(),
-            spot_light: world.get_component::<SpotLight>(entity).copied(),
+            point_light: world
+                .get_component::<PointLight>(entity)
+                .map(|light| light.to_file(crate::view_layer_names(world)))
+                .transpose()?,
+            spot_light: world
+                .get_component::<SpotLight>(entity)
+                .map(|light| light.to_file(crate::view_layer_names(world)))
+                .transpose()?,
             body: world.get_component::<Body>(entity).copied(),
             collider2d: world.get_component::<Collider2D>(entity).cloned(),
             collider3d: world.get_component::<Collider3D>(entity).cloned(),
             character_body: world.get_component::<CharacterBody>(entity).copied(),
+            joint: live_joint_file(world, entity),
             particles: world
                 .get_component::<Particles>(entity)
                 .map(|particles| {
@@ -306,10 +339,16 @@ impl EntityNode {
         if self.not_shadow_receiver {
             world.insert_component(entity, NotShadowReceiver);
         }
-        if let Some(light) = self.point_light {
+        if let Some(light) = &self.point_light {
+            let light = light
+                .resolve(crate::view_layer_names(world))
+                .expect("the prepared shadow caster layers are valid");
             world.insert_component(entity, light);
         }
-        if let Some(light) = self.spot_light {
+        if let Some(light) = &self.spot_light {
+            let light = light
+                .resolve(crate::view_layer_names(world))
+                .expect("the prepared shadow caster layers are valid");
             world.insert_component(entity, light.normalized());
         }
         if let Some(body) = self.body {
@@ -323,6 +362,13 @@ impl EntityNode {
         }
         if let Some(character) = self.character_body {
             world.insert_component(entity, character);
+        }
+        if let Some(joint) = &self.joint {
+            world.insert_component(entity, joint.to_joint());
+            if let Some(pose) = joint.rest {
+                let pose = pose.normalized();
+                world.insert_component(entity, JointRest { pose, body: None });
+            }
         }
         if let Some(particles) = &self.particles {
             let mut particles = particles.to_component(meshes.effect(&particles.effect), images);
@@ -357,9 +403,18 @@ impl Default for EntityNode {
             collider2d: None,
             collider3d: None,
             character_body: None,
+            joint: None,
             particles: None,
             scripts: Vec::new(),
             children: Vec::new(),
         }
+    }
+}
+
+/// The id and the name of a live entity, for a person who looks at the running game.
+pub(crate) fn exported_place(world: &World, entity: Entity) -> String {
+    match world.get_component::<Name>(entity) {
+        Some(name) => format!("entity {} \"{}\"", entity.to_u64(), name.0),
+        None => format!("entity {}", entity.to_u64()),
     }
 }

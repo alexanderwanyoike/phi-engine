@@ -8,7 +8,7 @@ use crate::sprite_batch::{SpriteBatch, SpriteItem, SpriteKind, SpriteRun};
 fn sprite(world: &mut World, z: f32) -> Entity {
     let entity = world.spawn();
     world.insert_component(entity, Transform2D::from_xy(0.0, 0.0).with_z(z));
-    world.insert_component(entity, Sprite2D::neon(Color::WHITE, 1.0, Shape2D::Quad));
+    world.insert_component(entity, Sprite2D::new(Color::WHITE, 1.0, Shape2D::Quad));
     entity
 }
 

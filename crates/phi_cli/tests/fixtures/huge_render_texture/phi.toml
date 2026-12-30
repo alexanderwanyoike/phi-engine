@@ -1,0 +1,12 @@
+[project]
+name = "huge_render_texture"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 64
+height = 64
+
+# No GPU permits 65536 pixels on an axis, so the game cannot start.
+[render_textures.huge]
+size = [65536, 16]

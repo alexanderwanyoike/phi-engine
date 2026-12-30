@@ -1,18 +1,21 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
-import { Euler, Vector2 } from 'phi-engine/math';
-import { Component } from 'phi-engine/scene';
+import { Input } from 'phi-engine/input';
+import { Euler, Vector2, Vector3 } from 'phi-engine/math';
+import { CharacterBody3D } from 'phi-engine/physics';
+import { Component, type Entity } from 'phi-engine/scene';
 import { EFFECT_SOUNDS } from './effectSounds';
-import { Courtyard } from './Courtyard';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
+import { GRAVITY } from './gravity';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
+import { PULSES } from './pulses';
 import { SafeLights } from './SafeLights';
 import { Warden } from './Warden';
 
-/** The height of the centre of a Gloom above the ground. */
-export const GLOOM_HEIGHT = 0.75;
+/** Half the height of a Gloom. */
+export const GLOOM_HALF_HEIGHT = 0.75;
 
 /** Hunts the warden in the dark and takes lantern oil. */
 export class Gloom extends Component {
@@ -22,8 +25,6 @@ export class Gloom extends Component {
   public sight = 8;
 
   public reach = 1;
-
-  public radius = 0.45;
 
   public oilTaken = 12;
 
@@ -35,7 +36,10 @@ export class Gloom extends Component {
 
   private restSeconds = 0;
 
-  private courtyard!: Courtyard;
+  /** The child with the mesh, which bobs. The root stays at its height for the physics. */
+  private figure!: Entity;
+
+  private character!: CharacterBody3D;
 
   private safeLights!: SafeLights;
 
@@ -47,7 +51,12 @@ export class Gloom extends Component {
 
   override onStart(): void {
     this.home = new Vector2(this.transform3d.x, this.transform3d.z);
-    this.courtyard = findComponent(this.scene, Courtyard);
+    const figure = this.entity.findChild(`${this.entity.name}Body`);
+    if (!figure) throw new Error(`${this.entity.name} needs a child named ${this.entity.name}Body`);
+    this.figure = figure;
+    const character = this.get(CharacterBody3D);
+    if (!character) throw new Error(`${this.entity.name} needs a character body`);
+    this.character = character;
     this.safeLights = findComponent(this.scene, SafeLights);
     this.warden = findComponent(this.scene, Warden);
     this.lantern = findComponent(this.scene, Lantern);
@@ -66,7 +75,7 @@ export class Gloom extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    this.transform3d.y = GLOOM_HEIGHT + Math.sin(Time.elapsed * 3 + this.home.x) * 0.08;
+    this.figure.transform3d.y = Math.sin(Time.elapsed * 3 + this.home.x) * 0.08;
   }
 
   private chooseDirection(): Vector2 {
@@ -82,13 +91,9 @@ export class Gloom extends Component {
   }
 
   private move(direction: Vector2, dt: number): void {
-    const { x, y } = this.courtyard.resolve(
-      this.transform3d.x + direction.x * this.speed * dt,
-      this.transform3d.z + direction.y * this.speed * dt,
-      this.radius,
-    );
-    this.transform3d.x = x;
-    this.transform3d.z = y;
+    const fall = this.character.velocity.y - GRAVITY * dt;
+    this.character.velocity = new Vector3(direction.x * this.speed, fall, direction.y * this.speed);
+    this.character.moveAndSlide();
     if (direction.lengthSquared() > 0.01) {
       this.transform3d.setEuler(new Euler(0, Math.atan2(direction.x, direction.y), 0));
     }
@@ -105,6 +110,9 @@ export class Gloom extends Component {
     this.warden.push(push.scale(this.knockback));
     this.lantern.use(this.oilTaken);
     this.restSeconds = this.secondsToRest;
+    // #region gloom-hit
     Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects' });
+    Input.vibrate(PULSES.gloomHit);
+    // #endregion gloom-hit
   }
 }

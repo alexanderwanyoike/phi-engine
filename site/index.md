@@ -24,7 +24,7 @@ Phi is in early development, and its API will change.
 </div>
 
 <figure>
-<img src="/lampwarden/chase.webp" width="1600" height="1000" fetchpriority="high" alt="A warden in a red coat carries a lantern across a dark courtyard. A grey Gloom is beside the warden. A fire and two lamps are burning." />
+<img src="/lampwarden/chase.webp" width="1600" height="1000" fetchpriority="high" alt="A warden in a red coat carries a lantern across a dark courtyard. A grey Gloom is near the warden, and a second Gloom is in the dark. The fire and a lamp burn. At the top left, four of the five lamp marks are lit." />
 <figcaption>Lampwarden, a game made with Phi. The grey Gloom can take oil from the lantern.</figcaption>
 </figure>
 </section>
@@ -43,8 +43,8 @@ Your lantern uses oil all the time. Go back to the fire to fill it. Glooms take 
 <div class="frames">
 <GameFrame src="/play/lampwarden/" title="Lampwarden">
 <figure>
-<img src="/lampwarden/three.webp" width="1600" height="1000" loading="lazy" alt="The warden stands beside a burning lamp with a Gloom near it. At the top left, three of the five lamp bars are lit." />
-<figcaption>The bars at the top left show the oil and the lamps. Here, three lamps are burning.</figcaption>
+<img src="/lampwarden/three.webp" width="1600" height="1000" loading="lazy" alt="The warden stands beside a burning lamp with a Gloom near it. At the top left, three of the five lamp marks are lit." />
+<figcaption>The panel at the top left shows the night, the oil and the lamps. Here, three lamps are burning.</figcaption>
 </figure>
 </GameFrame>
 <figure>
@@ -52,7 +52,7 @@ Your lantern uses oil all the time. Go back to the fire to fill it. Glooms take 
 <figcaption>The start of the first night</figcaption>
 </figure>
 <figure>
-<img src="/lampwarden/dawn.webp" width="1200" height="750" loading="lazy" alt="The courtyard is bright. At the top left, all five lamp bars are lit." />
+<img src="/lampwarden/dawn.webp" width="1200" height="750" loading="lazy" alt="All five lamps burn until dawn. The Dawn panel has two buttons, Next night and Title. At the top left, all five lamp marks are lit." />
 <figcaption>The first dawn</figcaption>
 </figure>
 
@@ -107,9 +107,10 @@ You can read all the project files as text and compare their changes in Git. You
 
 - 2D sprites and shapes, and 3D shapes and glTF models
 - Materials with maps, lights, shadows and skies
-- Particles, animation and 3D physics
+- Particles, animation, and 2D and 3D physics
 - Bloom, exposure and colour controls
 - Keyboard, mouse and gamepad controls
+- Gamepad vibration
 - Music and sounds with volume controls
 - Text, menus and a HUD
 - Settings and save files for the player
@@ -122,8 +123,6 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## What is not built yet
 
-- Gamepad vibration
-- 2D physics
 - Multiplayer
 - A visual editor
 

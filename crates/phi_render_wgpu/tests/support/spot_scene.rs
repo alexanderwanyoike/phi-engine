@@ -66,6 +66,7 @@ pub fn frame(range: f32) -> FrameDesc {
             shadows: false,
             shadow_depth_bias: 0.02,
             shadow_normal_bias: 1.8,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     FrameDesc::extract(&world)

@@ -1,5 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-use phi_render::FrameDesc;
+use phi_render::{debug_line_vertices, FrameDesc};
 use wgpu::util::DeviceExt;
 
 use crate::ui_target::UiTarget;
@@ -67,24 +67,16 @@ impl DebugLinePass {
         frame: &FrameDesc,
         target: &UiTarget<'_>,
     ) {
-        let lines = &frame.debug_lines.lines_3d;
-        if lines.is_empty() {
-            return;
-        }
-
-        let (width, height) = target.size;
-        let projection = frame
-            .camera_3d
-            .view_projection(width as f32 / height as f32);
-        let vertices: Vec<_> = lines
-            .iter()
-            .flat_map(|line| {
-                [line.start, line.end].map(|point| LineVertex {
-                    position: (projection * point.extend(1.0)).to_array(),
-                    color: line.color.to_array(),
-                })
+        let vertices: Vec<_> = debug_line_vertices(frame, target.size)
+            .into_iter()
+            .map(|vertex| LineVertex {
+                position: vertex.position.to_array(),
+                color: vertex.color.to_array(),
             })
             .collect();
+        if vertices.is_empty() {
+            return;
+        }
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("phi_debug_line_vertices"),
             contents: bytemuck::cast_slice(&vertices),

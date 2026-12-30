@@ -3,7 +3,7 @@
 use phi_core::{Color, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, PointLightDesc};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::{Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D};
+use phi_scene::{Camera3D, DirectionalLight, LayerMask, Material3D, Mesh3D, MeshShape3D};
 
 const WIDTH: u32 = 160;
 const HEIGHT: u32 = 90;
@@ -37,6 +37,7 @@ fn light(position: Vec3) -> PointLightDesc {
         shadows: false,
         shadow_depth_bias: 0.08,
         shadow_normal_bias: 0.6,
+        shadow_caster_mask: LayerMask::ALL,
     }
 }
 

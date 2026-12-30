@@ -369,13 +369,19 @@ pub fn sprite_sparks() -> FrameDesc {
     );
     scene.app.world.insert_component(
         square,
-        Sprite2D::neon(Color::rgb(0.04, 0.05, 0.08), 1.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(0.04, 0.05, 0.08), 1.0, Shape2D::Quad)
+        },
     );
     scene.effect(behind, Transform2D::from_xy(-1.6, 0.0));
     let front = scene.effect(front, Transform2D::from_xy(1.2, 0.0).with_z(2.0));
     scene.app.world.insert_component(
         front,
-        Sprite2D::neon(Color::rgb(0.05, 0.04, 0.08), 1.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(0.05, 0.04, 0.08), 1.0, Shape2D::Quad)
+        },
     );
     scene.effect(layers, Transform2D::from_xy(3.6, 1.8));
     scene.frame(NEW_OVER_OLD_STEPS)
@@ -505,6 +511,41 @@ pub fn velocity_streaks() -> FrameDesc {
         Transform3D::from_xyz(1.2, -0.1, 0.8).with_rotation(Quat::from_rotation_x(-FRAC_PI_2)),
     );
     scene.frame(STREAK_STEPS)
+}
+
+/// One still flat particle on the floor, with no bloom, so that Full and Basic give nearly the
+/// same colours.
+fn large_flat_particle(size: f32, z: f32, turn: f32, look: Value) -> FrameDesc {
+    let effect = "assets/effects/flat.vfx";
+    let mut emitter = json!({
+        "name": "flat", "lifetime": 10, "bursts": [{ "time": 0, "count": 1 }],
+        "size": size, "draw": { "kind": "flat" }, "blend": "alpha",
+    });
+    emitter
+        .as_object_mut()
+        .unwrap()
+        .extend(look.as_object().unwrap().clone());
+    let mut scene = ParticleScene::new(&[(effect, json!({ "emitters": [emitter] }))]);
+    scene.effect(
+        effect,
+        Transform3D::from_xyz(0.0, -0.1, z).with_rotation(Quat::from_rotation_x(turn)),
+    );
+    let mut frame = scene.frame(1);
+    frame.post.bloom_enabled = false;
+    frame
+}
+
+/// A blue flat ring on the floor that goes from near the camera to far from it.
+pub fn large_flat_ring() -> FrameDesc {
+    let look = json!({ "shape": "ring", "color": [0.02, 0.3, 0.9, 1.0] });
+    large_flat_particle(5.5, 0.5, -FRAC_PI_2, look)
+}
+
+/// A flat red and blue checker on the floor that starts in front of the camera and ends
+/// behind it. The Y axis of the quad goes to the camera.
+pub fn flat_quad_at_near_plane() -> FrameDesc {
+    let look = json!({ "image": CHECKER, "filter": "pixelated" });
+    large_flat_particle(8.0, 2.0, FRAC_PI_2, look)
 }
 
 /// One velocity spark with a high drag. After the steps of the streak cases its velocity is
@@ -668,7 +709,10 @@ pub fn soft_floor_puffs_with_sprite() -> FrameDesc {
     );
     scene.app.world.insert_component(
         sprite,
-        Sprite2D::neon(Color::rgb(0.1, 0.9, 1.0), 1.0, Shape2D::Quad),
+        Sprite2D {
+            shape_half_size: 0.82,
+            ..Sprite2D::new(Color::rgb(0.1, 0.9, 1.0), 1.0, Shape2D::Quad)
+        },
     );
     scene.frame(1)
 }

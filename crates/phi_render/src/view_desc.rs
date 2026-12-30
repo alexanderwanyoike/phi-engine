@@ -70,4 +70,52 @@ impl RenderTextureDesc {
             }
         }
     }
+
+    /// Gives the target dimensions with at most `max` pixels per axis. A scaled size follows the
+    /// window, so it gets one smaller scale for both axes and keeps its aspect ratio. A fixed size
+    /// does not change, so a fixed size above `max` is an error of the project.
+    pub fn size_within(&self, output: (u32, u32), max: u32) -> (u32, u32) {
+        let (width, height) = self.pixel_size(output);
+        let largest = width.max(height);
+        if matches!(self.size, RenderTextureSize::Pixels(..)) || largest <= max {
+            return (width, height);
+        }
+        let factor = f64::from(max) / f64::from(largest);
+        let fit = |value: u32| ((f64::from(value) * factor).round() as u32).clamp(1, max);
+        (fit(width), fit(height))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_scene::RenderTextures;
+
+    use super::*;
+
+    fn texture(size: RenderTextureSize) -> RenderTextureDesc {
+        let textures = RenderTextures::new([("feed".to_owned(), size)].into()).unwrap();
+        let (id, size) = textures.get("feed").unwrap();
+        RenderTextureDesc {
+            id,
+            name: "feed".to_owned(),
+            size,
+        }
+    }
+
+    #[test]
+    fn a_scaled_texture_above_the_limit_gets_one_smaller_scale_for_both_axes() {
+        let feed = texture(RenderTextureSize::Scale(2.0));
+
+        assert_eq!(feed.size_within((5120, 2880), 8192), (8192, 4608));
+        assert_eq!(feed.size_within((1440, 5120), 8192), (2304, 8192));
+    }
+
+    #[test]
+    fn a_texture_that_fits_and_a_fixed_texture_keep_their_size() {
+        let scaled = texture(RenderTextureSize::Scale(2.0));
+        let fixed = texture(RenderTextureSize::Pixels(32768, 32768));
+
+        assert_eq!(scaled.size_within((1920, 1080), 8192), (3840, 2160));
+        assert_eq!(fixed.size_within((1920, 1080), 8192), (32768, 32768));
+    }
 }

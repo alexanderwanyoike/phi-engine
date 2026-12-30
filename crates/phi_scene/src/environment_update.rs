@@ -7,7 +7,10 @@ use crate::{Environment, SkyFile, SkyLightFile};
 /// file is null.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EnvironmentUpdate {
-    #[serde(flatten)]
+    #[serde(
+        flatten,
+        serialize_with = "crate::environment::serialize_live_lighting"
+    )]
     pub lighting: Environment,
     pub sky: SkyFile,
     pub sky_light_file: Option<SkyLightFile>,

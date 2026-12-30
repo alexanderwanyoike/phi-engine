@@ -1,25 +1,29 @@
-use glam::{Vec3, Vec4};
+use std::ops::{Add, Mul};
+
+use glam::Vec4;
+
+/// The values of a vertex that blend over a polygon.
+pub(crate) trait Attributes: Copy + Add<Output = Self> + Mul<f32, Output = Self> {}
+
+impl<T: Copy + Add<Output = T> + Mul<f32, Output = T>> Attributes for T {}
 
 /// A vertex in homogeneous clip space with attributes for perspective-correct interpolation.
 #[derive(Clone, Copy)]
-pub(crate) struct ClipVertex {
+pub(crate) struct ClipVertex<A> {
     pub clip: Vec4,
-    pub position: Vec3,
-    pub normal: Vec3,
+    pub attributes: A,
 }
 
-impl ClipVertex {
+impl<A: Attributes> ClipVertex<A> {
     fn lerp(self, other: Self, t: f32) -> Self {
         Self {
             clip: self.clip.lerp(other.clip, t),
-            position: self.position.lerp(other.position, t),
-            normal: self.normal.lerp(other.normal, t),
+            attributes: self.attributes * (1.0 - t) + other.attributes * t,
         }
     }
 
     fn distances(self) -> [f32; 6] {
-        let v = self.clip;
-        [v.w + v.x, v.w - v.x, v.w + v.y, v.w - v.y, v.z, v.w - v.z]
+        plane_distances(self.clip)
     }
 
     pub fn inside(self) -> bool {
@@ -27,10 +31,36 @@ impl ClipVertex {
     }
 }
 
-/// Clips the triangle to the six homogeneous frustum planes, keeping attributes on new edges.
-/// WGSL and the engine's projection use zero-to-one depth.
-pub(crate) fn clip_triangle(triangle: [ClipVertex; 3]) -> Vec<ClipVertex> {
-    let mut polygon = triangle.to_vec();
+const NEAR: usize = 4;
+const FAR: usize = 5;
+
+/// The distances of a clip-space point inside the six frustum planes. WGSL and the engine's
+/// projection use zero-to-one depth.
+fn plane_distances(v: Vec4) -> [f32; 6] {
+    [v.w + v.x, v.w - v.x, v.w + v.y, v.w - v.y, v.z, v.w - v.z]
+}
+
+/// Cuts the line at the near and the far plane, as the GPU does. The pixel bounds of the
+/// picture cut the rest.
+pub(crate) fn clip_line(mut start: Vec4, mut end: Vec4) -> Option<[Vec4; 2]> {
+    for plane in [NEAR, FAR] {
+        let from_start = plane_distances(start)[plane];
+        let from_end = plane_distances(end)[plane];
+        if from_start < 0.0 && from_end < 0.0 {
+            return None;
+        }
+        if from_start < 0.0 {
+            start = start.lerp(end, from_start / (from_start - from_end));
+        } else if from_end < 0.0 {
+            end = end.lerp(start, from_end / (from_end - from_start));
+        }
+    }
+    Some([start, end])
+}
+
+/// Clips the convex polygon to the six homogeneous frustum planes, keeping attributes on new
+/// edges.
+pub(crate) fn clip_polygon<A: Attributes>(mut polygon: Vec<ClipVertex<A>>) -> Vec<ClipVertex<A>> {
     for plane in 0..6 {
         let Some(&last) = polygon.last() else {
             break;
@@ -57,8 +87,8 @@ pub(crate) fn clip_triangle(triangle: [ClipVertex; 3]) -> Vec<ClipVertex> {
                     1 => clip.x = clip.w,
                     2 => clip.y = -clip.w,
                     3 => clip.y = clip.w,
-                    4 => clip.z = 0.0,
-                    5 => clip.z = clip.w,
+                    NEAR => clip.z = 0.0,
+                    FAR => clip.z = clip.w,
                     _ => unreachable!("invalid clip plane {plane}"),
                 }
                 output.push(intersection);

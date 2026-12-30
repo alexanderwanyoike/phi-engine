@@ -95,6 +95,7 @@ fn scripts_create_and_change_spot_lights() {
             shadows: true,
             shadow_depth_bias: 0.25,
             shadow_normal_bias: 0.5,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
 
@@ -139,6 +140,7 @@ fn scripts_refuse_invalid_spot_cone_angles() {
             shadows: false,
             shadow_depth_bias: 0.02,
             shadow_normal_bias: 1.8,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     run(&mut app);
@@ -166,6 +168,7 @@ fn check_script_spot_angles(inner: f32, outer: f32, expected: f64) {
             shadows: false,
             shadow_depth_bias: 0.02,
             shadow_normal_bias: 1.8,
+            shadow_caster_layers: phi_scene::LayerMask::ALL,
         },
     );
     run(&mut app);

@@ -117,3 +117,9 @@ Add `2d`, `3d` or `2D` only where the data is different.
 Each PRD and HLDD that adds script API shows a component that uses it.
 - Good: a code block with a component class, its imports and its calls.
 - Bad: only a list of signatures.
+
+## 21. Mark an old name as deprecated for one minor release, then remove it.
+
+An old name gets a `@deprecated` note that gives the new way. The next minor release removes it.
+- Good: ``@deprecated Use `Body3D`. The next minor release removes this name.`` on `Body`. The game colours of `Color`, such as `NEON_CYAN`, get the same form with their own new way.
+- Bad: an old name that stays with no note, or that goes away in the release that adds the new name.

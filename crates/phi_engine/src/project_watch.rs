@@ -18,6 +18,7 @@ use crate::model_reload_notices::ModelReloadNotices;
 use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
 use crate::project_sources::ProjectSources;
+use crate::rig_files::reload_saved_rigs;
 use crate::scene_files::scene_folder;
 use crate::script_watch::ScriptWatch;
 use crate::NamesFileState;
@@ -81,6 +82,7 @@ impl ProjectWatch {
         let mut scripts_changed = false;
         let mut scripts_moved = false;
         let mut asset_changes = BTreeSet::new();
+        let mut saved_files = BTreeSet::new();
         for batch in self.events.try_iter() {
             match batch {
                 Ok(DebouncedEventBatch::Events(events)) => {
@@ -94,6 +96,11 @@ impl ProjectWatch {
                                 asset_changes.insert(file);
                             }
                         }
+                        let is_scene =
+                            path.parent() == Some(self.scene_dir.as_path()) && is_scene_path(path);
+                        if is_scene || path.starts_with(&self.prefab_dir) {
+                            saved_files.extend(self.project_path(path));
+                        }
                         scripts_changed |= self.scripts.changes_scripts(path);
                         scripts_moved |= self.scripts.moves_folders(path);
                         rewatch |= path == self.asset_dir
@@ -102,8 +109,7 @@ impl ProjectWatch {
                         refresh |= path == self.manifest_path
                             || path.starts_with(&self.asset_dir)
                             || path.starts_with(&self.prefab_dir)
-                            || (path.parent() == Some(self.scene_dir.as_path())
-                                && is_scene_path(path));
+                            || is_scene;
                     }
                 }
                 Ok(DebouncedEventBatch::Rescan) => {
@@ -129,6 +135,9 @@ impl ProjectWatch {
         } else {
             None
         };
+        for file in &saved_files {
+            reload_saved_rigs(world, &self.project_dir, file);
+        }
         // The previous inventory supplies aliases of deleted targets and changed links.
         let reload = expand_asset_changes(
             previous.as_ref().unwrap_or(&self.assets),

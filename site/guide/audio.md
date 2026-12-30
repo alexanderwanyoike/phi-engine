@@ -10,7 +10,7 @@ The code on this page is the code of the games in `examples/lampwarden` and `exa
 
 ## Add the sound files
 
-Put WAV and Ogg files in `assets/`. Use WAV for short effects, because Phi keeps them in memory and they start at once. Use Ogg for music. On the desktop, Phi streams an Ogg file that is longer than 10 seconds while it plays, and keeps a shorter Ogg file in memory, as it keeps a WAV file. In the browser, Phi decodes the full file when it loads, so a long track uses more memory there.
+Put WAV and Ogg files in `assets/`. Use WAV for short effects, because Phi keeps them in memory and they start at once. Use Ogg for music. Phi streams an Ogg file that is longer than 10 seconds while it plays, on the desktop and in the browser, and keeps a shorter Ogg file in memory, as it keeps a WAV file. So a long track uses little memory, and it starts at once. A damaged short Ogg file is a load error. A damaged long Ogg file stops at the damage while it plays, and Phi logs a warning.
 
 Lampwarden has its effects in `assets/sounds/` and its music in `assets/music/cool-adventure.ogg`. Run `phi types` after you add a file, so that TypeScript knows its path. A wrong path is then a TypeScript error.
 
@@ -82,11 +82,13 @@ For more about this menu, see [Add a pause menu](./pause-menu).
 
 ## Do the same in a 2D game
 
-Buses, volumes and fades are the same in 2D and 3D games. Neon Survivors in `examples/neon_survivors` is a 2D game. Its effects play on `effects`, and its music loop plays on `music`. Its pause menu has a slider for each bus, and fades the music track as the menu of Lampwarden does:
+Buses, volumes and fades are the same in 2D and 3D games. Neon Survivors in `examples/neon_survivors` is a 2D game. Its effects play on `effects`, and its music loop plays on `music`. Its pause menu has a slider for each bus and a slider for the vibration, and fades the music track as the menu of Lampwarden does:
 
 <<< ../../examples/neon_survivors/scripts/PauseMenu.ts
 
-- `show()` reads the volume of each bus each time that the menu opens, because a tool or a script can change a bus while the menu is closed.
+- `show()` reads the volume of each bus and the vibration strength each time that the menu opens, because a tool or a script can change them while the menu is closed.
+- The Vibration slider sets `Settings.vibration`. It shows only when `Input.vibration` is not `unsupported`.
+- `hide()` saves the settings one time when the menu closes, so the next start of the game uses the volumes and the strength. A browser has [its own rules](settings.md#know-the-rules-of-a-browser).
 - The music loop plays in `Soundtrack.ts`, on the same entity, and `fadeTo()` of that component fades the track.
 
 ## Mistakes that Phi refuses

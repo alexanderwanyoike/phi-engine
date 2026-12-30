@@ -9,11 +9,14 @@ use serde_json::{
     Value,
 };
 
-use crate::physics::{validate_entity_layers, validate_physics_entity};
+use crate::physics::{
+    check_prefab_bodies, validate_entity_layers, validate_joint_fields, validate_physics_entity,
+    BodiesAbove, DimensionParts, NodeParts,
+};
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
 use crate::scene_upgrade::{
-    check_prefab_animators, node_version_21_to_22, ANIMATOR_SCENE_VERSION, PHYSICS_SCENE_VERSION,
+    check_prefab_fields, node_version_21_to_22, node_version_23_to_24, PHYSICS_SCENE_VERSION,
     SCENE_VERSION,
 };
 use crate::script_props::check_entity_props;
@@ -66,9 +69,7 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         }
         // The first parse checks the nesting limit and selects node types.
         let mut value: Value = serde_json::from_str(root.get()).map_err(D::Error::custom)?;
-        if version < ANIMATOR_SCENE_VERSION {
-            check_prefab_animators(&value).map_err(D::Error::custom)?;
-        }
+        check_prefab_fields(&value, u64::from(version)).map_err(D::Error::custom)?;
         // The raw root stays when nothing changes, so a typed error gives its line and column.
         let root = if upgrade_prefab_root(version, &mut value) {
             to_raw_value(&value).map_err(D::Error::custom)?
@@ -85,7 +86,9 @@ impl<'de> Deserialize<'de> for PrefabDocument {
 /// Brings the root of a prefab file of `version` to the current version. Gives `true` if it
 /// changed the root.
 pub(crate) fn upgrade_prefab_root(version: u32, root: &mut Value) -> bool {
-    version < 22 && node_version_21_to_22(root)
+    let cameras = version < 22 && node_version_21_to_22(root);
+    let shapes = version < 24 && node_version_23_to_24(root);
+    cameras || shapes
 }
 
 fn read_node(raw: &RawValue, value: &Value, path: &str) -> Result<SceneNode, String> {
@@ -140,6 +143,45 @@ impl PrefabDocument {
 
     pub fn root(&self) -> &SceneNode {
         &self.root
+    }
+
+    /// Takes the `physics_rig` of each model node of `saved` at the same JSON path and with the
+    /// same model. Gives `true` if a rig changed.
+    pub(crate) fn take_rigs_from(&mut self, saved: &PrefabDocument) -> bool {
+        let rigs: Vec<(String, &ModelInstanceNode)> = saved
+            .nodes()
+            .into_iter()
+            .filter_map(|node| match node.node {
+                SceneNode::Model(instance) => Some((node.path, instance)),
+                SceneNode::Entity(_) | SceneNode::Prefab(_) => None,
+            })
+            .collect();
+        let mut changed = false;
+        let mut pending = vec![(&mut self.root, "root".to_owned())];
+        while let Some((node, path)) = pending.pop() {
+            match node {
+                SceneNode::Entity(entity) => pending.extend(
+                    entity
+                        .children
+                        .iter_mut()
+                        .enumerate()
+                        .map(|(i, child)| (child, format!("{path}.children[{i}]"))),
+                ),
+                SceneNode::Model(instance) => {
+                    let new = rigs
+                        .iter()
+                        .find(|(found, saved)| *found == path && saved.model == instance.model)
+                        .and_then(|(_, saved)| saved.physics_rig.as_ref());
+                    if let Some(new) = new.filter(|new| instance.physics_rig.as_ref() != Some(new))
+                    {
+                        instance.physics_rig = Some(new.clone());
+                        changed = true;
+                    }
+                }
+                SceneNode::Prefab(_) => {}
+            }
+        }
+        changed
     }
 
     /// The model placements of the prefab tree.
@@ -208,8 +250,21 @@ impl PrefabDocument {
                     }
                 }
             }
-            validate_physics_entity(entity, path)
-        })
+            validate_physics_entity(entity, path)?;
+            let parts = NodeParts::new(entity);
+            if path == "root" && parts.has_body() && parts.dimension().is_none() {
+                // A placement can give the transform, so it checks the joint.
+                return Ok(());
+            }
+            validate_joint_fields(&parts, path)
+        })?;
+        // A joint can join a body above the placement, so only a placement can check its body above.
+        check_prefab_bodies(
+            self,
+            None,
+            &BodiesAbove::default(),
+            BodiesAbove::check_collider,
+        )
     }
 
     fn visit_entities<E>(

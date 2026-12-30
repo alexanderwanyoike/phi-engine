@@ -16,7 +16,9 @@ impl Plugin for AnimationPlugin {
 
     fn build(&self, app: &mut App) {
         // Like Godot's physics-mode AnimationMixer, the authoritative clock uses fixed steps.
-        app.add_system(Stage::FixedPostUpdate, advance_clips)
+        // The loader adds this plugin after the scripts, so the clip pose comes after
+        // onFixedUpdate and before the physics step of the same step (ADR 0025).
+        app.add_system(Stage::FixedUpdate, advance_clips)
             .add_system(Stage::Update, pose_for_render);
     }
 }

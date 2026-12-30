@@ -51,7 +51,10 @@ fn opaque_groups_draw_in_the_order_that_the_frame_gives_them_each_time() {
     let camera = frame.camera_3d;
     let mut reverse = camera;
     reverse.target = Vec3::Z;
-    let behind = Frustum::new(reverse.view_projection(1.0));
+    let behind = crate::shadow_view::ShadowView {
+        frustum: Frustum::new(reverse.view_projection(1.0)),
+        casters: phi_scene::LayerMask::ALL,
+    };
     let in_order = SHAPES.map(MeshSource3D::Shape);
 
     for _ in 0..8 {

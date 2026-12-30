@@ -1,6 +1,7 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 
-use crate::{Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D};
+use super::blend_axis::blend_axis;
+use super::interpolated_body::{can_teleport_3d, has_interpolated_body_3d};
 
 /// Marks an explicit teleport until physics consumes the new pose.
 #[derive(Debug, Clone, Copy)]
@@ -39,9 +40,9 @@ impl InterpolatedPose3D {
     pub fn transform(self, fraction: f32, scale: Vec3) -> Transform3D {
         Transform3D {
             position: Vec3::new(
-                blend(self.previous_position.x, self.current_position.x, fraction),
-                blend(self.previous_position.y, self.current_position.y, fraction),
-                blend(self.previous_position.z, self.current_position.z, fraction),
+                blend_axis(self.previous_position.x, self.current_position.x, fraction),
+                blend_axis(self.previous_position.y, self.current_position.y, fraction),
+                blend_axis(self.previous_position.z, self.current_position.z, fraction),
             ),
             rotation: self
                 .previous_rotation
@@ -51,50 +52,17 @@ impl InterpolatedPose3D {
     }
 }
 
-fn blend(previous: f32, current: f32, fraction: f32) -> f32 {
-    if previous == current {
-        current
-    } else {
-        previous * (1.0 - fraction) + current * fraction
-    }
-}
-
-/// Root 3D physics bodies, including ones that scripts can change to a moving kind.
-pub fn has_root_body_3d(world: &World, entity: Entity) -> bool {
-    world.get_component::<ChildOf>(entity).is_none() && has_body_3d(world, entity)
-}
-
-fn has_body_3d(world: &World, entity: Entity) -> bool {
-    world.get_component::<Collider2D>(entity).is_none()
-        && (world.get_component::<Transform3D>(entity).is_some()
-            || world.get_component::<Collider3D>(entity).is_some())
-        && (world.get_component::<Body>(entity).is_some()
-            || world.get_component::<CharacterBody>(entity).is_some())
-}
-
-/// The root bodies that the current 3D physics plugin can interpolate.
-pub fn has_interpolated_body_3d(world: &World, entity: Entity) -> bool {
-    world.get_component::<ChildOf>(entity).is_none()
-        && can_render_interpolated_body_3d(world, entity)
-}
-
-pub(crate) fn can_render_interpolated_body_3d(world: &World, entity: Entity) -> bool {
-    has_body_3d(world, entity)
-        && (world
-            .get_component::<Body>(entity)
-            .is_some_and(|body| body.kind != BodyKind::Static)
-            || world.get_component::<CharacterBody>(entity).is_some())
-}
-
-pub(crate) fn reset_interpolation(world: &mut World, entity: Entity) -> bool {
-    if !has_interpolated_body_3d(world, entity) {
+pub(crate) fn reset_interpolation_3d(world: &mut World, entity: Entity) -> bool {
+    if !can_teleport_3d(world, entity) {
         return false;
     }
-    let transform = world
-        .get_component::<Transform3D>(entity)
-        .copied()
-        .unwrap_or_default();
-    world.insert_component(entity, InterpolatedPose3D::new(transform));
+    if has_interpolated_body_3d(world, entity) {
+        let transform = world
+            .get_component::<Transform3D>(entity)
+            .copied()
+            .unwrap_or_default();
+        world.insert_component(entity, InterpolatedPose3D::new(transform));
+    }
     world.insert_component(entity, PhysicsTeleport3D);
     true
 }

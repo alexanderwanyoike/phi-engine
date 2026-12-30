@@ -1,12 +1,19 @@
 import type { EntityChange } from './EntityChange';
 import { TextureCamera2D } from '../render/TextureCamera2D';
 import type { TextureCamera3D } from '../render/TextureCamera3D';
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import { MeshSource } from './MeshSource';
-import type { Body } from '../physics/Body';
+import type { Body2D } from '../physics/Body2D';
+import type { Body3D } from '../physics/Body3D';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
+import type { Joint2D } from '../physics/Joint2D';
+import { Joint3D } from '../physics/Joint3D';
+import type { JointLimits } from '../physics/JointOptions';
+import type { Vector2 } from '../math/Vector2';
+import { Vector3 } from '../math/Vector3';
 import type { MaterialTexture } from '../render/MaterialTexture';
 import type { Color } from '../math/Color';
 import type { Transform2D } from '../scene/Transform2D';
@@ -32,7 +39,8 @@ type SectionKey =
   | 'body'
   | 'collider2d'
   | 'collider3d'
-  | 'character_body';
+  | 'character_body'
+  | 'joint';
 
 /** A part of the entity data that Rust and the scripts compare on its own. */
 export type DataKey = 'transform2d' | 'transform3d' | SectionKey;
@@ -49,6 +57,7 @@ const sectionKeys: readonly SectionKey[] = [
   'collider2d',
   'collider3d',
   'character_body',
+  'joint',
 ];
 
 type Transform2DValues = Pick<Transform2D, 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'z'>;
@@ -222,6 +231,7 @@ export class EntityValues {
       this.read(region.height);
     }
     this.read(s.filter);
+    this.read(s.shapeHalfSize);
   }
 
   /** Accept the pose without accepting scale changes that the script has not sent. */
@@ -234,7 +244,22 @@ export class EntityValues {
     old.rotation = t.rotation;
   }
 
-  hasPositionChange({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
+  /** Accept the pose without accepting changes of the scale or `z` that the script has not sent. */
+  acceptPhysicsPose2d({ transform2d: t }: RuntimeEntity): void {
+    this.transform2d ??= transform2DValues(t);
+    const old = this.transform2d;
+    old.x = t.x;
+    old.y = t.y;
+    old.rotation = t.rotation;
+  }
+
+  hasPositionChange2d({ hasTransform2d, transform2d: t }: RuntimeEntity): boolean {
+    const old = this.transform2d;
+    if (!old) return hasTransform2d;
+    return !hasTransform2d || old.x !== t.x || old.y !== t.y;
+  }
+
+  hasPositionChange3d({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
     const old = this.transform3d;
     if (!old) return hasTransform3d;
     return !hasTransform3d || old.x !== t.x || old.y !== t.y || old.z !== t.z;
@@ -274,6 +299,7 @@ export class EntityValues {
     this.read(p.shadows);
     this.read(p.shadowDepthBias);
     this.read(p.shadowNormalBias);
+    this.readLayerSelection(p.shadowCasterLayers);
   }
 
   private readSpotLight(s: SpotLight | null): void {
@@ -287,9 +313,10 @@ export class EntityValues {
     this.read(s.shadows);
     this.read(s.shadowDepthBias);
     this.read(s.shadowNormalBias);
+    this.readLayerSelection(s.shadowCasterLayers);
   }
 
-  private readBody(body: Body | null): void {
+  private readBody(body: Body2D | Body3D | null): void {
     this.read(body !== null);
     if (!body) return;
     this.read(body.kind);
@@ -360,11 +387,48 @@ export class EntityValues {
   private readCharacterBody(character: CharacterBody2D | CharacterBody3D | null): void {
     this.read(character !== null);
     if (!character) return;
+    this.read(character.motionMode);
     this.read(character.floorMaxAngle);
     this.read(character.floorSnapLength);
     this.read(character.safeMargin);
     this.read(character.maxStepHeight);
     this.read(character.minStepWidth);
+  }
+
+  private readJoint(joint: Joint2D | Joint3D | null): void {
+    this.read(joint !== null);
+    if (!joint) return;
+    this.read(joint.kind);
+    this.read(joint.enabled);
+    this.readVector(joint.anchor);
+    this.readVector(joint.axis);
+    this.readLimits(joint.limitsDegrees);
+    this.readLimits(joint.limits);
+    if (joint instanceof Joint3D) {
+      this.read(joint.swingDegrees);
+      this.readLimits(joint.twistDegrees);
+    }
+  }
+
+  private readVector(vector: Readonly<Vector2 | Vector3> | null): void {
+    this.read(vector !== null);
+    if (!vector) return;
+    this.read(vector.x);
+    this.read(vector.y);
+    if (vector instanceof Vector3) this.read(vector.z);
+  }
+
+  private readLimits(limits: JointLimits | null): void {
+    this.read(limits?.[0] ?? null);
+    this.read(limits?.[1] ?? null);
+  }
+
+  private readLayerSelection(layers: ViewLayerSelection): void {
+    this.read(layers === 'all');
+    if (layers !== 'all') {
+      this.read(layers.length);
+      layers.forEach((name) => this.read(name));
+    }
   }
 
   private readTextureCamera(camera: TextureCamera2D | TextureCamera3D | null): void {
@@ -373,11 +437,7 @@ export class EntityValues {
     this.read(camera.target);
     this.read(camera.order);
     this.read(camera.active);
-    this.read(camera.layers === 'all');
-    if (camera.layers !== 'all') {
-      this.read(camera.layers.length);
-      camera.layers.forEach((name) => this.read(name));
-    }
+    this.readLayerSelection(camera.layers);
     const { clear } = camera;
     this.read(clear === 'sky');
     if (clear !== 'sky') this.readColor(clear);
@@ -462,6 +522,8 @@ export class EntityValues {
         return this.readCollider3D(data.collider3d);
       case 'character_body':
         return this.readCharacterBody(data.characterBody);
+      case 'joint':
+        return this.readJoint(data.joint);
     }
   }
 

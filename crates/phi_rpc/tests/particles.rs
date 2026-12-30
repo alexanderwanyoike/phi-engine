@@ -1,8 +1,9 @@
 //! Tests the particle methods of the RPC.
 
 use std::path::Path;
+use std::time::Duration;
 
-use phi_asset::{AssetServer, MemoryReader};
+use phi_asset::{AssetPath, AssetServer, MemoryReader, WaitError};
 use phi_core::Color;
 use phi_core::{App, Entity};
 use phi_rpc::INVALID_PARAMS;
@@ -15,6 +16,9 @@ use serde_json::{json, Value};
 const SPARKS: &str = "assets/effects/sparks.vfx";
 const SMOKE: &str = "assets/effects/smoke.vfx";
 const BROKEN: &str = "assets/effects/broken.vfx";
+/// An effect whose image is not in the project.
+const INKED: &str = "assets/effects/inked.vfx";
+const INK: &str = "assets/images/ink.png";
 
 /// An app with the effect `SPARKS` in its asset store and one empty entity.
 struct ParticleRpc {
@@ -35,6 +39,10 @@ impl ParticleRpc {
             .unwrap();
         reader
             .insert(BROKEN, br#"{ "emitters": [{ "name": "x" }] }"#.to_vec())
+            .unwrap();
+        let inked = json!({ "emitters": [{ "name": "ink", "lifetime": 1, "image": INK }] });
+        reader
+            .insert(INKED, inked.to_string().into_bytes())
             .unwrap();
         let smoke = json!({ "emitters": [{ "name": "puffs", "lifetime": 2 }] });
         reader
@@ -504,5 +512,30 @@ fn a_refused_emitter_patch_loads_no_image() {
     assert_eq!(
         server.state(&phi_asset::AssetPath::new(image).unwrap()),
         None
+    );
+}
+
+#[test]
+fn particles_effects_gives_the_error_of_a_missing_image_of_an_effect() {
+    let mut test = ParticleRpc::new();
+    let server = test.app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.load::<phi_scene::ParticleEffect>(INKED).unwrap();
+    let path = |path: &str| [AssetPath::new(path).unwrap()];
+    let timeout = Duration::from_secs(2);
+    server.wait_ready(&path(INKED), timeout).unwrap();
+    // The effect requests its image when it loads.
+    let waited = server.wait_ready(&path(INK), timeout);
+    assert!(matches!(waited, Err(WaitError::Failed(_))), "{waited:?}");
+
+    let listing = test.call("particles.effects", json!({})).unwrap();
+    assert_eq!(
+        listing["effects"][0],
+        json!({
+            "path": INKED,
+            "state": "failed",
+            "emitters": ["ink"],
+            "users": [],
+            "error": format!("{INK}: the file is not in the project")
+        })
     );
 }

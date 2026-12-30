@@ -1,8 +1,6 @@
 import { Color } from '../math/Color';
 import { Vector3 } from '../math/Vector3';
 import type { CameraClear } from './CameraClear';
-import type { ViewLayerSelection } from './ViewLayerSelection';
-import { checkViewLayerName } from '../runtime/ViewNames';
 
 export function cameraNumber(property: string, value: number, example = 0.5): number {
   if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
@@ -28,24 +26,6 @@ export function cameraFov(property: string, value: number): number {
     );
   }
   return value;
-}
-
-function nameList(value: unknown): boolean {
-  return (
-    Array.isArray(value) &&
-    Array.from(value).every((name: unknown) => typeof name === 'string' && name.length > 0)
-  );
-}
-
-export function cameraLayers(property: string, value: ViewLayerSelection): ViewLayerSelection {
-  if (value === 'all') return value;
-  if (!nameList(value)) {
-    throw new Error(
-      `${property} needs all or a list of layer names, such as ['default']. It got ${JSON.stringify(value)}.`,
-    );
-  }
-  value.forEach((name) => checkViewLayerName(property, name));
-  return Object.freeze([...value]);
 }
 
 export function cameraColor(property: string, value: Color): Readonly<Color> {

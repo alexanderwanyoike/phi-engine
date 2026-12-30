@@ -6,6 +6,8 @@ import type { CursorState } from './CursorState';
 import type { InputDevice } from './InputDevice';
 import type { KeyName } from './KeyName';
 import type { PressQuestion } from './PressQuestion';
+import type { Pulse } from './Pulse';
+import type { VibrationStatus } from './VibrationStatus';
 
 export interface InputService {
   /** Asks a question about an action of phi.toml. The question gives the type of the answer. */
@@ -30,4 +32,18 @@ export interface InputService {
    * to show the control help of that device.
    */
   readonly lastDevice: InputDevice;
+  /**
+   * Plays a pulse on the gamepad that the player used last. It adds to the pulses that play now.
+   * It does nothing where vibration is not possible.
+   */
+  vibrate(pulse: Pulse): void;
+  /** Stops all pulses. */
+  stopVibration(): void;
+  /**
+   * Tells if the gamepad and the strength of the player permit a pulse. It has the value from the
+   * start of the script step. A game pause ends the pulses from before the pause, and with no
+   * focus or during a held load no pulse plays, also when this is `ready`. It differs between
+   * computers, so use it for menus and not for game rules.
+   */
+  readonly vibration: VibrationStatus;
 }

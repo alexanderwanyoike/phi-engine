@@ -378,6 +378,9 @@ fn an_agent_reads_the_display() {
             { "id": "headless-2", "width": 1920, "height": 1080, "primary": false }
         ])
     );
+    // The player selected no monitor, and the window is on the first one.
+    assert_eq!(state["current"]["monitor"], Value::Null);
+    assert_eq!(state["window_monitor"], "headless-1");
     assert_eq!(
         state["modes"],
         json!([

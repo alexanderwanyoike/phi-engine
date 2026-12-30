@@ -11,17 +11,24 @@ import type { ParticlesBus } from '../particles/ParticlesBus';
 import { isParticlesKey, type ParticlesKey } from '../particles/ParticlesKey';
 import type { AnimatorWire } from './AnimationWire';
 import type { ParticlesWire } from './ParticlesWire';
+import type { RigWire } from './RigWire';
+import { PhysicsRig } from '../physics/PhysicsRig';
+import type { RigHost } from '../physics/RigHost';
+import { isPhysicsRigKey, type PhysicsRigKey } from '../physics/PhysicsRigKey';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { describeTransformValue } from './transformCoordinates';
 import { readWorld, worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
-import type { Body } from '../physics/Body';
+import type { Body2D } from '../physics/Body2D';
+import type { Body3D } from '../physics/Body3D';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
+import type { Joint2D } from '../physics/Joint2D';
+import type { Joint3D } from '../physics/Joint3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import {
   checkComponentFields,
@@ -85,10 +92,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
     mesh3d: Mesh3D | null;
     pointLight: PointLight | null;
     spotLight: SpotLight | null;
-    body: Body | null;
+    body: Body2D | Body3D | null;
     collider2d: Collider2D | null;
     collider3d: Collider3D | null;
     characterBody: CharacterBody2D | CharacterBody3D | null;
+    joint: Joint2D | Joint3D | null;
   } = {
     textureCamera2d: null,
     textureCamera3d: null,
@@ -101,6 +109,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     collider2d: null,
     collider3d: null,
     characterBody: null,
+    joint: null,
   };
 
   public readonly components: Component[] = [];
@@ -108,6 +117,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
   private animator: Animator | null = null;
 
   private particles: Particles | null = null;
+
+  private rig: PhysicsRig | null = null;
+
+  /** A part of a rig that a start made free of the clip, up to the end of its blend. */
+  [internal.startedRigPart] = false;
 
   private readonly componentNames = new WeakMap<Component, string>();
 
@@ -322,6 +336,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
     else this.animator = Animator[internal.createAnimator](this, state, bus, this.world);
   }
 
+  [internal.syncRig](state: RigWire, host: RigHost): void {
+    if (this.rig) this.rig[internal.updateRig](state);
+    else this.rig = PhysicsRig[internal.createRig](this.id, state, host);
+  }
+
   [internal.syncParticles](state: ParticlesWire | null, bus: ParticlesBus): void {
     if (!state) this.particles = null;
     else if (this.particles) this.particles[internal.updateParticles](state);
@@ -332,13 +351,22 @@ export class RuntimeEntity implements Entity, TransformOwner {
     type: AnimatorKey<M, L>,
   ): Animator<M, L> | null;
   get<E extends EffectPath>(type: ParticlesKey<E>): Particles<E> | null;
+  get<M extends ModelPath>(type: PhysicsRigKey<M>): PhysicsRig<M> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
-  get(type: EngineDataClass<EngineData> | AnimatorKey<string> | ParticlesKey<string>): unknown {
+  get(
+    type:
+      | EngineDataClass<EngineData>
+      | AnimatorKey<string>
+      | ParticlesKey<string>
+      | PhysicsRigKey<string>,
+  ): unknown {
     if (typeof type !== 'function') {
       if (isParticlesKey(type)) return this.#particlesOf(type);
+      if (isPhysicsRigKey(type)) return this.#rigOf(type);
       if (!type || type[internal.animatorKey] !== true) {
         throw new TypeError(
-          'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+          'get() needs a data class, Animator.of(model), Particles.of(effect) or ' +
+            'PhysicsRig.of(model).',
         );
       }
       const { animator } = this;
@@ -355,6 +383,14 @@ export class RuntimeEntity implements Entity, TransformOwner {
     // The script can change the data at any time, so flush compares it from now on.
     if (data) this.world[internal.watchEntity](this);
     return data;
+  }
+
+  #rigOf(key: PhysicsRigKey<string>): PhysicsRig | null {
+    const { rig } = this;
+    if (!rig || rig.model === key.model) return rig;
+    throw new Error(
+      `get(PhysicsRig.of('${key.model}')) found the PhysicsRig of ${String(rig.model)}.`,
+    );
   }
 
   #particlesOf(key: ParticlesKey<string>): Particles | null {
@@ -380,6 +416,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
       collider2d,
       collider3d,
       characterBody,
+      joint,
     } = this[internal.engineData];
     if (textureCamera2d instanceof type) return textureCamera2d;
     if (textureCamera3d instanceof type) return textureCamera3d;
@@ -392,6 +429,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     if (collider2d instanceof type) return collider2d;
     if (collider3d instanceof type) return collider3d;
     if (characterBody instanceof type) return characterBody;
+    if (joint instanceof type) return joint;
     return null;
   }
 

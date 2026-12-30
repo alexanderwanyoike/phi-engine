@@ -4,8 +4,11 @@ use crate::animation_tool_schemas::animation_tool_definitions;
 use crate::audio_tool_schemas::audio_tool_definitions;
 use crate::display_tool_schemas::display_tool_definitions;
 use crate::particle_tool_schemas::particle_tool_definitions;
+use crate::physics_tool_schemas::physics_tool_definitions;
+use crate::ragdoll_tool_schemas::ragdoll_tool_definitions;
 use crate::save_tool_schemas::save_tool_definitions;
 use crate::settings_tool_schemas::settings_tool_definitions;
+use crate::vibration_tool_schemas::vibration_tool_definitions;
 
 pub(crate) fn raw_tool_definitions() -> Value {
     let mut tools = json!([
@@ -44,7 +47,8 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "scale_y": { "type": "number" },
                     "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "emissive": { "type": "number" },
-                    "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] }
+                    "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
+                    "shape_half_size": { "type": "number", "exclusiveMinimum": 0, "description": "The half size of the shape at a scale of 1. The default is 1." }
                 }
             }
         },
@@ -141,6 +145,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "emissive": { "type": "number" },
                     "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
+                    "shape_half_size": { "type": "number", "exclusiveMinimum": 0, "description": "The half size of the shape at a scale of 1." },
                     "visible": { "type": "boolean" },
                     "material": material_patch_schema()
                 }
@@ -171,13 +176,13 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_export_json",
             "rpcMethod": "scene.export",
-            "description": "Export the active scene as a version 21 scene file. It keeps cameras, lighting, post-process settings, physics data and particles. Each root has its children nested in order, including bone attachments.",
+            "description": "Export the active scene as a scene file of the current version. It keeps cameras, lighting, post-process settings, physics data and particles. Each root has its children nested in order, including bone attachments. If the loader would refuse a physics field, it gives the error of the loader with the id and the name of the entity in place of a file.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "prefab_export_json",
             "rpcMethod": "prefab.export",
-            "description": "Export a prefab file with the live animation markers of the model members of one of its instances. The other fields stay as they are in the file.",
+            "description": "Export a prefab file with the live animation markers and the changed physics rigs of the model members of one of its instances. The other fields stay as they are in the file.",
             "inputSchema": {
                 "type": "object",
                 "required": ["path", "id"],
@@ -234,6 +239,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "sky_horizon_glow": color_schema("A band of light that the sky adds at the horizon. Black adds no band."),
                     "sky_light_intensity": { "type": "number", "minimum": 0, "description": "Intensity of procedural sky light. Zero keeps the legacy ambient light." },
                     "sky_light_rotation": { "type": "number", "description": "Tilt of the sky light about world X, in radians." },
+                    "sky_turn": { "type": "number", "description": "Turn of the sky and its light about world Y, in radians. A positive turn is counter-clockwise seen from above. A change of the turn draws the sky light of a sky material again, so a turn in each frame costs that redraw in each frame." },
                     "sky_ambient": color_schema("The ambient light from above."),
                     "ground_ambient": color_schema("The ambient light from below."),
                     "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
@@ -367,9 +373,12 @@ pub(crate) fn raw_tool_definitions() -> Value {
         animation_tool_definitions()
             .into_iter()
             .chain(particle_tool_definitions())
+            .chain(physics_tool_definitions())
+            .chain(ragdoll_tool_definitions())
             .chain(audio_tool_definitions())
             .chain(save_tool_definitions())
             .chain(settings_tool_definitions())
+            .chain(vibration_tool_definitions())
             .chain(display_tool_definitions()),
     );
     tools
@@ -395,7 +404,14 @@ fn spot_light_schema() -> Value {
             "outer_angle": {"type": "number", "description": "Outer cone half-angle in radians."},
             "shadows": {"type": "boolean", "description": "Cast shadows on Full and Standard; defaults to false."},
             "shadow_depth_bias": {"type": "number", "description": "Offset toward the spot light; defaults to 0.02."},
-            "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."}
+            "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."},
+            "shadow_caster_layers": {
+                "description": "The view layers whose meshes cast shadows from this light. \"all\" is the default. An empty list casts no shadow.",
+                "oneOf": [
+                    {"const": "all"},
+                    {"type": "array", "items": {"type": "string"}}
+                ]
+            }
         },
         "additionalProperties": false
     })

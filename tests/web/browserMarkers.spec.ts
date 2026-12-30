@@ -43,9 +43,10 @@ const browserLog = async (page: Page, backend: TestBackend, steps: number): Prom
           await previous;
           await game.stepFixed({});
         }, Promise.resolve());
-        const { positions } = await game.state();
+        const { positions, duplicates } = await game.state();
         return {
           backend: canvas.getContext(webgpu ? 'webgpu' : 'webgl2') !== null,
+          duplicates,
           log: Object.keys(positions)
             .filter((name) => name.startsWith('log '))
             .sort(),
@@ -57,6 +58,7 @@ const browserLog = async (page: Page, backend: TestBackend, steps: number): Prom
     { gameFiles: files, fixedSteps: steps, webgpu: backend === 'full' },
   );
   expect(played.backend).toBe(true);
+  expect(played.duplicates).toBeUndefined();
   return played.log;
 };
 

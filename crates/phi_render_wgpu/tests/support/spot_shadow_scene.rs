@@ -1,4 +1,5 @@
 use phi_render::{FrameDesc, SpotCone, SpotLightDesc};
+use phi_scene::LayerMask;
 
 use super::point_shadow_scene;
 
@@ -15,6 +16,7 @@ pub fn frame(shadows: bool) -> FrameDesc {
         shadows,
         shadow_depth_bias: 0.02,
         shadow_normal_bias: 1.8,
+        shadow_caster_mask: LayerMask::ALL,
     });
     frame
 }

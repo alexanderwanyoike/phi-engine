@@ -14,7 +14,7 @@ Rust has no change ticks. `phi_core` keeps each component in a map, and many wri
 `phi_script` keeps a Rust copy of the shared components that the scripts last had (`ScriptCopies`). In each phase, it compares the world with that copy and sends each changed component in `entity_updates` (script protocol 36). It sends them until a step succeeds.
 
 - After a successful step and its commands, the copy becomes the world. The world then has the script changes, so the scripts do not get their own changes back.
-- Rust sends each body pose in `body_poses`, so a body pose is not a change.
+- Rust sends each body pose in `body_poses` or `body_poses_2d`, so a body pose is not a change.
 - The scripts write a Rust value only when the component has no script change that Rust does not have yet. Then the Rust value becomes their last value. A script write in the same phase applies after it.
 - So for one component, the later writer in frame order wins. A tool change and a script change to two different components both stay.
 
@@ -25,7 +25,7 @@ This follows bevy_rapier, which compares with the last value that it synced, and
 - The scripts see a tool change by the next phase, and a script that sets its old value again sends it.
 - In each phase, Rust reads two times the transforms, sprites, meshes, texture cameras, view layers, lights, bodies, colliders and character bodies of each entity that the scripts have. It reads them once to compare and once to refresh the copy after the step. Only the changed entities go on the wire.
 - Animated bones and other entities that a Rust system moves go to the scripts while they move.
-- Protocol 36 covers the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies. Body poses stay in `body_poses`.
+- Protocol 36 covers the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies. Body poses stay in `body_poses` and `body_poses_2d`.
 - Rust still does not correct a script value that it refused.
 
 ## Sources

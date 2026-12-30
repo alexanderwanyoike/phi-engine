@@ -4,7 +4,8 @@ import type { FadeOptions } from '../audio/FadeOptions';
 import type { StopOptions } from '../audio/StopOptions';
 import type { AudioBusWire } from './AudioWire';
 import type { AudioCommands } from './AudioCommands';
-import { checkFade, checkStop, checkVolume, describe } from './checkAudioValues';
+import { checkFade, checkStop, checkVolume } from './checkAudioValues';
+import { describe } from './describe';
 
 export class RuntimeAudioBus implements AudioBus {
   #volume: number;

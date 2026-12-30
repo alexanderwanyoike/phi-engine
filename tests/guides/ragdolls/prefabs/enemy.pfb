@@ -1,0 +1,75 @@
+{
+  "version": 24,
+  "root": {
+    "name": "Enemy",
+    "transform3d": { "position": [0, 1.01, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+    "character_body": {},
+    "collider3d": {
+      "shape": { "capsule": { "radius": 0.3, "height": 2 } },
+      "layers": ["enemies"],
+      "mask": ["world"]
+    },
+    "scripts": [{ "component": "Enemy", "props": {} }],
+    "children": [
+      {
+        "name": "Body",
+        "model": "assets/models/block.glb",
+        "transform3d": { "position": [0, -1.0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+        "physics_rig": {
+          "layers": ["enemy_parts"],
+          "mask": ["world", "enemy_parts"],
+          "parts": [
+            {
+              "bone": "Hips",
+              "shape": { "box": { "half_extents": [0.25, 0.1, 0.15] } },
+              "offset": [0, 0, 0],
+              "mass": 8
+            },
+            {
+              "bone": "Spine",
+              "shape": { "box": { "half_extents": [0.25, 0.3, 0.15] } },
+              "offset": [0, 0.3, 0],
+              "mass": 12,
+              "joint": { "kind": "ball", "swing_degrees": 30 }
+            },
+            {
+              "bone": "Head",
+              "shape": { "box": { "half_extents": [0.15, 0.15, 0.15] } },
+              "offset": [0, 0.16, 0],
+              "mass": 4,
+              "joint": { "kind": "ball", "swing_degrees": 40 }
+            },
+            {
+              "bone": "ArmLeft",
+              "shape": { "box": { "half_extents": [0.07, 0.35, 0.07] } },
+              "offset": [0, -0.33, 0],
+              "mass": 3,
+              "joint": { "kind": "ball", "swing_degrees": 90 }
+            },
+            {
+              "bone": "ArmRight",
+              "shape": { "box": { "half_extents": [0.07, 0.35, 0.07] } },
+              "offset": [0, -0.33, 0],
+              "mass": 3,
+              "joint": { "kind": "ball", "swing_degrees": 90 }
+            },
+            {
+              "bone": "LegLeft",
+              "shape": { "box": { "half_extents": [0.09, 0.45, 0.1] } },
+              "offset": [0, -0.45, 0],
+              "mass": 6,
+              "joint": { "kind": "hinge", "axis": [1, 0, 0], "limits_degrees": [-100, 30] }
+            },
+            {
+              "bone": "LegRight",
+              "shape": { "box": { "half_extents": [0.09, 0.45, 0.1] } },
+              "offset": [0, -0.45, 0],
+              "mass": 6,
+              "joint": { "kind": "hinge", "axis": [1, 0, 0], "limits_degrees": [-100, 30] }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

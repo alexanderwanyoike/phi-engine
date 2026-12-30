@@ -3,13 +3,17 @@ use crate::model_placement::spawn_prepared_model;
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
+use crate::rig_check::check_rig;
+use crate::rig_placement::place_rig_parts;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::physics::{
-    validate_entity_layers, validate_physics_dimensions, validate_physics_entity,
+    check_prefab_bodies, live_bodies_above_children, set_joint_rests, validate_entity_layers,
+    validate_joint_fields, validate_physics_dimensions, validate_physics_entity, BodiesAbove,
+    NodeParts,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
@@ -67,6 +71,12 @@ pub enum PrefabPlacementError {
         #[source]
         source: Box<crate::MarkerFileError>,
     },
+    #[error("prefab {path}: {source}")]
+    Rig {
+        path: String,
+        #[source]
+        source: Box<ScenePhysicsError>,
+    },
     #[error("prefab {path} has invalid physics: {source}")]
     Physics {
         path: String,
@@ -114,12 +124,48 @@ impl PreparedPrefab {
         &self,
         layers: &crate::ViewLayerNames,
     ) -> Result<(), PrefabPlacementError> {
-        self.prefab
-            .validate_view_layers(layers)
-            .map_err(|source| PrefabPlacementError::ViewLayer {
+        let at = |source| PrefabPlacementError::ViewLayer {
+            path: self.path.as_str().to_owned(),
+            source,
+        };
+        self.prefab.validate_view_layers(layers).map_err(at)?;
+        if let Some(root) = &self.root {
+            crate::view_layer::validate_entity(root, "root", layers).map_err(at)?;
+        }
+        Ok(())
+    }
+
+    /// Checks the prefab as this placement gives it, below the bodies `above` of the scene.
+    pub(crate) fn check_joined_bodies(
+        &self,
+        instance: &PrefabInstanceNode,
+        path: &str,
+        above: &BodiesAbove,
+    ) -> Result<(), PrefabPlacementError> {
+        self.check_bodies(instance, path, above, BodiesAbove::check)
+    }
+
+    fn has_joint(&self) -> bool {
+        self.prefab.nodes().iter().any(|node| {
+            node.node
+                .as_entity()
+                .is_some_and(|entity| entity.joint.is_some())
+        })
+    }
+
+    fn check_bodies(
+        &self,
+        instance: &PrefabInstanceNode,
+        path: &str,
+        above: &BodiesAbove,
+        check: impl Fn(&BodiesAbove, &NodeParts<'_>, &str) -> Result<(), ScenePhysicsError>,
+    ) -> Result<(), PrefabPlacementError> {
+        check_prefab_bodies(&self.prefab, Some((instance, path)), above, check).map_err(|source| {
+            PrefabPlacementError::Physics {
                 path: self.path.as_str().to_owned(),
-                source,
-            })
+                source: Box::new(source),
+            }
+        })
     }
 
     pub(crate) fn prepare_attachments(
@@ -142,6 +188,25 @@ impl PreparedPrefab {
                     .into(),
                     error => error,
                 })?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Checks the `physics_rig` field of each model placement with its loaded model.
+    pub(crate) fn check_rigs(
+        &self,
+        world: &World,
+        models: &PreparedModels,
+    ) -> Result<(), PrefabPlacementError> {
+        for node in self.prefab.nodes() {
+            if let SceneNode::Model(instance) = node.node {
+                check_rig(world, instance, models.get(&instance.model), &node.path).map_err(
+                    |source| PrefabPlacementError::Rig {
+                        path: self.path.as_str().to_owned(),
+                        source: Box::new(source),
+                    },
+                )?;
             }
         }
         Ok(())
@@ -220,7 +285,12 @@ pub fn spawn_prefab(
     let layers = world
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
-    let mut prepared = prepare_prefab(library, instance, Some(layers))?;
+    let mut prepared = prepare_prefab(library, instance, layers)?;
+    if prepared.has_joint() {
+        // A collider that cannot join its body is only a warning of the physics in a running game.
+        let above = live_bodies_above_children(world, parent);
+        prepared.check_bodies(instance, "the spawn", &above, BodiesAbove::check_joint)?;
+    }
     prepared.validate_texture_cameras(
         world
             .get_resource::<crate::RenderTextures>()
@@ -238,14 +308,19 @@ pub fn spawn_prefab(
     meshes.check_materials(world, prepared.mesh_files())?;
     let models = PreparedModels::new(world, prepared.model_instances())?;
     prepared.check_animators(world)?;
+    prepared.check_rigs(world, &models)?;
     prepared.prepare_attachments(&models)?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])
+    let spawned =
+        spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models);
+    place_rig_parts(world, &spawned);
+    set_joint_rests(world, &spawned);
+    Ok(spawned[0])
 }
 
 pub(crate) fn prepare_prefab(
     library: &PrefabLibrary,
     instance: &PrefabInstanceNode,
-    layers: Option<&CollisionLayerNames>,
+    layers: &CollisionLayerNames,
 ) -> Result<PreparedPrefab, PrefabPlacementError> {
     let (path, prefab) =
         library
@@ -267,9 +342,7 @@ pub(crate) fn prepare_prefab(
         path: path.as_str().to_owned(),
         source: Box::new(source),
     };
-    if let Some(layers) = layers {
-        prefab.validate_physics(layers).map_err(physics_error)?;
-    }
+    prefab.validate_physics(layers).map_err(physics_error)?;
     let mut components = Vec::new();
     for (component, props) in &instance.props {
         let engine = root
@@ -312,21 +385,13 @@ pub(crate) fn prepare_prefab(
             component.apply(&mut effective);
         }
         validate_physics_entity(&effective, "root").map_err(physics_error)?;
-        if let Some(layers) = layers {
-            validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
-        }
+        validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
         Some(Box::new(effective))
     };
     if let Some(effective) = overridden_root.as_deref().or(root) {
-        validate_physics_dimensions(
-            effective,
-            "root",
-            effective.transform2d.is_some()
-                || instance.transform2d.is_some_and(|patch| !patch.is_empty()),
-            effective.transform3d.is_some()
-                || instance.transform3d.is_some_and(|patch| !patch.is_empty()),
-        )
-        .map_err(physics_error)?;
+        let parts = NodeParts::placed(effective, instance);
+        validate_physics_dimensions(&parts, "root").map_err(physics_error)?;
+        validate_joint_fields(&parts, "root").map_err(physics_error)?;
     }
     Ok(PreparedPrefab {
         path,

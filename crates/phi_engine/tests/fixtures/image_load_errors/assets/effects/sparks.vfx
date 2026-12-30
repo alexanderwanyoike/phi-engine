@@ -1,0 +1,3 @@
+{
+  "emitters": [{ "name": "sparks", "lifetime": 1, "rate": 8, "image": "assets/images/spark.png" }]
+}

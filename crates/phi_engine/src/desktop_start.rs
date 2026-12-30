@@ -18,7 +18,7 @@ pub fn run_windowed(app: App, config: WindowConfig) -> Result<(), HostError> {
     run_host(event_loop, host)
 }
 
-/// Opens the window, and answers the requests of the server before each frame.
+/// Opens the window, and answers the requests of the server when they come.
 #[cfg(feature = "live_tools")]
 pub(crate) fn run_windowed_with_rpc(
     app: App,

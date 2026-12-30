@@ -71,7 +71,9 @@ impl SunView {
         let caster_near = frame
             .meshes
             .iter()
-            .filter(|mesh| mesh.casts_shadow())
+            .filter(|mesh| {
+                mesh.casts_shadow() && frame.sun.shadow_caster_mask.includes(mesh.layer_bit)
+            })
             .filter_map(|mesh| closest_depth(mesh, light_from_world, &frame.assets))
             .fold(f32::NEG_INFINITY, f32::max);
         Some(Self {

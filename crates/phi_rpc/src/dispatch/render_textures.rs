@@ -1,7 +1,7 @@
 use phi_core::App;
 use phi_render::{
-    headless_capture_size, FrameDesc, RenderLevel, RenderSettings, TextureCameraKind, ViewCamera,
-    ViewSkip,
+    headless_capture_size, FrameDesc, FrameStats, RenderLevel, RenderSettings, TextureCameraKind,
+    ViewCamera, ViewSkip,
 };
 use phi_ui::UiViewport;
 use serde_json::{json, Value};
@@ -21,12 +21,17 @@ impl RpcDispatcher {
         let output = self.texture_output_size(app);
         let preference = app.world.resource_or_default::<RenderSettings>().level;
         let level = self.render_info(app, preference)?.level;
+        let max = app
+            .world
+            .get_resource::<FrameStats>()
+            .and_then(|stats| stats.max_texture_size)
+            .unwrap_or(u32::MAX);
         let frame = FrameDesc::extract(&app.world);
         let textures: Vec<_> = frame
             .render_textures
             .iter()
             .map(|texture| {
-                let (width, height) = texture.pixel_size(output);
+                let (width, height) = texture.size_within(output, max);
                 let aspect = width as f32 / height as f32;
                 let views = frame
                     .views

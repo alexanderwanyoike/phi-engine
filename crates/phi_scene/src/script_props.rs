@@ -23,6 +23,8 @@ const ENGINE_MEMBERS: &[&str] = &[
     "onUpdate",
     "onTriggerEnter",
     "onTriggerExit",
+    "onContactEnter",
+    "onContactExit",
     "onDestroy",
 ];
 

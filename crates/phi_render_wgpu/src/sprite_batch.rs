@@ -25,11 +25,12 @@ impl SpriteInstance {
 
     fn new(sprite: &SpriteDesc, uv_rect: [f32; 4]) -> Self {
         let tr = &sprite.transform;
+        let scale = sprite.quad_scale();
         Self {
             pos_rot_z: [tr.position.x, tr.position.y, tr.rotation, tr.z],
             scale_shape_em: [
-                tr.scale.x,
-                tr.scale.y,
+                scale.x,
+                scale.y,
                 sprite.shape.as_u32() as f32,
                 sprite.emissive,
             ],

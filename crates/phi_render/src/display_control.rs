@@ -90,9 +90,14 @@ impl DisplayControl {
         &self.lists.modes
     }
 
-    /// The id of the monitor that the window is on, if the system gives it.
+    /// The id of the item of `monitors` that has the window. `None` when the system gives no
+    /// monitor of the window, or one that is not in the list, such as a monitor that went away.
     pub fn window_monitor(&self) -> Option<&str> {
-        self.lists.window_monitor.as_deref()
+        let id = self.lists.window_monitor.as_deref()?;
+        self.monitors()
+            .iter()
+            .any(|monitor| monitor.id == id)
+            .then_some(id)
     }
 
     /// The values that the display uses now.

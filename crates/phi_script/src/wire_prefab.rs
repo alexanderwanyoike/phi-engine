@@ -23,6 +23,10 @@ pub(crate) struct WirePrefabNode<'a> {
     tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     animator: Option<WireAnimatorData>,
+    /// The parts of the rig of a model node, so a script that spawns the prefab can start it in
+    /// the same phase.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rig: Option<WirePrefabRig<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -33,6 +37,19 @@ pub(crate) struct WirePrefabNode<'a> {
     physics: WirePhysicsData<'a>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     scripts: Vec<WireScriptAttachment<'a>>,
+}
+
+#[derive(Debug, Serialize)]
+struct WirePrefabRig<'a> {
+    model: String,
+    parts: Vec<WirePrefabRigPart<'a>>,
+}
+
+#[derive(Debug, Serialize)]
+struct WirePrefabRigPart<'a> {
+    node: usize,
+    bone: &'a str,
+    above: Option<usize>,
 }
 
 impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
@@ -46,6 +63,18 @@ impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
                 .animator
                 .as_ref()
                 .map(|state| WireAnimatorData::idle(state, &node.animator_targets)),
+            rig: node.rig.as_ref().map(|rig| WirePrefabRig {
+                model: rig.model.to_string(),
+                parts: rig
+                    .parts
+                    .iter()
+                    .map(|part| WirePrefabRigPart {
+                        node: part.node,
+                        bone: &part.bone,
+                        above: part.above,
+                    })
+                    .collect(),
+            }),
             transform2d: entity.transform2d.as_ref().map(Into::into),
             transform3d: entity.transform3d.as_ref().map(Into::into),
             render: WireRenderData::from_file(entity),

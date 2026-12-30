@@ -1,7 +1,7 @@
 //! A desktop window goes to exclusive fullscreen at a listed video mode, and the desktop gets its
 //! own mode back. Each test starts a virtual X11 screen of its own and changes only that screen.
-//! The tests need Xvfb, xrandr, metacity, wmctrl, xmessage and xdotool, so `cargo test` runs them only on
-//! request. CI and a Linux computer run them with
+//! The tests need Xvfb, xrandr, metacity, wmctrl, xmessage, xdotool and an OpenGL driver, so
+//! `cargo test` runs them only on request. CI and a Linux computer run them with
 //! `cargo test --workspace --test window_modes -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
 
@@ -11,12 +11,15 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use phi_rpc::{RpcClient, RpcSession};
 use serde_json::{json, Value};
 
 #[path = "support/fixture_copy.rs"]
 mod fixture_copy;
 #[path = "support/fixture_files.rs"]
 mod fixture_files;
+#[path = "window_modes/requests_before_renderer.rs"]
+mod requests_before_renderer;
 #[path = "support/running.rs"]
 mod running;
 #[path = "support/virtual_screen.rs"]
@@ -129,7 +132,7 @@ impl Window {
                 let size = [width.to_string(), height.to_string()];
                 let drag = ["search", "--name", GAME, "windowsize", &size[0], &size[1]];
                 assert!(self.run("xdotool", &drag));
-                self.wait_for_sent_events();
+                self.wait_for_window_update();
             }
             self.current()["window_size"] == size
         });
@@ -164,10 +167,19 @@ impl Window {
     /// Waits until the game handled each event that the screen sent before this call. A key that
     /// is down when the game handles the focus is not a new press.
     fn wait_for_sent_events(&self) {
-        // The frame of the first answer can be older than the last event.
-        for _ in 0..2 {
-            self.display().expect("the state of the display");
-        }
+        // On X11, winit gives the game these events before the request.
+        self.display().expect("the state of the display");
+    }
+
+    /// Waits until the game read the window after the events that the screen sent before this
+    /// call. The host reads the window at the end of each turn of its event loop, so an answer in
+    /// the turn of the events comes before that read. The events can also come in the next turn,
+    /// so the wait is for a frame number two frames higher, which comes after that turn.
+    fn wait_for_window_update(&self) {
+        let frame = self.frame().as_u64().expect("a frame number");
+        wait_until("two frames after the events", || {
+            self.frame().as_u64().is_some_and(|now| now >= frame + 2)
+        });
     }
 
     /// Runs a program on the virtual screen and tells if it succeeded.
@@ -329,6 +341,33 @@ fn a_mode_change_from_outside_is_in_the_list_of_monitors() {
         (&monitor["width"], &monitor["height"]),
         (&json!(1920), &json!(1080))
     );
+}
+
+/// The frame limit of the game is 20, so each frame waits for up to 50 milliseconds. With an open
+/// connection, the change and the request come in the same wait in most rounds.
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_request_sees_the_changes_that_came_before_it() {
+    let window = Window::open("modes_before_request");
+    let session = RpcSession::load(&window.project).expect("the session of the game");
+    let mut client = RpcClient::connect(&session).expect("a connection to the game");
+    let modes = [("1920x1080", 1920), (SMALL, 1280)];
+
+    for (round, (size, width)) in (1..=10).zip(modes.into_iter().cycle()) {
+        // Each round starts at a different time of the frame.
+        sleep(Duration::from_millis(5 * round));
+        let mode = mode_name(size);
+        let same_screen = ["--fb", DESKTOP, "--output", "screen", "--mode", &mode];
+        xrandr(&window.screen, &same_screen);
+        let size = json!({ "width": 64 + round, "height": 64 });
+        let change = json!({ "size": size, "keep": true });
+        client
+            .call("render.set_display", change)
+            .expect("a change of the window");
+
+        let state = window.display().expect("the state of the display");
+        assert_eq!(state["monitors"][0]["width"], width, "round {round}");
+    }
 }
 
 #[test]
@@ -514,13 +553,13 @@ fn a_maximized_window_and_a_fullscreen_of_the_window_manager_give_no_window_size
         let add = format!("add,{state}");
         assert!(window.run("wmctrl", &["-r", GAME, "-b", &add]));
         wait_until("a large window", || window.width() > 2500);
-        window.wait_for_sent_events();
+        window.wait_for_window_update();
         assert_eq!(window.current()["window_size"], size, "{state}");
 
         let remove = format!("remove,{state}");
         assert!(window.run("wmctrl", &["-r", GAME, "-b", &remove]));
         wait_until("the old size", || window.size() == "700x400");
-        window.wait_for_sent_events();
+        window.wait_for_window_update();
         assert_eq!(window.current()["window_size"], size, "{state}");
     }
 }

@@ -9,7 +9,7 @@ use phi_core::App;
 #[cfg(not(target_arch = "wasm32"))]
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
-use phi_physics::{Physics3DPlugin, PhysicsSettings};
+use phi_physics::{Physics2DPlugin, Physics3DPlugin, PhysicsSettings};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
@@ -32,7 +32,7 @@ use crate::project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_watch::ProjectWatch;
 use crate::window::WindowConfig;
-use crate::ProjectRenderSettings;
+use crate::{PluginsMeta, ProjectRenderSettings};
 
 /// The name of the manifest file of a project.
 pub const MANIFEST_FILE: &str = "phi.toml";
@@ -240,6 +240,8 @@ pub struct ProjectManifest {
     pub physics: PhysicsSettings,
     #[serde(default)]
     pub audio: AudioSettings,
+    #[serde(default)]
+    pub plugins: PluginsMeta,
 }
 
 /// The manifest, scenes, prefabs, fonts and script source of a project in memory.
@@ -340,7 +342,7 @@ impl LoadedProject {
         }
         for (scene_path, scene) in &self.scenes {
             let paths = scene
-                .asset_paths(&self.prefabs)
+                .asset_paths(&self.prefabs, &self.manifest.physics.layers)
                 .map_err(|error| prefab_error(scene_path, error))?;
             check(scene_path, paths)?;
         }
@@ -558,9 +560,13 @@ impl LoadedProject {
             })
             .insert_resource(self.manifest.physics.clone())
             .add_plugin(Physics3DPlugin)
+            .add_plugin(Physics2DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
-            .add_plugin(phi_animation::AnimationPlugin)
-            .add_plugin(phi_particles::ParticlesPlugin)
+            .add_plugin(phi_animation::AnimationPlugin);
+        if self.manifest.plugins.ragdoll {
+            app.add_plugin(phi_ragdoll::RagdollPlugin);
+        }
+        app.add_plugin(phi_particles::ParticlesPlugin)
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
@@ -590,7 +596,7 @@ impl LoadedProject {
         }
         let mut paths = self
             .entry_scene()?
-            .asset_paths(&self.prefabs)
+            .asset_paths(&self.prefabs, &self.manifest.physics.layers)
             .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
         if let Some(path) = &self.manifest.render.default_material {
             paths.insert(path.asset_path().clone());

@@ -97,6 +97,7 @@ fn sprite(
         Sprite2D {
             color,
             image,
+            shape_half_size: 0.82,
             ..Default::default()
         },
     );

@@ -1,7 +1,7 @@
 use phi_asset::{AssetServer, Assets, Handle};
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    apply_scene_command, effect_load_error, patched_emitters, EmitterDesc, GlobalTransform2D,
+    apply_scene_command, entity_error, patched_emitters, EmitterDesc, GlobalTransform2D,
     GlobalTransform3D, ParticleDraws, ParticleEffect, ParticleSeeds, Particles, ParticlesState,
     SceneCommand,
 };
@@ -92,7 +92,8 @@ pub(crate) fn simulate_particles(world: &mut World) {
             // The actions wait on the component until the effect loads.
             let Some((loaded, version)) = loaded(&effects, effect) else {
                 // With no state, the scripts, RPC and MCP could not tell why nothing draws.
-                if let Some(error) = effect_load_error(world, entity) {
+                if let Some(error) = particle_world.load_errors.of(world, effect) {
+                    let error = entity_error(world, entity, error);
                     let state = ParticlesState {
                         playing,
                         finished: false,
@@ -120,8 +121,8 @@ pub(crate) fn simulate_particles(world: &mut World) {
             instance.write_draws(entity, tint, &mut draws);
             let mut state = instance.state(playing);
             // The file is a larger fault than a patch, so its error comes first.
-            if let Some(error) = effect_load_error(world, entity) {
-                state.error = Some(error);
+            if let Some(error) = particle_world.load_errors.of(world, effect) {
+                state.error = Some(entity_error(world, entity, error));
             }
             if state.finished && despawn_when_done {
                 done.push(entity);

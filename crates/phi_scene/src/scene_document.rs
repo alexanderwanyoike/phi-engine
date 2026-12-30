@@ -9,24 +9,28 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::components::{Camera2DFile, Camera3DFile, DirectionalLight, PostProcessSettings};
+use crate::components::{Camera2DFile, Camera3DFile, DirectionalLightFile, PostProcessSettings};
 use phi_json::error_at;
 
 use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
-use crate::physics::{validate_collision_layers, validate_physics_fields};
+use crate::physics::{
+    set_joint_rests, validate_collision_layers, validate_physics_fields, visit_with_body_above,
+};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
+use crate::rig_check::check_rig;
+use crate::rig_placement::place_rig_parts;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, MarkerFile, MarkerSource,
-    PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError,
-    SceneRevision, SkyFile, SkyLightFile,
+    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses2D, BodyImpulses3D,
+    BodyPoses2D, BodyPoses3D, ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform,
+    MarkerFile, MarkerSource, PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError,
+    SceneNode, ScenePhysicsError, SceneRevision, SkyFile, SkyLightFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -60,6 +64,7 @@ impl From<SceneError> for ScenePrepareError {
             SceneError::TextureLink(source) => Self::TextureLink(source),
             SceneError::ViewLayer(source) => Self::ViewLayer(source),
             SceneError::Markers(source) => Self::Markers(source),
+            SceneError::Physics(source) => Self::Physics(source),
             SceneError::PrefabPlacement(source) => Self::Prefab(source),
             source => Self::Assets(source),
         }
@@ -79,7 +84,7 @@ pub struct SceneDocument {
     #[serde(default)]
     pub camera3d: Camera3DFile,
     #[serde(default)]
-    pub directional_light: DirectionalLight,
+    pub directional_light: DirectionalLightFile,
     #[serde(skip_deserializing)]
     pub environment: EnvironmentFile,
     #[serde(default)]
@@ -131,11 +136,23 @@ impl SceneDocument {
         SceneNode::model_instances(&self.entities)
     }
 
-    /// Includes paths in the scene tree and in each prefab that the scene places.
+    /// Includes paths in the scene tree and in each prefab that the scene places. Gives an error
+    /// if a prefab that the scene places uses a collision layer that is not in `layers`.
     pub fn asset_paths(
         &self,
         library: &PrefabLibrary,
+        layers: &CollisionLayerNames,
     ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        let mut paths = self.own_asset_paths();
+        for (_, node) in self.nodes() {
+            if let SceneNode::Prefab(instance) = node {
+                paths.extend(prepare_prefab(library, instance, layers)?.asset_paths());
+            }
+        }
+        Ok(paths)
+    }
+
+    fn own_asset_paths(&self) -> BTreeSet<AssetPath> {
         let mut paths = BTreeSet::new();
         paths.extend(
             self.environment
@@ -155,12 +172,26 @@ impl SceneDocument {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
                 SceneNode::Model(instance) => paths.extend(instance.asset_paths()),
-                SceneNode::Prefab(instance) => {
-                    paths.extend(prepare_prefab(library, instance, None)?.asset_paths())
-                }
+                SceneNode::Prefab(_) => {}
             }
         }
-        Ok(paths)
+        paths
+    }
+
+    /// The asset paths of the scene with the prefab library and the collision layers of `world`,
+    /// as a load of the scene into `world` prepares its prefabs.
+    pub fn world_asset_paths(
+        &self,
+        world: &World,
+    ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        self.asset_paths(
+            world
+                .get_resource::<PrefabLibrary>()
+                .unwrap_or(&PrefabLibrary::default()),
+            world
+                .get_resource::<CollisionLayerNames>()
+                .unwrap_or(&CollisionLayerNames::default()),
+        )
     }
 
     /// Checks the physics fields and gives the first invalid field's JSON path.
@@ -200,6 +231,9 @@ impl SceneDocument {
         layers
             .mask(&self.camera3d.layers)
             .map_err(|source| source.at("camera3d.layers".to_owned()))?;
+        layers
+            .mask(&self.directional_light.shadow_caster_layers)
+            .map_err(|source| source.at("directional_light.shadow_caster_layers".to_owned()))?;
         crate::scene_nodes::visit_scene_nodes(&self.entities, "entities", |node, path| {
             crate::view_layer::validate_node(node, path, layers)
         })
@@ -222,13 +256,15 @@ impl SceneDocument {
         textures: &crate::RenderTextures,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
-        for (_, node) in self.nodes() {
+        visit_with_body_above(&self.entities, |node, path, above| {
             if let SceneNode::Prefab(instance) = node {
-                let prefab = prepare_prefab(library, instance, Some(layers))?;
+                let prefab = prepare_prefab(library, instance, layers)?;
                 prefab.validate_texture_links(textures)?;
+                prefab.check_joined_bodies(instance, path, above)?;
                 prefabs.push(prefab);
             }
-        }
+            Ok(())
+        })?;
         Ok(prefabs)
     }
 
@@ -288,7 +324,8 @@ impl SceneDocument {
                 SceneNode::Prefab(_) | SceneNode::Model(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
-        let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
+        let mut paths = self.own_asset_paths();
+        paths.extend(prefabs.iter().flat_map(PreparedPrefab::asset_paths));
         let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;
@@ -308,12 +345,17 @@ impl SceneDocument {
             &self.entities,
             "entities",
             |node, path| match node {
-                SceneNode::Model(instance) => check_animator(world, instance, path),
+                SceneNode::Model(instance) => {
+                    check_animator(world, instance, path)?;
+                    check_rig(world, instance, models.get(&instance.model), path)
+                        .map_err(SceneError::from)
+                }
                 SceneNode::Entity(_) | SceneNode::Prefab(_) => Ok(()),
             },
         )?;
         for prefab in &mut prefabs {
             prefab.check_animators(world)?;
+            prefab.check_rigs(world, &models)?;
             prefab.prepare_attachments(&models)?;
         }
         let attachments =
@@ -417,6 +459,10 @@ fn load_prepared_scene(
         .camera3d
         .resolve(names)
         .expect("the prepared 3D camera layers are valid");
+    let sun = doc
+        .directional_light
+        .resolve(names)
+        .expect("the prepared sun shadow caster layers are valid");
     for root in roots(world) {
         despawn_tree(world, root);
     }
@@ -426,13 +472,15 @@ fn load_prepared_scene(
     }
 
     world.remove_resource::<crate::SceneSourcePath>();
+    world.remove_resource::<BodyImpulses2D>();
     world.remove_resource::<BodyImpulses3D>();
+    world.remove_resource::<BodyPoses2D>();
     world.remove_resource::<BodyPoses3D>();
     world.remove_resource::<PhysicsEvents>();
     world.remove_resource::<crate::MarkerEvents>();
     world.insert_resource(camera2d);
     world.insert_resource(camera3d);
-    world.insert_resource(doc.directional_light);
+    world.insert_resource(sun);
     world.insert_resource(doc.environment.lighting);
     world.insert_resource(doc.post_process);
 
@@ -489,6 +537,8 @@ fn load_prepared_scene(
         }
     }
     let spawned = attachments.attach(world, &starts, spawned, None);
+    place_rig_parts(world, &spawned);
+    set_joint_rests(world, &spawned);
     let root_order = spawned
         .iter()
         .copied()

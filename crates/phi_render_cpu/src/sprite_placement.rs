@@ -19,7 +19,7 @@ impl SpritePlacement {
         centre: Vec2,
         pixels_per_unit: f32,
     ) -> Option<Self> {
-        let scale = sprite.transform.scale * pixels_per_unit;
+        let scale = sprite.quad_scale() * pixels_per_unit;
         if !centre.is_finite() || !scale.is_finite() || scale.x == 0.0 || scale.y == 0.0 {
             return None;
         }

@@ -1,97 +1,72 @@
+use std::num::NonZeroU32;
+
 use phi_engine::scene::EffectPath;
 use serde_json::{json, Value};
 
-use crate::flags::{Word, Words};
-use crate::rpc_params::{entity_id, set_once};
+use crate::rpc_flag::RpcFlag;
+use crate::rpc_line::RpcLine;
+use crate::rpc_params::{entity_id, json_object};
 use crate::rpc_request_error::RpcRequestError;
+
+const RESET: RpcFlag = RpcFlag::switch("--reset", "reset", true);
+
+const SET_FLAGS: &[RpcFlag] = &[
+    RpcFlag::value("--effect", "effect", effect),
+    RpcFlag::value("--tint", "tint", tint),
+    RpcFlag::value("--seed", "seed", seed),
+    RpcFlag::switch("--play", "playing", true),
+    RpcFlag::switch("--stop", "playing", false),
+    RpcFlag::switch("--despawn-when-done", "despawn_when_done", true),
+    RESET,
+];
 
 pub(crate) fn request(
     command: &str,
-    args: &[Word],
+    line: &mut RpcLine,
 ) -> Result<(&'static str, Value), RpcRequestError> {
-    use RpcRequestError::InvalidArguments;
-    match (command, args) {
-        ("particles-set", [Word::Value(id), options @ ..]) => {
-            let mut params = json!({ "id": entity_id(id)? });
-            let mut options = Words::new(options);
-            while let Some(option) = options.next() {
-                let (field, value) = match option {
-                    Word::Flag("--effect") => ("effect", effect(options.value())?),
-                    Word::Flag("--play") => ("playing", json!(true)),
-                    Word::Flag("--stop") => ("playing", json!(false)),
-                    Word::Flag("--tint") => ("tint", tint(options.value())?),
-                    Word::Flag("--seed") => {
-                        let seed: u32 = options
-                            .value()
-                            .ok_or(InvalidArguments)?
-                            .parse()
-                            .map_err(|_| InvalidArguments)?;
-                        ("seed", json!(seed))
-                    }
-                    Word::Flag("--despawn-when-done") => ("despawn_when_done", json!(true)),
-                    Word::Flag("--reset") => ("reset", json!(true)),
-                    _ => return Err(InvalidArguments),
-                };
-                set_once(&mut params, field, value)?;
-            }
-            Ok(("particles.set", params))
-        }
-        ("particles-clear", [Word::Value(id)]) => {
-            Ok(("particles.clear", json!({ "id": entity_id(id)? })))
-        }
-        ("particles-emitter", [Word::Value(id), Word::Value(emitter), options @ ..])
-            if !emitter.is_empty() =>
-        {
-            let mut params = json!({ "id": entity_id(id)?, "emitter": emitter });
-            let mut options = Words::new(options);
-            while let Some(option) = options.next() {
-                let (field, value) = match option {
-                    Word::Flag("--set") => {
-                        let set: Value =
-                            phi_json::parse(options.value().ok_or(InvalidArguments)?.as_bytes())
-                                .map_err(RpcRequestError::ArgumentJson)?;
-                        if !set.is_object() {
-                            return Err(InvalidArguments);
-                        }
-                        ("set", set)
-                    }
-                    Word::Flag("--reset") => ("reset", json!(true)),
-                    _ => return Err(InvalidArguments),
-                };
-                set_once(&mut params, field, value)?;
-            }
-            Ok(("particles.set_emitter", params))
-        }
-        ("particles-burst", [Word::Value(id), Word::Value(emitter), Word::Value(count)])
-            if !emitter.is_empty() =>
-        {
-            let count: u32 = count.parse().map_err(|_| InvalidArguments)?;
-            if count == 0 {
-                return Err(InvalidArguments);
-            }
-            Ok((
-                "particles.burst",
-                json!({ "id": entity_id(id)?, "emitter": emitter, "count": count }),
-            ))
-        }
-        ("particles-state", [Word::Value(id)]) => {
-            Ok(("particles.state", json!({ "id": entity_id(id)? })))
-        }
-        ("effects", []) => Ok(("particles.effects", json!({}))),
-        _ => Err(InvalidArguments),
-    }
+    let flags = match command {
+        "particles-set" => SET_FLAGS,
+        "particles-emitter" => &[RpcFlag::value("--set", "set", json_object), RESET],
+        _ => &[],
+    };
+    let args = line.read(command, flags)?;
+    let (method, fields) = match (command, args.values().as_slice()) {
+        ("particles-set", [id]) => ("particles.set", json!({ "id": entity_id(id)? })),
+        ("particles-clear", [id]) => ("particles.clear", json!({ "id": entity_id(id)? })),
+        ("particles-emitter", [id, emitter]) if !emitter.is_empty() => (
+            "particles.set_emitter",
+            json!({ "id": entity_id(id)?, "emitter": emitter }),
+        ),
+        ("particles-burst", [id, emitter, count]) if !emitter.is_empty() => (
+            "particles.burst",
+            json!({ "id": entity_id(id)?, "emitter": emitter, "count": burst_count(count)? }),
+        ),
+        ("particles-state", [id]) => ("particles.state", json!({ "id": entity_id(id)? })),
+        ("effects", []) => ("particles.effects", json!({})),
+        _ => return Err(RpcRequestError::InvalidArguments),
+    };
+    Ok((method, args.params(fields)))
 }
 
-fn effect(path: Option<&str>) -> Result<Value, RpcRequestError> {
-    let path = path.ok_or(RpcRequestError::InvalidArguments)?;
+fn effect(path: &str) -> Result<Value, RpcRequestError> {
     EffectPath::new(path).map_err(|_| RpcRequestError::InvalidArguments)?;
     Ok(json!(path))
 }
 
+fn seed(text: &str) -> Result<Value, RpcRequestError> {
+    let seed: u32 = text
+        .parse()
+        .map_err(|_| RpcRequestError::InvalidArguments)?;
+    Ok(json!(seed))
+}
+
+fn burst_count(text: &str) -> Result<NonZeroU32, RpcRequestError> {
+    text.parse().map_err(|_| RpcRequestError::InvalidArguments)
+}
+
 /// `1,0.5,0.5,1` gives `[1, 0.5, 0.5, 1]`.
-fn tint(value: Option<&str>) -> Result<Value, RpcRequestError> {
-    let channels: Vec<f32> = value
-        .ok_or(RpcRequestError::InvalidArguments)?
+fn tint(text: &str) -> Result<Value, RpcRequestError> {
+    let channels: Vec<f32> = text
         .split(',')
         .map(|channel| channel.parse::<f32>())
         .collect::<Result<_, _>>()

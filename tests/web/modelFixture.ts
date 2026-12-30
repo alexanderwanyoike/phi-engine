@@ -106,18 +106,21 @@ export const runAnimate = async (
           ? canvas.getContext('2d') !== null
           : canvas.getContext('webgl2') !== null;
         const still = Array.from(await game.capture());
-        const before = (await game.state()).worldTransforms3d;
+        const first = await game.state();
         await game.stepFixed({ actions: { animate: true } });
         await Array.from({ length: 15 }, () => ({})).reduce<Promise<void>>(async (previous) => {
           await previous;
           await game.stepFixed({});
         }, Promise.resolve());
+        const moving = Array.from(await game.capture());
+        const last = await game.state();
         return {
           backend,
           still,
-          moving: Array.from(await game.capture()),
-          before,
-          after: (await game.state()).worldTransforms3d,
+          moving,
+          before: first.worldTransforms3d,
+          after: last.worldTransforms3d,
+          duplicates: [first.duplicates, last.duplicates],
         };
       } finally {
         game.stop();
@@ -126,6 +129,7 @@ export const runAnimate = async (
     { gameFiles: files, basic: level === 'basic' },
   );
   expect(actual.backend).toBe(true);
+  expect(actual.duplicates).toEqual([undefined, undefined]);
   return {
     still: Buffer.from(actual.still),
     moving: Buffer.from(actual.moving),

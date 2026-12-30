@@ -155,8 +155,8 @@ fn a_child_mesh_follows_the_interpolated_parent_without_changing_the_world_pose(
 fn a_child_sprite_preserves_z_and_follows_the_shortest_blended_parent_rotation() {
     use phi_core::{Transform2D, Vec2};
     use phi_scene::{
-        set_parent, world_transform_2d, GlobalTransform2D, InterpolatedPose2D, KeepTransform,
-        PhysicsInterpolationEnabled, ScenePlugin, Sprite2D,
+        set_parent, world_transform_2d, Body, BodyKind, GlobalTransform2D, InterpolatedPose2D,
+        KeepTransform, PhysicsInterpolationEnabled, ScenePlugin, Sprite2D,
     };
 
     let mut app = App::new();
@@ -172,6 +172,13 @@ fn a_child_sprite_preserves_z_and_follows_the_shortest_blended_parent_rotation()
     pose.advance(current, true);
     app.world.insert_component(parent, current);
     app.world.insert_component(parent, pose);
+    app.world.insert_component(
+        parent,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
     let child = app.world.spawn();
     app.world
         .insert_component(child, Transform2D::from_xy(2.0, 0.0).with_z(4.0));

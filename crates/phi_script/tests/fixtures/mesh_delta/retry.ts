@@ -1,4 +1,4 @@
-import { Body, Physics } from 'phi-engine/physics';
+import { Body3D, Physics } from 'phi-engine/physics';
 import { Component, registerComponents } from 'phi-engine/scene';
 
 class Mover extends Component {
@@ -6,7 +6,7 @@ class Mover extends Component {
 
   override onUpdate(): void {
     this.frame += 1;
-    if (this.entity.get(Body)) {
+    if (this.entity.get(Body3D)) {
       if (this.frame === 2) this.transform3d.x = 7;
       if (this.frame === 3) this.transform2d.x = Physics.interpolatedPosition(this.entity)?.x ?? -1;
       return;

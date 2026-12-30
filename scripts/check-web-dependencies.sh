@@ -28,16 +28,18 @@ for backend in webgl webgpu basic; do
     fi
   done
 
-  physics_features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
-    --target wasm32-unknown-unknown -e features -i rapier3d)"
-  if ! grep -Fq 'rapier3d feature "enhanced-determinism"' <<< "$physics_features"; then
-    echo "The $backend web build does not use deterministic Rapier 3D." >&2
-    found=1
-  fi
-  if grep -Fq 'rapier3d feature "simd8"' <<< "$physics_features"; then
-    echo "The $backend web build enables the Rapier 3D simd8 feature." >&2
-    found=1
-  fi
+  for physics in rapier2d rapier3d; do
+    physics_features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
+      --target wasm32-unknown-unknown -e features -i "$physics")"
+    if ! grep -Fq "$physics feature \"enhanced-determinism\"" <<< "$physics_features"; then
+      echo "The $backend web build does not use deterministic $physics." >&2
+      found=1
+    fi
+    if grep -Fq "$physics feature \"simd8\"" <<< "$physics_features"; then
+      echo "The $backend web build enables the $physics simd8 feature." >&2
+      found=1
+    fi
+  done
 
   audio_features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
     --target wasm32-unknown-unknown -e features -i cpal)"

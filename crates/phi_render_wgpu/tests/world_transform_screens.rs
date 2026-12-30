@@ -63,6 +63,7 @@ fn scene_2d() -> (FrameDesc, FrameDesc) {
         let visual = Sprite2D {
             color,
             shape,
+            shape_half_size: 0.82,
             ..Default::default()
         };
         let child = sprite(&mut tree, Transform2D::from_xy(x, y), visual);

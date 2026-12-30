@@ -46,6 +46,7 @@ fn frame_extraction_copies_debug_lines_only_when_present() {
     };
     world.insert_resource(DebugLines {
         lines_3d: vec![line],
+        ..DebugLines::default()
     });
     assert_eq!(FrameDesc::extract(&world).debug_lines.lines_3d, [line]);
 }

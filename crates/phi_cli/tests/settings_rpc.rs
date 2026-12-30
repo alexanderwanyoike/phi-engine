@@ -7,6 +7,9 @@ fn settings_commands_accept_the_documented_arguments() {
         vec!["settings-state"],
         vec!["settings-set", "--text-scale", "1.5"],
         vec!["settings-set", "--text-scale=2"],
+        vec!["settings-set", "--vibration", "0.5"],
+        vec!["settings-set", "--vibration=0"],
+        vec!["settings-set", "--text-scale", "1.5", "--vibration", "1"],
         vec!["settings-save"],
         vec!["settings-reset"],
     ] {
@@ -37,6 +40,12 @@ fn a_bad_settings_argument_gives_the_reason_before_a_connection() {
             invalid,
         ),
         (vec!["settings-set", "--text-scale"], invalid),
+        (vec!["settings-set", "--vibration", "strong"], invalid),
+        (vec!["settings-set", "--vibration", "1.5"], invalid),
+        (
+            vec!["settings-set", "--vibration", "0", "--vibration", "1"],
+            invalid,
+        ),
         (vec!["settings-set", "--text-scale="], "needs a value"),
         (vec!["settings-set", "--text-size", "2"], "unknown flag"),
         (vec!["settings-save", "--text-scale", "2"], "unknown flag"),
@@ -58,7 +67,9 @@ fn the_help_lists_the_settings_commands() {
     let output = Command::new(env!("CARGO_BIN_EXE_phi")).output().unwrap();
     let help = String::from_utf8_lossy(&output.stderr);
     assert!(
-        help.contains("settings-state | settings-set --text-scale <1 to 2> | settings-save"),
+        help.contains(
+            "settings-state | settings-set [--text-scale <1 to 2>] [--vibration <0 to 1>]"
+        ),
         "{help}"
     );
     assert!(help.contains("settings-reset"), "{help}");

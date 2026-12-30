@@ -47,6 +47,9 @@ fn recorded_state(world: &World) -> GameState {
         .lights
         .retain(|name, _| LIGHTS.contains(&name.as_str()));
     state
+        .duplicates
+        .retain(|key, _| POSITIONS.contains(&key.as_str()) || LIGHTS.contains(&key.as_str()));
+    state
 }
 
 fn names() -> RecordedNames {
