@@ -108,6 +108,19 @@ impl ClothSync {
         self.models.values().any(|model| !model.pieces.is_empty())
     }
 
+    /// The number of particles of cloth attached to a body.
+    pub(crate) fn attachments(&self, rapier: &RapierWorld) -> usize {
+        self.models
+            .values()
+            .flat_map(|model| &model.pieces)
+            .map(|piece| {
+                rapier.soft_bodies[piece.handle]
+                    .particle_attachments()
+                    .len()
+            })
+            .sum()
+    }
+
     /// Copies the particles into the entries after the Rapier step and after the poses of the
     /// bodies are written.
     pub(crate) fn write_back(
