@@ -76,6 +76,7 @@ fn all_ready(renderer: &HeadlessRenderer) -> bool {
 }
 
 /// Saves the shader of both materials in a running game: good, broken in two ways, then good.
+/// Then saves one material file broken and good.
 fn check_saves(scene: &Value, materials: [Value; 2], shader: fn(&str) -> String) {
     let [left, right] = materials.map(|material| material.to_string());
     let project = project(
@@ -135,6 +136,35 @@ fn check_saves(scene: &Value, materials: [Value; 2], shader: fn(&str) -> String)
         &mut renderer,
         HALVES,
         "the good save did not show",
+        |colours, renderer| colours.into_iter().all(is_blue) && all_ready(renderer),
+    );
+
+    let file = project.path().join(MATERIALS[0]);
+    let log = phi_test_log::log_text(|| {
+        save(&file, b"{");
+        wait_for_colours(
+            &mut app,
+            &mut renderer,
+            HALVES,
+            "the broken material file did not fail",
+            |colours, renderer| {
+                let states = renderer.material_states();
+                let state = states.get(&AssetPath::new(MATERIALS[0]).unwrap());
+                assert!(
+                    colours.into_iter().all(is_blue),
+                    "the last good look is gone: {colours:?} {state:?}"
+                );
+                matches!(state, Some(MaterialState::LoadFailed(_)))
+            },
+        );
+    });
+    assert!(log.contains(MATERIALS[0]), "{log}");
+    save(&file, left.as_bytes());
+    wait_for_colours(
+        &mut app,
+        &mut renderer,
+        HALVES,
+        "the good material file did not clear the error",
         |colours, renderer| colours.into_iter().all(is_blue) && all_ready(renderer),
     );
 }
