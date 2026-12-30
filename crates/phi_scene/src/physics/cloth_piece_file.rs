@@ -28,10 +28,10 @@ pub struct ClothPieceFile {
     /// The mass of the piece in kilograms.
     #[serde(default = "default_mass")]
     pub mass: f32,
-    /// The layers of the rig when it has none.
+    /// When absent, the piece takes the `layers` of the rig.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layers: Option<Vec<String>>,
-    /// The mask of the rig when it has none.
+    /// When absent, the piece takes the `mask` of the rig.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mask: Option<Vec<String>>,
 }

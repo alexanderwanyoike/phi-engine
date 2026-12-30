@@ -4,7 +4,7 @@
 //! is 0.025 below the row above it. The columns are 0.04 apart, and the two tails are 0.04
 //! apart, behind the torso.
 //!
-//! The clips move only `Neck`: `idle` holds it still, `walk` bobs and sways it in one second,
+//! The clips move only `Neck`: `idle` holds it still, `walk` sways it in one second,
 //! `turn` turns it 160 degrees around Y in 0.5 seconds, and `jump` lifts it 0.4 and puts it back
 //! in 0.8 seconds.
 
