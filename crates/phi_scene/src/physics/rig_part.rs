@@ -30,7 +30,7 @@ pub(crate) fn refuse_part_change(
     } else if let Some(piece) =
         node.and_then(|node| cloth_of_free_bone(world, node.model_root, entity))
     {
-        format!("the free bone {bone} of the cloth {piece}, and the cloth moves it")
+        format!("the free bone {bone} of the cloth {piece}")
     } else {
         return Ok(());
     };
