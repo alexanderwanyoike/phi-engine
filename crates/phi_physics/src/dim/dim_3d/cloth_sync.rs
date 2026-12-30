@@ -270,7 +270,10 @@ pub(crate) fn cloth_builder(
         bend_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.bend_stiffness, 1.0),
         ..SoftBodyMaterial::default()
     };
-    SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, rows, columns)
+    let builder = SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, rows, columns);
+    let triangles = free_surface(&builder.surface, entry.pins.len() as u32);
+    builder
+        .surface(triangles)
         .positions(entry.rest_positions.iter().copied().map(vector).collect())
         .pinned_particles(0..entry.pins.len() as u32)
         .material(material)
@@ -280,6 +283,23 @@ pub(crate) fn cloth_builder(
         .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
         .user_data(u128::from(root.to_u64()))
         .surface_collider(surface(root, entry, layers))
+}
+
+/// The triangles of `surface` with no pinned particle. A contact with a pinned particle fights its
+/// pin, and an attached particle loses: the holding body pushes a collar inside it out. The first
+/// free row still collides through the next quads. A piece with one free row keeps the full
+/// surface, because it has no triangle without a pin.
+fn free_surface(surface: &[[u32; 3]], pins: u32) -> Vec<[u32; 3]> {
+    let free: Vec<[u32; 3]> = surface
+        .iter()
+        .copied()
+        .filter(|triangle| triangle.iter().all(|&vertex| vertex >= pins))
+        .collect();
+    if free.is_empty() {
+        surface.to_vec()
+    } else {
+        free
+    }
 }
 
 fn build(
