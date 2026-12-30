@@ -13,7 +13,7 @@ pub struct Hidden;
 /// This entity or an entity above it has `Hidden`. Only `propagate_transforms` writes it, on the
 /// entities with a transform, so no file, export or wire has it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HiddenInTree;
+pub(crate) struct HiddenInTree;
 
 /// Whether `entity` is in the picture, from the last `propagate_transforms`. An entity with no
 /// transform has no marker, so its value comes from the tree now.
@@ -50,4 +50,44 @@ fn any_hidden(world: &World) -> bool {
     world
         .components::<Hidden>()
         .is_some_and(|hidden| !hidden.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{propagate_transforms, set_parent, KeepTransform};
+
+    fn parent_and_child(world: &mut World) -> Entity {
+        let [parent, child] = [world.spawn(), world.spawn()];
+        world.insert_component(parent, Transform3D::default());
+        world.insert_component(child, Transform3D::default());
+        set_parent(world, child, Some(parent), KeepTransform::Local).unwrap();
+        parent
+    }
+
+    fn markers(world: &World) -> usize {
+        world
+            .components::<HiddenInTree>()
+            .map_or(0, |markers| markers.len())
+    }
+
+    #[test]
+    fn the_markers_go_in_the_walk_after_the_last_hidden_goes() {
+        let mut world = World::new();
+        let parent = parent_and_child(&mut world);
+        world.insert_component(parent, Hidden);
+        propagate_transforms(&mut world);
+        assert_eq!(markers(&world), 2);
+        world.remove_component::<Hidden>(parent);
+        propagate_transforms(&mut world);
+        assert_eq!(markers(&world), 0);
+    }
+
+    #[test]
+    fn a_world_with_no_hidden_has_no_markers() {
+        let mut world = World::new();
+        parent_and_child(&mut world);
+        propagate_transforms(&mut world);
+        assert_eq!(markers(&world), 0);
+    }
 }

@@ -23,9 +23,9 @@ pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosi
 use local_transform::LocalTransform;
 use phi_core::{Entity, Time, Transform2D, Transform3D, World};
 
-use crate::hidden::clear_hidden_markers;
+use crate::hidden::{clear_hidden_markers, HiddenInTree};
 use crate::hierarchy::{ancestors, live_children, live_parent, HierarchyError};
-use crate::{visible_in_tree_now, Hidden, HiddenInTree};
+use crate::{visible_in_tree_now, Hidden};
 
 /// Writes the `GlobalTransform3D` of each entity with a `Transform3D` and the
 /// `GlobalTransform2D` of each entity with a `Transform2D`. The cached transforms use the

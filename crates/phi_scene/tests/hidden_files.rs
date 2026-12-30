@@ -5,11 +5,11 @@ mod gltf_fixture;
 use std::collections::BTreeMap;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_core::{Entity, Name, World};
+use phi_core::{Entity, Name, Transform3D, World};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, propagate_transforms,
-    visible_in_tree, GltfLoader, Hidden, HiddenInTree, Mesh3D, Model, PrefabDocument,
-    PrefabLibrary, SceneCommand, SceneDocument,
+    visible_in_tree, GltfLoader, Hidden, Mesh3D, Model, PrefabDocument, PrefabLibrary,
+    SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -89,8 +89,9 @@ fn a_scene_with_no_hidden_has_no_hidden_entity() {
         .components::<Hidden>()
         .is_none_or(|map| map.is_empty()));
     assert!(world
-        .components::<HiddenInTree>()
-        .is_none_or(|map| map.is_empty()));
+        .query::<Transform3D>()
+        .into_iter()
+        .all(|(entity, _)| visible_in_tree(&world, entity)));
 }
 
 /// The bones of a model and each mesh on them go with their root. The meshes keep `visible`.

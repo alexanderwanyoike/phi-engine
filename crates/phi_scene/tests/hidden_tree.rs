@@ -2,8 +2,7 @@
 
 use phi_core::{Entity, Transform2D, Transform3D, World};
 use phi_scene::{
-    propagate_transforms, set_parent, visible_in_tree, visible_in_tree_now, Hidden, HiddenInTree,
-    KeepTransform,
+    propagate_transforms, set_parent, visible_in_tree, visible_in_tree_now, Hidden, KeepTransform,
 };
 
 fn spawn_3d(world: &mut World, parent: Option<Entity>) -> Entity {
@@ -37,12 +36,6 @@ fn visible(world: &World, entities: &[Entity]) -> Vec<bool> {
         .iter()
         .map(|&entity| visible_in_tree(world, entity))
         .collect()
-}
-
-fn markers(world: &World) -> usize {
-    world
-        .components::<HiddenInTree>()
-        .map_or(0, |map| map.len())
 }
 
 #[test]
@@ -110,28 +103,6 @@ fn a_new_parent_a_despawned_parent_and_a_new_child_are_correct_in_the_next_walk(
     world.despawn(hidden);
     propagate_transforms(&mut world);
     assert_eq!(visible(&world, &[kept, moved_in, new_child]), [true; 3]);
-}
-
-#[test]
-fn the_markers_go_in_the_walk_after_the_last_hidden_goes() {
-    let mut world = World::new();
-    let entities = tree(&mut world, spawn_3d);
-    world.insert_component(entities[0], Hidden);
-    propagate_transforms(&mut world);
-    assert_eq!(markers(&world), 3);
-    world.remove_component::<Hidden>(entities[0]);
-    propagate_transforms(&mut world);
-    assert_eq!(markers(&world), 0);
-    assert_eq!(visible(&world, &entities), [true; 3]);
-}
-
-#[test]
-fn a_world_with_no_hidden_has_no_markers() {
-    let mut world = World::new();
-    tree(&mut world, spawn_3d);
-    tree(&mut world, spawn_2d);
-    propagate_transforms(&mut world);
-    assert_eq!(markers(&world), 0);
 }
 
 /// `visible_in_tree_now` reads the tree without the walk, for the extract of tools. Both must
