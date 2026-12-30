@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_scene::{apply_scene_command, SceneCommand};
+use phi_scene::{apply_scene_command, SceneCommand, WorldPosition};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -19,6 +19,12 @@ fn default_keep_world() -> bool {
     true
 }
 
+#[derive(Deserialize)]
+struct SetWorldPositionArgs {
+    id: u64,
+    position: WorldPosition,
+}
+
 pub(crate) fn set_parent(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let SetParentArgs {
         id,
@@ -31,6 +37,14 @@ pub(crate) fn set_parent(world: &mut World, params: Value) -> Result<Value, RpcE
         keep_world,
     };
     apply(world, command)
+}
+
+pub(crate) fn set_world_position(
+    world: &mut World,
+    params: Value,
+) -> Result<Value, RpcErrorObject> {
+    let SetWorldPositionArgs { id, position } = typed_params(params)?;
+    apply(world, SceneCommand::SetWorldPosition { id, position })
 }
 
 fn apply(world: &mut World, command: SceneCommand) -> Result<Value, RpcErrorObject> {
