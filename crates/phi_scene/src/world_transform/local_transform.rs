@@ -1,7 +1,9 @@
 use glam::{Affine2, Affine3A, Mat2, Mat3A, Vec2, Vec3};
 use phi_core::{Entity, Transform2D, Transform3D, World};
 
-use crate::physics::{can_render_interpolated_body_2d, can_render_interpolated_body_3d};
+use crate::physics::{
+    can_render_interpolated_body_2d, can_render_interpolated_body_3d, has_owned_pose_history_3d,
+};
 use crate::{InterpolatedPose2D, InterpolatedPose3D, PhysicsInterpolationEnabled, RenderPose3D};
 
 use super::{GlobalTransform2D, GlobalTransform3D};
@@ -54,7 +56,10 @@ impl LocalTransform for Transform3D {
         }
         world
             .get_component::<InterpolatedPose3D>(entity)
-            .filter(|_| can_render_interpolated_body_3d(world, entity))
+            .filter(|_| {
+                can_render_interpolated_body_3d(world, entity)
+                    || has_owned_pose_history_3d(world, entity)
+            })
             .map_or(self, |pose| pose.transform(fraction, self.scale))
     }
 

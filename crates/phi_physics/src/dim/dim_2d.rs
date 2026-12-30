@@ -114,3 +114,8 @@ pub(crate) fn add_line(lines: &mut DebugLines, start: Vector, end: Vector, color
         color,
     });
 }
+
+/// 2D has no clip poses, so no system other than the physics writes a pose history.
+pub(crate) fn has_owned_pose_history(_: &phi_core::World, _: phi_core::Entity) -> bool {
+    false
+}

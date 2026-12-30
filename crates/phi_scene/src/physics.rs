@@ -81,7 +81,8 @@ pub(crate) use interpolated_body::{
     can_render_interpolated_body_2d, can_render_interpolated_body_3d, remove_unused_poses,
 };
 pub use interpolated_body::{
-    has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_2d, has_root_body_3d,
+    has_interpolated_body_2d, has_interpolated_body_3d, has_owned_pose_history_3d,
+    has_root_body_2d, has_root_body_3d,
 };
 pub(crate) use interpolated_pose_2d::reset_interpolation_2d;
 pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};

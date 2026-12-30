@@ -225,12 +225,12 @@ impl PhysicsWorld {
             .query::<InterpolatedPose>()
             .into_iter()
             .filter_map(|(entity, _)| {
-                (!self.bodies.get(&entity.index).is_some_and(|body| {
+                let moves = self.bodies.get(&entity.index).is_some_and(|body| {
                     body.entity == entity
                         && body.is_moving()
                         && has_interpolated_body(world, entity)
-                }))
-                .then_some(entity)
+                });
+                (!moves && !dim::has_owned_pose_history(world, entity)).then_some(entity)
             })
             .collect();
         for entity in stale {
