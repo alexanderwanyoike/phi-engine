@@ -499,3 +499,17 @@ fn two_bones_of_a_piece_are_not_at_one_place_in_the_rest_pose() {
          the model"
     );
 }
+
+#[test]
+fn a_piece_on_the_layers_of_the_parts_that_touches_them_needs_its_own_layers() {
+    // To add the layer of the parts to the mask of the rig would make the parts touch each other.
+    let mut rig = cloth_rig();
+    rig["parts"] = json!([torso()]);
+    rig["cloth"][0]["mask"] = json!(["parts"]);
+    assert_eq!(
+        rig_error(rig),
+        "physics_rig.cloth[0].mask: has parts, a layer of the parts, but the cloth has the layers \
+         of the parts. Give cloth[0] its own layers, such as [\"cloth\"], and add that layer to \
+         physics_rig.mask."
+    );
+}
