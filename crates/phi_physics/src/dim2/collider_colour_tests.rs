@@ -147,15 +147,7 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
             .all(|colour| *colour == kind.colour()));
     }
 
-    let all = [
-        ColliderKind::Static,
-        ColliderKind::Dynamic { asleep: false },
-        ColliderKind::Dynamic { asleep: true },
-        ColliderKind::Kinematic,
-        ColliderKind::Character,
-        ColliderKind::Sensor,
-    ]
-    .map(ColliderKind::colour);
+    let all = line_colours().map(|(_, colour)| colour);
     for (index, colour) in all.iter().enumerate() {
         assert!(luminance(*colour) >= MIN_LUMINANCE, "{colour:?} is dark");
         assert!(
@@ -163,6 +155,18 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
             "{colour:?} is used two times"
         );
     }
+}
+
+/// The colour of each kind of collider in the debug view.
+fn line_colours() -> [(&'static str, Color); 6] {
+    [
+        ("static", ColliderKind::Static.colour()),
+        ("dynamic", ColliderKind::Dynamic { asleep: false }.colour()),
+        ("asleep", ColliderKind::Dynamic { asleep: true }.colour()),
+        ("kinematic", ColliderKind::Kinematic.colour()),
+        ("character", ColliderKind::Character.colour()),
+        ("sensor", ColliderKind::Sensor.colour()),
+    ]
 }
 
 /// The simulation of protanopia and deuteranopia at severity 1.0 in linear RGB, from Machado,
@@ -213,14 +217,7 @@ fn seen(vision: [[f32; 3]; 3], colour: Color) -> [f32; 3] {
 
 #[test]
 fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_kinds_apart() {
-    let kinds = [
-        ColliderKind::Static,
-        ColliderKind::Dynamic { asleep: false },
-        ColliderKind::Dynamic { asleep: true },
-        ColliderKind::Kinematic,
-        ColliderKind::Character,
-        ColliderKind::Sensor,
-    ];
+    let kinds = line_colours();
     for (name, vision) in [
         ("full colour vision", FULL_COLOUR),
         ("protanopia", PROTANOPIA),
@@ -228,7 +225,7 @@ fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_kinds_apart()
     ] {
         for (index, first) in kinds.iter().enumerate() {
             for second in &kinds[index + 1..] {
-                let [a, b] = [first, second].map(|kind| seen(vision, kind.colour()));
+                let [a, b] = [first, second].map(|(_, colour)| seen(vision, *colour));
                 let difference = a
                     .iter()
                     .zip(b)
@@ -237,7 +234,9 @@ fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_kinds_apart()
                     .sqrt();
                 assert!(
                     difference >= MIN_DIFFERENCE,
-                    "with {name}, {first:?} and {second:?} differ by only {difference}"
+                    "with {name}, {} and {} differ by only {difference}",
+                    first.0,
+                    second.0
                 );
             }
         }
