@@ -49,6 +49,12 @@ impl Game {
     }
 }
 
+fn call(game: &mut Game, method: &str, params: Value) -> Result<Value, (i32, String)> {
+    game.rpc
+        .dispatch_with_code(&mut game.app, method, params)
+        .map_err(|error| (error.code, error.message))
+}
+
 fn turned_and_doubled() -> Transform3D {
     Transform3D::from_xyz(10.0, 0.0, 0.0)
         .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
@@ -120,4 +126,72 @@ fn the_list_shows_the_2d_world_transform_also_at_a_scale_of_zero() {
     assert_near(&world["position"], &[3.0, 4.0]);
     assert_near(&world["scale"], &[0.0, 0.0]);
     assert_eq!(world["z"], 2.0);
+}
+
+#[test]
+fn set_parent_keeps_the_world_transform_or_the_local_transform() {
+    let mut game = Game::new();
+    let root = game.add_3d("root", None, turned_and_doubled());
+    let child = game.add_3d("child", None, Transform3D::from_xyz(10.0, 2.0, 0.0));
+    let [root_id, id] = [root, child].map(Entity::to_u64);
+
+    let answer = call(
+        &mut game,
+        "scene.set_parent",
+        json!({ "id": id, "parent": root_id }),
+    );
+    assert_eq!(answer.unwrap()["id"], id);
+    let entry = game.entry(child);
+    assert_eq!(entry["parent"], root_id);
+    assert_near(&entry["transform3d"]["position"], &[1.0, 0.0, 0.0]);
+    assert_near(&entry["world_transform3d"]["position"], &[10.0, 2.0, 0.0]);
+
+    let local = json!({ "id": id, "parent": null, "keep_world": false });
+    call(&mut game, "scene.set_parent", local).unwrap();
+    let entry = game.entry(child);
+    assert_eq!(entry["parent"], Value::Null);
+    assert_near(&entry["world_transform3d"]["position"], &[1.0, 0.0, 0.0]);
+}
+
+#[test]
+fn set_parent_refuses_a_cycle_and_an_entity_that_is_gone() {
+    let mut game = Game::new();
+    let root = game.add("root", None);
+    let child = game.add("child", Some(root));
+    let gone = game.add("gone", None);
+    game.app.world.despawn(gone);
+    let [root, child, gone] = [root, child, gone].map(Entity::to_u64);
+    let before = call(&mut game, "scene.tree", json!({})).unwrap();
+
+    for (id, parent, expected) in [
+        (
+            root,
+            child,
+            format!("entity {child} is in the tree of entity {root}, so it cannot be its parent"),
+        ),
+        (
+            root,
+            root,
+            format!("entity {root} is in the tree of entity {root}, so it cannot be its parent"),
+        ),
+        (
+            gone,
+            root,
+            format!("entity {gone} does not exist or was despawned"),
+        ),
+        (
+            child,
+            gone,
+            format!("the parent {gone} does not exist or was despawned"),
+        ),
+    ] {
+        let params = json!({ "id": id, "parent": parent });
+        let error = call(&mut game, "scene.set_parent", params).unwrap_err();
+        assert_eq!(error, (-32000, expected));
+    }
+    assert_eq!(call(&mut game, "scene.tree", json!({})).unwrap(), before);
+
+    // A call with no parent is not a call that makes a root.
+    let error = call(&mut game, "scene.set_parent", json!({ "id": child })).unwrap_err();
+    assert_eq!(error.0, -32602);
 }
