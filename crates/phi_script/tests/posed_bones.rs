@@ -1,0 +1,177 @@
+//! Tests how the scripts read and write a bone that a Rust system poses, such as a free bone of
+//! cloth: an entity with a `ClipPose` and no body (ADR 0018).
+
+use std::path::Path;
+
+use phi_core::{App, Entity, Name, Transform3D, Vec3};
+use phi_input::InputPlugin;
+use phi_scene::{
+    set_parent, ClipPose, KeepTransform, SceneDocument, SceneLibrary, ScenePlugin,
+    ScriptAttachment, ScriptComponents,
+};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+use serde_json::json;
+
+const MODEL_X: f32 = 10.0;
+
+fn start() -> App {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(InputPlugin::default())
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/posed_bones/index.ts"),
+        )));
+    app
+}
+
+fn named(app: &mut App, name: &str, transform: Transform3D) -> Entity {
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Name(name.to_owned()));
+    app.world.insert_component(entity, transform);
+    entity
+}
+
+/// The bone `Bone` with a clip pose below the model `Model`, which is at x = 10.
+fn posed_bone(app: &mut App) -> Entity {
+    let model = named(app, "Model", Transform3D::from_xyz(MODEL_X, 0.0, 0.0));
+    let bone = named(app, "Bone", Transform3D::default());
+    app.world
+        .insert_component(bone, ClipPose(Transform3D::default()));
+    set_parent(&mut app.world, bone, Some(model), KeepTransform::Local).unwrap();
+    bone
+}
+
+fn add_scripted(app: &mut App, component: &str) -> Entity {
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.to_owned(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    entity
+}
+
+fn last_error(app: &App) -> Option<&str> {
+    app.world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+}
+
+fn run(app: &mut App) {
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(last_error(app), None);
+}
+
+fn position(app: &App, entity: Entity) -> Vec3 {
+    app.world
+        .get_component::<Transform3D>(entity)
+        .unwrap()
+        .position
+}
+
+fn place(app: &mut App, entity: Entity) -> &mut Vec3 {
+    &mut app
+        .world
+        .get_component_mut::<Transform3D>(entity)
+        .unwrap()
+        .position
+}
+
+fn signal(app: &mut App, entity: Entity) {
+    place(app, entity).z = 1.0;
+}
+
+#[test]
+fn the_scripts_read_the_pose_of_the_phase_also_through_a_kept_transform() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    let reader = add_scripted(&mut app, "BoneReader");
+    run(&mut app);
+
+    for x in 1..=5 {
+        let x = x as f32;
+        place(&mut app, bone).x = x;
+        run(&mut app);
+        assert_eq!(position(&app, reader), Vec3::new(x, x, MODEL_X + x));
+    }
+}
+
+#[test]
+fn a_script_write_of_one_field_keeps_the_other_fields_that_rust_gave_the_bone() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    let writer = add_scripted(&mut app, "WriteOnSignal");
+    run(&mut app);
+    place(&mut app, bone).x = 2.0;
+    run(&mut app);
+
+    signal(&mut app, writer);
+    run(&mut app);
+
+    assert_eq!(position(&app, bone), Vec3::new(2.0, 7.0, 0.0));
+}
+
+#[test]
+fn a_failed_step_keeps_the_script_write_of_the_bone() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    let writer = add_scripted(&mut app, "WriteAndThrowOnSignal");
+    run(&mut app);
+    place(&mut app, bone).x = 2.0;
+    run(&mut app);
+    signal(&mut app, writer);
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    place(&mut app, bone).x = 3.0;
+    // The runtime keeps the last error after later steps succeed.
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(position(&app, bone), Vec3::new(2.0, 7.0, 0.0));
+}
+
+#[test]
+fn the_scripts_read_a_bone_that_rust_stops_posing_with_no_move_after() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    let reader = add_scripted(&mut app, "ReadOnSignal");
+    run(&mut app);
+    for x in [1.0, 2.0] {
+        place(&mut app, bone).x = x;
+        run(&mut app);
+    }
+
+    app.world.remove_component::<ClipPose>(bone);
+    run(&mut app);
+    signal(&mut app, reader);
+    run(&mut app);
+
+    assert_eq!(position(&app, reader).x, 2.0);
+}
+
+#[test]
+fn the_end_of_the_scene_reads_the_pose_of_the_last_phase() {
+    let mut app = start();
+    let next: SceneDocument =
+        serde_json::from_value(json!({ "version": 16, "entities": [{ "name": "next" }] })).unwrap();
+    app.insert_resource(SceneLibrary::new(
+        [("scenes/next.scn".to_owned(), next)].into(),
+    ));
+    let bone = posed_bone(&mut app);
+    let reader = add_scripted(&mut app, "ReadAtSceneEnd");
+    run(&mut app);
+
+    place(&mut app, bone).x = 5.0;
+    signal(&mut app, reader);
+    run(&mut app);
+
+    assert!(app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .any(|(_, name)| name.0 == "next"));
+}
