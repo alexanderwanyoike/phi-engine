@@ -3,10 +3,13 @@
 
 #[path = "../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
 mod cloth_character;
+#[path = "support/cloth_pixels.rs"]
+mod cloth_pixels;
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use cloth_pixels::{cloth_pixels, differing_pixels};
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name, Stage, Time, Transform3D, Vec3, World};
 use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
@@ -173,23 +176,6 @@ fn render(app: &mut App) -> Vec<u8> {
             .expect("headless renderer");
         renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
     })
-}
-
-fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
-    first
-        .chunks_exact(4)
-        .zip(second.chunks_exact(4))
-        // More than the noise of the shading between two runs.
-        .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 24))
-        .count()
-}
-
-/// The pixels of the red cloth.
-fn cloth_pixels(picture: &[u8]) -> usize {
-    picture
-        .chunks_exact(4)
-        .filter(|pixel| u16::from(pixel[0]) > u16::from(pixel[1]) + 40)
-        .count()
 }
 
 #[test]

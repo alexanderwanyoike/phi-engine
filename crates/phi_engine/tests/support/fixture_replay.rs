@@ -8,6 +8,11 @@ use phi_core::App;
 use phi_engine::{GameState, LoadedProject, ReplayInput};
 use phi_script::{ScriptRuntime, ScriptSource};
 
+#[path = "recording.rs"]
+mod recording;
+
+use recording::assert_recording;
+
 pub struct FixtureReplay {
     folder: PathBuf,
     pub app: App,
@@ -47,22 +52,10 @@ impl FixtureReplay {
     /// Compares the states with `recording.jsonl`. With `PHI_RECORD_REPLAY` set, it first writes
     /// the states to that file.
     pub fn assert_recording(&self, states: &[GameState]) {
-        let recording = self.folder.join("recording.jsonl");
-        if std::env::var_os("PHI_RECORD_REPLAY").is_some() {
-            let json = states
-                .iter()
-                .map(serde_json::to_string)
-                .collect::<Result<Vec<_>, _>>()
-                .unwrap()
-                .join("\n");
-            std::fs::write(&recording, format!("{json}\n")).unwrap();
-        }
-        let expected: Vec<GameState> = std::fs::read_to_string(recording)
-            .unwrap()
-            .lines()
-            .map(serde_json::from_str)
-            .collect::<Result<_, _>>()
-            .unwrap();
-        assert_eq!(states, expected);
+        assert_recording(
+            &self.folder.join("recording.jsonl"),
+            "PHI_RECORD_REPLAY",
+            states,
+        );
     }
 }
