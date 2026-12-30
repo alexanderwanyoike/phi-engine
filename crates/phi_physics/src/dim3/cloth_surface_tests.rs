@@ -62,7 +62,7 @@ fn a_piece_with_one_free_row_keeps_the_full_surface() {
 
 /// The particles after 60 steps of a strip with two pinned rows and no contact.
 fn steps_alone(builder: SoftBodyBuilder) -> Vec<[f32; 3]> {
-    let mut rapier = RapierWorld::default();
+    let mut rapier = RapierWorld::new();
     rapier.gravity = Vector::new(0.0, -9.81, 0.0);
     let handle = rapier.insert_soft_body(builder);
     for _ in 0..60 {
