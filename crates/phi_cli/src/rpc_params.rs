@@ -27,6 +27,15 @@ pub(crate) fn on_off(text: &str) -> Result<bool, RpcRequestError> {
     }
 }
 
+/// A flag of a JSON boolean field takes the words of JSON.
+pub(crate) fn true_false(text: &str) -> Result<Value, RpcRequestError> {
+    match text {
+        "true" => Ok(json!(true)),
+        "false" => Ok(json!(false)),
+        _ => Err(RpcRequestError::InvalidArguments),
+    }
+}
+
 pub(crate) fn json_object(text: &str) -> Result<Value, RpcRequestError> {
     let object: Value = phi_json::parse(text.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
     if !object.is_object() {

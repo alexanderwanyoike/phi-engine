@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::rpc_flag::RpcFlag;
 use crate::rpc_line::RpcLine;
-use crate::rpc_params::{entity_id, json_object};
+use crate::rpc_params::{entity_id, json_object, true_false};
 use crate::rpc_request_error::RpcRequestError;
 
 const SET_FLAGS: &[RpcFlag] = &[
@@ -28,15 +28,6 @@ pub(crate) fn request(
         _ => return Err(RpcRequestError::InvalidArguments),
     };
     Ok((method, args.params(fields)))
-}
-
-/// `--enabled` takes the words of the `enabled` field of the call.
-fn true_false(text: &str) -> Result<Value, RpcRequestError> {
-    match text {
-        "true" => Ok(json!(true)),
-        "false" => Ok(json!(false)),
-        _ => Err(RpcRequestError::InvalidArguments),
-    }
 }
 
 #[cfg(test)]
