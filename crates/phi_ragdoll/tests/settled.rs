@@ -62,8 +62,9 @@ fn a_rig_that_a_trigger_starts_settles_only_after_its_fall() {
         .physics
         .insert(START + 1, vec![ask("after the first dynamic step")]);
     script.fixed.insert(START + 10, vec![ask("in the fall")]);
-    // Arm and Leg do not sleep as kinematic bodies, so this test cannot find a part that sleeps
-    // before its first dynamic step. The test of `PhysicsWorld3D::is_settled` guards that.
+    // START is before the time that a still body needs to sleep, so this test cannot find a part
+    // that sleeps before its first dynamic step. The test of `PhysicsWorld3D::is_settled` guards
+    // that.
     let mut app = figure(script, true);
     app.step_frames(START + REST, DT);
     let answers = &app.world.get_resource::<Answers>().unwrap().0;

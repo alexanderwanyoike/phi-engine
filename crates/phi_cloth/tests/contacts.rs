@@ -50,9 +50,7 @@ const FREE_SWING: Motion = Motion {
     end: JUMP_START + 2.0,
 };
 
-/// Rapier gives a still kinematic body with a turned pose the velocity of the rounding errors of
-/// `RigidBodyPosition::interpolate_velocity`, so a turned torso never sleeps and keeps the tails
-/// awake. This run has no turn.
+/// The tails come to rest after the landing, with no turn.
 const SLEEP: Motion = Motion {
     turn: false,
     end: END,
@@ -342,12 +340,14 @@ fn in_the_second_run_the_tails_trail_swing_and_do_not_go_through_the_torso_or_ea
 
 #[test]
 fn after_the_landing_the_tails_sleep_in_less_than_four_seconds() {
-    let run = second_run(&["parts", "cloth"], SLEEP);
-    assert!(!run.stopped, "{run:#?}");
-    assert!(
-        run.sleep_after_landing.is_some_and(|time| time < 4.0),
-        "{run:#?}"
-    );
+    for turn in [false, true] {
+        let run = second_run(&["parts", "cloth"], Motion { turn, ..SLEEP });
+        assert!(!run.stopped, "turn: {turn}, {run:#?}");
+        assert!(
+            run.sleep_after_landing.is_some_and(|time| time < 4.0),
+            "turn: {turn}, {run:#?}"
+        );
+    }
 }
 
 #[test]

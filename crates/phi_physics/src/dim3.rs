@@ -34,6 +34,8 @@ mod joined_dimension;
 mod joint_lines;
 #[path = "shared/joints.rs"]
 mod joints;
+#[path = "shared/kinematic_sleep.rs"]
+mod kinematic_sleep;
 #[path = "shared/loose_joint.rs"]
 mod loose_joint;
 #[path = "shared/margin_cast.rs"]
@@ -206,6 +208,9 @@ mod stair_scene;
 mod stair_speed_tests;
 #[cfg(test)]
 mod step_tests;
+#[cfg(test)]
+#[path = "shared/still_kinematic_tests.rs"]
+mod still_kinematic_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

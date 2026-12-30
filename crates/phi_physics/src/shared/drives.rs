@@ -131,6 +131,10 @@ impl Drives {
             }
         }
     }
+
+    pub(crate) fn hidden_bodies(&self) -> impl Iterator<Item = RigidBodyHandle> + '_ {
+        self.made.values().filter_map(|made| made.hidden)
+    }
 }
 
 /// The carried mass of a drive, the key of its chain, and the turn of its target that holds the
