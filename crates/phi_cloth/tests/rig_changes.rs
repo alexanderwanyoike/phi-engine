@@ -2,10 +2,10 @@
 
 mod support;
 
-use phi_core::{Transform3D, World};
+use phi_core::{Transform3D, Vec3, World};
 use phi_scene::{
-    apply_scene_command, despawn_tree, rest_transform, ClipPose, ClothBody, RagdollsEnabled,
-    RigCloth, SceneCommand,
+    apply_scene_command, despawn_tree, rest_transform, world_transform_3d, ClipPose, ClothBody,
+    RagdollsEnabled, RigCloth, SceneCommand,
 };
 use serde_json::json;
 
@@ -57,8 +57,19 @@ fn a_new_rig_with_one_piece_less_gives_the_other_bones_back_to_the_clip() {
 fn a_despawned_bone_stops_no_step() {
     let mut app = app("walk", |_| {});
     app.step_frames(10, DT);
-    let bone = named(&app.world, "TailA_0_1");
-    despawn_tree(&mut app.world, bone);
+    for name in ["TailA_0_1", "TailB_12_1"] {
+        let bone = named(&app.world, name);
+        despawn_tree(&mut app.world, bone);
+    }
     app.step_frames(10, DT);
     assert_eq!(entries(&app.world).len(), 2);
+    // The other free bones of the piece follow their particles.
+    let tip = named(&app.world, "TailB_30_1");
+    let body = app
+        .world
+        .get_component::<ClothBody>(named(&app.world, "Body"))
+        .unwrap();
+    let particle = body.pieces[1].positions[30 * TAIL_COLUMNS + 1];
+    let place = Vec3::from(world_transform_3d(&app.world, tip).unwrap().0.translation);
+    assert!(place.distance(particle) < 1.0e-4, "{place} {particle}");
 }

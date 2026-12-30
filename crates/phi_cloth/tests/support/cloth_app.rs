@@ -45,6 +45,16 @@ pub fn app(clip: &str, after: impl FnOnce(&mut App)) -> App {
 
 /// The same app, and `between` adds systems between the clips and the cloth plugin.
 pub fn app_with(clip: &str, between: impl FnOnce(&mut App), after: impl FnOnce(&mut App)) -> App {
+    app_of(body(), clip, between, after)
+}
+
+/// The same app with the model node `body`.
+pub fn app_of(
+    body: Value,
+    clip: &str,
+    between: impl FnOnce(&mut App),
+    after: impl FnOnce(&mut App),
+) -> App {
     let mut app = App::new();
     app.insert_resource(PhysicsSettings {
         layers: CollisionLayerNames::new(vec!["world".into(), "cloth".into()]).unwrap(),
@@ -63,7 +73,7 @@ pub fn app_with(clip: &str, between: impl FnOnce(&mut App), after: impl FnOnce(&
     assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
     app.world.insert_resource(server);
     let scene: SceneDocument =
-        serde_json::from_value(json!({ "version": 25, "entities": [body()] })).unwrap();
+        serde_json::from_value(json!({ "version": 25, "entities": [body] })).unwrap();
     load_scene_into_world(&mut app.world, &scene).unwrap();
     play(&mut app.world, clip);
     app
@@ -106,6 +116,22 @@ pub fn bone_places(world: &World, model: Entity) -> Vec<Vec<Vec3>> {
                 .iter()
                 .map(|&bone| Vec3::from(world_transform_3d(world, bone).unwrap().0.translation))
                 .collect()
+        })
+        .collect()
+}
+
+/// Each free bone of each piece of `Body`, with its particle after the last step.
+pub fn free_bones(world: &World) -> Vec<(Entity, Vec3)> {
+    let model = named(world, "Body");
+    let cloth = world.get_component::<RigCloth>(model).unwrap();
+    let body = world.get_component::<ClothBody>(model).unwrap();
+    cloth
+        .pieces
+        .iter()
+        .zip(&body.pieces)
+        .flat_map(|(piece, entry)| {
+            let free = piece.pinned_bones()..piece.bones.len();
+            free.map(|index| (piece.bones[index], entry.positions[index]))
         })
         .collect()
 }

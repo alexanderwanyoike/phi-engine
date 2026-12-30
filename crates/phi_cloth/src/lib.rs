@@ -3,6 +3,8 @@
 
 mod cloth_plugin;
 mod cloth_rest;
+#[cfg(test)]
+mod follow_cloth_tests;
 mod rest_shape;
 #[cfg(test)]
 mod rest_shape_tests;
