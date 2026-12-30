@@ -1,0 +1,219 @@
+//! Tool changes that go back after a failed step. A tick of no time runs only the update phase,
+//! so it is one script step.
+
+use phi_scene::Hidden;
+
+use super::*;
+
+/// These fail the step in a hook, in the comparison of the flush, and in Rust after the scripts
+/// ended the step.
+const BREAKERS: [&str; 3] = [
+    "ThrowOnSignal",
+    "BreakComparisonOnSignal",
+    "SendTextOnSignal",
+];
+
+/// The scripts read the target in each step, and each breaker can fail one step.
+struct Game {
+    app: App,
+    target: Entity,
+    reporter: Entity,
+    breakers: [Entity; 3],
+}
+
+impl Game {
+    fn start() -> Self {
+        let mut app = start();
+        let target = app.world.spawn();
+        let breakers = BREAKERS.map(|component| {
+            let breaker = add_scripted(&mut app, component);
+            app.world.insert_component(breaker, Sprite2D::default());
+            breaker
+        });
+        let reporter = add_scripted(&mut app, "TargetValuesReporter");
+        let mut game = Self {
+            app,
+            target,
+            reporter,
+            breakers,
+        };
+        game.fill_target();
+        game.good_step();
+        assert_eq!(last_error(&game.app), None);
+        game
+    }
+
+    fn fill_target(&mut self) {
+        let world = &mut self.app.world;
+        world.insert_component(self.target, Tag("target".to_owned()));
+        world.insert_component(self.target, Transform2D::default());
+        world.insert_component(self.target, light());
+    }
+
+    fn good_step(&mut self) {
+        self.app.tick(0.0);
+    }
+
+    fn failed_step(&mut self, breaker: usize) {
+        let error = last_error(&self.app).map(str::to_owned);
+        transform(&mut self.app, self.breakers[breaker]).z = 1.0;
+        self.app.tick(0.0);
+        assert_ne!(
+            last_error(&self.app),
+            error.as_deref(),
+            "the step of {} did not fail",
+            BREAKERS[breaker]
+        );
+    }
+
+    /// What a script read of the target in the last good step.
+    fn reported(&self) -> Transform2D {
+        *self
+            .app
+            .world
+            .get_component::<Transform2D>(self.reporter)
+            .unwrap()
+    }
+
+    fn hide(&mut self) {
+        self.app.world.insert_component(self.target, Hidden);
+    }
+
+    fn show(&mut self) {
+        self.app.world.remove_component::<Hidden>(self.target);
+    }
+}
+
+#[test]
+fn a_tool_change_that_goes_back_after_a_failed_step_reaches_the_scripts() {
+    for breaker in 0..BREAKERS.len() {
+        let mut game = Game::start();
+        game.hide();
+        set_x(&mut game.app, game.target, 3.0);
+        game.app.world.remove_component::<PointLight>(game.target);
+        game.failed_step(breaker);
+
+        game.show();
+        set_x(&mut game.app, game.target, 0.0);
+        game.app.world.insert_component(game.target, light());
+        game.good_step();
+
+        let seen = game.reported();
+        assert_eq!(
+            (seen.position.x, seen.position.y, seen.z),
+            (0.0, 1.0, 1.0),
+            "{}",
+            BREAKERS[breaker]
+        );
+    }
+}
+
+#[test]
+fn a_tool_change_that_goes_back_after_two_failed_steps_reaches_the_scripts() {
+    let mut game = Game::start();
+    game.hide();
+    game.failed_step(0);
+    game.failed_step(2);
+
+    game.show();
+    game.good_step();
+
+    assert_eq!(game.reported().position.y, 1.0);
+}
+
+#[test]
+fn a_tool_change_that_goes_back_between_two_failed_steps_reaches_the_scripts() {
+    let mut game = Game::start();
+    game.hide();
+    game.failed_step(0);
+    game.show();
+    game.failed_step(2);
+    game.good_step();
+
+    assert_eq!(game.reported().position.y, 1.0);
+}
+
+/// Replaces the target with a new entity, which the scripts first get in a step that fails.
+fn game_with_a_new_target(breaker: usize) -> Game {
+    let mut game = Game::start();
+    game.app.world.despawn(game.target);
+    game.good_step();
+    game.target = game.app.world.spawn();
+    game.fill_target();
+    game.failed_step(breaker);
+    game
+}
+
+#[test]
+fn a_tool_change_to_an_entity_whose_first_step_failed_reaches_the_scripts() {
+    for breaker in 0..BREAKERS.len() {
+        let mut game = game_with_a_new_target(breaker);
+        game.hide();
+        set_x(&mut game.app, game.target, 3.0);
+        game.good_step();
+
+        let seen = game.reported();
+        assert_eq!(
+            (seen.position.x, seen.position.y),
+            (3.0, -1.0),
+            "{}",
+            BREAKERS[breaker]
+        );
+    }
+}
+
+#[test]
+fn a_tool_change_to_a_new_entity_that_goes_back_after_a_failed_step_reaches_the_scripts() {
+    let mut game = game_with_a_new_target(0);
+    game.hide();
+    game.failed_step(2);
+
+    game.show();
+    game.good_step();
+
+    assert_eq!(game.reported().position.y, 1.0);
+}
+
+#[test]
+fn a_script_change_from_a_failed_step_stays_when_the_tool_change_goes_back() {
+    let mut game = Game::start();
+    let [breaker, ..] = game.breakers;
+    set_x(&mut game.app, breaker, 3.0);
+    game.failed_step(0);
+
+    set_x(&mut game.app, breaker, 0.0);
+    game.good_step();
+
+    assert_eq!(x(&game.app, breaker), 5.0);
+}
+
+#[test]
+fn a_script_change_to_a_new_entity_from_a_failed_step_stays() {
+    let mut app = start();
+    app.tick(0.0);
+    let entity = add_scripted(&mut app, "ThrowOnSignal");
+    transform(&mut app, entity).z = 1.0;
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the step did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    app.tick(0.0);
+
+    assert_eq!(x(&app, entity), 5.0);
+}
+
+#[test]
+fn an_entity_that_a_tool_removes_after_a_failed_step_leaves_the_scripts() {
+    let mut game = game_with_a_new_target(0);
+    game.hide();
+    game.failed_step(1);
+    game.app.world.despawn(game.target);
+    game.good_step();
+
+    game.target = game.app.world.spawn();
+    game.fill_target();
+    set_x(&mut game.app, game.target, 4.0);
+    game.good_step();
+
+    assert_eq!(game.reported().position, Vec2::new(4.0, 1.0));
+}

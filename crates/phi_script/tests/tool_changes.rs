@@ -10,6 +10,9 @@ use phi_scene::{
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
+#[path = "tool_changes/failed_steps.rs"]
+mod failed_steps;
+
 fn start() -> App {
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
