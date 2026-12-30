@@ -333,9 +333,7 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use sky::{Sky, SkyFile};
 pub use sky_light_file::SkyLightFile;
 pub use sky_state::SkyState;
-pub use snapshot::{
-    snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
-};
+pub use snapshot::{snapshot_entities, snapshot_tree, EntitySnapshot, TreeSnapshot};
 pub use stop_animation_args::StopAnimationArgs;
 pub use texture_camera::TextureCameraError;
 pub use texture_camera_2d::{TextureCamera2D, TextureCamera2DFile};

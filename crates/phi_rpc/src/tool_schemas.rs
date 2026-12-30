@@ -22,13 +22,13 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_list_entities",
             "rpcMethod": "scene.list",
-            "description": "List all 2D and 3D entities in the live scene.",
+            "description": "List all 2D and 3D entities in the live scene. Each entity has its parent and children IDs, hidden, the prefab file of an instance root, its local transform and its world transform of this moment.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "scene_get_tree",
             "rpcMethod": "scene.tree",
-            "description": "List live entities and their parent and child IDs in child order.",
+            "description": "List the root IDs and the entities of scene_list_entities, with parent and child IDs in child order.",
             "inputSchema": { "type": "object", "required": [], "properties": {} }
         },
         {

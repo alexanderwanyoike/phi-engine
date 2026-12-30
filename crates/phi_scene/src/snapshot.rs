@@ -2,9 +2,11 @@ use phi_core::{Entity, Transform2D, Transform3D, World};
 use serde::Serialize;
 
 use crate::components::{PointLightFile, ScriptAttachment};
+use crate::hierarchy::{live_children, live_parent};
 use crate::{
-    animator_state, Animator, AnimatorState, Body, CharacterBody, Collider2D, Collider3D,
-    EntityNode, JointFile, MeshFile, ParticlesFile, SceneError, SpotLightFile, SpriteFile,
+    animator_state, world_transform_2d, world_transform_3d, Animator, AnimatorState, Body,
+    CharacterBody, Collider2D, Collider3D, EntityNode, GlobalTransform2D, GlobalTransform3D,
+    JointFile, MeshFile, ParticlesFile, PrefabInstance, SceneError, SpotLightFile, SpriteFile,
 };
 
 /// One entity of the RPC listing. Scene files use `EntityNode`.
@@ -15,6 +17,12 @@ pub struct EntitySnapshot {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
+    pub parent: Option<u64>,
+    /// In child order.
+    pub children: Vec<u64>,
+    /// The file of the prefab, on the root of an instance.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefab: Option<String>,
     /// Only the entity with `Hidden` shows it. The entities below it are also not in the picture.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
@@ -24,6 +32,11 @@ pub struct EntitySnapshot {
     pub sprite2d: Option<SpriteFile>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
+    /// The world transforms come from the tree now, not from the last `propagate_transforms`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub world_transform2d: Option<Transform2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub world_transform3d: Option<Transform3D>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mesh3d: Option<MeshFile>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -59,10 +72,19 @@ pub fn snapshot_entities(world: &World) -> Result<Vec<EntitySnapshot>, SceneErro
                 id: entity.to_u64(),
                 name: node.name,
                 tag: node.tag,
+                parent: live_parent(world, entity).map(Entity::to_u64),
+                children: live_children(world, entity).map(Entity::to_u64).collect(),
+                prefab: world
+                    .get_component::<PrefabInstance>(entity)
+                    .map(|instance| instance.path.clone()),
                 hidden: node.hidden,
                 transform2d: node.transform2d,
                 sprite2d: node.sprite2d,
                 transform3d: node.transform3d,
+                world_transform2d: world_transform_2d(world, entity)
+                    .and_then(GlobalTransform2D::to_transform),
+                world_transform3d: world_transform_3d(world, entity)
+                    .and_then(GlobalTransform3D::to_transform),
                 mesh3d: node.mesh3d,
                 point_light: node.point_light,
                 spot_light: node.spot_light,
@@ -82,41 +104,20 @@ pub fn snapshot_entities(world: &World) -> Result<Vec<EntitySnapshot>, SceneErro
         .collect()
 }
 
-/// A live entity and the IDs of its parent and children, in child order.
-#[derive(Debug, Clone, Serialize)]
-pub struct TreeEntitySnapshot {
-    #[serde(flatten)]
-    pub entity: EntitySnapshot,
-    pub parent: Option<u64>,
-    pub children: Vec<u64>,
-}
-
 /// A flat representation of the entity tree. IDs refer to the entities in this list.
 #[derive(Debug, Clone, Serialize)]
 pub struct TreeSnapshot {
     pub count: usize,
     pub roots: Vec<u64>,
-    pub entities: Vec<TreeEntitySnapshot>,
+    pub entities: Vec<EntitySnapshot>,
 }
 
 pub fn snapshot_tree(world: &World) -> Result<TreeSnapshot, SceneError> {
-    let entities: Vec<_> = snapshot_entities(world)?
-        .into_iter()
-        .map(|snapshot| {
-            let entity = Entity::from_u64(snapshot.id);
-            TreeEntitySnapshot {
-                entity: snapshot,
-                parent: crate::hierarchy::live_parent(world, entity).map(Entity::to_u64),
-                children: crate::hierarchy::live_children(world, entity)
-                    .map(Entity::to_u64)
-                    .collect(),
-            }
-        })
-        .collect();
+    let entities = snapshot_entities(world)?;
     let roots = entities
         .iter()
-        .filter(|node| node.parent.is_none())
-        .map(|node| node.entity.id)
+        .filter(|entity| entity.parent.is_none())
+        .map(|entity| entity.id)
         .collect();
     Ok(TreeSnapshot {
         count: entities.len(),
