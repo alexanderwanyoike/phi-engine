@@ -375,6 +375,52 @@ mod tests {
         );
     }
 
+    /// A prefab file with one placement of the hero model with a rig with these pieces of cloth.
+    fn cloth_prefab(pieces: &[&str]) -> String {
+        let cloth: Vec<serde_json::Value> = pieces
+            .iter()
+            .map(|name| {
+                serde_json::json!({ "name": name, "bones": ["A_0_0", "A_0_1"], "columns": 2, "pinned_rows": 1 })
+            })
+            .collect();
+        let rig = serde_json::json!({ "layers": [], "mask": [], "cloth": cloth });
+        format!(r#"{{ "version": 25, "root": {{ "model": "{HERO}", "physics_rig": {rig} }} }}"#)
+    }
+
+    #[test]
+    fn a_model_in_two_prefabs_has_the_cloth_names_of_both() {
+        let first = cloth_prefab(&["tail_a"]);
+        let second = cloth_prefab(&["tail_a", "cape"]);
+        let text = placement_names(
+            &[],
+            &[("prefabs/a.pfb", &first), ("prefabs/b.pfb", &second)],
+        )
+        .unwrap();
+        assert!(
+            text.contains(&format!(
+                "    cloth: {{\n      \"{HERO}\": \"cape\" | \"tail_a\";\n    }};\n"
+            )),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_placement_with_no_rig_or_no_cloth_gives_no_cloth_names() {
+        let scene = hero_scene("{}");
+        let prefab = format!(
+            r#"{{ "version": 25, "root": {{ "model": "{HERO}", "physics_rig": {{ "layers": [], "mask": [], "parts": [] }} }} }}"#
+        );
+        let text = placement_names(
+            &[("scenes/main.scn", &scene)],
+            &[("prefabs/a.pfb", &prefab)],
+        )
+        .unwrap();
+        assert!(
+            text.contains("    cloth: Record<never, never>;\n"),
+            "{text}"
+        );
+    }
+
     #[test]
     fn the_same_markers_always_give_the_same_text_and_warnings() {
         let scene = hero_scene(
@@ -709,6 +755,7 @@ declare module "phi-engine/game" {
     clips: Record<never, never>;
     bones: Record<never, never>;
     markers: Record<never, never>;
+    cloth: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
     cubeMaps: never;
