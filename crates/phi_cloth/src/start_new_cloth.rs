@@ -67,6 +67,7 @@ fn entries(world: &World, model: Entity, rest: &ClothRest) -> Option<Vec<ClothBo
                     .clone()
                     .or_else(|| rig.map(|rig| rig.mask.clone())),
                 anchor: shape.anchor,
+                followed: None,
                 pins: target_pins(world, piece)?,
                 positions: Vec::new(),
                 anchor_at_step_end: None,

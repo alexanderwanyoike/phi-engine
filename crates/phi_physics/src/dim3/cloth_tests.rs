@@ -37,6 +37,7 @@ pub(super) fn piece(name: &str, anchor: Entity, offset: Vec3) -> ClothBodyPiece 
         mask: None,
         pins,
         anchor,
+        followed: None,
         positions: Vec::new(),
         anchor_at_step_end: None,
     }
