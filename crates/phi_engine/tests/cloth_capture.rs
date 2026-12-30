@@ -1,5 +1,5 @@
-//! The tails of the cloth test model hang behind a walking character, and the picture between two
-//! fixed steps shows the cloth between its two poses.
+//! The tails of the cloth test model lie on the torso of a character that walks back, and the
+//! picture between two fixed steps shows the cloth between its two poses.
 
 #[path = "../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
 mod cloth_character;
@@ -20,6 +20,9 @@ const DT: f32 = 1.0 / 60.0;
 const WIDTH: u32 = 480;
 const HEIGHT: u32 = 360;
 const WALK_STEPS: u32 = 50;
+const TORSO_RADIUS: f32 = 0.13;
+/// The length of the straight part of the torso capsule.
+const TORSO_LENGTH: f32 = 0.4;
 
 fn transform(position: [f32; 3], scale: [f32; 3]) -> Value {
     json!({ "position": position, "rotation": [0, 0, 0, 1], "scale": scale })
@@ -42,17 +45,25 @@ fn rig() -> Value {
             "bones": cloth_character::tail_bones(tail),
             "columns": cloth_character::TAIL_COLUMNS,
             "pinned_rows": 3,
+            "layers": ["cloth"],
+            "mask": ["world", "parts", "cloth"],
         })
     };
-    json!({ "layers": ["cloth"], "mask": ["world"], "cloth": [tail("tail_a", 'A'), tail("tail_b", 'B')] })
+    let torso = json!({ "capsule": { "radius": TORSO_RADIUS, "height": TORSO_LENGTH + 2.0 * TORSO_RADIUS } });
+    json!({
+        "layers": ["parts"],
+        "mask": ["world", "cloth"],
+        "parts": [{ "bone": "Torso", "shape": torso, "mass": 8 }],
+        "cloth": [tail("tail_a", 'A'), tail("tail_b", 'B')]
+    })
 }
 
 fn scene() -> Value {
     json!({
         "version": 25,
         "camera3d": {
-            "position": [2.2, 1.5, -1.0],
-            "target": [0, 1.1, 1.0],
+            "position": [1.7, 1.5, -2.9],
+            "target": [0, 1.0, -1.25],
             "up": [0, 1, 0],
             "fov_y_degrees": 35,
             "near": 0.1,
@@ -86,7 +97,8 @@ fn scene() -> Value {
                     "shape": { "capsule": { "radius": 0.3, "height": 2 } },
                     "layers": ["world"]
                 },
-                "scripts": [{ "component": "Walker", "props": { "vx": 0, "vz": 1.5 } }],
+                // The tails hang at -Z, so a walk to -Z presses them on the torso.
+                "scripts": [{ "component": "Walker", "props": { "vx": 0, "vz": -1.5 } }],
                 "children": [
                     {
                         "name": "Body",
@@ -94,14 +106,22 @@ fn scene() -> Value {
                         "transform3d": transform([0.0, -1.0, 0.0], [1.0; 3]),
                         "physics_rig": rig()
                     },
-                    {
-                        "name": "TorsoPicture",
-                        "transform3d": transform([0.0, 0.2, 0.0], [0.3, 0.6, 0.2]),
-                        "mesh3d": { "shape": "cube", "material": material(0.2, 0.45, 0.8), "visible": true }
-                    }
+                    torso_picture("TorsoPicture", "cylinder", 0.0, TORSO_LENGTH),
+                    torso_picture("TorsoTop", "sphere", TORSO_LENGTH / 2.0, 2.0 * TORSO_RADIUS),
+                    torso_picture("TorsoBottom", "sphere", -TORSO_LENGTH / 2.0, 2.0 * TORSO_RADIUS)
                 ]
             }
         ]
+    })
+}
+
+/// One piece of the picture of the torso capsule, at the height `y` of the torso bone.
+fn torso_picture(name: &str, shape: &str, y: f32, height: f32) -> Value {
+    let width = 2.0 * TORSO_RADIUS;
+    json!({
+        "name": name,
+        "transform3d": transform([0.0, y, 0.0], [width, height, width]),
+        "mesh3d": { "shape": shape, "material": material(0.2, 0.45, 0.8), "visible": true }
     })
 }
 
@@ -113,8 +133,8 @@ fn build() -> App {
         .insert(MODEL, cloth_character::cloth_character())
         .unwrap();
     let mut app = LoadedProject::from_sources(
-        "[project]\nname = 'Cloth capture'\n[plugins]\ncloth = true\n[physics]\n\
-         layers = ['world', 'cloth']\ninterpolation = true\n",
+        "[project]\nname = 'Cloth capture'\n[plugins]\ncloth = true\nragdoll = true\n\
+         [physics]\nlayers = ['world', 'cloth', 'parts']\ninterpolation = true\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene().to_string())]),
         BTreeMap::new(),
         BTreeMap::new(),

@@ -8,10 +8,10 @@ use crate::{PhysicsSettings, PhysicsWorld3D};
 const ROWS: usize = 6;
 const COLUMNS: usize = 3;
 const STEP: f32 = 0.05;
-const COLLAR: Vec3 = Vec3::new(0.0, 2.0, 0.0);
+pub(super) const COLLAR: Vec3 = Vec3::new(0.0, 2.0, 0.0);
 
 /// A flat strip of cloth that goes out along +X from its pinned first row at the collar.
-fn piece(name: &str, anchor: Entity, offset: Vec3) -> ClothBodyPiece {
+pub(super) fn piece(name: &str, anchor: Entity, offset: Vec3) -> ClothBodyPiece {
     let rest_positions: Vec<Vec3> = (0..ROWS)
         .flat_map(|row| {
             (0..COLUMNS).map(move |column| {
@@ -33,6 +33,8 @@ fn piece(name: &str, anchor: Entity, offset: Vec3) -> ClothBodyPiece {
         bend_stiffness: 0.1,
         damping: 4.0,
         mass: 0.2,
+        layers: Vec::new(),
+        mask: None,
         pins,
         anchor,
         positions: Vec::new(),
@@ -40,7 +42,10 @@ fn piece(name: &str, anchor: Entity, offset: Vec3) -> ClothBodyPiece {
     }
 }
 
-fn model(world: &mut World, pieces: impl FnOnce(Entity) -> Vec<ClothBodyPiece>) -> Entity {
+pub(super) fn model(
+    world: &mut World,
+    pieces: impl FnOnce(Entity) -> Vec<ClothBodyPiece>,
+) -> Entity {
     let root = world.spawn();
     world.insert_component(root, Transform3D::default());
     let pieces = pieces(root);
@@ -48,13 +53,13 @@ fn model(world: &mut World, pieces: impl FnOnce(Entity) -> Vec<ClothBodyPiece>) 
     root
 }
 
-fn step(physics: &mut PhysicsWorld3D, world: &mut World, steps: usize) {
+pub(super) fn step(physics: &mut PhysicsWorld3D, world: &mut World, steps: usize) {
     for _ in 0..steps {
         physics.step(world);
     }
 }
 
-fn pieces(world: &World, root: Entity) -> Vec<ClothBodyPiece> {
+pub(super) fn pieces(world: &World, root: Entity) -> Vec<ClothBodyPiece> {
     world
         .get_component::<ClothBody>(root)
         .unwrap()

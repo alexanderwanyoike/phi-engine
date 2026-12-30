@@ -1,5 +1,5 @@
 use phi_core::{Entity, World};
-use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, RigCloth};
+use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, PhysicsRig, RigCloth};
 
 use crate::cloth_rest::ClothRest;
 use crate::target_pins::target_pins;
@@ -33,6 +33,9 @@ pub(crate) fn start_new_cloth(world: &mut World) {
 
 fn entries(world: &World, model: Entity, rest: &ClothRest) -> Option<Vec<ClothBodyPiece>> {
     let cloth = world.get_component::<RigCloth>(model)?;
+    let rig = world
+        .get_component::<PhysicsRig>(model)
+        .map(|rig| &rig.file);
     cloth
         .pieces
         .iter()
@@ -54,6 +57,15 @@ fn entries(world: &World, model: Entity, rest: &ClothRest) -> Option<Vec<ClothBo
                 bend_stiffness: file.bend_stiffness,
                 damping: file.damping,
                 mass: file.mass,
+                layers: file
+                    .layers
+                    .clone()
+                    .or_else(|| rig.map(|rig| rig.layers.clone()))
+                    .unwrap_or_default(),
+                mask: file
+                    .mask
+                    .clone()
+                    .or_else(|| rig.map(|rig| rig.mask.clone())),
                 anchor: shape.anchor,
                 pins: target_pins(world, piece)?,
                 positions: Vec::new(),

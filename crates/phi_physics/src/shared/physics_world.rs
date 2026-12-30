@@ -151,8 +151,10 @@ impl PhysicsWorld {
                 }
             }
         }
-        self.excepted_pairs
+        let changed = self
+            .excepted_pairs
             .sync(world, &self.bodies, &mut self.rapier);
+        self.cloth.wake_models(&changed, &mut self.rapier);
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
@@ -182,7 +184,7 @@ impl PhysicsWorld {
         };
         self.drives
             .sync(world, &self.bodies, &mut self.rapier, this_step);
-        self.cloth.sync(world, &mut self.rapier);
+        self.cloth.sync(world, &self.query_layers, &mut self.rapier);
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
