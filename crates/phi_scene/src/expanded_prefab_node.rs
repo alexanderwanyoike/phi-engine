@@ -53,6 +53,7 @@ impl PrefabDocument {
         let mut expanded = Vec::new();
         let mut indices = Vec::new();
         let mut parts = Vec::new();
+        let mut rigs: Vec<(usize, &ModelPath, &PhysicsRigFile)> = Vec::new();
         for node in self.nodes() {
             let parent_index = node.parent_index.map(|index| indices[index]);
             let start = expanded.len();
@@ -73,10 +74,11 @@ impl PrefabDocument {
                         instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
                     let nodes = model_placement_nodes(prepared, instance, layer);
                     if let Some(rig) = &instance.physics_rig {
+                        rigs.push((start, &instance.model, rig));
                         // An unknown bone gives its error when a script spawns the prefab.
                         parts.extend(rig.parts.iter().filter_map(|part| {
                             let bone = first_bone(&nodes, &part.bone)?;
-                            Some((start, &instance.model, start + bone, rig, part))
+                            Some((start, start + bone, rig, part))
                         }));
                     }
                     for node in nodes {
@@ -101,23 +103,21 @@ impl PrefabDocument {
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
         }
-        for &(_, _, index, rig, part) in &parts {
+        for &(_, index, rig, part) in &parts {
             let entity = &mut expanded[index].entity;
             entity.body = Some(rig.part_body());
             entity.collider3d = Some(rig.part_collider(part));
             entity.joint = part.joint.clone();
         }
         let (mut expanded, new_index) = attach_expanded(expanded, &attachments, &indices);
-        let mut rigs: Vec<(usize, &ModelPath, &PhysicsRigFile, RigNodes)> = Vec::new();
-        for (model, path, part, rig_file, file) in parts {
-            let (model, part) = (new_index[model], new_index[part]);
-            match rigs.iter_mut().find(|(found, _, _, _)| *found == model) {
-                Some((_, _, _, rig)) => rig.push((part, &file.bone)),
-                None => rigs.push((model, path, rig_file, vec![(part, &file.bone)])),
-            }
-        }
         let cloth_on = world.get_resource::<ClothEnabled>().is_some();
-        for (model, path, rig_file, rig) in rigs {
+        for (start, path, rig_file) in rigs {
+            let model = new_index[start];
+            let rig: RigNodes = parts
+                .iter()
+                .filter(|(found, ..)| *found == start)
+                .map(|&(_, part, _, file)| (new_index[part], file.bone.as_str()))
+                .collect();
             let parts = rig
                 .iter()
                 .map(|&(node, bone)| PrefabRigPart {
