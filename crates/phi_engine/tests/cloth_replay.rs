@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Once, OnceLock};
 
 use phi_asset::{AssetServer, DirReader};
-use phi_core::{App, Entity, Name, Vec3, World};
+use phi_core::{App, Entity, Name, Stage, Vec3, World};
 use phi_engine::{check_names_file, GameState, LoadedProject, NamesFileState, ReplayInput};
 use phi_scene::{world_transform_3d, ClothBody};
 use phi_script::{ScriptRuntime, ScriptSource};
@@ -181,4 +181,37 @@ fn the_tails_touch_each_other_and_go_through_nothing() {
         "the tails do not touch the torso: {} m",
         run.deepest
     );
+}
+
+#[derive(Default)]
+struct StepStates(Vec<GameState>);
+
+#[test]
+fn frame_times_of_1_30_1_60_and_1_144_give_the_same_bones_after_each_fixed_step() {
+    let runs: Vec<Vec<GameState>> = [(60, 1.0 / 30.0), (120, 1.0 / 60.0), (288, 1.0 / 144.0)]
+        .into_iter()
+        .map(|(frames, dt)| {
+            let mut app = game(&scene());
+            app.world.insert_resource(StepStates::default());
+            app.add_system(Stage::FixedPostUpdate, |world: &mut World| {
+                let state = GameState::of(world);
+                world
+                    .get_resource_mut::<StepStates>()
+                    .unwrap()
+                    .0
+                    .push(state);
+            });
+            app.step_frames(frames, dt);
+            assert_no_script_error(&app);
+            app.world.remove_resource::<StepStates>().unwrap().0
+        })
+        .collect();
+    // A sum of frame times can end just below or above the last step of the two seconds.
+    let steps = runs.iter().map(Vec::len).min().unwrap();
+    assert!(steps >= 119, "{steps} fixed steps");
+    let steps = runs[0].iter().zip(&runs[1]).zip(&runs[2]).enumerate();
+    for (step, ((at_30, at_60), at_144)) in steps {
+        assert!(at_30 == at_60, "1/30 and 1/60 differ after step {step}");
+        assert!(at_60 == at_144, "1/60 and 1/144 differ after step {step}");
+    }
 }
