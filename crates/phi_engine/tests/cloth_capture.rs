@@ -240,11 +240,15 @@ fn pin_gap(world: &World) -> f32 {
     let model = named(world, "Body");
     let cloth = world.get_component::<RigCloth>(model).unwrap();
     let body = world.get_component::<ClothBody>(model).unwrap();
-    cloth
-        .pieces
+    body.pieces
         .iter()
-        .zip(&body.pieces)
-        .flat_map(|(piece, entry)| {
+        .flat_map(|entry| {
+            // The entries are only those of the pieces that run.
+            let piece = cloth
+                .pieces
+                .iter()
+                .find(|piece| piece.file.name == entry.name)
+                .unwrap();
             piece.bones[..piece.pinned_bones()]
                 .iter()
                 .zip(&entry.positions)
