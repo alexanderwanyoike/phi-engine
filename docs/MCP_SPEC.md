@@ -489,7 +489,7 @@ An agent tunes the rig of `Harrow` (model root 8) in a running game.
 4. Call `ragdoll_stop` with `{"id":8,"blend":0}`. The clip pose is back in the next step.
 5. Call `scene_export_json` and save the scene. For a model of a prefab, call `prefab_export_json` with the `file` of `source` and the root of the instance, and save the prefab file.
 
-A wrong option gives `-32602`, such as `StartRagdoll needs a finite strength from 0 to 1. It got 2.`, and `-32000` for an entity with no rig, for a start or a stop in a game with no ragdoll plugin, or for a change of a rig in a game with no ragdoll and no cloth plugin. The CLI has the same calls:
+A wrong option gives `-32602`, such as `StartRagdoll needs a finite strength from 0 to 1. It got 2.`, and `-32000` for an entity with no rig, or for a start or a stop in a game with no ragdoll plugin. A new rig with parts in a game with no ragdoll plugin, or with cloth in a game with no cloth plugin, gives `-32602` with the text of a scene load. The CLI has the same calls:
 
 ```sh
 phi rpc ragdoll 8
