@@ -313,3 +313,28 @@ fn the_rest_lengths_come_from_the_rest_positions_and_not_from_the_pins() {
         );
     }
 }
+
+#[test]
+fn the_step_keeps_the_pose_history_of_a_bone_with_a_clip_pose_and_no_body() {
+    let mut world = World::new();
+    let root = model(&mut world, |root| vec![piece("strip", root, Vec3::ZERO)]);
+    let bone = world.spawn();
+    world.insert_component(bone, Transform3D::default());
+    phi_scene::set_parent(
+        &mut world,
+        bone,
+        Some(root),
+        phi_scene::KeepTransform::Local,
+    )
+    .unwrap();
+    let history = phi_scene::InterpolatedPose3D::new(Transform3D::from_xyz(1.0, 0.0, 0.0));
+    world.insert_component(bone, history);
+    world.insert_component(bone, phi_scene::ClipPose(Transform3D::default()));
+    let mut physics = PhysicsWorld3D::default();
+    step(&mut physics, &mut world, 2);
+
+    assert_eq!(
+        world.get_component::<phi_scene::InterpolatedPose3D>(bone),
+        Some(&history)
+    );
+}
