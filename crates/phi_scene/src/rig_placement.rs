@@ -3,9 +3,11 @@ use std::collections::HashMap;
 use phi_core::{Entity, World};
 
 use crate::imported_model_node::ImportedModelNode;
-use crate::{descendants, NewRig, PhysicsRig, RigPart};
+use crate::{
+    descendants, rest_transform, ClipPose, NewRig, PhysicsRig, RigCloth, RigClothPiece, RigPart,
+};
 
-/// Gives the bones of each rig in `entities` their parts.
+/// Gives the bones of each rig in `entities` their parts, and the model root its cloth.
 pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
     for &model in entities {
         let Some(rig) = world.get_component::<PhysicsRig>(model) else {
@@ -35,5 +37,32 @@ pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
         if !rig.parts.is_empty() {
             world.insert_component(model, NewRig);
         }
+        if rig.cloth.is_empty() {
+            continue;
+        }
+        let pieces: Vec<RigClothPiece> = rig
+            .cloth
+            .iter()
+            .map(|file| RigClothPiece {
+                file: file.clone(),
+                bones: file
+                    .bones
+                    .iter()
+                    .map(|bone| {
+                        *bones
+                            .get(bone)
+                            .expect("check_rig found each bone of the rig")
+                    })
+                    .collect(),
+            })
+            .collect();
+        for piece in &pieces {
+            for &bone in &piece.bones[piece.pinned_bones()..] {
+                let rest =
+                    rest_transform(world, bone).expect("a bone of a placed model has a pose");
+                world.insert_component(bone, ClipPose(rest));
+            }
+        }
+        world.insert_component(model, RigCloth { pieces });
     }
 }

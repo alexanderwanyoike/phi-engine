@@ -288,3 +288,28 @@ fn a_build_that_keeps_the_particles_of_a_stopped_soft_body_starts_at_rest() {
         .iter()
         .all(|position| position.is_finite()));
 }
+
+#[test]
+fn the_rest_lengths_come_from_the_rest_positions_and_not_from_the_pins() {
+    let mut world = World::new();
+    let root = model(&mut world, |root| {
+        let mut piece = piece("strip", root, Vec3::ZERO);
+        // The pins pull the pinned row apart, as a clip that moves the collar bones can.
+        for (index, pin) in piece.pins.iter_mut().enumerate() {
+            *pin = ClothPin::Target(piece.rest_positions[index] + Vec3::Z * 0.05 * index as f32);
+        }
+        vec![piece]
+    });
+    let rest = pieces(&world, root)[0].rest_positions.clone();
+    let mut physics = PhysicsWorld3D::default();
+    step(&mut physics, &mut world, 1);
+
+    let (_, soft_body) = physics.rapier.soft_bodies.iter().next().unwrap();
+    for edge in soft_body.edges() {
+        let [a, b] = edge.vertices.map(|vertex| rest[vertex as usize]);
+        assert!(
+            (edge.rest_length - a.distance(b)).abs() < 1.0e-6,
+            "{edge:?}"
+        );
+    }
+}
