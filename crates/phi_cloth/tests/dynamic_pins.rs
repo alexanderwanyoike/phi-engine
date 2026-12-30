@@ -7,7 +7,8 @@ use phi_core::{App, Entity, Stage, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
 use phi_ragdoll::RagdollPlugin;
 use phi_scene::{
-    apply_scene_command, world_transform_3d, Body, ClothBody, Collider3D, RigCloth, SceneCommand,
+    apply_scene_command, world_transform_3d, Body, ClothBody, ClothPin, Collider3D, RigCloth,
+    SceneCommand,
 };
 use serde_json::{json, Value};
 
@@ -594,4 +595,32 @@ fn a_collar_inside_its_part_does_not_tremble() {
     assert!(high < 0.003, "a pin is {high} from its bone at rest");
     assert!(high - low < 1.0e-3, "the collar trembles by {}", high - low);
     assert!(speed < 0.02, "the neck moves at {speed}");
+}
+
+#[test]
+fn the_places_of_the_pins_on_a_tumbling_part_keep_their_bits() {
+    let mut app = tails_app();
+    start(&mut app.world, json!({ "strength": 0 }));
+    push(&mut app.world, "Torso", Vec3::new(0.0, 4.0, 3.0) * MASS);
+    let pins = |world: &World| {
+        world
+            .get_component::<ClothBody>(named(world, "Body"))
+            .unwrap()
+            .pieces[0]
+            .pins
+            .clone()
+    };
+    app.step_frames(2, DT);
+    let first = pins(&app.world);
+    assert!(
+        matches!(first[0], ClothPin::Attached { .. }),
+        "{:?}",
+        first[0]
+    );
+    // A new place detaches and attaches the particle again, which loses the warm start of the
+    // attachment.
+    for step in 0..60 {
+        app.step_frames(1, DT);
+        assert_eq!(pins(&app.world), first, "step {step}");
+    }
 }
