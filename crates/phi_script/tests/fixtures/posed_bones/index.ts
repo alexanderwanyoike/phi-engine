@@ -2,6 +2,7 @@ import { registerComponents } from "phi-engine/scene";
 import { BoneReader } from "./BoneReader";
 import { ReadAtSceneEnd } from "./ReadAtSceneEnd";
 import { ReadOnSignal } from "./ReadOnSignal";
+import { ReplaceOnSignal } from "./ReplaceOnSignal";
 import { countUpdates } from "./updateCounts";
 import { UpdateWatch } from "./UpdateWatch";
 import { WriteAndThrowOnSignal } from "./WriteAndThrowOnSignal";
@@ -11,6 +12,7 @@ registerComponents({
   BoneReader,
   ReadAtSceneEnd,
   ReadOnSignal,
+  ReplaceOnSignal,
   UpdateWatch,
   WriteAndThrowOnSignal,
   WriteOnSignal,

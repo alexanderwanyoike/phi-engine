@@ -157,6 +157,21 @@ fn a_script_write_of_one_field_keeps_the_other_fields_that_rust_gave_the_bone() 
 }
 
 #[test]
+fn a_new_transform_from_a_script_replaces_the_pose_that_rust_gave_the_bone() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    let writer = add_scripted(&mut app, "ReplaceOnSignal");
+    run(&mut app);
+    place(&mut app, bone).x = 2.0;
+    run(&mut app);
+
+    signal(&mut app, writer);
+    run(&mut app);
+
+    assert_eq!(position(&app, bone), Vec3::ZERO);
+}
+
+#[test]
 fn a_failed_step_keeps_the_script_write_of_the_bone() {
     let mut app = start();
     let bone = posed_bone(&mut app);
