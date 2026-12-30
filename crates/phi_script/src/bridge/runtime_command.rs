@@ -32,6 +32,8 @@ pub enum RuntimeCommand {
         #[serde(default)]
         tag: Option<String>,
         #[serde(default)]
+        hidden: bool,
+        #[serde(default)]
         transform2d: Option<WireTransform2D>,
         #[serde(default)]
         transform3d: Option<WireTransform3D>,
@@ -46,6 +48,9 @@ pub enum RuntimeCommand {
     SpawnPrefab(SpawnPrefabCommand),
     SyncEntity {
         id: i64,
+        /// Only when a script changed `visible`.
+        #[serde(default)]
+        hidden: Option<bool>,
         #[serde(default)]
         transform2d: Option<WireTransform2D>,
         #[serde(default)]

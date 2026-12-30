@@ -114,6 +114,7 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
             data.min_step_width,
         ]);
     }
+    values.push(f32::from(world.get_component::<Hidden>(entity).is_some()));
     values
 }
 

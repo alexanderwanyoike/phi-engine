@@ -43,7 +43,7 @@ type SectionKey =
   | 'joint';
 
 /** A part of the entity data that Rust and the scripts compare on its own. */
-export type DataKey = 'transform2d' | 'transform3d' | SectionKey;
+export type DataKey = 'transform2d' | 'transform3d' | 'hidden' | SectionKey;
 
 const sectionKeys: readonly SectionKey[] = [
   'sprite2d',
@@ -110,6 +110,9 @@ export class EntityValues {
 
   private unsent = new Set<DataKey>();
 
+  /** `visible` is the value of the entity that Rust has, also before the first `update`. */
+  constructor(private visible: boolean) {}
+
   /**
    * The changed keys that a comparison stored before it threw. Rust does not have them yet, and
    * the next `update` sends them.
@@ -141,7 +144,11 @@ export class EntityValues {
       this.accept(entity, ['transform3d']);
       this.unsent.add('transform3d');
     }
-    let others = false;
+    let others = this.visible !== entity.visible;
+    if (others) {
+      this.visible = entity.visible;
+      this.unsent.add('hidden');
+    }
     for (const key of sectionKeys) {
       if (this.readSection(entity, key, false)) {
         this.unsent.add(key);
@@ -161,6 +168,7 @@ export class EntityValues {
   matches(entity: RuntimeEntity, key: DataKey): boolean {
     if (key === 'transform2d') return this.matchesTransform2D(entity);
     if (key === 'transform3d') return this.matchesTransform3D(entity);
+    if (key === 'hidden') return this.visible === entity.visible;
     try {
       return !this.readSection(entity, key, true);
     } catch {
@@ -176,6 +184,8 @@ export class EntityValues {
         this.transform2d = entity.hasTransform2d ? transform2DValues(entity.transform2d) : null;
       } else if (key === 'transform3d') {
         this.transform3d = entity.hasTransform3d ? transform3DValues(entity.transform3d) : null;
+      } else if (key === 'hidden') {
+        this.visible = entity.visible;
       } else {
         this.readSection(entity, key, false);
       }

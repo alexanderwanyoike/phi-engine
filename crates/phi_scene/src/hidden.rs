@@ -15,6 +15,15 @@ pub struct Hidden;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct HiddenInTree;
 
+/// Adds or removes the `Hidden` of `entity`.
+pub fn set_hidden(world: &mut World, entity: Entity, hidden: bool) {
+    if hidden {
+        world.insert_component(entity, Hidden);
+    } else {
+        world.remove_component::<Hidden>(entity);
+    }
+}
+
 /// Whether `entity` is in the picture, from the last `propagate_transforms`. An entity with no
 /// transform has no marker, so its value comes from the tree now.
 pub fn visible_in_tree(world: &World, entity: Entity) -> bool {

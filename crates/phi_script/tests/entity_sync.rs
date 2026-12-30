@@ -8,7 +8,7 @@ use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
     set_parent, Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
-    ColliderShape3D, Image, ImageFilter, ImageLoader, KeepTransform, Material3D, Mesh3D,
+    ColliderShape3D, Hidden, Image, ImageFilter, ImageLoader, KeepTransform, Material3D, Mesh3D,
     MeshShape3D, NotShadowCaster, NotShadowReceiver, PointLight, ScenePlugin, ScriptAttachment,
     ScriptComponents, Shape2D, SpotLight, Sprite2D,
 };

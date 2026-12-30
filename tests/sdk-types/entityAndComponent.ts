@@ -35,7 +35,17 @@ export class EntityProbe extends Component {
     // @ts-expect-error Phi sets the scene of a component, so a script cannot set it.
     this.scene = otherScene;
 
-    this.log(other.name);
+    this.entity.visible = !other.visible;
+
+    // @ts-expect-error visible takes only true and false.
+    this.entity.visible = 'no';
+
+    // @ts-expect-error isVisibleInTree is the result of the tree, so a script cannot set it.
+    this.entity.isVisibleInTree = false;
+
+    otherScene.spawn({ visible: false, children: [{ visible: false }] });
+
+    this.log(`${other.name}: ${other.isVisibleInTree}`);
     other.destroy();
     this.entity.destroy();
   }

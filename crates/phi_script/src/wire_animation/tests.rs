@@ -20,6 +20,7 @@ fn wire_entity(id: i64, parent: Option<i64>, name: &str) -> WireEntity<'_> {
         parent,
         name: Some(name),
         tag: None,
+        hidden: false,
         animator: None,
         particles: None,
         transform2d: None,

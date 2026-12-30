@@ -16,7 +16,8 @@ export type WireDataKey =
   | 'collider2d'
   | 'collider3d'
   | 'character_body'
-  | 'joint';
+  | 'joint'
+  | 'hidden';
 
 /**
  * The current value of each component that another tool changed after the scripts last had it.
@@ -24,5 +25,6 @@ export type WireDataKey =
  */
 export interface WireEntityUpdate extends WireTransforms, WireRenderData, WirePhysicsData {
   id: number;
+  hidden?: true;
   changed: WireDataKey[];
 }
