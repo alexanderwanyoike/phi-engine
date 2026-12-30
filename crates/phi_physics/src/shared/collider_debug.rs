@@ -77,6 +77,7 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
         &colliders,
     );
     add_joint_lines(world, &mut lines, JOINT_COLOUR);
+    dim::add_cloth_lines(world, &mut lines);
     Some(lines)
 }
 
