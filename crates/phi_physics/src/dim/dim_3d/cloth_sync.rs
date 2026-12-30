@@ -257,6 +257,31 @@ fn surface(root: Entity, entry: &ClothBodyPiece, layers: &CollisionLayerNames) -
 
 /// A new soft body for the entry. It takes the particles of `old` if the entry keeps them and
 /// `old` is healthy, and otherwise it starts from the rest positions.
+/// The Rapier cloth of the entry, at its rest positions.
+pub(crate) fn cloth_builder(
+    root: Entity,
+    entry: &ClothBodyPiece,
+    layers: &CollisionLayerNames,
+) -> SoftBodyBuilder {
+    let columns = entry.columns as usize;
+    let rows = entry.rest_positions.len() / columns;
+    let material = SoftBodyMaterial {
+        edge_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.stretch_stiffness, 1.0),
+        bend_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.bend_stiffness, 1.0),
+        ..SoftBodyMaterial::default()
+    };
+    SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, rows, columns)
+        .positions(entry.rest_positions.iter().copied().map(vector).collect())
+        .pinned_particles(0..entry.pins.len() as u32)
+        .material(material)
+        .mass(entry.mass)
+        .linear_damping(entry.damping)
+        .particle_radius(shortest_edge(&entry.rest_positions, columns) / 2.0)
+        .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
+        .user_data(u128::from(root.to_u64()))
+        .surface_collider(surface(root, entry, layers))
+}
+
 fn build(
     root: Entity,
     entry: &ClothBodyPiece,
@@ -271,24 +296,7 @@ fn build(
             && soft_body.num_particles() == entry.rest_positions.len())
         .then(|| particles(&soft_body))
     });
-    let columns = entry.columns as usize;
-    let rows = entry.rest_positions.len() / columns;
-    let material = SoftBodyMaterial {
-        edge_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.stretch_stiffness, 1.0),
-        bend_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.bend_stiffness, 1.0),
-        ..SoftBodyMaterial::default()
-    };
-    let builder = SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, rows, columns)
-        .positions(entry.rest_positions.iter().copied().map(vector).collect())
-        .pinned_particles(0..entry.pins.len() as u32)
-        .material(material)
-        .mass(entry.mass)
-        .linear_damping(entry.damping)
-        .particle_radius(shortest_edge(&entry.rest_positions, columns) / 2.0)
-        .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
-        .user_data(u128::from(root.to_u64()))
-        .surface_collider(surface(root, entry, layers));
-    let handle = rapier.insert_soft_body(builder);
+    let handle = rapier.insert_soft_body(cloth_builder(root, entry, layers));
     let soft_body = &mut rapier.soft_bodies[handle];
     match particles {
         Some(particles) => {
