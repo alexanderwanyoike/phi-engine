@@ -231,7 +231,7 @@ fn the_export_of_a_hidden_prefab_instance_and_a_hidden_model_loads_with_the_same
         { "model": MODEL, "name": "Crate", "hidden": true }
     ])));
     let before = picture(&world);
-    assert_eq!(before["Bulb"].0, false);
+    assert!(!before["Bulb"].0);
     assert_eq!(before["Lid"], (false, Some(true)));
     let exported: SceneDocument =
         serde_json::from_value(serde_json::to_value(export_scene(&world).unwrap()).unwrap())
