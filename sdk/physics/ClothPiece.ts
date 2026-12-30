@@ -2,12 +2,12 @@ import { checkRequiredOptions } from '../runtime/checkOptions';
 import { describeOption } from '../runtime/describeOption';
 import { createClothPiece } from '../runtime/internal';
 import { nearestField } from '../runtime/nearestField';
-import type { ClothChange, ClothLink } from './ClothLink';
+import type { ClothChange, ClothLink, ClothWireKey } from './ClothLink';
 import type { ClothPatch } from './ClothPatch';
 
 const FIELDS = ['stretchStiffness', 'bendStiffness', 'damping', 'mass', 'mask'] as const;
 
-const WIRE: Record<(typeof FIELDS)[number], string> = {
+const WIRE: Record<(typeof FIELDS)[number], ClothWireKey> = {
   stretchStiffness: 'stretch_stiffness',
   bendStiffness: 'bend_stiffness',
   damping: 'damping',

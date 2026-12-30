@@ -1,7 +1,10 @@
+/** The names of the values of a piece in Rust. */
+export type ClothWireKey = 'stretch_stiffness' | 'bend_stiffness' | 'damping' | 'mass' | 'mask';
+
 /** A change of a piece of cloth, as the scripts send it to Rust. */
 export interface ClothChange {
   enabled?: boolean;
-  set?: Record<string, number | readonly string[]>;
+  set?: Partial<Record<ClothWireKey, number | readonly string[]>>;
   reset?: boolean;
 }
 
