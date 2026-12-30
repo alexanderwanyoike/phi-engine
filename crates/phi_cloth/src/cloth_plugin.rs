@@ -1,7 +1,7 @@
 use phi_core::{App, Plugin, Stage};
 use phi_scene::ClothEnabled;
 
-use crate::new_pieces::start_new_cloth;
+use crate::start_new_cloth::start_new_cloth;
 use crate::target_pins::pin_cloth;
 
 /// The project loader adds it after `RagdollPlugin`, so that its systems in `FixedUpdate` see the

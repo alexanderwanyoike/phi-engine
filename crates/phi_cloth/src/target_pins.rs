@@ -10,7 +10,7 @@ pub(crate) fn target_pins(world: &World, piece: &RigClothPiece) -> Vec<ClothPin>
         .collect()
 }
 
-pub(crate) fn world_place(world: &World, entity: Entity) -> Vec3 {
+fn world_place(world: &World, entity: Entity) -> Vec3 {
     let transform = world_transform_3d(world, entity).expect("a bone of a placed model has a pose");
     Vec3::from(transform.0.translation)
 }
