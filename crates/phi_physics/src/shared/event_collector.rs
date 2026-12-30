@@ -38,11 +38,13 @@ impl EventCollector {
         hooks: &dyn PhysicsHooks,
         world: &World,
     ) -> Vec<PhysicsEvent> {
-        // Keep removed handles until Rapier emits the corresponding exit.
+        // Keep removed handles until Rapier emits the corresponding exit. The surface of a soft
+        // body is not known, so cloth gives no events.
         self.known.extend(
             physics
                 .colliders
                 .iter()
+                .filter(|(_, collider)| collider.deformable_mesh_ref().is_none())
                 .map(|(handle, collider)| (handle, Entity::from_u64(collider.user_data as u64))),
         );
         physics.step_with_events(hooks, &self.handler);

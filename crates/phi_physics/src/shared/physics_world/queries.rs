@@ -76,7 +76,9 @@ impl PhysicsWorld {
             }
             let mut bvh = Bvh::new();
             for (handle, collider) in self.rapier.colliders.iter() {
-                if collider.is_enabled() {
+                // The surface of a soft body has the model root as its entity, and no query of a
+                // game sees cloth.
+                if collider.is_enabled() && collider.deformable_mesh_ref().is_none() {
                     // Collider handles can have gaps after removal.
                     bvh.insert(collider.compute_aabb(), handle.into_raw_parts().0);
                 }

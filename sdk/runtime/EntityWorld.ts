@@ -7,6 +7,7 @@ import {
   componentName,
   markEntityChanged,
   queueEntityParent,
+  readLocalTransform,
   watchEntity,
 } from './internal';
 
@@ -26,6 +27,8 @@ export interface EntityWorld extends SceneAccessor {
   ): void;
   log(message: string): void;
   [markEntityChanged](entity: RuntimeEntity): void;
+  /** Gives the entity the 3D transform that Rust gives on demand in this phase, if it has one. */
+  [readLocalTransform](entity: RuntimeEntity): void;
   [watchEntity](entity: RuntimeEntity): void;
   [componentAttached](entity: RuntimeEntity): void;
 }

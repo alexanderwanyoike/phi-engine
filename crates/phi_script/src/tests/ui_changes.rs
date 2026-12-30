@@ -75,6 +75,7 @@ fn step_with(
         world_links: &[],
         local_transforms: &[],
         entity_updates: Vec::new(),
+        local_reads: Vec::new(),
         stale_tree: false,
         removed_ids: &[],
         parent_updates: &[],

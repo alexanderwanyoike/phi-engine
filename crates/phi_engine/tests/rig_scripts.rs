@@ -129,7 +129,7 @@ fn a_script_resets_the_interpolation_of_limp_hips_that_another_tool_started() {
 /// entities that it spawns. After the first rig, it sends a start that Rust refuses, and then it
 /// fails one step.
 const RIG_RESENDS: &str = r"
-globalThis.__phiProtocolVersion = 48;
+globalThis.__phiProtocolVersion = 49;
 let calls = 0;
 let model = null;
 let stage = 'first';

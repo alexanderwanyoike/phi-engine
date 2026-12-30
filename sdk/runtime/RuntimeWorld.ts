@@ -24,6 +24,7 @@ import {
   markEntityDestroyed,
   queueEntityParent,
   queueEntityWorldPosition,
+  readLocalTransform,
   setEntityParent,
   engineData,
   setUseWorldSnapshot,
@@ -34,10 +35,11 @@ import {
   watchEntity,
 } from './internal';
 import type { BodyKind } from '../physics/BodyOptions';
+import type { ClothChange } from '../physics/ClothLink';
 import type { RigHost } from '../physics/RigHost';
 import type { PrefabRigWire } from './RigWire';
 import { assetBridge } from './AssetBridge';
-import { setLocalTransforms } from './WireTransforms';
+import { readLocal, setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
 import {
   spawnIds,
@@ -52,6 +54,9 @@ import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
 export class RuntimeWorld implements EntityWorld, RigHost {
   phase = 0;
+
+  /** The entities whose 3D transform Rust gives on demand in this phase (ADR 0018). */
+  localReads: ReadonlySet<number> = new Set();
 
   readonly sync = new EntitySync();
 
@@ -484,6 +489,10 @@ export class RuntimeWorld implements EntityWorld, RigHost {
     this.output.pendingCommands.push({ op: 'stop_ragdoll', id, blend });
   }
 
+  setCloth(id: number, cloth: string, change: ClothChange): void {
+    this.output.pendingCommands.push({ op: 'set_cloth', id, cloth, ...change });
+  }
+
   /** The rig of a new model of a prefab is off, with kinematic parts. */
   private spawnRig(model: RuntimeEntity, rig: PrefabRigWire, entities: RuntimeEntity[]): void {
     const parts = rig.parts.map(({ node, bone, above }) => ({
@@ -493,11 +502,18 @@ export class RuntimeWorld implements EntityWorld, RigHost {
       started: false,
       kind: 'kinematic' as const,
     }));
-    model[syncRig]({ model: rig.model, state: 'off', settled: false, parts }, this);
+    const cloth = rig.cloth?.map((piece) => ({ ...piece })) ?? null;
+    model[syncRig]({ model: rig.model, state: 'off', settled: false, parts, cloth }, this);
   }
 
   [markEntityChanged](entity: RuntimeEntity): void {
     this.sync.changedEntities.add(entity);
+  }
+
+  [readLocalTransform](entity: RuntimeEntity): void {
+    if (!this.localReads.has(entity.id)) return;
+    const transform = readLocal(entity.id);
+    if (transform) this.sync.applyLocalRead(entity, transform);
   }
 
   [watchEntity](entity: RuntimeEntity): void {

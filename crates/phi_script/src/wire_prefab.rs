@@ -12,6 +12,7 @@ use crate::command_error::CommandError;
 use crate::transform_sync::TransformSync;
 use crate::wire_animation::WireAnimatorData;
 use crate::wire_physics_data::WirePhysicsData;
+use crate::wire_rig::WireCloth;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D};
 
 pub(crate) type WirePrefabs<'a> = BTreeMap<&'a str, Vec<WirePrefabNode<'a>>>;
@@ -43,6 +44,7 @@ pub(crate) struct WirePrefabNode<'a> {
 struct WirePrefabRig<'a> {
     model: String,
     parts: Vec<WirePrefabRigPart<'a>>,
+    cloth: Option<Vec<WireCloth>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -74,6 +76,10 @@ impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
                         above: part.above,
                     })
                     .collect(),
+                cloth: rig
+                    .cloth
+                    .as_ref()
+                    .map(|names| names.iter().cloned().map(WireCloth::new).collect()),
             }),
             transform2d: entity.transform2d.as_ref().map(Into::into),
             transform3d: entity.transform3d.as_ref().map(Into::into),

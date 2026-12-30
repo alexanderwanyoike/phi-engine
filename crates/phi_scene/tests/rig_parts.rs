@@ -472,9 +472,11 @@ fn the_model_node_of_a_prefab_lists_the_parts_of_the_spawned_rig() {
         part("Chest", Some(0)),
         part("LeftArm", Some(1)),
     ];
+    // The cloth plugin is off, so the scripts give its error for a piece.
     let rig = PrefabRig {
         model: ModelPath::new(MODEL).unwrap(),
         parts,
+        cloth: None,
     };
     assert_eq!(expanded[index("Body")].rig, Some(rig));
     assert!(expanded

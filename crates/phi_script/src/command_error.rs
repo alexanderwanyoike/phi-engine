@@ -45,6 +45,8 @@ pub enum CommandError {
     UnknownImpulseBody(i64),
     #[error("the scripts cannot start or stop the ragdoll of unknown entity {0}")]
     UnknownRigModel(i64),
+    #[error("the scripts cannot change the cloth of unknown entity {0}")]
+    UnknownClothModel(i64),
     #[error("the scripts cannot reset physics interpolation for unknown entity {0}")]
     UnknownInterpolationBody(i64),
     #[error(transparent)]

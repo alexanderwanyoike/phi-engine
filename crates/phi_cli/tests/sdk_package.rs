@@ -78,6 +78,7 @@ const MODULE_NAMES: [(&str, &[&str]); 13] = [
             "Body3D",
             "CharacterBody2D",
             "CharacterBody3D",
+            "ClothPiece",
             "Collider2D",
             "Collider3D",
             "Joint2D",

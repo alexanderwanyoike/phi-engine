@@ -5,8 +5,8 @@ use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacem
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
 use crate::{
-    AnimatorState, BonePathId, EntityNode, ModelPath, PrefabDocument, PrefabRig, PrefabRigPart,
-    SceneError, SceneNode,
+    AnimatorState, BonePathId, ClothEnabled, EntityNode, ModelPath, PhysicsRigFile, PrefabDocument,
+    PrefabRig, PrefabRigPart, SceneError, SceneNode,
 };
 
 /// The expanded index and the bone of each part of one rig, in the order of the rig file.
@@ -53,6 +53,7 @@ impl PrefabDocument {
         let mut expanded = Vec::new();
         let mut indices = Vec::new();
         let mut parts = Vec::new();
+        let mut rigs: Vec<(usize, &ModelPath, &PhysicsRigFile)> = Vec::new();
         for node in self.nodes() {
             let parent_index = node.parent_index.map(|index| indices[index]);
             let start = expanded.len();
@@ -73,10 +74,11 @@ impl PrefabDocument {
                         instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
                     let nodes = model_placement_nodes(prepared, instance, layer);
                     if let Some(rig) = &instance.physics_rig {
+                        rigs.push((start, &instance.model, rig));
                         // An unknown bone gives its error when a script spawns the prefab.
                         parts.extend(rig.parts.iter().filter_map(|part| {
                             let bone = first_bone(&nodes, &part.bone)?;
-                            Some((start, &instance.model, start + bone, rig, part))
+                            Some((start, start + bone, rig, part))
                         }));
                     }
                     for node in nodes {
@@ -101,22 +103,21 @@ impl PrefabDocument {
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
         }
-        for &(_, _, index, rig, part) in &parts {
+        for &(_, index, rig, part) in &parts {
             let entity = &mut expanded[index].entity;
             entity.body = Some(rig.part_body());
             entity.collider3d = Some(rig.part_collider(part));
             entity.joint = part.joint.clone();
         }
         let (mut expanded, new_index) = attach_expanded(expanded, &attachments, &indices);
-        let mut rigs: Vec<(usize, &ModelPath, RigNodes)> = Vec::new();
-        for (model, path, part, _, file) in parts {
-            let (model, part) = (new_index[model], new_index[part]);
-            match rigs.iter_mut().find(|(found, _, _)| *found == model) {
-                Some((_, _, rig)) => rig.push((part, &file.bone)),
-                None => rigs.push((model, path, vec![(part, &file.bone)])),
-            }
-        }
-        for (model, path, rig) in rigs {
+        let cloth_on = world.get_resource::<ClothEnabled>().is_some();
+        for (start, path, rig_file) in rigs {
+            let model = new_index[start];
+            let rig: RigNodes = parts
+                .iter()
+                .filter(|(found, ..)| *found == start)
+                .map(|&(_, part, _, file)| (new_index[part], file.bone.as_str()))
+                .collect();
             let parts = rig
                 .iter()
                 .map(|&(node, bone)| PrefabRigPart {
@@ -125,9 +126,17 @@ impl PrefabDocument {
                     above: part_above(&expanded, &rig, node, model),
                 })
                 .collect();
+            let cloth = cloth_on.then(|| {
+                rig_file
+                    .cloth
+                    .iter()
+                    .map(|piece| piece.name.clone())
+                    .collect()
+            });
             expanded[model].rig = Some(PrefabRig {
                 model: path.clone(),
                 parts,
+                cloth,
             });
         }
         Ok(expanded)

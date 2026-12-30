@@ -39,6 +39,7 @@ export const declareLayers = Symbol('declareLayers');
 export const layerBones = Symbol('layerBones');
 
 export const createRig = Symbol('createRig');
+export const createClothPiece = Symbol('createClothPiece');
 export const updateRig = Symbol('updateRig');
 export const syncRig = Symbol('syncRig');
 export const startedRigPart = Symbol('startedRigPart');
@@ -53,6 +54,8 @@ export const createEmitter = Symbol('createEmitter');
 export const transformOwner = Symbol('transformOwner');
 export const setTransformOwner = Symbol('setTransformOwner');
 export const markChanged = Symbol('markChanged');
+export const readOnDemand = Symbol('readOnDemand');
+export const readLocalTransform = Symbol('readLocalTransform');
 export const markEntityChanged = Symbol('markEntityChanged');
 export const watchEntity = Symbol('watchEntity');
 export const componentAttached = Symbol('componentAttached');

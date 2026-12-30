@@ -9,6 +9,12 @@ mod body_pose_2d;
 mod body_pose_3d;
 mod character_body;
 mod clip_pose;
+mod cloth_body;
+mod cloth_body_piece;
+mod cloth_enabled;
+mod cloth_patch;
+mod cloth_piece_file;
+mod cloth_pin;
 mod collider2d;
 mod collider3d;
 mod collision_exceptions;
@@ -39,6 +45,8 @@ mod physics_rig_file;
 mod pose_offset;
 mod powered_part;
 mod ragdolls_enabled;
+mod rig_cloth;
+mod rig_cloth_piece;
 mod rig_part;
 mod validation;
 pub use validation::{validate_collider_shape_2d, validate_collider_shape_3d};
@@ -53,6 +61,12 @@ pub use body_pose_2d::{BodyPose2D, BodyPoses2D};
 pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
 pub use character_body::{CharacterBody, CharacterSettingsError, MotionMode};
 pub use clip_pose::ClipPose;
+pub use cloth_body::ClothBody;
+pub use cloth_body_piece::ClothBodyPiece;
+pub use cloth_enabled::ClothEnabled;
+pub use cloth_patch::ClothPatch;
+pub use cloth_piece_file::ClothPieceFile;
+pub use cloth_pin::ClothPin;
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
@@ -69,7 +83,8 @@ pub(crate) use interpolated_body::{
     can_render_interpolated_body_2d, can_render_interpolated_body_3d, remove_unused_poses,
 };
 pub use interpolated_body::{
-    has_interpolated_body_2d, has_interpolated_body_3d, has_root_body_2d, has_root_body_3d,
+    has_interpolated_body_2d, has_interpolated_body_3d, has_owned_pose_history_3d,
+    has_root_body_2d, has_root_body_3d,
 };
 pub(crate) use interpolated_pose_2d::reset_interpolation_2d;
 pub use interpolated_pose_2d::{InterpolatedPose2D, PhysicsTeleport2D};
@@ -93,6 +108,8 @@ pub use physics_rig_file::{PhysicsRigFile, RigPartFile};
 pub use pose_offset::PoseOffset;
 pub use powered_part::PoweredPart;
 pub use ragdolls_enabled::RagdollsEnabled;
+pub use rig_cloth::RigCloth;
+pub use rig_cloth_piece::RigClothPiece;
 pub(crate) use rig_part::refuse_part_change;
 pub use rig_part::RigPart;
 pub use validation::ScenePhysicsError;

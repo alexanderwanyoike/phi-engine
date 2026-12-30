@@ -23,7 +23,7 @@ use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
 use crate::scene_change::SceneChange;
-use crate::script_copies::ScriptCopies;
+use crate::script_copies::{CopyChanges, ScriptCopies};
 use crate::script_display::ScriptDisplay;
 use crate::script_phase::ScriptPhase;
 use crate::script_saves::ScriptSaves;
@@ -292,14 +292,17 @@ impl ScriptSession {
                 &self.accepted_particles,
                 self.last_accepted_id,
             );
-            let entity_updates = if phase == ScriptPhase::EndScene {
-                Vec::new()
+            let changes = if phase == ScriptPhase::EndScene {
+                CopyChanges {
+                    updates: Vec::new(),
+                    reads: self.copies.last_reads(),
+                }
             } else {
                 match self
                     .copies
                     .updates(world, &self.js_to_world, &current_body_poses)
                 {
-                    Ok(updates) => updates,
+                    Ok(changes) => changes,
                     Err(error) => {
                         physics.put_back(world);
                         return Err(error.into());
@@ -352,7 +355,8 @@ impl ScriptSession {
                 rig_updates: rig_snapshot.updates,
                 world_links: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
-                entity_updates,
+                entity_updates: changes.updates,
+                local_reads: changes.reads.ids(),
                 stale_tree: transforms.stale_tree,
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
@@ -376,6 +380,7 @@ impl ScriptSession {
             };
             let context = PhaseContext {
                 world_reads: std::mem::take(&mut transforms.reads),
+                local_reads: changes.reads,
                 physics,
                 display,
                 phase,
@@ -455,7 +460,8 @@ impl ScriptSession {
         );
         self.dead_ids.sort_unstable();
         if phase != ScriptPhase::EndScene {
-            self.copies.refresh(world, &self.world_to_js);
+            self.copies
+                .refresh(world, &self.world_to_js, &context.local_reads);
             if let Some(mut change) = world.remove_resource::<SceneChange>() {
                 match change.request_assets(world) {
                     Ok(()) => world.insert_resource(change),

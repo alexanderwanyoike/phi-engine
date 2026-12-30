@@ -7,6 +7,10 @@ use rapier3d::math::Vector;
 
 use crate::PhysicsSettings;
 
+#[path = "dim_3d/cloth_lines.rs"]
+mod cloth_lines;
+#[path = "dim_3d/cloth_sync.rs"]
+mod cloth_sync;
 #[path = "dim_3d/compound_transforms.rs"]
 mod compound_transforms;
 #[path = "dim_3d/drive_data.rs"]
@@ -22,6 +26,10 @@ pub(crate) mod rapier_math;
 #[path = "dim_3d/shapes.rs"]
 mod shapes;
 
+pub(crate) use cloth_lines::add_cloth_lines;
+#[cfg(test)]
+pub(crate) use cloth_sync::cloth_builder;
+pub(crate) use cloth_sync::ClothSync;
 pub(crate) use compound_transforms::{
     body_stretch, chain_transform, own_transform, relative_transform,
 };
@@ -36,6 +44,7 @@ pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Quat as Rot, Transform3D as Transform, Vec3 as Vect};
 pub(crate) use phi_scene::{
     has_interpolated_body_3d as has_interpolated_body,
+    has_owned_pose_history_3d as has_owned_pose_history,
     validate_collider_shape_3d as validate_shape, world_transform_3d as world_transform,
     BodyImpulses3D as BodyImpulses, BodyPose3D as BodyPose, BodyPoses3D as BodyPoses,
     Collider3D as Collider, ColliderShape3D as ColliderShape,

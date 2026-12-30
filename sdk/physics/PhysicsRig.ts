@@ -1,7 +1,10 @@
 import type { ModelPath } from '../assets/ModelPath';
 import { checkOptions } from '../runtime/checkOptions';
-import type { RigPartWire, RigWire } from '../runtime/RigWire';
-import { createRig, physicsRigKey, updateRig } from '../runtime/internal';
+import { nearestField } from '../runtime/nearestField';
+import type { ClothWire, RigPartWire, RigWire } from '../runtime/RigWire';
+import { createClothPiece, createRig, physicsRigKey, updateRig } from '../runtime/internal';
+import type { ClothName } from './ClothName';
+import { ClothPiece } from './ClothPiece';
 import type { PhysicsRigKey } from './PhysicsRigKey';
 import type { RagdollState } from './RagdollState';
 import type { StartRagdollOptions, StopRagdollOptions } from './RagdollOptions';
@@ -106,6 +109,34 @@ export class PhysicsRig<M extends ModelPath = ModelPath> {
     for (const part of started) part.kind = 'kinematic';
     this.#showParts();
     this.#host.stopRagdoll(this.#id, blend);
+  }
+
+  /** Gives the piece of cloth with the name from the `cloth` list of the rig. */
+  cloth(name: ClothName<M>): ClothPiece<M> {
+    const piece = this.#pieceNamed(name);
+    return ClothPiece[createClothPiece]<M>(name, {
+      enabled: () =>
+        this.#state.cloth?.find((found) => found.name === piece.name)?.enabled ?? false,
+      send: (change) => this.#host.setCloth(this.#id, piece.name, change),
+      layers: () => this.#host.collisionLayers,
+    });
+  }
+
+  #pieceNamed(name: unknown): ClothWire {
+    const { cloth, model } = this.#state;
+    if (cloth === null) {
+      throw new Error(
+        'PhysicsRig.cloth needs the cloth plugin. Set cloth = true in [plugins] of phi.toml.',
+      );
+    }
+    const piece = cloth.find((found) => found.name === name);
+    if (piece) return piece;
+    const names = cloth.map((found) => found.name);
+    const near = typeof name === 'string' ? nearestField(name, names) : undefined;
+    let hint = `It has ${names.join(', ')}.`;
+    if (near) hint = `Did you mean ${near}?`;
+    else if (names.length === 0) hint = 'Give its model placement a physics_rig with a cloth list.';
+    throw new RangeError(`The rig of ${model} has no cloth ${String(name)}. ${hint}`);
   }
 
   #partOn(bone: unknown): RigPartWire {

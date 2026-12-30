@@ -25,6 +25,12 @@ pub fn has_interpolated_body_3d(world: &World, entity: Entity) -> bool {
     is_free(world, entity) && can_render_interpolated_body_3d(world, entity)
 }
 
+/// A bone that another system poses, with a clip pose and no body, such as a free bone of cloth.
+/// Its owner writes its pose history, and the transform pass blends it.
+pub fn has_owned_pose_history_3d(world: &World, entity: Entity) -> bool {
+    world.get_component::<ClipPose>(entity).is_some() && !has_body(world, entity)
+}
+
 pub(crate) fn can_render_interpolated_body_3d(world: &World, entity: Entity) -> bool {
     has_moving_body(world, entity, PhysicsDimension::Three)
 }
@@ -48,7 +54,7 @@ pub(crate) fn remove_unused_poses(world: &mut World, entity: Entity) {
     if !has_interpolated_body_2d(world, entity) {
         world.remove_component::<InterpolatedPose2D>(entity);
     }
-    if !has_interpolated_body_3d(world, entity) {
+    if !has_interpolated_body_3d(world, entity) && !has_owned_pose_history_3d(world, entity) {
         world.remove_component::<InterpolatedPose3D>(entity);
     }
 }

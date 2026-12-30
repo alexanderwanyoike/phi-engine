@@ -143,9 +143,10 @@ fn a_new_rig_needs_a_model_with_a_rig_and_the_plugin() {
     assert_eq!(
         set_rig(&mut off, model, new_rig()),
         Err(
-            "PhysicsRig needs the ragdoll plugin. Set ragdoll = true in [plugins] of phi.toml."
+            "model.physics_rig: ragdolls are off. Set ragdoll = true in [plugins] of phi.toml."
                 .to_owned()
-        )
+        ),
+        "the error of a load names the plugin that the parts need"
     );
 }
 

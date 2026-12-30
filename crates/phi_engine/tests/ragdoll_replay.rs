@@ -1,6 +1,7 @@
 //! The ragdoll scene of the browser tests: a limp fall, a powered hit, a start from a bone, a
 //! blend back, and a 3D and a 2D drone panel. The desktop gives the recording that
-//! `tests/web/ragdollReplay.spec.ts` compares with Chromium.
+//! `tests/web/ragdollReplay.spec.ts` compares with Chromium. The project turns on the cloth plugin
+//! with no cloth, so the replay also shows that the plugin changes no step.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -8,9 +9,12 @@ use std::sync::OnceLock;
 use phi_core::Vec3;
 use phi_engine::{check_names_file, GameState, LoadedProject, NamesFileState, ReplayInput};
 use phi_script::ScriptRuntime;
+use recording::assert_recording;
 
 #[path = "../../phi_scene/tests/gltf_fixture/block_character.rs"]
 mod block_character;
+#[path = "support/recording.rs"]
+mod recording;
 
 /// Three seconds: the ragdolls start at step 30, the blend ends at step 93 and the panels break
 /// at step 120.
@@ -150,21 +154,5 @@ fn each_part_of_the_scene_does_its_move() {
 #[test]
 fn the_desktop_gives_the_committed_recording_of_the_browser_test() {
     let path = fixture().join("recording.jsonl");
-    let states = played();
-    if std::env::var_os("PHI_RECORD_RAGDOLLS").is_some() {
-        let lines: Vec<String> = states
-            .iter()
-            .map(|state| serde_json::to_string(state).unwrap())
-            .collect();
-        std::fs::write(&path, lines.join("\n") + "\n").unwrap();
-    }
-    let committed: Vec<GameState> = std::fs::read_to_string(&path)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
-    assert_eq!(
-        states, committed,
-        "Run with PHI_RECORD_RAGDOLLS=1 to write the recording again."
-    );
+    assert_recording(&path, "PHI_RECORD_RAGDOLLS", played());
 }
