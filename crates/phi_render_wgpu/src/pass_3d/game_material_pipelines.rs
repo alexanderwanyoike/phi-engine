@@ -376,14 +376,6 @@ impl GameMaterialPipelines {
 
     fn prepared(&self, key: GameMaterialKey) -> Option<(&PipelineSet, &GameMaterialGpuParams)> {
         let cached = self.materials.get(&key.file)?;
-        if self
-            .assets
-            .as_ref()?
-            .material_load_errors
-            .contains_key(cached.asset.path())
-        {
-            return None;
-        }
         let defaults = cached.params.as_ref().ok()?.as_ref()?;
         let params = match key.instance {
             // A mesh override owns all of the pass buffers.
