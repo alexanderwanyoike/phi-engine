@@ -2,15 +2,15 @@
 
 mod support;
 
-use phi_core::{Transform3D, Vec3, World};
+use phi_core::{Stage, Transform3D, Vec3, World};
 use phi_scene::{
     apply_scene_command, despawn_tree, rest_transform, world_transform_3d, ClipPose, ClothBody,
     RigCloth, SceneCommand,
 };
 use serde_json::{json, Value};
 
-use support::cloth_app::{app, named, rig, DT, PINNED_ROWS};
-use support::cloth_character::TAIL_COLUMNS;
+use support::cloth_app::{app, free_bones, named, rig, DT, PINNED_ROWS};
+use support::cloth_character::{cape_bones, CAPE_COLUMNS, TAIL_COLUMNS};
 
 fn entries(world: &World) -> Vec<(String, u64, usize)> {
     let body = world
@@ -112,6 +112,40 @@ fn a_new_mask_of_the_rig_restarts_the_pieces_with_no_mask_of_their_own() {
     let masks: Vec<_> = body.pieces.iter().map(|entry| entry.mask.clone()).collect();
     let mask = Some(vec!["world".to_owned(), "parts".to_owned()]);
     assert_eq!(masks, [mask.clone(), mask]);
+}
+
+/// The rig with the cape before both tails.
+fn rig_with_cape() -> Value {
+    let mut file = rig();
+    let cape = json!({ "name": "cape", "bones": cape_bones(), "columns": CAPE_COLUMNS });
+    file["cloth"].as_array_mut().unwrap().insert(0, cape);
+    file
+}
+
+/// A command after the pins, as from a script, gives the rig with the cape one time.
+fn new_rig_in_the_step(world: &mut World) {
+    if world.get_resource::<NewRigSent>().is_none() {
+        world.insert_resource(NewRigSent);
+        set_rig(world, rig_with_cape());
+    }
+}
+
+struct NewRigSent;
+
+#[test]
+fn a_new_rig_between_the_cloth_systems_moves_no_bone_with_the_shape_of_another_piece() {
+    let mut app = app("walk", |app| {
+        app.add_system(Stage::FixedUpdate, new_rig_in_the_step);
+    });
+    app.step_frames(1, DT);
+    app.step_frames(1, DT);
+    let entries = entries(&app.world);
+    let names: Vec<&str> = entries.iter().map(|(name, _, _)| name.as_str()).collect();
+    assert_eq!(names, ["cape", "tail_a", "tail_b"]);
+    for (bone, particle) in free_bones(&app.world) {
+        let place = Vec3::from(world_transform_3d(&app.world, bone).unwrap().0.translation);
+        assert!(place.distance(particle) < 1.0e-4, "{place} {particle}");
+    }
 }
 
 #[test]
