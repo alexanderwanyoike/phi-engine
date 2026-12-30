@@ -305,9 +305,12 @@ impl SkyMaterialPipelines {
         let state = error.map_or(MaterialState::Ready, |error| {
             MaterialState::Failed(error.clone())
         });
-        base.iter()
-            .map(|(path, state)| (path.clone(), state.clone()))
-            .chain([(cached.asset.path().clone(), state)])
+        // The last state of a path wins, and `base` has the load errors of the material files.
+        std::iter::once((cached.asset.path().clone(), state))
+            .chain(
+                base.iter()
+                    .map(|(path, state)| (path.clone(), state.clone())),
+            )
             .collect()
     }
 
