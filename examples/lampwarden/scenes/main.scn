@@ -2380,138 +2380,31 @@
       }
     },
     {
+      "prefab": "prefabs/barrel.pfb",
       "name": "Barrel1",
-      "tag": "solid",
       "transform3d": {
-        "position": [-13.4, 0.5, 9.2],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.75, 1.0, 0.75]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.15, "g": 0.085, "b": 0.045, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "collider3d": {
-        "shape": {
-          "cylinder": { "radius": 0.5, "height": 1.0 }
-        },
-        "layers": ["obstacle"]
+        "position": [-4.2, 0.5, -6.8]
       }
     },
     {
-      "name": "Hoop1",
-      "transform3d": {
-        "position": [-13.4, 0.72, 9.2],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.8, 0.09, 0.8]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.04, "g": 0.042, "b": 0.046, "a": 1.0 },
-          "metallic": 0.6,
-          "roughness": 0.5,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      }
-    },
-    {
+      "prefab": "prefabs/barrel.pfb",
       "name": "Barrel2",
-      "tag": "solid",
       "transform3d": {
-        "position": [-12.5, 0.5, 9.45],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.75, 1.0, 0.75]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.15, "g": 0.085, "b": 0.045, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "collider3d": {
-        "shape": {
-          "cylinder": { "radius": 0.5, "height": 1.0 }
-        },
-        "layers": ["obstacle"]
+        "position": [4.6, 0.5, -6.2]
       }
     },
     {
-      "name": "Hoop2",
-      "transform3d": {
-        "position": [-12.5, 0.72, 9.45],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.8, 0.09, 0.8]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.04, "g": 0.042, "b": 0.046, "a": 1.0 },
-          "metallic": 0.6,
-          "roughness": 0.5,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      }
-    },
-    {
+      "prefab": "prefabs/barrel.pfb",
       "name": "Barrel3",
-      "tag": "solid",
       "transform3d": {
-        "position": [13.4, 0.5, -9.4],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.75, 1.0, 0.75]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.15, "g": 0.085, "b": 0.045, "a": 1.0 },
-          "metallic": 0.0,
-          "roughness": 0.9,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
-      },
-      "collider3d": {
-        "shape": {
-          "cylinder": { "radius": 0.5, "height": 1.0 }
-        },
-        "layers": ["obstacle"]
+        "position": [3.0, 0.5, 6.6]
       }
     },
     {
-      "name": "Hoop3",
+      "prefab": "prefabs/barrel.pfb",
+      "name": "Barrel4",
       "transform3d": {
-        "position": [13.4, 0.72, -9.4],
-        "rotation": [0.0, 0.0, 0.0, 1.0],
-        "scale": [0.8, 0.09, 0.8]
-      },
-      "mesh3d": {
-        "shape": "cylinder",
-        "material": {
-          "albedo": { "r": 0.04, "g": 0.042, "b": 0.046, "a": 1.0 },
-          "metallic": 0.6,
-          "roughness": 0.5,
-          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
-          "emissive_strength": 0.0
-        },
-        "visible": true
+        "position": [4.3, 0.5, 6.9]
       }
     },
     {

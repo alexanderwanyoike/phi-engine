@@ -1,4 +1,5 @@
 import { registerComponents } from 'phi-engine/scene';
+import { Barrel } from './Barrel';
 import { ControlHelp } from './ControlHelp';
 import { FollowCamera } from './FollowCamera';
 import { Gloom } from './Gloom';
@@ -18,6 +19,7 @@ import { TitleMenu } from './TitleMenu';
 import { Warden } from './Warden';
 
 registerComponents({
+  Barrel,
   ControlHelp,
   FollowCamera,
   Gloom,
