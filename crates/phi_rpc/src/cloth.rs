@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 use phi_scene::{
-    apply_scene_command, ClothEnabled, ClothError, ClothPieceFile, MarkerSourceState, PhysicsRig,
-    RigCloth, RigFileErrors, SceneCommand, SceneError, SetClothArgs,
+    apply_scene_command, rig_source_state, ClothEnabled, ClothError, ClothPieceFile,
+    MarkerSourceState, PhysicsRig, RigCloth, SceneCommand, SceneError, SetClothArgs,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -93,15 +93,7 @@ fn report(world: &World, id: u64) -> Result<Value, RpcErrorObject> {
             file: PieceValues::of(&piece.file, &rig.file.mask),
         })
         .collect();
-    let source = rig
-        .source
-        .as_ref()
-        .map(|source| MarkerSourceState::of(world, source));
-    let file_error = source
-        .as_ref()
-        .and_then(|source| source.file.as_deref())
-        .and_then(|file| world.get_resource::<RigFileErrors>()?.get(file))
-        .map(str::to_owned);
+    let (source, file_error) = rig_source_state(world, rig);
     let report = ClothReport {
         pieces,
         source,
