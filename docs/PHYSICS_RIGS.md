@@ -173,11 +173,15 @@ If a piece of cloth looks wrong, look at the pinned rows first. A wrong `columns
 phi rig make prefabs/enemies/enemy.pfb --bones Hips,Spine02,Head,LeftArm --layers enemy_parts --mask world,enemy_parts
 ```
 
-- Each part is a capsule along +Y. Its height is the length of the bone to its child that is farthest along +Y, and its radius is a tenth of the height. A bone with no child along +Y is an error. Add its part by hand.
+- Each part is a capsule along +Y, around the middle of its bone. Its height is the length of the bone to its child that is farthest along +Y. A bone with no child along +Y is an error. Add its part by hand.
+- The radius is the mean distance of the skin from the +Y axis of the bone. Each vertex belongs to the bone with its largest weight. The vertices of a bone with no part go to the nearest part above it, so give each arm and each leg its parts. If not, the torso gets their vertices and is too wide.
+- A part that is wider than its bone is long, such as the hips, is a ball.
+- A part with fewer than 8 vertices gets the radius of the nearest part above it, or of the first part below it. A radius is at least a tenth of the length of the bone. A model with no skin gets this tenth for each part.
 - Each part with a part above it gets a ball. Its `swing_degrees` and `twist_degrees` contain the angles of all clips of the model, with 5 degrees more on each side. A model with no clips gets 45 degrees and -30 to 30 degrees.
 - The command prints the range of the angles of each part around x, y and z. A part that turns around one axis only can be a hinge. The command never chooses a hinge, because a wrong hinge is worse than a ball.
 - `--node Body` gives the model node of a prefab with more than one model. The command never writes over a rig that exists, and it does not change the version of an older prefab.
-- **Check the masses by hand.** The mass of each capsule is 1000 kg per cubic metre. Hips and spine bones are short, so their capsules are small. On a game character with 28 bones, the command gave the hips 0.047 kg, the lower spine 0.051 kg and 9.2 kg in all. A human body of about 68 kg falls well: hips 11 kg, lower spine 20 kg, head 5 kg, thighs 8 kg, shins 4 kg, upper arms 2.2 kg and forearms 1.6 kg.
+- The mass of each capsule is 1000 kg per cubic metre. A game character of 1.8 m with 28 bones and 11 parts gets 80 kg: hips 11.7 kg, spine 14.9 kg, head 4.9 kg, thighs 9 to 10 kg, shins 9 to 10 kg, upper arms 2.7 to 3.4 kg and forearms 2.4 kg. No part has more than 6 times the mass of a part that it is joined to.
+- Check the size of a part by hand if its mesh is on one side of its bone, such as a head with a long snout. The capsule stays around the bone, so it is then too wide and too heavy. Parts on all bones of a short spine overlap, so their masses are too large in all. Give the spine one or two parts.
 
 ## Ragdolls in scripts
 
