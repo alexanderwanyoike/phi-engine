@@ -3,13 +3,14 @@
 
 #[path = "../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
 mod cloth_character;
+mod level_render;
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::App;
-use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
+use phi_engine::render::RenderLevel;
 use phi_engine::LoadedProject;
 use phi_script::ScriptSource;
 use phi_ui::UiViewport;
@@ -78,14 +79,6 @@ fn build(columns: usize, pinned_rows: usize) -> App {
     app
 }
 
-fn render(app: &mut App) -> Vec<u8> {
-    with_frame(&mut app.world, |frame, fonts| {
-        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Full))
-            .expect("headless renderer");
-        renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
-    })
-}
-
 /// The pixels near the colour `rgb`.
 fn pixels_of(picture: &[u8], rgb: [u8; 3]) -> usize {
     picture
@@ -98,7 +91,7 @@ fn pixels_of(picture: &[u8], rgb: [u8; 3]) -> usize {
 fn picture(columns: usize, pinned_rows: usize, file: &str) -> Vec<u8> {
     let mut app = build(columns, pinned_rows);
     app.step_frames(30, DT);
-    let picture = render(&mut app);
+    let picture = level_render::render(&mut app, RenderLevel::Full, WIDTH, HEIGHT);
     if let Some(dir) = std::env::var_os("PHI_CLOTH_CAPTURE_DIR") {
         let image = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
         image.save(Path::new(&dir).join(file)).unwrap();
