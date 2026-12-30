@@ -7,8 +7,8 @@ use phi_scene::{rig_part_bones, BlendBack, ClipPose};
 /// sleeps (HLDD 7.6). A script phase takes the physics out of the world, so the caller gives it.
 pub fn is_settled(world: &World, physics: &PhysicsWorld3D, model: Entity) -> bool {
     let mut has_started_part = false;
-    // The clip pose of a part marks a started part. Free bones of cloth also have a clip pose, so
-    // a walk of the parts of this model is shorter than a query of all clip poses.
+    // The clip pose of a part marks a started part. A query of all clip poses also finds the free
+    // bones of the cloth of each model, so the check walks the parts of this model.
     for (part, _) in rig_part_bones(world, model) {
         if world.get_component::<ClipPose>(part).is_none() {
             continue;
