@@ -57,8 +57,6 @@ pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
             })
             .collect();
         for piece in &pieces {
-            // The animation then writes the clip pose of a free bone into its `ClipPose`, and the
-            // cloth moves the bone.
             for &bone in &piece.bones[piece.pinned_bones()..] {
                 let rest =
                     rest_transform(world, bone).expect("a bone of a placed model has a pose");
