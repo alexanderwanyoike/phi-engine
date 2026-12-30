@@ -129,7 +129,9 @@ fn a_pinned_bone_away_from_its_rest_place_does_not_change_the_rest_lengths() {
             "{a} {b}"
         );
     }
-    let ClothPin::Target(pin) = entry.pins[1];
+    let ClothPin::Target(pin) = entry.pins[1] else {
+        panic!("a pin with no dynamic body above it is a target");
+    };
     assert!(
         pin.distance(entry.rest_positions[1]) > 0.04,
         "the pin follows the bone"

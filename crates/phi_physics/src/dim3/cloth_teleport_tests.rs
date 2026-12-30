@@ -40,8 +40,9 @@ fn move_pins(world: &mut World, root: Entity, moved: &impl Fn(Vec3) -> Vec3) {
     let body = world.get_component_mut::<ClothBody>(root).unwrap();
     for entry in &mut body.pieces {
         for pin in &mut entry.pins {
-            let ClothPin::Target(place) = pin;
-            *place = moved(*place);
+            if let ClothPin::Target(place) = pin {
+                *place = moved(*place);
+            }
         }
     }
 }

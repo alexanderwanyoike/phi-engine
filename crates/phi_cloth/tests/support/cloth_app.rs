@@ -66,6 +66,15 @@ pub fn app_with_no_clip(
     between: impl FnOnce(&mut App),
     after: impl FnOnce(&mut App),
 ) -> App {
+    app_of_scene(vec![body], between, after)
+}
+
+/// The same app with the scene `entities`, which has the model `Body` in it and plays no clip.
+pub fn app_of_scene(
+    entities: Vec<Value>,
+    between: impl FnOnce(&mut App),
+    after: impl FnOnce(&mut App),
+) -> App {
     let mut app = App::new();
     app.insert_resource(PhysicsSettings {
         layers: CollisionLayerNames::new(vec!["world".into(), "cloth".into(), "parts".into()])
@@ -85,7 +94,7 @@ pub fn app_with_no_clip(
     assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
     app.world.insert_resource(server);
     let scene: SceneDocument =
-        serde_json::from_value(json!({ "version": 25, "entities": [body] })).unwrap();
+        serde_json::from_value(json!({ "version": 25, "entities": entities })).unwrap();
     load_scene_into_world(&mut app.world, &scene).unwrap();
     app
 }

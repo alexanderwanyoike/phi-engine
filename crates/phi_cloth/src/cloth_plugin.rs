@@ -3,8 +3,8 @@ use phi_scene::ClothEnabled;
 
 use crate::change_cloth::change_cloth;
 use crate::follow_cloth::follow_cloth;
+use crate::pins::pin_cloth;
 use crate::start_new_cloth::start_new_cloth;
-use crate::target_pins::pin_cloth;
 
 /// The project loader adds it after `RagdollPlugin`, so that its systems in `FixedUpdate` see the
 /// clip pose and the ragdoll targets of the same step, and its bones pass in `FixedPostUpdate`

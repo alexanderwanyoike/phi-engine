@@ -350,6 +350,11 @@ impl PhysicsWorld {
         }
     }
 
+    /// For tests and diagnostics: the particles of cloth attached to a body.
+    pub fn cloth_attachments(&self) -> usize {
+        self.cloth.attachments(&self.rapier)
+    }
+
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
         let body = self.bodies.get(&entity.index)?;
         if body.entity != entity {

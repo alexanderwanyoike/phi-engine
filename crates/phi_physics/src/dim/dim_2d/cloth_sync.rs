@@ -26,6 +26,10 @@ impl ClothSync {
         false
     }
 
+    pub(crate) fn attachments(&self, _rapier: &RapierWorld) -> usize {
+        0
+    }
+
     pub(crate) fn write_back(
         &mut self,
         _world: &mut World,

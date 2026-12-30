@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use phi_core::{Entity, Vec3, World};
 use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, ClothPin, CollisionLayerNames};
 use rapier3d::dynamics::{
-    SoftBody, SoftBodyBuilder, SoftBodyHandle, SoftBodyMaterial, SpringCoefficients,
+    RigidBodyHandle, RigidBodySet, SoftBody, SoftBodyBuilder, SoftBodyHandle, SoftBodyMaterial,
+    SpringCoefficients,
 };
 use rapier3d::geometry::{ColliderBuilder, InteractionGroups};
 use rapier3d::math::{Pose, Vector};
@@ -40,6 +41,20 @@ struct SoftPiece {
     handle: SoftBodyHandle,
     /// The followed body and its Rapier pose at the end of the last step.
     followed_at_step_end: Option<(Entity, Pose)>,
+    /// What each pinned particle does in Rapier now, in the order of the pins.
+    held: Vec<Held>,
+}
+
+/// The state in Rapier of one pinned particle.
+#[derive(Clone, Copy, PartialEq)]
+enum Held {
+    /// Pinned, with a target or at its place.
+    Pinned,
+    /// Attached to the body `handle` at `place` in the space of its pose.
+    On {
+        handle: RigidBodyHandle,
+        place: Vec3,
+    },
 }
 
 impl ClothSync {
@@ -87,7 +102,7 @@ impl ClothSync {
                 let found = old.iter().position(|piece| piece.name == entry.name);
                 // The teleport comes first, so that a build that keeps the particles takes them
                 // from the new place.
-                let piece = match found.map(|at| old.remove(at)) {
+                let mut piece = match found.map(|at| old.remove(at)) {
                     Some(piece) => {
                         teleport(&piece, bodies, rapier);
                         if piece.build == entry.build {
@@ -98,7 +113,13 @@ impl ClothSync {
                     }
                     None => build(root, entry, None, layers, rapier),
                 };
-                pin(&mut rapier.soft_bodies[piece.handle], entry);
+                pin(
+                    &mut rapier.soft_bodies[piece.handle],
+                    &mut piece.held,
+                    entry,
+                    bodies,
+                    &rapier.bodies,
+                );
                 model.pieces.push(piece);
             }
         }
@@ -106,6 +127,19 @@ impl ClothSync {
 
     pub(crate) fn has_soft_bodies(&self) -> bool {
         self.models.values().any(|model| !model.pieces.is_empty())
+    }
+
+    /// The number of particles of cloth attached to a body.
+    pub(crate) fn attachments(&self, rapier: &RapierWorld) -> usize {
+        self.models
+            .values()
+            .flat_map(|model| &model.pieces)
+            .map(|piece| {
+                rapier.soft_bodies[piece.handle]
+                    .particle_attachments()
+                    .len()
+            })
+            .sum()
     }
 
     /// Copies the particles into the entries after the Rapier step and after the poses of the
@@ -190,6 +224,14 @@ impl ClothSync {
     }
 
     #[cfg(test)]
+    pub(crate) fn handles(&self) -> impl Iterator<Item = SoftBodyHandle> + '_ {
+        self.models
+            .values()
+            .flat_map(|model| &model.pieces)
+            .map(|piece| piece.handle)
+    }
+
+    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.models.is_empty()
     }
@@ -213,6 +255,51 @@ fn surface(root: Entity, entry: &ClothBodyPiece, layers: &CollisionLayerNames) -
         .user_data(u128::from(root.to_u64()))
 }
 
+/// The Rapier cloth of the entry, at its rest positions.
+pub(crate) fn cloth_builder(
+    root: Entity,
+    entry: &ClothBodyPiece,
+    layers: &CollisionLayerNames,
+) -> SoftBodyBuilder {
+    let columns = entry.columns as usize;
+    let rows = entry.rest_positions.len() / columns;
+    let material = SoftBodyMaterial {
+        edge_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.stretch_stiffness, 1.0),
+        bend_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.bend_stiffness, 1.0),
+        ..SoftBodyMaterial::default()
+    };
+    let builder = SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, rows, columns);
+    let triangles = free_surface(&builder.surface, entry.pins.len() as u32);
+    builder
+        .surface(triangles)
+        .positions(entry.rest_positions.iter().copied().map(vector).collect())
+        .pinned_particles(0..entry.pins.len() as u32)
+        .material(material)
+        .mass(entry.mass)
+        .linear_damping(entry.damping)
+        .particle_radius(shortest_edge(&entry.rest_positions, columns) / 2.0)
+        .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
+        .user_data(u128::from(root.to_u64()))
+        .surface_collider(surface(root, entry, layers))
+}
+
+/// The triangles of `surface` with no pinned particle. A contact with a pinned particle fights its
+/// pin, and an attached particle loses: the holding body pushes a collar inside it out. The first
+/// free row still collides through the next quads. A piece with one free row keeps the full
+/// surface, because it has no triangle without a pin.
+fn free_surface(surface: &[[u32; 3]], pins: u32) -> Vec<[u32; 3]> {
+    let free: Vec<[u32; 3]> = surface
+        .iter()
+        .copied()
+        .filter(|triangle| triangle.iter().all(|&vertex| vertex >= pins))
+        .collect();
+    if free.is_empty() {
+        surface.to_vec()
+    } else {
+        free
+    }
+}
+
 /// A new soft body for the entry. It takes the particles of `old` if the entry keeps them and
 /// `old` is healthy, and otherwise it starts from the rest positions.
 fn build(
@@ -229,24 +316,7 @@ fn build(
             && soft_body.num_particles() == entry.rest_positions.len())
         .then(|| particles(&soft_body))
     });
-    let columns = entry.columns as usize;
-    let rows = entry.rest_positions.len() / columns;
-    let material = SoftBodyMaterial {
-        edge_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.stretch_stiffness, 1.0),
-        bend_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.bend_stiffness, 1.0),
-        ..SoftBodyMaterial::default()
-    };
-    let builder = SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, rows, columns)
-        .positions(entry.rest_positions.iter().copied().map(vector).collect())
-        .pinned_particles(0..entry.pins.len() as u32)
-        .material(material)
-        .mass(entry.mass)
-        .linear_damping(entry.damping)
-        .particle_radius(shortest_edge(&entry.rest_positions, columns) / 2.0)
-        .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
-        .user_data(u128::from(root.to_u64()))
-        .surface_collider(surface(root, entry, layers));
-    let handle = rapier.insert_soft_body(builder);
+    let handle = rapier.insert_soft_body(cloth_builder(root, entry, layers));
     let soft_body = &mut rapier.soft_bodies[handle];
     match particles {
         Some(particles) => {
@@ -256,12 +326,11 @@ fn build(
             }
         }
         None => {
-            // So that the first step has no gap between a pinned particle and its pin.
+            // So that the first step has no gap between a pinned particle and its pin. The pins
+            // then put an attached particle on its body.
             for (index, pin) in entry.pins.iter().enumerate() {
-                match *pin {
-                    ClothPin::Target(place) => {
-                        soft_body.set_particle_position(index, vector(place))
-                    }
+                if let ClothPin::Target(place) = *pin {
+                    soft_body.set_particle_position(index, vector(place));
                 }
             }
         }
@@ -271,6 +340,7 @@ fn build(
         build: entry.build,
         handle,
         followed_at_step_end: None,
+        held: vec![Held::Pinned; entry.pins.len()],
     }
 }
 
@@ -313,13 +383,44 @@ fn particles(soft_body: &SoftBody) -> Vec<(Vector, Vector)> {
 }
 
 /// A pinned particle with no target in a step moves at its velocity, so each step sets each
-/// target, also when it did not move.
-fn pin(soft_body: &mut SoftBody, entry: &ClothBodyPiece) {
+/// target, also when it did not move. Rapier keeps the place of an attachment from the time of
+/// the call and gives no write access to it, and a second attach adds a second attachment. So
+/// each change of a pin detaches the particle first, and a new place moves it before the attach.
+fn pin(
+    soft_body: &mut SoftBody,
+    held: &mut [Held],
+    entry: &ClothBodyPiece,
+    bodies: &BTreeMap<u32, PhysicsBody>,
+    rigid: &RigidBodySet,
+) {
     for (index, pin) in entry.pins.iter().enumerate() {
-        match *pin {
-            ClothPin::Target(place) => {
-                soft_body.set_particle_kinematic_target(index, vector(place))
+        let wanted = match *pin {
+            // A body that has no Rapier body now holds the particle where it is.
+            ClothPin::Attached { body, place } => {
+                physics_body(bodies, body).map_or(Held::Pinned, |body| Held::On {
+                    handle: body.handle,
+                    place,
+                })
             }
+            ClothPin::Target(_) => Held::Pinned,
+        };
+        if held[index] != wanted {
+            soft_body.detach_particle(index);
+            match wanted {
+                Held::On { handle, place } => {
+                    if held[index] == Held::Pinned {
+                        soft_body.set_particle_pinned(index, false);
+                    }
+                    let at = rigid[handle].position().transform_point(vector(place));
+                    soft_body.set_particle_position(index, at);
+                    soft_body.attach_particle(index, handle, rigid);
+                }
+                Held::Pinned => soft_body.set_particle_pinned(index, true),
+            }
+        }
+        held[index] = wanted;
+        if let ClothPin::Target(place) = *pin {
+            soft_body.set_particle_kinematic_target(index, vector(place));
         }
     }
 }
