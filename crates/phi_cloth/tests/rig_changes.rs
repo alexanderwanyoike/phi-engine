@@ -5,7 +5,7 @@ mod support;
 use phi_core::{Stage, Transform3D, Vec3, World};
 use phi_scene::{
     apply_scene_command, despawn_tree, rest_transform, world_transform_3d, ClipPose, ClothBody,
-    RigCloth, SceneCommand,
+    InterpolatedPose3D, RigCloth, SceneCommand,
 };
 use serde_json::{json, Value};
 
@@ -112,6 +112,53 @@ fn a_new_mask_of_the_rig_restarts_the_pieces_with_no_mask_of_their_own() {
     let masks: Vec<_> = body.pieces.iter().map(|entry| entry.mask.clone()).collect();
     let mask = Some(vec!["world".to_owned(), "parts".to_owned()]);
     assert_eq!(masks, [mask.clone(), mask]);
+}
+
+#[test]
+fn a_new_grid_of_a_piece_with_the_same_name_makes_its_entry_again() {
+    let mut app = app("walk", |_| {});
+    app.step_frames(30, DT);
+    let before = entries(&app.world);
+    let model = named(&app.world, "Body");
+    let tail_b = app.world.get_component::<RigCloth>(model).unwrap().pieces[1]
+        .bones
+        .clone();
+
+    let mut file = rig();
+    file["cloth"][1]["pinned_rows"] = json!(PINNED_ROWS + 1);
+    set_rig(&mut app.world, file);
+    app.step_frames(1, DT);
+
+    let after = entries(&app.world);
+    assert_eq!(after[0], before[0]);
+    assert!(after[1].1 > before[1].1, "tail_b starts again");
+    let now_pinned = &tail_b[PINNED_ROWS * TAIL_COLUMNS..(PINNED_ROWS + 1) * TAIL_COLUMNS];
+    for &bone in now_pinned {
+        assert!(app.world.get_component::<ClipPose>(bone).is_none());
+        assert!(app
+            .world
+            .get_component::<InterpolatedPose3D>(bone)
+            .is_none());
+    }
+}
+
+#[test]
+fn a_new_order_of_the_pieces_keeps_both_entries() {
+    let mut app = app("walk", |_| {});
+    app.step_frames(30, DT);
+    let before = entries(&app.world);
+
+    let mut file = rig();
+    file["cloth"].as_array_mut().unwrap().reverse();
+    set_rig(&mut app.world, file);
+    app.step_frames(1, DT);
+
+    let after = entries(&app.world);
+    assert_eq!(after, [before[1].clone(), before[0].clone()]);
+    for (bone, particle) in free_bones(&app.world) {
+        let place = Vec3::from(world_transform_3d(&app.world, bone).unwrap().0.translation);
+        assert!(place.distance(particle) < 1.0e-4, "{place} {particle}");
+    }
 }
 
 /// The rig with the cape before both tails.
