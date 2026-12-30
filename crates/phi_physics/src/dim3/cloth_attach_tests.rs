@@ -12,13 +12,18 @@ use crate::PhysicsWorld3D;
 
 const COLUMNS: usize = 3;
 
-/// A dynamic ball at the collar with no gravity, on the layer `other`.
+/// A dynamic box of 8 kg with no gravity, on the layer `other`. Its collider is 0.5 above the
+/// collar, because a contact with the collar pushes an attached particle out of the box.
 fn spawn_carrier(world: &mut World, at: Vec3) -> Entity {
     let carrier = world.spawn();
     world.insert_component(carrier, Transform3D::from_xyz(at.x, at.y, at.z));
     world.insert_component(carrier, carrier_body());
     let collider = Collider3D {
-        shape: ColliderShape3D::Sphere { radius: 0.05 },
+        shape: ColliderShape3D::Box {
+            half_extents: Vec3::splat(0.1),
+        },
+        offset: Vec3::Y * 0.5,
+        density: 1000.0,
         layers: vec!["other".to_owned()],
         ..Default::default()
     };
@@ -93,7 +98,8 @@ fn an_attached_pin_keeps_the_particle_on_a_body_that_flies() {
     let root = strip_on(&mut world, carrier);
     let mut physics = PhysicsWorld3D::default();
     step(&mut physics, &mut world, 1);
-    push(&mut world, carrier, Vec3::new(-2.0, 0.0, 0.0));
+    // 6 m/s for the box of 8 kg.
+    push(&mut world, carrier, Vec3::new(-48.0, 0.0, 0.0));
     for _ in 0..60 {
         step(&mut physics, &mut world, 1);
         let gap = pin_gap(&physics, &world, root, carrier);
@@ -182,9 +188,11 @@ fn a_body_that_goes_or_gets_a_new_handle_leaves_no_old_attachment() {
     let old = physics.bodies[&carrier.index].handle;
 
     world.remove_component::<Body>(carrier);
+    let collider = world.remove_component::<Collider3D>(carrier).unwrap();
     step(&mut physics, &mut world, 2);
     assert_eq!(physics.cloth_attachments(), 0, "no body");
     world.insert_component(carrier, carrier_body());
+    world.insert_component(carrier, collider);
     step(&mut physics, &mut world, 2);
     let new = physics.bodies[&carrier.index].handle;
     assert_ne!(new, old);
@@ -210,21 +218,35 @@ fn a_teleport_of_the_body_that_holds_the_pins_moves_them_one_time() {
     });
     let mut physics = PhysicsWorld3D::default();
     step(&mut physics, &mut world, 30);
-    let before = pieces(&world, root).remove(0).positions;
+    let local = |physics: &PhysicsWorld3D, world: &World| -> Vec<Vec3> {
+        let pose = *physics.body(carrier).unwrap().position();
+        pieces(world, root)[0]
+            .positions
+            .iter()
+            .map(|&place| {
+                let local = pose.inverse_transform_point(rapier3d::math::Vector::new(
+                    place.x, place.y, place.z,
+                ));
+                Vec3::from_array(local.to_array())
+            })
+            .collect()
+    };
+    let before = local(&physics, &world);
 
-    let far = Vec3::new(50.0, 0.0, 0.0);
-    world.insert_component(carrier, {
-        let at = COLLAR + far;
-        Transform3D::from_xyz(at.x, at.y, at.z)
-    });
+    let at = *world.get_component::<Transform3D>(carrier).unwrap();
+    let far = Transform3D {
+        position: at.position + Vec3::new(50.0, 0.0, 0.0),
+        ..at
+    };
+    world.insert_component(carrier, far);
     world.insert_component(carrier, PhysicsTeleport3D);
     step(&mut physics, &mut world, 1);
     assert!(pin_gap(&physics, &world, root, carrier) < 0.01);
-    let after = pieces(&world, root).remove(0).positions;
+    let after = local(&physics, &world);
     let shape = before
         .iter()
         .zip(&after)
-        .map(|(a, b)| (*b - *a - far).length())
+        .map(|(a, b)| a.distance(*b))
         .fold(0.0, f32::max);
     assert!(shape < 0.01, "the cloth keeps its shape: {shape}");
 }
