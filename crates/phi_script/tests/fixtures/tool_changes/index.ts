@@ -1,4 +1,5 @@
 import { registerComponents } from "phi-engine/scene";
+import { Body3dReporter } from "./Body3dReporter";
 import { BodyReporter } from "./BodyReporter";
 import { BreakComparisonOnSignal } from "./BreakComparisonOnSignal";
 import { CharacterReporter } from "./CharacterReporter";
@@ -21,6 +22,7 @@ import { TargetValuesReporter } from "./TargetValuesReporter";
 import { ThrowOnSignal } from "./ThrowOnSignal";
 
 registerComponents({
+  Body3dReporter,
   BodyReporter,
   BreakComparisonOnSignal,
   CharacterReporter,

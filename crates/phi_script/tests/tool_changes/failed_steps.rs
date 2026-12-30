@@ -1,7 +1,8 @@
 //! Tool changes that go back after a failed step. A tick of no time runs only the update phase,
 //! so it is one script step.
 
-use phi_scene::{BodyPose2D, BodyPoses2D, Hidden};
+use phi_core::{Quat, Transform3D, Vec3};
+use phi_scene::{BodyPose2D, BodyPose3D, BodyPoses2D, BodyPoses3D, Hidden};
 
 use super::*;
 
@@ -254,6 +255,59 @@ fn a_tool_that_moves_a_body_back_after_a_failed_step_reaches_the_scripts() {
     game.good_step();
 
     assert_eq!(game.reported().position.x, 0.0);
+}
+
+#[test]
+fn a_3d_body_that_goes_back_after_a_failed_step_reaches_the_scripts() {
+    for by_a_tool in [false, true] {
+        let mut game = Game::start();
+        let reporter = add_scripted(&mut game.app, "Body3dReporter");
+        let body = game.app.world.spawn();
+        let world = &mut game.app.world;
+        world.insert_component(body, Tag("body 3d".to_owned()));
+        world.insert_component(body, Collider3D::default());
+        world.insert_component(
+            body,
+            Body {
+                kind: BodyKind::Dynamic,
+                ..Body::default()
+            },
+        );
+        pose_3d(&mut game, body, 0.0, 0.0);
+        game.good_step();
+        pose_3d(&mut game, body, 3.0, -2.0);
+        game.failed_step(0);
+
+        if by_a_tool {
+            // Physics did not run, so its last pose is not the pose of the body.
+            place_3d(&mut game, body, 0.0);
+        } else {
+            pose_3d(&mut game, body, 0.0, 0.0);
+        }
+        game.good_step();
+
+        assert_eq!(x(&game.app, reporter), 0.0, "by a tool: {by_a_tool}");
+        if !by_a_tool {
+            assert_eq!(transform(&mut game.app, reporter).position.y, 0.0);
+        }
+    }
+}
+
+fn place_3d(game: &mut Game, body: Entity, x: f32) {
+    game.app
+        .world
+        .insert_component(body, Transform3D::from_xyz(x, 0.0, 0.0));
+}
+
+fn pose_3d(game: &mut Game, body: Entity, x: f32, velocity: f32) {
+    place_3d(game, body, x);
+    game.app.world.insert_resource(BodyPoses3D(vec![BodyPose3D {
+        entity: body,
+        position: Vec3::new(x, 0.0, 0.0),
+        rotation: Quat::IDENTITY,
+        linear_velocity: Vec3::new(0.0, velocity, 0.0),
+        angular_velocity: Vec3::ZERO,
+    }]));
 }
 
 #[test]
