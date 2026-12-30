@@ -27,9 +27,6 @@ const STEPS: usize = 360;
 const EACH: usize = 30;
 /// Half of the shortest edge of a tail, as `phi_physics` makes it.
 const PARTICLE_RADIUS: f32 = 0.0125;
-/// The torso part of the rig in `scenes/main.scn`.
-const TORSO_RADIUS: f32 = 0.13;
-const TORSO_HALF_LENGTH: f32 = 0.2;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/web/fixtures/cloth")
@@ -38,17 +35,36 @@ fn fixture() -> PathBuf {
 /// The model is made in code, as `scripts/build-cloth-test.sh` makes it for the browser test.
 /// A runner with one process for each test writes it in each process, so each process writes its
 /// own file one time and renames it, and a test that reads it never sees a part of a file.
-fn write_model(folder: &Path) {
+fn write_model() {
     static WRITTEN: Once = Once::new();
-    WRITTEN.call_once(|| write_model_file(folder));
+    WRITTEN.call_once(write_model_file);
 }
 
-fn write_model_file(folder: &Path) {
-    let models = folder.join("assets/models");
+fn write_model_file() {
+    let models = fixture().join("assets/models");
     std::fs::create_dir_all(&models).unwrap();
     let part = models.join(format!("cloth.glb.{}.part", std::process::id()));
     std::fs::write(&part, cloth_character::cloth_character()).unwrap();
     std::fs::rename(&part, models.join("cloth.glb")).unwrap();
+}
+
+/// The rig of the model `Body` below the runner of `scene`.
+fn rig(scene: &mut Value) -> &mut Value {
+    let entities = scene["entities"].as_array_mut().unwrap();
+    let runner = entities
+        .iter_mut()
+        .find(|entity| entity["name"] == "Runner");
+    let body = &mut runner.unwrap()["children"][0];
+    assert_eq!(body["name"], "Body");
+    &mut body["physics_rig"]
+}
+
+/// The radius and the half length of the straight part of the torso capsule of the rig.
+fn torso_capsule(scene: &mut Value) -> (f32, f32) {
+    let capsule = &rig(scene)["parts"][0]["shape"]["capsule"];
+    let [radius, height] =
+        ["radius", "height"].map(|field| capsule[field].as_f64().unwrap() as f32);
+    (radius, height / 2.0 - radius)
 }
 
 fn scene() -> Value {
@@ -59,7 +75,7 @@ fn scene() -> Value {
 /// The game of the fixture with `scene` as its entry scene.
 fn game(scene: &Value) -> App {
     let folder = fixture();
-    write_model(&folder);
+    write_model();
     let manifest = std::fs::read_to_string(folder.join("phi.toml")).unwrap();
     LoadedProject::from_sources(
         &manifest,
@@ -93,7 +109,7 @@ fn segment_distance(point: Vec3, start: Vec3, end: Vec3) -> f32 {
 
 /// The smallest distance between the particles of the two tails, and the depth of the deepest
 /// particle centre inside the torso capsule (below 0 when all are outside), after a step.
-fn contacts(world: &World) -> (f32, f32) {
+fn contacts(world: &World, (radius, half_length): (f32, f32)) -> (f32, f32) {
     let body = world
         .get_component::<ClothBody>(named(world, "Body"))
         .unwrap();
@@ -103,12 +119,12 @@ fn contacts(world: &World) -> (f32, f32) {
         .flat_map(|a| tail_b.iter().map(move |b| a.distance(*b)))
         .fold(f32::INFINITY, f32::min);
     let torso = world_transform_3d(world, named(world, "Torso")).unwrap().0;
-    let [start, end] = [-TORSO_HALF_LENGTH, TORSO_HALF_LENGTH]
+    let [start, end] = [-half_length, half_length]
         .map(|y| Vec3::from(torso.transform_point3a((Vec3::Y * y).into())));
     let deepest = tail_a
         .iter()
         .chain(tail_b)
-        .map(|&particle| TORSO_RADIUS - segment_distance(particle, start, end))
+        .map(|&particle| radius - segment_distance(particle, start, end))
         .fold(f32::NEG_INFINITY, f32::max);
     (closest, deepest)
 }
@@ -128,8 +144,11 @@ fn played() -> &'static Run {
 }
 
 fn play() -> Run {
-    let mut app = game(&scene());
-    // A load of the project writes a stale names file, so a model change must fail here instead.
+    let mut scene = scene();
+    let torso = torso_capsule(&mut scene);
+    let mut app = game(&scene);
+    // The game comes from the sources, which do not write the names file, so a stale committed
+    // file fails here.
     assert_eq!(
         check_names_file(&fixture()).unwrap().state,
         NamesFileState::Current,
@@ -145,7 +164,7 @@ fn play() -> Run {
     let runner = named(&app.world, "Runner");
     for step in 1..=STEPS {
         ReplayInput::default().step_fixed(&mut app).unwrap();
-        let (closest, deepest) = contacts(&app.world);
+        let (closest, deepest) = contacts(&app.world, torso);
         run.closest = run.closest.min(closest);
         run.deepest = run.deepest.max(deepest);
         let place = world_transform_3d(&app.world, runner)
@@ -306,12 +325,11 @@ fn the_gameplay_camera_shows_the_tails_with_and_without_cloth_on_a_dark_and_a_br
             let mut scene = scene();
             scene["environment"] = environment.clone();
             if !cloth {
-                let runner = &mut scene["entities"][2];
-                assert_eq!(runner["name"], "Runner");
-                let rig = runner["children"][0]["physics_rig"]
+                rig(&mut scene)
                     .as_object_mut()
+                    .unwrap()
+                    .remove("cloth")
                     .unwrap();
-                rig.remove("cloth").unwrap();
             }
             let picture = capture(&scene);
             if let Some(dir) = std::env::var_os("PHI_CLOTH_CAPTURE_DIR") {
