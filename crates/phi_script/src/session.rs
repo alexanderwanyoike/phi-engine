@@ -394,6 +394,8 @@ impl ScriptSession {
                 .with_context(context, || self.host.step(&payload));
             if result.is_err() {
                 self.copies.retry(world, &context.js_to_world, &payload);
+                self.last_body_poses
+                    .forget(&payload.body_poses_2d, &payload.body_poses);
             }
             transforms.reads = std::mem::take(&mut context.world_reads);
             (result, context, transforms)

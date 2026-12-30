@@ -223,7 +223,8 @@ pub(crate) struct CopyChanges<'w> {
 #[derive(Default)]
 pub(crate) struct ScriptCopies {
     copies: HashMap<i64, SharedData>,
-    /// The entities whose 3D transform the scripts read on demand in the last successful step.
+    /// The entities whose 3D transform the scripts read on demand in the last successful step and
+    /// in the failed steps after it.
     on_demand: HashSet<i64>,
     /// The keys that the failed steps after the last successful step sent. The scripts can have
     /// those values, so an equal copy does not show that the scripts have the value of the world.
@@ -277,7 +278,9 @@ impl ScriptCopies {
             }
             match current.transform3d {
                 Some(transform)
-                    if copy.transform3d.is_some() && has_owned_pose_history_3d(world, entity) =>
+                    if copy.transform3d.is_some()
+                        && !is_unaccepted(WireDataKey::Transform3d)
+                        && has_owned_pose_history_3d(world, entity) =>
                 {
                     changes.reads.insert(id, transform);
                 }
@@ -355,11 +358,20 @@ impl ScriptCopies {
                     .or_insert_with(|| tables.read(entity));
             }
         }
+        self.on_demand.extend(&sent.local_reads);
         for update in &sent.entity_updates {
             self.unaccepted
                 .entry(update.id)
                 .or_default()
                 .extend(&update.changed);
+        }
+        let poses_2d = sent.body_poses_2d.iter().map(|pose| pose.id);
+        let poses_3d = sent.body_poses.iter().map(|pose| pose.id);
+        for (id, key) in poses_2d
+            .map(|id| (id, WireDataKey::Transform2d))
+            .chain(poses_3d.map(|id| (id, WireDataKey::Transform3d)))
+        {
+            self.unaccepted.entry(id).or_default().insert(key);
         }
     }
 
