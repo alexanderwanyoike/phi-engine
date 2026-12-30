@@ -2,7 +2,7 @@
 
 mod support;
 
-use phi_core::{Stage, Transform3D, Vec3, World};
+use phi_core::{App, Stage, Transform3D, Vec3, World};
 use phi_scene::{
     apply_scene_command, despawn_tree, rest_transform, world_transform_3d, ClipPose, ClothBody,
     InterpolatedPose3D, RigCloth, SceneCommand,
@@ -112,6 +112,36 @@ fn a_new_mask_of_the_rig_restarts_the_pieces_with_no_mask_of_their_own() {
     let masks: Vec<_> = body.pieces.iter().map(|entry| entry.mask.clone()).collect();
     let mask = Some(vec!["world".to_owned(), "parts".to_owned()]);
     assert_eq!(masks, [mask.clone(), mask]);
+}
+
+fn masks(world: &World) -> Vec<Option<Vec<String>>> {
+    let body = world
+        .get_component::<ClothBody>(named(world, "Body"))
+        .unwrap();
+    body.pieces.iter().map(|entry| entry.mask.clone()).collect()
+}
+
+#[test]
+fn a_set_after_a_new_rig_gives_a_piece_that_stays_the_mask_of_its_new_file() {
+    let mut app = app("walk", |_| {});
+    app.step_frames(30, DT);
+    let tune = |app: &mut App| {
+        let id = named(&app.world, "Body").to_u64();
+        let command =
+            json!({ "type": "set_cloth", "id": id, "cloth": "tail_a", "set": { "damping": 3 } });
+        apply_scene_command(&mut app.world, serde_json::from_value(command).unwrap()).unwrap();
+        app.step_frames(1, DT);
+    };
+
+    let mut file = rig();
+    file["mask"] = json!(["world", "parts"]);
+    file["cloth"][0]["mask"] = json!(["world"]);
+    let before = entries(&app.world);
+    set_rig(&mut app.world, file);
+    app.step_frames(1, DT);
+    assert_eq!(entries(&app.world)[0].1, before[0].1, "tail_a stays");
+    tune(&mut app);
+    assert_eq!(masks(&app.world)[0], Some(vec!["world".to_owned()]));
 }
 
 #[test]
