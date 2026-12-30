@@ -7,6 +7,11 @@
 //! The mesh `Tails` has one vertex at each tail bone, skinned to that bone only, and two triangles
 //! for each cell of the grid, with a double-sided material.
 //!
+//! `Torso` also has the arms `LeftArm` and `RightArm` and a cape of `CAPE_ROWS` rows of 3 bones in
+//! front of it. The bone of row `r` and column `c` has the name `Cape_r_c`. In row 0 the left bone
+//! is a child of `LeftArm`, the middle bone of `Torso` and the right bone of `RightArm`, and each
+//! other cape bone is a child of `Torso`. The cape has no mesh.
+//!
 //! The clips move only `Neck`: `idle` holds it still, `walk` sways it in one second,
 //! `turn` turns it 160 degrees around Y in 0.5 seconds, and `jump` lifts it 0.4 and puts it back
 //! in 0.8 seconds.
@@ -21,6 +26,14 @@ pub mod glb;
 
 pub const TAIL_ROWS: usize = 31;
 pub const TAIL_COLUMNS: usize = 3;
+pub const CAPE_ROWS: usize = 5;
+pub const CAPE_COLUMNS: usize = 3;
+
+const TORSO: usize = 1;
+const SHOULDER: f32 = 0.4;
+const ARM_X: f32 = 0.25;
+const CAPE_FRONT: f32 = 0.15;
+const CAPE_ROW_STEP: f32 = 0.1;
 
 const NECK: usize = 2;
 const NECK_REST: [f32; 3] = [0.0, 0.5, 0.0];
@@ -34,6 +47,47 @@ pub fn tail_bones(tail: char) -> Vec<String> {
     (0..TAIL_ROWS)
         .flat_map(|row| (0..TAIL_COLUMNS).map(move |column| format!("Tail{tail}_{row}_{column}")))
         .collect()
+}
+
+/// The bone names of the cape, in row order, as the `bones` of a cloth piece.
+pub fn cape_bones() -> Vec<String> {
+    (0..CAPE_ROWS)
+        .flat_map(|row| (0..CAPE_COLUMNS).map(move |column| format!("Cape_{row}_{column}")))
+        .collect()
+}
+
+/// The arms, and the cape below the arms and the torso.
+fn add_arms_and_cape(nodes: &mut Vec<Value>) {
+    let child = |nodes: &mut Vec<Value>, parent: usize, node: Value| {
+        let index = nodes.len();
+        nodes[parent]["children"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!(index));
+        nodes.push(node);
+        index
+    };
+    let arms = [("LeftArm", -ARM_X), ("RightArm", ARM_X)].map(|(name, x)| {
+        let arm = json!({ "name": name, "translation": [x, SHOULDER, 0.0], "children": [] });
+        child(nodes, TORSO, arm)
+    });
+    for (index, name) in cape_bones().into_iter().enumerate() {
+        let (row, column) = (index / CAPE_COLUMNS, index % CAPE_COLUMNS);
+        let x = ARM_X * (column as f32 - 1.0);
+        let (parent, translation) = match (row, column) {
+            (0, 0) => (arms[0], [0.0, 0.0, CAPE_FRONT]),
+            (0, 2) => (arms[1], [0.0, 0.0, CAPE_FRONT]),
+            _ => (
+                TORSO,
+                [x, SHOULDER - CAPE_ROW_STEP * row as f32, CAPE_FRONT],
+            ),
+        };
+        child(
+            nodes,
+            parent,
+            json!({ "name": name, "translation": translation }),
+        );
+    }
 }
 
 pub fn cloth_character() -> Vec<u8> {
@@ -59,6 +113,7 @@ pub fn cloth_character() -> Vec<u8> {
             nodes.push(json!({ "name": name, "translation": translation }));
         }
     }
+    add_arms_and_cape(&mut nodes);
     let mut root = json!({
         "asset": { "version": "2.0" },
         "scene": 0,
