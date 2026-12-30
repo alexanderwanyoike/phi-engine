@@ -36,7 +36,7 @@ The SDK gives mechanisms. The game gives colours, sounds, names and other conten
 
 ## 6. Read engine data with `get(Type)`.
 
-Do not add a shortcut for each data type. `transform2d` and `transform3d` stay direct, because each entity has them.
+Do not add a shortcut for each data type. `transform2d`, `transform3d` and `visible` stay direct, because each entity has them.
 - Good: `this.get(Mesh3D)`
 - Bad: `this.mesh3d`
 
