@@ -8,8 +8,8 @@ use crate::cloth_rest::ClothRest;
 use crate::followed_body::followed_body;
 use crate::piece_build::PieceBuild;
 use crate::piece_scale::{anchor_scale, has_inverse};
+use crate::pins::piece_pins;
 use crate::rest_shape::RestShape;
-use crate::target_pins::target_pins;
 
 /// Gives each model with cloth its rest shapes after its placement or a new rig, and an entry to
 /// each piece with no entry that is enabled and has a scale with an inverse. The entry has only
@@ -158,7 +158,7 @@ pub(crate) fn entry(
             .or_else(|| rig.map(|rig| rig.mask.clone())),
         anchor: shape.anchor,
         followed: followed_body(world, shape.anchor),
-        pins: target_pins(world, piece)?,
+        pins: piece_pins(world, piece)?,
         positions: Vec::new(),
         anchor_at_step_end: None,
     })

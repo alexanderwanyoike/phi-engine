@@ -6,7 +6,7 @@ use crate::followed_body::followed_body;
 
 /// The pin of each particle of the pinned rows. The animation writes the pose of the pinned bones
 /// before this system. `None` if a script despawned a bone.
-pub(crate) fn target_pins(world: &World, piece: &RigClothPiece) -> Option<Vec<ClothPin>> {
+pub(crate) fn piece_pins(world: &World, piece: &RigClothPiece) -> Option<Vec<ClothPin>> {
     piece.bones[..piece.pinned_bones()]
         .iter()
         .map(|&bone| pin(world, bone))
@@ -62,7 +62,7 @@ pub(crate) fn pin_cloth(world: &mut World) {
                     .pieces
                     .iter()
                     .find(|piece| piece.file.name == entry.name)?;
-                target_pins(world, piece)
+                piece_pins(world, piece)
             })
             .collect();
         // A script can move the model below another body, so the walk runs in each step.

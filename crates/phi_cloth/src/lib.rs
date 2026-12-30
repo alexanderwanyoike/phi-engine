@@ -15,10 +15,10 @@ mod free_bone_rest;
 mod grid_frame;
 mod piece_build;
 mod piece_scale;
+mod pins;
 mod rest_shape;
 #[cfg(test)]
 mod rest_shape_tests;
 mod start_new_cloth;
-mod target_pins;
 
 pub use cloth_plugin::ClothPlugin;
