@@ -6,8 +6,8 @@ mod cloth_character;
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, Name, World};
 use phi_scene::{
-    apply_scene_command, load_scene_into_world, ClothEnabled, ClothPatch, CollisionLayerNames,
-    GltfLoader, Model, RigCloth, RigClothPiece, SceneCommand, SceneDocument,
+    apply_scene_command, load_scene_into_world, Body, ClothEnabled, ClothPatch, Collider3D,
+    CollisionLayerNames, GltfLoader, Model, RigCloth, RigClothPiece, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -266,5 +266,52 @@ fn an_entity_with_no_cloth_or_the_plugin_off_gives_an_error() {
         )
         .unwrap_err(),
         "SetCloth needs the cloth plugin. Set cloth = true in [plugins] of phi.toml."
+    );
+}
+
+#[test]
+fn a_command_cannot_change_the_physics_of_a_free_bone_of_cloth() {
+    let mut world = world();
+    let bones = tail_bones('A');
+    let free = bones.last().unwrap();
+    let id = named(&world, free).to_u64();
+    let commands = [
+        (
+            "body",
+            SceneCommand::SetBody {
+                id,
+                body: Some(Body::default()),
+            },
+        ),
+        (
+            "collider3d",
+            SceneCommand::SetCollider3D {
+                id,
+                collider: Some(Collider3D::default()),
+            },
+        ),
+    ];
+    for (field, command) in commands {
+        let error = apply_scene_command(&mut world, command).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "entity {id}.{field}: entity {id} is the free bone {free} of the cloth tail_a, \
+                 and the cloth moves it. Change the physics_rig field of its model."
+            )
+        );
+    }
+    assert!(world.get_component::<Body>(Entity::from_u64(id)).is_none());
+    let pinned = named(&world, &bones[0]).to_u64();
+    let body = SceneCommand::SetBody {
+        id: pinned,
+        body: Some(Body::default()),
+    };
+    let error = apply_scene_command(&mut world, body).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("cannot keep the physics of a model"),
+        "a bone of a pinned row has the refusal of each bone: {error}"
     );
 }
