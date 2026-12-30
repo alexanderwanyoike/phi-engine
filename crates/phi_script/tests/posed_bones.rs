@@ -210,6 +210,50 @@ fn the_scripts_read_a_bone_that_rust_stops_posing_with_no_move_after() {
 }
 
 #[test]
+fn the_scripts_read_a_bone_that_rust_posed_only_in_a_failed_step() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    app.world.remove_component::<ClipPose>(bone);
+    let reader = add_scripted(&mut app, "ReadAndThrowOnSignal");
+    run(&mut app);
+
+    app.world
+        .insert_component(bone, ClipPose(Transform3D::default()));
+    place(&mut app, bone).x = 2.0;
+    signal(&mut app, reader);
+    // A tick of no time is one script step.
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    app.world.remove_component::<ClipPose>(bone);
+    place(&mut app, bone).x = 0.0;
+    place(&mut app, reader).x = 9.0;
+    app.tick(0.0);
+
+    assert_eq!(position(&app, reader).x, 0.0);
+}
+
+#[test]
+fn a_bone_that_had_no_transform_in_a_failed_step_takes_a_script_write() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    let breaker = add_scripted(&mut app, "ReadAndThrowOnSignal");
+    let writer = add_scripted(&mut app, "WriteOnSignal");
+    run(&mut app);
+
+    app.world.remove_component::<Transform3D>(bone);
+    signal(&mut app, breaker);
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    app.world.insert_component(bone, Transform3D::default());
+    signal(&mut app, writer);
+    app.tick(0.0);
+
+    assert_eq!(position(&app, bone).y, 7.0);
+}
+
+#[test]
 fn the_end_of_the_scene_reads_the_pose_of_the_last_phase() {
     let mut app = start();
     let next: SceneDocument =

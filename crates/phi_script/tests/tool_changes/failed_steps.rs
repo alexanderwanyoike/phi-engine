@@ -1,7 +1,7 @@
 //! Tool changes that go back after a failed step. A tick of no time runs only the update phase,
 //! so it is one script step.
 
-use phi_scene::Hidden;
+use phi_scene::{BodyPose2D, BodyPoses2D, Hidden};
 
 use super::*;
 
@@ -216,4 +216,56 @@ fn an_entity_that_a_tool_removes_after_a_failed_step_leaves_the_scripts() {
     game.good_step();
 
     assert_eq!(game.reported().position, Vec2::new(4.0, 1.0));
+}
+
+fn game_with_a_body() -> Game {
+    let mut game = Game::start();
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    game.app.world.insert_component(game.target, body);
+    game.app
+        .world
+        .insert_component(game.target, Collider2D::default());
+    pose_target(&mut game, 0.0, 0.0);
+    game.good_step();
+    game
+}
+
+/// Moves the body as a physics step does.
+fn pose_target(game: &mut Game, x: f32, velocity: f32) {
+    set_x(&mut game.app, game.target, x);
+    game.app.world.insert_resource(BodyPoses2D(vec![BodyPose2D {
+        entity: game.target,
+        position: Vec2::new(x, 0.0),
+        rotation: 0.0,
+        linear_velocity: Vec2::new(0.0, velocity),
+        angular_velocity: 0.0,
+    }]));
+}
+
+#[test]
+fn a_body_pose_that_goes_back_after_a_failed_step_reaches_the_scripts() {
+    let mut game = game_with_a_body();
+    pose_target(&mut game, 3.0, -2.0);
+    game.failed_step(0);
+
+    pose_target(&mut game, 0.0, 0.0);
+    game.good_step();
+
+    let seen = game.reported();
+    assert_eq!((seen.position.x, seen.rotation), (0.0, 0.0));
+}
+
+#[test]
+fn a_tool_that_moves_a_body_back_after_a_failed_step_reaches_the_scripts() {
+    let mut game = game_with_a_body();
+    pose_target(&mut game, 3.0, -2.0);
+    game.failed_step(0);
+
+    set_x(&mut game.app, game.target, 0.0);
+    game.good_step();
+
+    assert_eq!(game.reported().position.x, 0.0);
 }
