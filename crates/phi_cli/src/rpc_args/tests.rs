@@ -22,6 +22,15 @@ fn render_stats_command_uses_the_rpc_method() {
 }
 
 #[test]
+fn the_tree_command_uses_the_tree_method() {
+    assert_eq!(
+        rpc_command("tree", &[]).ok(),
+        Some(("scene.tree", json!({})))
+    );
+    assert!(rpc_command("tree", &["8"]).is_err());
+}
+
+#[test]
 fn fonts_command_uses_the_ui_fonts_method() {
     assert_eq!(rpc_command("fonts", &[]).unwrap(), ("ui.fonts", json!({})));
     assert!(rpc_command("fonts", &["extra"]).is_err());
