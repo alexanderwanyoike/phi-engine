@@ -27,15 +27,17 @@ fn pair(first: u64, second: u64) -> Pair {
 }
 
 impl ExceptedPairs {
+    /// Gives the entities of the pairs that changed, so that the caller can wake the soft bodies
+    /// of a model in them.
     pub(crate) fn sync(
         &mut self,
         world: &World,
         bodies: &BTreeMap<u32, PhysicsBody>,
         rapier: &mut RapierWorld,
-    ) {
+    ) -> BTreeSet<u64> {
         let pairs = read_pairs(world);
         if pairs.is_empty() && self.0.is_empty() {
-            return;
+            return BTreeSet::new();
         }
         let handle = |&id: &u64| {
             let entity = Entity::from_u64(id);
@@ -43,8 +45,12 @@ impl ExceptedPairs {
             (body.entity == entity).then_some(body.handle)
         };
         // A pair that sleeps keeps its old contacts.
-        let changed: BTreeSet<_> = pairs.symmetric_difference(&self.0).flatten().collect();
-        for body in changed.into_iter().filter_map(handle) {
+        let changed: BTreeSet<u64> = pairs
+            .symmetric_difference(&self.0)
+            .flatten()
+            .copied()
+            .collect();
+        for body in changed.iter().filter_map(handle) {
             if rapier.bodies[body].is_dynamic() {
                 rapier.bodies[body].wake_up(true);
             }
@@ -59,6 +65,7 @@ impl ExceptedPairs {
             set_hooks(rapier, body, ActiveHooks::FILTER_CONTACT_PAIRS);
         }
         self.0 = pairs;
+        changed
     }
 
     /// The other bodies of the pairs of `entity`.

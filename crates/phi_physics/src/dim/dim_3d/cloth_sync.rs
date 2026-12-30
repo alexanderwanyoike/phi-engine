@@ -1,6 +1,6 @@
 //! The soft bodies of `ClothBody` in the 3D physics step (ADR 0026).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use phi_core::{Entity, Vec3, World};
 use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, ClothPin, CollisionLayerNames};
@@ -140,6 +140,20 @@ impl ClothSync {
     /// Rapier does not apply a new gravity to a soft body that sleeps.
     pub(crate) fn wake_up(&self, rapier: &mut RapierWorld) {
         for model in self.models.values() {
+            for piece in &model.pieces {
+                rapier.soft_bodies[piece.handle].wake_up();
+            }
+        }
+    }
+
+    /// A soft body that sleeps keeps its old contacts, so a changed excepted pair of its model
+    /// wakes it. `models` has the entities as `Entity::to_u64`.
+    pub(crate) fn wake_models(&self, models: &BTreeSet<u64>, rapier: &mut RapierWorld) {
+        let woken = self
+            .models
+            .values()
+            .filter(|model| models.contains(&model.root.to_u64()));
+        for model in woken {
             for piece in &model.pieces {
                 rapier.soft_bodies[piece.handle].wake_up();
             }

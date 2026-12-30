@@ -151,8 +151,10 @@ impl PhysicsWorld {
                 }
             }
         }
-        self.excepted_pairs
+        let changed = self
+            .excepted_pairs
             .sync(world, &self.bodies, &mut self.rapier);
+        self.cloth.wake_models(&changed, &mut self.rapier);
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
