@@ -55,15 +55,14 @@ export class Barrel extends Component {
   }
 
   override onContactEnter(other: Entity): void {
-    if (this.silentSeconds > 0 || other.get(CharacterBody3D)) return;
-
-    // Both barrels of a hit get the event, and only one of them knocks.
     const barrel = other.getComponent(Barrel);
-    if (barrel && barrel.entity.id < this.entity.id) return;
+    if (this.silentSeconds > 0 || barrel?.silentSeconds || other.get(CharacterBody3D)) return;
 
     const speed = this.velocity.sub(barrel?.velocity ?? Vector3.Zero).length();
     if (speed < this.quietSpeed) return;
     this.silentSeconds = this.secondsBetweenKnocks;
+    // Both barrels of a hit get the event, and only the first one of them knocks.
+    if (barrel) barrel.silentSeconds = barrel.secondsBetweenKnocks;
     const volume = this.volume * Math.min(1, speed / this.loudSpeed);
     Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects', volume });
   }
