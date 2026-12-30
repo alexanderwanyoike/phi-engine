@@ -117,7 +117,7 @@ export class PhysicsRig<M extends ModelPath = ModelPath> {
       enabled: () =>
         this.#state.cloth?.find((found) => found.name === piece.name)?.enabled ?? false,
       send: (change) => this.#host.setCloth(this.#id, piece.name, change),
-      layers: this.#host.collisionLayers,
+      layers: () => this.#host.collisionLayers,
     });
   }
 

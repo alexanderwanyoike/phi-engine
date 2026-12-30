@@ -10,5 +10,6 @@ export interface ClothLink {
   /** The state at the start of this script phase. */
   enabled(): boolean;
   send(change: ClothChange): void;
-  readonly layers: readonly string[];
+  /** The layers of phi.toml now, as a reload can change them. */
+  layers(): readonly string[];
 }

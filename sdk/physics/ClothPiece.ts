@@ -96,7 +96,7 @@ export class ClothPiece {
         `ClothPiece.set needs mask as an array of layer names. It got ${typeOf(value)}.`,
       );
     }
-    const { layers } = this.#link;
+    const layers = this.#link.layers();
     const names: readonly unknown[] = value;
     const index = names.findIndex((name) => typeof name !== 'string' || !layers.includes(name));
     if (index !== -1) {
@@ -108,6 +108,7 @@ export class ClothPiece {
       const shown = typeof name === 'string' ? name : describeOption(name);
       throw new RangeError(`ClothPiece.set has an unknown layer ${shown}. ${hint}`);
     }
-    return names as readonly string[];
+    // A copy, so a later change of the array of the script cannot skip the checks.
+    return [...names] as string[];
   }
 }
