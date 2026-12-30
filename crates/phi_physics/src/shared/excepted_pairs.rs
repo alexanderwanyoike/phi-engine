@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use phi_core::{Entity, World};
-use phi_scene::{ancestors, joined_body, physics_dimension, CollisionExceptions, Joint, RigPart};
+use phi_scene::{
+    ancestors, joined_body, physics_dimension, ClothBody, CollisionExceptions, Joint, RigPart,
+};
 
 use super::body::PhysicsBody;
 use super::compound_colliders::explicit_body;
@@ -11,8 +13,9 @@ use super::dim::rapier::pipeline::{ActiveHooks, PairFilterContext, PhysicsHooks}
 use super::dim::{self, RapierWorld, Transform};
 
 /// The pairs of bodies that never touch: the two bodies of each enabled joint, each part of a rig
-/// and the nearest body above its model, and the bodies with `CollisionExceptions`. The physics
-/// step and `moveAndSlide` read them. The queries of a game and the sensors do not.
+/// and the nearest body above its model, the cloth of a model and the nearest body above it, and
+/// the bodies with `CollisionExceptions`. The physics step and `moveAndSlide` read them. The
+/// queries of a game and the sensors do not.
 #[derive(Default)]
 pub(crate) struct ExceptedPairs(BTreeSet<Pair>);
 
@@ -106,12 +109,20 @@ fn read_pairs(world: &World) -> BTreeSet<Pair> {
         }
         Some(pair(entity.to_u64(), carrier(world, part.model)?.to_u64()))
     });
+    // The soft bodies of cloth have the model root as the entity of their bodies.
+    let cloth = world.query::<ClothBody>().into_iter();
+    let carried_cloth =
+        cloth.filter_map(|(model, _)| Some(pair(model.to_u64(), carrier(world, model)?.to_u64())));
     let lists = world.query::<CollisionExceptions>().into_iter();
     let listed = lists.flat_map(|(entity, exceptions)| {
         let others = exceptions.0.iter();
         others.map(move |other| pair(entity.to_u64(), other.to_u64()))
     });
-    joined.chain(carried).chain(listed).collect()
+    joined
+        .chain(carried)
+        .chain(carried_cloth)
+        .chain(listed)
+        .collect()
 }
 
 /// The nearest body or character body above `model`. The model root has no physics, so
