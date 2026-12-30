@@ -6,8 +6,9 @@ mod support;
 use phi_core::{App, Transform3D, Vec3, World};
 use phi_physics::{PhysicsCounts, PhysicsWorld3D};
 use phi_scene::{
-    apply_scene_command, despawn_tree, load_scene_into_world, rest_transform, ClipPose, ClothBody,
-    ClothBodyPiece, InterpolatedPose3D, RigCloth, SceneCommand, SceneDocument,
+    apply_scene_command, despawn_tree, load_scene_into_world, rest_transform, world_transform_3d,
+    ClipPose, ClothBody, ClothBodyPiece, ClothPin, InterpolatedPose3D, RigCloth, SceneCommand,
+    SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -335,4 +336,43 @@ fn a_scale_change_and_a_scale_of_0_and_back_restart_the_piece() {
     assert!((edge(&again) / edge(&first) - 1.0).abs() < 1.0e-3);
     assert!(again.positions.iter().all(|place| place.is_finite()));
     assert_eq!(names(&app.world), ["tail_a", "tail_b"]);
+}
+
+#[test]
+fn the_piece_that_runs_keeps_its_own_pins_while_the_other_piece_is_off() {
+    let mut app = app("walk", |_| {});
+    app.step_frames(10, DT);
+    set_cloth(
+        &mut app.world,
+        json!({ "cloth": "tail_a", "enabled": false }),
+    );
+    app.step_frames(5, DT);
+    let model = named(&app.world, "Body");
+    let cloth = app.world.get_component::<RigCloth>(model).unwrap();
+    let places: Vec<ClothPin> = cloth.pieces[1].bones[..PINNED_ROWS * TAIL_COLUMNS]
+        .iter()
+        .map(|&bone| {
+            let place = world_transform_3d(&app.world, bone).unwrap().0.translation;
+            ClothPin::Target(Vec3::from(place))
+        })
+        .collect();
+    assert_eq!(entry(&app.world, "tail_b").unwrap().pins, places);
+}
+
+#[test]
+fn a_piece_that_is_off_before_its_first_step_gives_its_bones_to_the_clip() {
+    let mut app = app("walk", |_| {});
+    set_cloth(
+        &mut app.world,
+        json!({ "cloth": "tail_a", "enabled": false }),
+    );
+    app.step_frames(10, DT);
+    assert_eq!(names(&app.world), ["tail_b"]);
+    for &bone in &free_bones_of(&app.world, 0) {
+        assert!(app.world.get_component::<ClipPose>(bone).is_none());
+        assert_eq!(
+            app.world.get_component::<Transform3D>(bone).copied(),
+            rest_transform(&app.world, bone)
+        );
+    }
 }
