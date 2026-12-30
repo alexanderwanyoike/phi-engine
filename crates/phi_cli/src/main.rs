@@ -90,6 +90,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
      \tsky gradient | sky <path.mat> [--params '<json>'] | sky-turn <radians>\n\
      \tsky-light <diffuse.ktx2> <specular.ktx2> | sky-light none\n\
+     \ttree | set-parent <id> <parent id>|none [--keep-world <true|false>]\n\
      \tmesh-material <id> '<json>'\n\
      \texport-prefab <path.pfb> <instance id>\n\
      \tdisplay | window-mode <windowed|borderless|fullscreen> [--keep]\n\
