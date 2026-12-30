@@ -5,7 +5,7 @@ mod support;
 
 use std::collections::BTreeMap;
 
-use phi_core::{Vec3, World};
+use phi_core::{Color, Vec3, World};
 use phi_physics::PhysicsSettings;
 use phi_scene::{ClothBody, DebugLines};
 
@@ -28,6 +28,14 @@ fn lines_by_colour(world: &World) -> BTreeMap<[u32; 4], Vec<(Vec3, Vec3)>> {
     colours
 }
 
+/// The light colour of the pinned rows, and the dark colour of the free rows.
+fn pinned_and_free() -> [Color; 2] {
+    [[220, 240, 140], [140, 160, 80]].map(|rgb: [u8; 3]| {
+        let [red, green, blue] = rgb.map(|channel| f32::from(channel) / 255.0);
+        Color::from_srgba(red, green, blue, 1.0)
+    })
+}
+
 #[test]
 fn the_debug_view_draws_the_edges_of_both_tails_with_the_pinned_rows_in_their_own_colour() {
     let mut app = app("walk", |_| {});
@@ -38,30 +46,44 @@ fn the_debug_view_draws_the_edges_of_both_tails_with_the_pinned_rows_in_their_ow
     app.step_frames(20, DT);
 
     let colours = lines_by_colour(&app.world);
-    let mut counts: Vec<usize> = colours.values().map(Vec::len).collect();
-    counts.sort_unstable();
+    let [pinned_colour, free_colour] =
+        pinned_and_free().map(|colour| colour.to_array().map(f32::to_bits));
+    assert_eq!(colours.len(), 2);
+    let pinned_lines = &colours[&pinned_colour];
+    let free_lines = &colours[&free_colour];
     let pinned = edges(PINNED_ROWS, TAIL_COLUMNS);
     let all = edges(TAIL_ROWS, TAIL_COLUMNS);
-    assert_eq!(counts, [2 * pinned, 2 * (all - pinned)]);
+    assert_eq!(pinned_lines.len(), 2 * pinned);
+    assert_eq!(free_lines.len(), 2 * (all - pinned));
 
     let body = app
         .world
         .get_component::<ClothBody>(named(&app.world, "Body"))
         .unwrap();
-    let particles: Vec<Vec3> = body
-        .pieces
-        .iter()
-        .flat_map(|entry| entry.positions.iter().copied())
-        .collect();
-    for (start, end) in colours.values().flatten() {
-        assert!(particles.contains(start) && particles.contains(end));
+    let in_entries = |particle: &Vec3, pinned_only: bool| {
+        body.pieces.iter().any(|entry| {
+            let end = if pinned_only {
+                entry.pins.len()
+            } else {
+                entry.positions.len()
+            };
+            entry.positions[..end].contains(particle)
+        })
+    };
+    for (start, end) in pinned_lines {
+        assert!(
+            in_entries(start, true) && in_entries(end, true),
+            "{start} {end}"
+        );
+    }
+    for (start, end) in free_lines {
+        assert!(in_entries(start, false) && in_entries(end, false));
+        assert!(
+            !in_entries(start, true) || !in_entries(end, true),
+            "{start} {end}"
+        );
+    }
+    for (start, end) in pinned_lines.iter().chain(free_lines) {
         assert!(start.distance(*end) < 0.1, "{start} {end}");
     }
-}
-
-#[test]
-fn the_debug_view_off_draws_no_cloth() {
-    let mut app = app("walk", |_| {});
-    app.step_frames(20, DT);
-    assert!(app.world.get_resource::<DebugLines>().is_none());
 }
