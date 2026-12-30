@@ -321,7 +321,13 @@ fn a_command_cannot_change_the_physics_of_a_free_bone_of_cloth() {
 }
 
 fn set_rig(world: &mut World, pieces: Vec<Value>) -> Result<(), String> {
-    let rig = json!({ "layers": ["cloth"], "mask": ["world"], "cloth": pieces });
+    set_rig_file(
+        world,
+        json!({ "layers": ["cloth"], "mask": ["world"], "cloth": pieces }),
+    )
+}
+
+fn set_rig_file(world: &mut World, rig: Value) -> Result<(), String> {
     let id = named(world, "Body").to_u64();
     let command = json!({ "type": "set_physics_rig", "id": id, "rig": rig });
     let command: SceneCommand = serde_json::from_value(command).unwrap();
@@ -406,4 +412,17 @@ fn a_new_rig_with_no_piece_gives_its_free_bones_back_to_the_clip() {
         assert!(world.get_component::<ClipPose>(bone).is_none());
         assert_eq!(world.get_component::<Transform3D>(bone), Some(&pose));
     }
+}
+
+#[test]
+fn a_new_mask_of_the_rig_restarts_each_piece_with_no_mask_of_its_own() {
+    let mut world = world();
+    let mut tail_b = tail("tail_b", 'B');
+    tail_b["mask"] = json!(["world"]);
+    set_rig(&mut world, vec![tail("tail_a", 'A'), tail_b.clone()]).unwrap();
+    let (tail_a, kept) = (piece(&world, 0), piece(&world, 1));
+    let rig = json!({ "layers": ["cloth"], "mask": ["world", "parts"], "cloth": [tail("tail_a", 'A'), tail_b] });
+    set_rig_file(&mut world, rig).unwrap();
+    assert_eq!(piece(&world, 0).restart, tail_a.restart + 1);
+    assert_eq!(piece(&world, 1), kept, "a piece with its own mask keeps it");
 }

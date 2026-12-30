@@ -92,6 +92,29 @@ fn a_new_rig_restarts_only_the_piece_that_it_changes() {
 }
 
 #[test]
+fn a_new_mask_of_the_rig_restarts_the_pieces_with_no_mask_of_their_own() {
+    let mut app = app("walk", |_| {});
+    app.step_frames(30, DT);
+    let before = entries(&app.world);
+
+    let mut file = rig();
+    file["mask"] = json!(["world", "parts"]);
+    set_rig(&mut app.world, file);
+    app.step_frames(1, DT);
+
+    let after = entries(&app.world);
+    assert!(after[0].1 > before[1].1, "tail_a starts again");
+    assert!(after[1].1 > after[0].1, "tail_b starts again");
+    let body = app
+        .world
+        .get_component::<ClothBody>(named(&app.world, "Body"))
+        .unwrap();
+    let masks: Vec<_> = body.pieces.iter().map(|entry| entry.mask.clone()).collect();
+    let mask = Some(vec!["world".to_owned(), "parts".to_owned()]);
+    assert_eq!(masks, [mask.clone(), mask]);
+}
+
+#[test]
 fn a_despawned_bone_stops_no_step() {
     let mut app = app("walk", |_| {});
     app.step_frames(10, DT);
