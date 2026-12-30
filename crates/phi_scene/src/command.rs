@@ -15,9 +15,10 @@ use crate::{
     set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body,
     BurstParticlesArgs, CharacterBody, Collider2D, Collider3D, Environment, EnvironmentPatch,
     HierarchyError, JointFile, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields,
-    PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs,
-    SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
-    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
+    PhysicsTeleport2D, PhysicsTeleport3D, PlayAnimationArgs, ScenePhysicsError,
+    SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs, SetParticlesArgs,
+    SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap,
+    WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -291,6 +292,9 @@ pub enum SceneCommand {
         id: u64,
         parent: Option<u64>,
         keep_world: bool,
+        /// Physics takes the jump of the entity and the tree below it as a teleport. A script marks
+        /// it itself, as for `SetWorldPosition`.
+        teleport: bool,
     },
     SetWorldPosition {
         id: u64,
@@ -795,21 +799,26 @@ pub fn apply_scene_command(
             id,
             parent,
             keep_world,
+            teleport,
         } => {
+            let entity = Entity::from_u64(id);
             let keep = if keep_world {
                 KeepTransform::World
             } else {
                 KeepTransform::Local
             };
-            set_parent(
-                world,
-                Entity::from_u64(id),
-                parent.map(Entity::from_u64),
-                keep,
-            )?;
+            set_parent(world, entity, parent.map(Entity::from_u64), keep)?;
+            if teleport {
+                if world.get_component::<Transform2D>(entity).is_some() {
+                    world.insert_component(entity, PhysicsTeleport2D);
+                }
+                if world.get_component::<Transform3D>(entity).is_some() {
+                    world.insert_component(entity, PhysicsTeleport3D);
+                }
+            }
             // The local transform under a new parent is a jump of the world pose.
             if !keep_world {
-                crate::particles::reset_particle_paths(world, Entity::from_u64(id));
+                crate::particles::reset_particle_paths(world, entity);
             }
             Ok(SceneCommandResult::Updated { id })
         }

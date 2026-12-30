@@ -35,6 +35,7 @@ pub(crate) fn set_parent(world: &mut World, params: Value) -> Result<Value, RpcE
         id,
         parent,
         keep_world,
+        teleport: !keep_world,
     };
     apply(world, command)
 }
