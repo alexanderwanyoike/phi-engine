@@ -20,6 +20,7 @@
 /tests/web/page/layers-build/
 /tests/web/page/markers-build/
 /tests/web/page/ragdolls-build/
+/tests/web/page/cloth-build/
 /tests/web/page/material-maps-build/
 /tests/web/page/music-build/
 /tests/web/fixtures/animation/phi-names.d.ts
@@ -33,6 +34,8 @@
 /tests/web/fixtures/markers/callback-log.json
 /tests/web/fixtures/ragdolls/phi-names.d.ts
 /tests/web/fixtures/ragdolls/recording.jsonl
+/tests/web/fixtures/cloth/phi-names.d.ts
+/tests/web/fixtures/cloth/recording.jsonl
 /tests/web/fixtures/material-maps/phi-names.d.ts
 /tests/web/fixtures/meshy/phi-names.d.ts
 /tests/web/fixtures/sky-light-file/phi-names.d.ts
