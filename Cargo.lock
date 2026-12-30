@@ -3075,6 +3075,7 @@ name = "phi_rpc"
 version = "0.16.0"
 dependencies = [
  "getrandom 0.4.3",
+ "glam 0.29.3",
  "gltf-json",
  "half",
  "image",
@@ -3084,6 +3085,7 @@ dependencies = [
  "phi_animation",
  "phi_asset",
  "phi_audio",
+ "phi_cloth",
  "phi_core",
  "phi_input",
  "phi_json",
