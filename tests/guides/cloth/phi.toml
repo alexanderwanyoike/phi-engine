@@ -1,0 +1,17 @@
+[project]
+name = "Add cloth"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1280
+height = 720
+
+# region cloth
+[plugins]
+ragdoll = true
+cloth = true
+
+[physics]
+layers = ["world", "characters", "parts", "cloth"]
+# endregion cloth
