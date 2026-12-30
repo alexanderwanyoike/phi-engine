@@ -282,6 +282,23 @@ fn a_world_position_of_a_body_is_a_teleport_and_in_the_picture_at_once() {
 }
 
 #[test]
+fn set_parent_teleports_a_body_only_if_its_world_transform_changes() {
+    for keep_world in [true, false] {
+        let mut game = Game::new();
+        let bodies = add_bodies(&mut game);
+        let parent = game.add_3d("parent", None, turned_and_doubled());
+        let world = &mut game.app.world;
+        world.insert_component(parent, Transform2D::from_xy(5.0, 0.0));
+        for body in bodies {
+            let params =
+                json!({ "id": body.to_u64(), "parent": parent.to_u64(), "keep_world": keep_world });
+            call(&mut game, "scene.set_parent", params).unwrap();
+        }
+        assert_eq!(teleports(&game, bodies), [!keep_world; 2]);
+    }
+}
+
+#[test]
 fn a_spawn_can_put_the_entity_under_a_parent() {
     let mut game = Game::new();
     let root = game.add_3d("root", None, turned_and_doubled()).to_u64();
