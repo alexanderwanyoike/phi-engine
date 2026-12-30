@@ -73,17 +73,22 @@ fn a_strip_touches_a_collider_on_its_mask_and_not_one_off_it() {
     );
 }
 
-/// A strip that hangs from the collar after one second. Its particles are near x = 0, between
-/// y = 1.75 and 2 and between z = 0 and 0.1.
+const THROUGH: Vec3 = Vec3::new(-1.0, COLLAR.y - 0.1, 0.05);
+
+/// A strip that hangs from the collar after one second, with a particle on the line of `THROUGH`
+/// along +X near x = 0.
 fn hanging_strip(world: &mut World) -> (PhysicsWorld3D, Entity) {
     let root = model(world, |root| vec![piece("strip", root, Vec3::ZERO)]);
     let mut physics = PhysicsWorld3D::default();
     step(&mut physics, world, 60);
+    let on_line = pieces(world, root)[0].positions.iter().any(|place| {
+        let off_line = Vec3::new(0.0, place.y - THROUGH.y, place.z - THROUGH.z);
+        place.x.abs() < 0.05 && off_line.length() < 0.03
+    });
+    assert!(on_line, "the strip is on the line of the queries");
     physics.prepare_queries(world);
     (physics, root)
 }
-
-const THROUGH: Vec3 = Vec3::new(-1.0, COLLAR.y - 0.1, 0.05);
 
 fn ray() -> RayQuery3D {
     RayQuery3D {

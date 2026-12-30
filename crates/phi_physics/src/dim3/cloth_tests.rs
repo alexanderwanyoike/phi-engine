@@ -5,8 +5,8 @@ use phi_scene::{export_scene, load_scene_into_world, ClothBody, ClothBodyPiece, 
 
 use crate::{PhysicsSettings, PhysicsWorld3D};
 
-pub(super) const ROWS: usize = 6;
-pub(super) const COLUMNS: usize = 3;
+const ROWS: usize = 6;
+const COLUMNS: usize = 3;
 const STEP: f32 = 0.05;
 pub(super) const COLLAR: Vec3 = Vec3::new(0.0, 2.0, 0.0);
 
