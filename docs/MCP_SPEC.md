@@ -503,7 +503,7 @@ phi rpc set-rig 8 '{"layers":["enemy_parts"],"mask":["world"],"parts":[...]}'
 An agent tunes the tail `tail_a` of a model root 8 in a running game.
 
 1. Call `cloth_get_state` with `{"id":8}`. Each piece has its `values` and its `file` values.
-2. Call `cloth_set` with `{"id":8,"cloth":"tail_a","set":{"stretch_stiffness":0.8,"damping":6}}`, step the game with `playtest_step_frames`, and call `render_capture_viewport` to see the tail.
+2. Call `cloth_set` with `{"id":8,"cloth":"tail_a","set":{"stretch_stiffness":0.8,"damping":6}}`, step the game with `playtest_step_frames`, and call `render_capture_viewport` to see the tail. With the debug view on (`physics_set_settings`), the capture also shows the edges of each piece, with the pinned rows in light yellow green.
 3. Call `cloth_set` with `{"id":8,"cloth":"tail_a","enabled":false}`. The free bones of the piece follow the clip in the next step. `{"enabled":true}` starts the piece again.
 4. Call `cloth_set` with `{"id":8,"cloth":"tail_a","reset":true}`. The piece has the values of the rig file again. To keep new values, write them in the `cloth` list of the rig file and save it, or call `ragdoll_set_rig`. Only the pieces that the save changes start again.
 
