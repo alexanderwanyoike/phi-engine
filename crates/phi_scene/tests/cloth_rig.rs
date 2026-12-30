@@ -88,7 +88,12 @@ fn world(ragdolls: bool, cloth: bool) -> World {
 }
 
 fn tail(name: &str, tail: char) -> Value {
-    json!({ "name": name, "bones": tail_bones(tail, TAIL_ROWS), "columns": TAIL_COLUMNS, "pinned_rows": 3 })
+    json!({
+        "name": name,
+        "bones": tail_bones(tail, TAIL_ROWS),
+        "columns": TAIL_COLUMNS,
+        "pinned_rows": 3
+    })
 }
 
 /// A rig with no parts and the two tails.

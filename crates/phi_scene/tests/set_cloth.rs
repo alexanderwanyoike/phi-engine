@@ -20,7 +20,12 @@ const MODEL: &str = "assets/models/cloth.glb";
 const FREE: usize = 3 * TAIL_COLUMNS;
 
 fn tail(name: &str, tail: char) -> Value {
-    json!({ "name": name, "bones": tail_bones(tail, TAIL_ROWS), "columns": TAIL_COLUMNS, "pinned_rows": 3 })
+    json!({
+        "name": name,
+        "bones": tail_bones(tail, TAIL_ROWS),
+        "columns": TAIL_COLUMNS,
+        "pinned_rows": 3
+    })
 }
 
 /// A world with the model `Body`, with two tails, and an entity `Floor` with no model.

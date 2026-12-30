@@ -1,8 +1,8 @@
-//! A character for cloth, made in code: `Root`, `Torso` and `Neck`, and two tails of a given
-//! number of rows, normally `TAIL_ROWS`, and `TAIL_COLUMNS` columns. Each tail bone is a child of `Neck`, and the bone
-//! of tail `A`, row `r` and column `c` has the name `TailA_r_c`. Row 0 is at the neck, and each row
-//! is 0.025 below the row above it. The columns are 0.04 apart, and the two tails are 0.04
-//! apart, behind the torso.
+//! A character for cloth, made in code: `Root`, `Torso` and `Neck`, and two tails of a given number
+//! of rows, normally `TAIL_ROWS`, and `TAIL_COLUMNS` columns. Each tail bone is a child of `Neck`,
+//! and the bone of tail `A`, row `r` and column `c` has the name `TailA_r_c`. Row 0 is at the neck,
+//! and each row is 0.025 below the row above it. The columns are 0.04 apart, and the two tails are
+//! 0.04 apart, behind the torso.
 //!
 //! The mesh `Tails` has one vertex at each tail bone, skinned to that bone only, and two triangles
 //! for each cell of the grid, with a double-sided material.
