@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, openTestPage } from './fixtures';
 import type { Pixels } from './pngPixels';
+import type { GameState } from './replayRecording';
 import type { GameFiles, HookedGame } from './testPage';
 
 export type FixtureLevel = 'standard' | 'basic';
@@ -52,6 +53,37 @@ export const serveModelFixture = async (
   );
   return files;
 };
+
+/**
+ * Starts a stepped game of the files in the open test page, steps it `steps` fixed steps with no
+ * input, and gives the state after each `each`-th step.
+ */
+export const playSteps = async (
+  page: Page,
+  files: GameFiles,
+  steps: number,
+  each: number,
+): Promise<GameState[]> =>
+  page.evaluate(
+    async ({ gameFiles, count, every }) => {
+      const game = await window.phi.steppedGame(gameFiles);
+      try {
+        const states: GameState[] = [];
+        await Array.from({ length: count }, (_, index) => index + 1).reduce(
+          async (before, step) => {
+            await before;
+            await game.stepFixed({});
+            if (step % every === 0) states.push(await game.state());
+          },
+          Promise.resolve(),
+        );
+        return states;
+      } finally {
+        game.stop();
+      }
+    },
+    { gameFiles: files, count: steps, every: each },
+  );
 
 /**
  * Opens the test page on the render level and serves the built model and scripts. Gives the
