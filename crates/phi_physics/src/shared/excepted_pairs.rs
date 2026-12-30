@@ -104,12 +104,7 @@ fn read_pairs(world: &World) -> BTreeSet<Pair> {
         {
             return None;
         }
-        // The model root has no physics, so `joined_body` cannot start at it.
-        let holder = ancestors(world, part.model)
-            .take_while(|&above| world.get_component::<Transform>(above).is_some())
-            .find(|&above| explicit_body(world, above))
-            .filter(|&above| physics_dimension(world, above) == Some(dim::DIMENSION))?;
-        Some(pair(entity.to_u64(), holder.to_u64()))
+        Some(pair(entity.to_u64(), carrier(world, part.model)?.to_u64()))
     });
     let lists = world.query::<CollisionExceptions>().into_iter();
     let listed = lists.flat_map(|(entity, exceptions)| {
@@ -117,6 +112,15 @@ fn read_pairs(world: &World) -> BTreeSet<Pair> {
         others.map(move |other| pair(entity.to_u64(), other.to_u64()))
     });
     joined.chain(carried).chain(listed).collect()
+}
+
+/// The nearest body or character body above `model`. The model root has no physics, so
+/// `joined_body` cannot start at it.
+fn carrier(world: &World, model: Entity) -> Option<Entity> {
+    ancestors(world, model)
+        .take_while(|&above| world.get_component::<Transform>(above).is_some())
+        .find(|&above| explicit_body(world, above))
+        .filter(|&above| physics_dimension(world, above) == Some(dim::DIMENSION))
 }
 
 fn set_hooks(rapier: &mut RapierWorld, body: RigidBodyHandle, hooks: ActiveHooks) {
