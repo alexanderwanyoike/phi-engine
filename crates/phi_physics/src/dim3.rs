@@ -34,6 +34,8 @@ mod joined_dimension;
 mod joint_lines;
 #[path = "shared/joints.rs"]
 mod joints;
+#[path = "shared/kinematic_sleep.rs"]
+mod kinematic_sleep;
 #[path = "shared/loose_joint.rs"]
 mod loose_joint;
 #[path = "shared/margin_cast.rs"]

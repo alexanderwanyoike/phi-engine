@@ -18,6 +18,7 @@ use super::drives::{Drives, ThisStep};
 use super::event_collector::EventCollector;
 use super::excepted_pairs::ExceptedPairs;
 use super::joints::Joints;
+use super::kinematic_sleep::count_rest;
 use super::refused_mix::RefusedMix;
 use super::teleports::Teleports;
 use crate::{PhysicsCounts, PhysicsSettings};
@@ -249,6 +250,10 @@ impl PhysicsWorld {
             let parameters = &mut self.rapier.integration_parameters;
             parameters.dt = this_step.dt;
             parameters.normalized_max_corrective_velocity = dim::MAX_CORRECTION_SPEED;
+            let own = self.bodies.values().map(|body| body.handle);
+            for handle in own.chain(self.drives.hidden_bodies()) {
+                count_rest(&mut self.rapier, handle, this_step.dt);
+            }
             events = self
                 .events
                 .step(&mut self.rapier, &self.excepted_pairs, world);
