@@ -10,40 +10,36 @@ pub(crate) struct RestShape {
 }
 
 impl RestShape {
-    pub(crate) fn of(world: &World, piece: &RigClothPiece) -> Self {
-        let anchor = anchor(world, &piece.bones);
+    /// `None` if a script despawned a bone or an entity between a bone and the anchor.
+    pub(crate) fn of(world: &World, piece: &RigClothPiece) -> Option<Self> {
+        let anchor = anchor(world, &piece.bones)?;
         let positions = piece
             .bones
             .iter()
             .map(|&bone| place_in(world, bone, anchor))
-            .collect();
-        Self { anchor, positions }
+            .collect::<Option<_>>()?;
+        Some(Self { anchor, positions })
     }
 }
 
 /// The nearest entity above all bones.
-fn anchor(world: &World, bones: &[Entity]) -> Entity {
-    let (first, others) = bones
-        .split_first()
-        .expect("a piece has 2 or more rows of bones");
-    ancestors(world, *first)
-        .find(|&above| {
-            others
-                .iter()
-                .all(|&bone| ancestors(world, bone).any(|other| other == above))
-        })
-        .expect("the bones of a piece are below their model root")
+fn anchor(world: &World, bones: &[Entity]) -> Option<Entity> {
+    let (first, others) = bones.split_first()?;
+    ancestors(world, *first).find(|&above| {
+        others
+            .iter()
+            .all(|&bone| ancestors(world, bone).any(|other| other == above))
+    })
 }
 
 /// The place of `bone` in the space of `anchor`, from the rest pose of each entity between them.
-fn place_in(world: &World, bone: Entity, anchor: Entity) -> Vec3 {
+fn place_in(world: &World, bone: Entity, anchor: Entity) -> Option<Vec3> {
     let mut matrix = Mat4::IDENTITY;
     for entity in std::iter::once(bone).chain(ancestors(world, bone)) {
         if entity == anchor {
-            break;
+            return Some(matrix.transform_point3(Vec3::ZERO));
         }
-        let rest = rest_transform(world, entity).expect("a bone of a placed model has a pose");
-        matrix = rest.matrix() * matrix;
+        matrix = rest_transform(world, entity)?.matrix() * matrix;
     }
-    matrix.transform_point3(Vec3::ZERO)
+    None
 }

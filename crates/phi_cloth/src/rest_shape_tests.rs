@@ -47,7 +47,7 @@ fn each_bone_of_a_chain_has_its_place_in_the_space_of_the_anchor() {
         bones: bones.clone(),
     };
 
-    let shape = RestShape::of(&world, &piece);
+    let shape = RestShape::of(&world, &piece).unwrap();
     assert_eq!(shape.anchor, anchor);
     for (place, bone) in shape.positions.iter().zip(&bones) {
         let world_place = Vec3::from(world_transform_3d(&world, *bone).unwrap().0.translation);
