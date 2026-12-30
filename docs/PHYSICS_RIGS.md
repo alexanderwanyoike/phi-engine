@@ -110,7 +110,7 @@ The load, the spawn of a prefab and the agent tools check the field with the mod
 
 Turn on the debug view (`debug_view = true` under `[physics]` in `phi.toml`, or `physics_set_settings` with `{"debug_view":true}`). It draws a line for each edge of the grid of each piece of cloth that runs, between its particles after the last step. The edges of the pinned rows are light yellow green, and the edges of the free rows are dark yellow green.
 
-If a piece of cloth looks wrong, look at the pinned rows first. A wrong `columns` with the same number of bones, such as 31 in place of 3 for a piece of 93 bones, passes the checks. The light lines then go across the piece in a zigzag, and not along its top rows.
+If a piece of cloth looks wrong, look at the pinned rows first. A wrong `columns` with the same number of bones, such as 31 in place of 3 for a piece of 93 bones with 1 pinned row, passes the checks. The light lines then go in a zigzag over the top third of the piece, and not only along its top row.
 
 ### Masses
 
