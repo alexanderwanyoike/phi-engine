@@ -324,7 +324,8 @@ A model placement in a scene or a prefab can have a `physics_rig` field. It give
 | `mask` | The layers that the parts touch. It can be empty. | Required |
 | `linear_damping` | 0 or more | 0.4 |
 | `angular_damping` | 0 or more | 1.7 |
-| `parts` | The list of parts. It can be empty. | Required |
+| `parts` | The list of parts. It can be empty. | An empty list from version 25. Required below it |
+| `cloth` | The list of pieces of cloth (see [The cloth list](#the-cloth-list)). Version 25 | None |
 | `parts[].bone` | The name of a node of the model | Required |
 | `parts[].shape` | A shape of `collider3d` | Required |
 | `parts[].offset` | The centre of the shape in the space of the bone | `[0, 0, 0]` |
@@ -390,6 +391,42 @@ A teleport of a character with a started rig needs a `StopRagdoll` with a blend 
 A part keeps its mass at each scale. The physics world gives the collider of a part the mass of `RigPart` in place of its density, so the inertia follows the mass and the scaled shape, also when the scale of the model changes in a running game. A collider on a bone with no body, such as a helmet, joins the body of the nearest part at or above its bone. It keeps its own density, so the body has the mass of the part and the mass of the helmet.
 
 A ray with the layer of the parts gives the bone entity. The expanded nodes of a prefab have the same components, so a script sees the parts in the phase of its `spawnPrefab()`. A script, RPC or MCP cannot change the physics of a part. A change gives `entity 12.body: entity 12 is the part LeftArm of a physics rig. Change the physics_rig field of its model.` A value with no change passes, because a script sends the values of a new prefab back. The density of a part has no effect, so a change of it is also an error. `scene.export` writes the model node with `physics_rig` and never the components of the parts. An agent changes the rig with `ragdoll.set_rig`, and `prefab.export` writes a changed rig of a prefab instance into its prefab file.
+
+#### The cloth list
+
+A rig can have parts, cloth or both. A piece of cloth is an explicit grid of bones of the model, in row order, so no rule reads bone names. `bones[row * columns + column]` is the bone of that row and column, which is the order of the particles of `SoftBodyBuilder::cloth` of Rapier. Row 0 is the row at the collar. `ClothPieceFile` of `phi_scene` is one piece.
+
+```json
+{
+  "layers": ["parts"],
+  "mask": ["world", "cloth"],
+  "parts": [{ "bone": "Torso", "shape": { "capsule": { "radius": 0.13, "height": 0.4 } }, "mass": 8 }],
+  "cloth": [
+    {
+      "name": "tail_a",
+      "bones": ["TailA_0_0", "TailA_0_1", "TailA_0_2", "TailA_1_0", "TailA_1_1", "TailA_1_2"],
+      "columns": 3,
+      "layers": ["cloth"],
+      "mask": ["parts", "cloth"]
+    }
+  ]
+}
+```
+
+| Field | Value | Default |
+| --- | --- | --- |
+| `cloth[].name` | A name, unique in the rig | Required |
+| `cloth[].bones` | Exact node names of the model, in row order | Required |
+| `cloth[].columns` | 2 or more | Required |
+| `cloth[].pinned_rows` | The first rows, which follow the model. From 1 to the number of rows minus 1 | 1 |
+| `cloth[].stretch_stiffness` | How much the edges along the rows, the columns and the diagonals resist a change of length. Above 0 up to 1 | 1 |
+| `cloth[].bend_stiffness` | How much the cloth resists a bend. Above 0 up to 1 | 0.1 |
+| `cloth[].damping` | The linear damping of the particles, per second, 0 or more | 4 |
+| `cloth[].mass` | The mass of the piece in kilograms, above 0 | 0.2 |
+| `cloth[].layers` | The collision layers of the piece, one or more | The `layers` of the rig |
+| `cloth[].mask` | The layers that the piece touches | The `mask` of the rig |
+
+A rig with cloth needs `cloth = true` in `[plugins]` of `phi.toml`, because `ClothPlugin` inserts `ClothEnabled` (ADR 0026). `PhysicsRigFile::check_fields` checks the fields that need no model: an empty name, a name two times, fewer than 2 columns, bones that are not whole rows, fewer than 2 rows, the range of `pinned_rows`, the stiffness, the damping, the mass and the layers. The sizes come before `pinned_rows`, because its range needs them, and all sizes are fixed before Rapier sees them. A contact needs the mask of each side to have a layer of the other side, so a piece whose mask names a layer of the parts, in a rig with parts whose mask has no layer of the piece, is an error that names the layer to add: `cloth[0].mask: has parts, a layer of the parts, but the mask of the rig has no layer of this cloth (cloth). Add cloth to physics_rig.mask.` A piece with no layers of its own has the layers of the parts. If the mask of the rig has no layer of the parts, to add one would make the parts touch each other, so the error tells the author to give the piece its own layers. A rig with only a flag has no parts, so this check does not run for it. With the loaded model, `check_cloth_bones` refuses a bone that the model does not have, a bone two times in one piece or in two pieces, a bone with a part, a pinned bone below a free bone of the same piece, and two bones of a piece at one place in the rest pose. A pinned bone below a free bone would move with the cloth and then be the target of the cloth, and two bones at one place give an edge of length 0, which has no direction. The cloth list does nothing more yet. `scene.export` writes the list with all its values, as it writes the parts.
 
 #### A saved rig in a running game
 

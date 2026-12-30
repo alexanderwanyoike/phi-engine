@@ -13,11 +13,13 @@ const SHAPE_HALF_SIZE_SCENE_VERSION: u32 = 24;
 const JOINT_SCENE_VERSION: u32 = 24;
 /// The first scene and prefab version with the `physics_rig` field of a model node.
 pub const PHYSICS_RIG_SCENE_VERSION: u32 = 24;
+/// The first scene and prefab version with the `cloth` list of a rig, and a rig with no `parts`.
+const CLOTH_SCENE_VERSION: u32 = 25;
 /// The half size that each shape sprite drew at before the files had `shape_half_size`.
 const OLD_SHAPE_HALF_SIZE: f64 = 0.82;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub const SCENE_VERSION: u32 = 24;
+pub const SCENE_VERSION: u32 = 25;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -140,6 +142,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < 24 {
         version_23_to_24(scene);
+    }
+    if version < 25 {
+        scene.insert("version".to_owned(), Value::from(25_u32));
     }
     Ok(())
 }
@@ -282,6 +287,20 @@ fn check_node_fields(node: &Value, path: &str, file: &str, version: u64) -> Resu
         return Err(format!(
             "{path}.physics_rig: physics_rig needs {file} version {PHYSICS_RIG_SCENE_VERSION}"
         ));
+    }
+    if version < u64::from(CLOTH_SCENE_VERSION) {
+        if let Some(rig) = node.get("physics_rig").and_then(Value::as_object) {
+            if rig.get("cloth").is_some_and(|value| !value.is_null()) {
+                return Err(format!(
+                    "{path}.physics_rig.cloth: cloth needs {file} version {CLOTH_SCENE_VERSION}"
+                ));
+            }
+            if !rig.contains_key("parts") {
+                return Err(format!(
+                    "{path}.physics_rig.parts: a rig with no parts list needs {file} version {CLOTH_SCENE_VERSION}"
+                ));
+            }
+        }
     }
     if version < u64::from(SHAPE_HALF_SIZE_SCENE_VERSION) {
         for (field, sprite) in [

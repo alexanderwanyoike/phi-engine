@@ -117,6 +117,7 @@ mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
 mod rig_check;
+mod rig_cloth_check;
 mod rig_file_error;
 mod rig_placement;
 mod rig_reload;
@@ -269,11 +270,11 @@ pub use physics::{
     has_root_body_3d, joined_body, joint_fields, joint_pose_now, physics_dimension,
     update_joint_rests, BlendBack, BlendFrom, Body, BodyImpulse2D, BodyImpulse3D, BodyImpulses2D,
     BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D, BodyPoses3D, CharacterBody,
-    CharacterSettingsError, ClipPose, ClothEnabled, Collider2D, Collider3D, ColliderShape2D,
-    ColliderShape3D, CollisionExceptions, CollisionLayerNames, CollisionLayerNamesError,
-    DriveSpace, HangingPart, InterpolatedPose2D, InterpolatedPose3D, Joint, JointDrive3D,
-    JointFile, JointKind, JointKindName, JointPose, JointRest, MotionMode, NewRig,
-    PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
+    CharacterSettingsError, ClipPose, ClothEnabled, ClothPieceFile, Collider2D, Collider3D,
+    ColliderShape2D, ColliderShape3D, CollisionExceptions, CollisionLayerNames,
+    CollisionLayerNamesError, DriveSpace, HangingPart, InterpolatedPose2D, InterpolatedPose3D,
+    Joint, JointDrive3D, JointFile, JointKind, JointKindName, JointPose, JointRest, MotionMode,
+    NewRig, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
     PhysicsInterpolationEnabled, PhysicsRig, PhysicsRigFile, PhysicsTeleport2D, PhysicsTeleport3D,
     PoseOffset, PoweredPart, RagdollsEnabled, RigPart, RigPartFile, ScenePhysicsError,
 };

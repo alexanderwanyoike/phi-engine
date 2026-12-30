@@ -10,6 +10,7 @@ mod body_pose_3d;
 mod character_body;
 mod clip_pose;
 mod cloth_enabled;
+mod cloth_piece_file;
 mod collider2d;
 mod collider3d;
 mod collision_exceptions;
@@ -55,6 +56,7 @@ pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
 pub use character_body::{CharacterBody, CharacterSettingsError, MotionMode};
 pub use clip_pose::ClipPose;
 pub use cloth_enabled::ClothEnabled;
+pub use cloth_piece_file::ClothPieceFile;
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
