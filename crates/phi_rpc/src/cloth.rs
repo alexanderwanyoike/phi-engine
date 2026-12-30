@@ -6,6 +6,7 @@ use phi_scene::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::typed_params::typed_params;
 use crate::RpcErrorObject;
 
 #[derive(Deserialize)]
@@ -57,22 +58,15 @@ impl PieceValues {
 }
 
 pub(crate) fn set(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
-    let args: SetClothArgs = args(params)?;
+    let args: SetClothArgs = typed_params(params)?;
     let id = args.id;
     apply_scene_command(world, SceneCommand::SetCloth(Box::new(args))).map_err(command_error)?;
     report(world, id)
 }
 
 pub(crate) fn state(world: &World, params: Value) -> Result<Value, RpcErrorObject> {
-    let StateArgs { id } = args(params)?;
+    let StateArgs { id } = typed_params(params)?;
     report(world, id)
-}
-
-/// An error in the arguments names the field, such as `set.mass`.
-fn args<T: for<'de> Deserialize<'de>>(params: Value) -> Result<T, RpcErrorObject> {
-    serde_path_to_error::deserialize(params).map_err(|error| {
-        RpcErrorObject::invalid_params(phi_json::error_at(error.path(), error.inner()))
-    })
 }
 
 fn report(world: &World, id: u64) -> Result<Value, RpcErrorObject> {
