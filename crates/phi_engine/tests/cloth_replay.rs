@@ -1,9 +1,10 @@
 //! The cloth scene of the browser tests: a character with two tails that touch each other and the
 //! torso runs, runs back, turns and jumps. The desktop gives the recording that
-//! `tests/web/physicsParentReplay.spec.ts` compares with Chromium.
+//! `tests/web/physicsParentReplay.spec.ts` compares with Chromium, and the captures of the PR.
 
 #[path = "../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
 mod cloth_character;
+mod level_render;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,10 +12,11 @@ use std::sync::{Once, OnceLock};
 
 use phi_asset::{AssetServer, DirReader};
 use phi_core::{App, Entity, Name, Stage, Vec3, World};
+use phi_engine::render::RenderLevel;
 use phi_engine::{check_names_file, GameState, LoadedProject, NamesFileState, ReplayInput};
 use phi_scene::{world_transform_3d, ClothBody};
 use phi_script::{ScriptRuntime, ScriptSource};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// One round of the `Runner` script.
 const STEPS: usize = 360;
@@ -235,5 +237,91 @@ fn frame_times_of_1_30_1_60_and_1_144_give_the_same_bones_after_each_fixed_step(
     for (step, ((at_30, at_60), at_144)) in steps {
         assert!(at_30 == at_60, "1/30 and 1/60 differ after step {step}");
         assert!(at_60 == at_144, "1/60 and 1/144 differ after step {step}");
+    }
+}
+
+const WIDTH: u32 = 640;
+const HEIGHT: u32 = 400;
+/// In the turn, the tails swing into each other and lie on the torso.
+const CAPTURE_STEP: usize = 220;
+
+fn sky(zenith: [f32; 3], horizon: [f32; 3], glow: [f32; 3]) -> Value {
+    let colour = |[r, g, b]: [f32; 3]| json!({ "r": r, "g": g, "b": b, "a": 1 });
+    json!({
+        "sky_zenith": colour(zenith),
+        "sky_horizon": colour(horizon),
+        "sky_horizon_glow": colour(glow)
+    })
+}
+
+/// The pixels of the red tails.
+fn tail_pixels(picture: &[u8]) -> usize {
+    picture
+        .chunks_exact(4)
+        .filter(|pixel| u16::from(pixel[0]) > u16::from(pixel[1]) + 40)
+        .count()
+}
+
+fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
+    first
+        .chunks_exact(4)
+        .zip(second.chunks_exact(4))
+        .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 24))
+        .count()
+}
+
+/// The picture of the gameplay camera at `CAPTURE_STEP`.
+fn capture(scene: &Value) -> Vec<u8> {
+    let mut app = game(scene);
+    app.startup();
+    for _ in 0..CAPTURE_STEP {
+        ReplayInput::default().step_fixed(&mut app).unwrap();
+    }
+    assert_no_script_error(&app);
+    level_render::render(&mut app, RenderLevel::Full, WIDTH, HEIGHT)
+}
+
+#[test]
+fn the_gameplay_camera_shows_the_tails_with_and_without_cloth_on_a_dark_and_a_bright_sky() {
+    let skies = [
+        (
+            "dark",
+            sky([0.01, 0.012, 0.02], [0.03, 0.03, 0.045], [0.04, 0.03, 0.04]),
+        ),
+        (
+            "bright",
+            sky([0.3, 0.5, 0.85], [0.65, 0.75, 0.9], [0.75, 0.75, 0.75]),
+        ),
+    ];
+    for (name, environment) in skies {
+        let [with_cloth, without_cloth] = [true, false].map(|cloth| {
+            let mut scene = scene();
+            scene["environment"] = environment.clone();
+            if !cloth {
+                let runner = &mut scene["entities"][2];
+                assert_eq!(runner["name"], "Runner");
+                let rig = runner["children"][0]["physics_rig"]
+                    .as_object_mut()
+                    .unwrap();
+                rig.remove("cloth").unwrap();
+            }
+            let picture = capture(&scene);
+            if let Some(dir) = std::env::var_os("PHI_CLOTH_CAPTURE_DIR") {
+                let cloth = if cloth { "with" } else { "without" };
+                let image = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+                let file = format!("cloth-scene-{name}-{cloth}-cloth.png");
+                image.save(Path::new(&dir).join(file)).unwrap();
+            }
+            picture
+        });
+        for picture in [&with_cloth, &without_cloth] {
+            let tails = tail_pixels(picture);
+            assert!(tails > 500, "{tails} pixels of the tails on the {name} sky");
+        }
+        let changed = differing_pixels(&with_cloth, &without_cloth);
+        assert!(
+            changed > 500,
+            "the cloth moves {changed} pixels on the {name} sky"
+        );
     }
 }
