@@ -19,6 +19,8 @@ export class RefuseWrites extends Component {
       }));
     }
     this.log(messageOf(() => this.scene.spawn({ visible: 1 as unknown as boolean })));
+    const visible = "yes" as unknown as boolean;
+    this.log(messageOf(() => this.scene.spawnPrefab("prefabs/lamp.pfb", { visible })));
     this.log(`still visible: ${target.visible}, entities: ${this.scene.entityCount()}`);
     target.destroy();
     this.log(messageOf(() => {

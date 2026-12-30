@@ -1,4 +1,5 @@
 import { registerComponents } from "phi-engine/scene";
+import { HideAndBreakComparison } from "./HideAndBreakComparison";
 import { HideAndThrow } from "./HideAndThrow";
 import { HideOnSignal } from "./HideOnSignal";
 import { KeepVisible } from "./KeepVisible";
@@ -9,6 +10,7 @@ import { SpawnHidden } from "./SpawnHidden";
 import { VisibleReporter } from "./VisibleReporter";
 
 registerComponents({
+  HideAndBreakComparison,
   HideAndThrow,
   HideOnSignal,
   KeepVisible,

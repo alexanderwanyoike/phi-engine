@@ -6,7 +6,7 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, Transform2D};
 use phi_scene::{
     apply_scene_command, set_parent, Hidden, KeepTransform, PrefabDocument, PrefabLibrary,
-    SceneCommand, ScenePlugin, ScriptAttachment, ScriptComponents,
+    SceneCommand, ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -154,6 +154,19 @@ fn a_failed_step_keeps_the_write_of_visible() {
 }
 
 #[test]
+fn a_failed_comparison_keeps_the_write_of_visible() {
+    let (mut app, actor) = start("index.ts", "HideAndBreakComparison");
+    app.world.insert_component(actor, Sprite2D::default());
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the comparison did not fail");
+    assert!(!is_hidden(&app, actor));
+
+    app.step_frames(1, 1.0 / 60.0);
+
+    assert!(is_hidden(&app, actor));
+}
+
+#[test]
 fn is_visible_in_tree_reads_the_script_tree_of_the_same_phase() {
     let (mut app, actor) = start("index.ts", "ReadVisibleTree");
     step(&mut app);
@@ -203,6 +216,7 @@ fn a_wrong_write_of_visible_throws_and_changes_nothing() {
         "TypeError: entity.visible needs true or false. It got null.",
         "TypeError: entity.visible needs true or false. It got \"no\".",
         "TypeError: entity.visible needs true or false. It got 1.",
+        "TypeError: spawnPrefab: options.visible needs true or false. It got \"yes\".",
         "still visible: true, entities: 2",
         "Error: entity.visible: entity ID does not exist or was despawned. Use a live entity, such as this.entity.",
     ] {
@@ -212,10 +226,12 @@ fn a_wrong_write_of_visible_throws_and_changes_nothing() {
 
 #[test]
 fn a_game_with_no_hidden_sends_no_hidden() {
-    let (mut app, _) = start("noHidden.ts", "ChangeWithNoHidden");
+    let (mut app, actor) = start("noHidden.ts", "ChangeWithNoHidden");
     app.world
         .insert_resource(prefab_library("prefabs/plain.pfb", PLAIN));
     for _ in 0..3 {
+        // Rust sends the change of a tool in `entity_updates`.
+        transform(&mut app, actor).position.y += 1.0;
         step(&mut app);
     }
 }
