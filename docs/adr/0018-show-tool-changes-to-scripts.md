@@ -20,11 +20,21 @@ Rust has no change ticks. `phi_core` keeps each component in a map, and many wri
 
 This follows bevy_rapier, which compares with the last value that it synced, and does not add Bevy change ticks to `phi_core`.
 
+### Bones that Rust poses (2026-12-30)
+
+A bone with a `ClipPose` and no body, such as a free bone of cloth, has a new 3D transform in each fixed step, and a piece of cloth has many such bones. When each of them was an update, the scripts parsed and applied them in each phase, also when no script read a bone. In stack samples of a release build of the cloth scene of the browser tests, 89 % of the time of a fixed step was in the script step. So the 3D transform of such a bone goes to the scripts on demand, as the world transforms do:
+
+- Rust lists the bone in `local_reads` and not in `entity_updates`. The first read or write of a field of its `Transform3D` in a phase gets the transform of the phase start, with the rule above. A write reads first, so the fields that the script does not set keep the Rust value.
+- Rust keeps which bones the scripts read on demand in the last successful step. When a bone leaves that set, its transform is an update also with no change, because the last read of the scripts can be older than the copy.
+- A removed bone and the end of a scene give the transform of the copy, which is what the scripts had before this rule.
+
+The other bones that a clip moves still go in `entity_updates`. A script can write them, and a clip writes their `Transform3D` and not a `ClipPose`, so the same rule does not find them.
+
 ## Consequences
 
 - The scripts see a tool change by the next phase, and a script that sets its old value again sends it.
 - In each phase, Rust reads two times the transforms, sprites, meshes, texture cameras, view layers, lights, bodies, colliders and character bodies of each entity that the scripts have. It reads them once to compare and once to refresh the copy after the step. Only the changed entities go on the wire.
-- Animated bones and other entities that a Rust system moves go to the scripts while they move.
+- Animated bones and other entities that a Rust system moves go to the scripts while they move. A bone with a `ClipPose` and no body goes on demand, so a script that does not read it costs nothing.
 - Protocol 36 covers the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies. Body poses stay in `body_poses` and `body_poses_2d`.
 - Rust still does not correct a script value that it refused.
 
