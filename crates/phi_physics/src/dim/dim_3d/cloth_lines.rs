@@ -15,7 +15,7 @@ pub(crate) fn add_cloth_lines(world: &World, lines: &mut DebugLines) {
 fn add_entry_lines(entry: &ClothBodyPiece, lines: &mut DebugLines) {
     let columns = entry.columns as usize;
     let particles = &entry.positions;
-    // The pins come first, in the order of the particles.
+    // The pins are the first whole rows, so the last particle of an edge tells if it is pinned.
     let pinned = entry.pins.len();
     let mut add = |from: usize, to: usize| {
         let edge = if to < pinned {

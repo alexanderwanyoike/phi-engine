@@ -5,8 +5,7 @@ use phi_core::Color;
 /// An edge of the grid of a piece of cloth between two particles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ClothEdge {
-    /// Both particles are in the pinned rows. A wrong `columns` with the right number of bones
-    /// passes the checks, and these rows then show the wrong grid first.
+    /// Both particles are in the pinned rows.
     Pinned,
     Free,
 }
