@@ -62,7 +62,8 @@ pub fn colours<const N: usize>(
 }
 
 /// Steps the game until `ready` is true for the drawn colours and the renderer. The file watch
-/// sends its events from another thread, so the test waits for 5 seconds at most.
+/// sends its events from another thread, and a debug build composes the shaders slowly, so the
+/// test waits for 20 seconds at most.
 pub fn wait_for_colours<const N: usize>(
     app: &mut App,
     renderer: &mut HeadlessRenderer,
@@ -70,7 +71,7 @@ pub fn wait_for_colours<const N: usize>(
     description: &str,
     ready: impl Fn([[u8; 3]; N], &HeadlessRenderer) -> bool,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let colours = colours(renderer, app, columns);
         if ready(colours, renderer) {
