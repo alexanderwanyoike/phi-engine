@@ -4,18 +4,15 @@ use phi_core::{Entity, Transform3D, Vec3, World};
 use phi_scene::{Collider3D, ColliderShape3D, CollisionLayerNames};
 
 use super::cloth_tests::{model, piece, pieces, step, COLLAR};
-use crate::{PhysicsSettings, PhysicsWorld3D};
+use crate::PhysicsWorld3D;
 
 /// The top of a box below the collar, where the strip falls.
 const SHELF_TOP: f32 = COLLAR.y - 0.15;
 
 fn world_with_layers() -> World {
     let mut world = World::new();
-    world.insert_resource(PhysicsSettings {
-        layers: CollisionLayerNames::new(vec!["world".into(), "cloth".into(), "other".into()])
-            .unwrap(),
-        ..PhysicsSettings::default()
-    });
+    let names = ["world", "cloth", "other"].map(str::to_owned).to_vec();
+    world.insert_resource(CollisionLayerNames::new(names).unwrap());
     world
 }
 
