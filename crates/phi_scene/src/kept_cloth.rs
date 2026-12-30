@@ -50,6 +50,7 @@ impl KeptCloth {
         let Some(cloth) = world.get_component_mut::<RigCloth>(model) else {
             return;
         };
+        let mut off = Vec::new();
         for piece in &mut cloth.pieces {
             let Some((old, stays)) = self
                 .old
@@ -64,7 +65,15 @@ impl KeptCloth {
                 piece.enabled = old.enabled;
                 piece.tune = old.tune;
                 piece.restart = old.restart + 1;
+                if !piece.enabled {
+                    off.extend_from_slice(&piece.bones[piece.pinned_bones()..]);
+                }
             }
+        }
+        // The placement gives each free bone a clip pose, and the clip owns the bones of a piece
+        // that is off.
+        for bone in off {
+            world.remove_component::<ClipPose>(bone);
         }
         for (bone, pose) in self.clip_poses {
             if let Some(pose) = pose {
