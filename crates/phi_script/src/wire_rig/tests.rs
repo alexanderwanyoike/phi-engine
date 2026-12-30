@@ -1,9 +1,9 @@
 #[path = "../../../phi_scene/tests/gltf_fixture/animation.rs"]
 mod animation;
-#[path = "../../../phi_scene/tests/gltf_fixture/glb.rs"]
-mod glb;
 #[path = "../../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
 mod cloth_character;
+#[path = "../../../phi_scene/tests/gltf_fixture/glb.rs"]
+mod glb;
 #[path = "../../../phi_scene/tests/gltf_fixture/rig.rs"]
 mod rig;
 
@@ -243,7 +243,10 @@ fn the_cloth_op_of_a_script_changes_a_piece_and_names_its_rig() {
     let body = ids[&named(&world, "Body")];
     let off = json!({ "op": "set_cloth", "id": body, "cloth": "tail_a", "enabled": false });
     assert_eq!(apply(&mut world, &ids, off), (Some(body), None));
-    assert_eq!(cloth(&world, &ids)[0], json!({ "name": "tail_a", "enabled": false }));
+    assert_eq!(
+        cloth(&world, &ids)[0],
+        json!({ "name": "tail_a", "enabled": false })
+    );
 
     let set = json!({
         "op": "set_cloth", "id": body, "cloth": "tail_b",
