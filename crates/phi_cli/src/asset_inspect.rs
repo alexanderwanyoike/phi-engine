@@ -5,13 +5,17 @@ use phi_engine::asset::{read_folder_asset, AssetError, AssetPath, AssetPathError
 use phi_engine::scene::inspect_gltf_with_reader;
 use thiserror::Error;
 
+use crate::arguments::{text, Arguments};
 use crate::asset_report_text::report_text;
-use crate::flags::{Flags, Word};
+use crate::flag::Flag;
+use crate::flag_error::FlagError;
 
 #[derive(Debug, Error)]
 pub enum AssetInspectError {
     #[error("Use phi asset inspect <file.glb|file.gltf> [--json].")]
     Arguments,
+    #[error(transparent)]
+    Flag(#[from] FlagError),
     #[error("cannot read {path}: {source}")]
     Io {
         path: PathBuf,
@@ -26,16 +30,14 @@ pub enum AssetInspectError {
     Json(#[from] serde_json::Error),
 }
 
-/// The flags of `phi asset inspect`.
-pub const FLAGS: Flags = Flags {
-    values: &[],
-    switches: &["--json"],
-};
+const JSON: Flag = Flag::switch("--json");
 
-pub fn run(args: &[Word]) -> Result<(), AssetInspectError> {
-    let (file, json) = match *args {
-        [Word::Value("inspect"), Word::Value(file)] => (file, false),
-        [Word::Value("inspect"), Word::Value(file), Word::Flag("--json")] => (file, true),
+/// The flags of `phi asset inspect`.
+pub const FLAGS: &[Flag] = &[JSON];
+
+pub fn run(args: &Arguments) -> Result<(), AssetInspectError> {
+    let file = match args.values.as_slice() {
+        [command, file] if command == "inspect" => text(file)?,
         _ => return Err(AssetInspectError::Arguments),
     };
     let (folder, path) = model_source(file)?;
@@ -44,7 +46,7 @@ pub fn run(args: &[Word]) -> Result<(), AssetInspectError> {
         read_folder_asset(&folder, dependency)
     })?;
     file.clone_into(&mut report.path);
-    if json {
+    if args.has(JSON) {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
         print!("{}", report_text(&report));

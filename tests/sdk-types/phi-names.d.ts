@@ -48,6 +48,9 @@ declare module "phi-engine/game" {
         "step": "Run" | "Walk";
       };
     };
+    cloth: {
+      "assets/models/hero.glb": "tail_a" | "tail_b";
+    };
     images:
       | "assets/images/hero.png";
     sounds:

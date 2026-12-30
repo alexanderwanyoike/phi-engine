@@ -14,12 +14,34 @@ pub(crate) fn finite_number(text: &str) -> Result<f64, RpcRequestError> {
         .ok_or(RpcRequestError::InvalidArguments)
 }
 
+/// The JSON of [`finite_number`].
+pub(crate) fn json_number(text: &str) -> Result<Value, RpcRequestError> {
+    Ok(json!(finite_number(text)?))
+}
+
 pub(crate) fn on_off(text: &str) -> Result<bool, RpcRequestError> {
     match text {
         "on" => Ok(true),
         "off" => Ok(false),
         _ => Err(RpcRequestError::InvalidArguments),
     }
+}
+
+/// A flag of a JSON boolean field takes the words of JSON.
+pub(crate) fn true_false(text: &str) -> Result<Value, RpcRequestError> {
+    match text {
+        "true" => Ok(json!(true)),
+        "false" => Ok(json!(false)),
+        _ => Err(RpcRequestError::InvalidArguments),
+    }
+}
+
+pub(crate) fn json_object(text: &str) -> Result<Value, RpcRequestError> {
+    let object: Value = phi_json::parse(text.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
+    if !object.is_object() {
+        return Err(RpcRequestError::InvalidArguments);
+    }
+    Ok(object)
 }
 
 /// `Spine01,Neck` gives two names. An empty name is a typing error.
@@ -29,17 +51,4 @@ pub(crate) fn comma_names(text: &str) -> Result<Value, RpcRequestError> {
         return Err(RpcRequestError::InvalidArguments);
     }
     Ok(json!(names))
-}
-
-/// Sets `field`, and refuses an option that the command gives twice.
-pub(crate) fn set_once(
-    params: &mut Value,
-    field: &str,
-    value: Value,
-) -> Result<(), RpcRequestError> {
-    if params.get(field).is_some() {
-        return Err(RpcRequestError::InvalidArguments);
-    }
-    params[field] = value;
-    Ok(())
 }

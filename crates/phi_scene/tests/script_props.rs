@@ -36,6 +36,8 @@ fn script_props_cannot_set_engine_members_or_lifecycle_hooks() {
         "onUpdate",
         "onTriggerEnter",
         "onTriggerExit",
+        "onContactEnter",
+        "onContactExit",
         "onDestroy",
     ] {
         let error = serde_json::from_value::<SceneDocument>(json!({

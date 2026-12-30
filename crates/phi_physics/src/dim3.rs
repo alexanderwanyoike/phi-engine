@@ -18,6 +18,10 @@ mod collider_debug;
 mod compound_colliders;
 #[path = "dim/dim_3d.rs"]
 mod dim;
+#[path = "shared/drives.rs"]
+mod drives;
+#[path = "shared/event_collector.rs"]
+mod event_collector;
 #[path = "shared/excepted_pairs.rs"]
 mod excepted_pairs;
 #[path = "shared/flat_face.rs"]
@@ -51,8 +55,6 @@ mod rest_overlap;
 mod shape_query;
 #[path = "shared/teleports.rs"]
 mod teleports;
-#[path = "shared/trigger_collector.rs"]
-mod trigger_collector;
 
 #[cfg(test)]
 mod advance_tests;
@@ -62,9 +64,28 @@ mod character_scene;
 #[path = "shared/character_teleport_tests.rs"]
 mod character_teleport_tests;
 #[cfg(test)]
+mod cloth_attach_tests;
+#[cfg(test)]
+mod cloth_contact_tests;
+#[cfg(test)]
+mod cloth_surface_tests;
+#[cfg(test)]
+mod cloth_teleport_tests;
+#[cfg(test)]
+mod cloth_tests;
+#[cfg(test)]
 mod collider_debug_tests;
 #[cfg(test)]
 mod compound_tests;
+#[cfg(test)]
+#[path = "shared/contact_change_tests.rs"]
+mod contact_change_tests;
+#[cfg(test)]
+#[path = "shared/contact_event_tests.rs"]
+mod contact_event_tests;
+#[cfg(test)]
+#[path = "shared/contact_scene.rs"]
+mod contact_scene;
 #[cfg(test)]
 mod dimension_tests;
 #[cfg(test)]
@@ -98,6 +119,8 @@ mod joint_debug_tests;
 mod joint_doll;
 #[cfg(test)]
 mod joint_doll_tests;
+#[cfg(test)]
+mod joint_drive_tests;
 #[cfg(test)]
 mod joint_kind_tests;
 #[cfg(test)]
@@ -158,6 +181,8 @@ mod release_tests;
 mod rest_overlap_tests;
 #[cfg(test)]
 mod rig_pair_tests;
+#[cfg(test)]
+mod settled_tests;
 #[cfg(test)]
 mod shape_cast_tests;
 #[cfg(test)]

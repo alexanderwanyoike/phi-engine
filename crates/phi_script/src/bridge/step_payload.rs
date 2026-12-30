@@ -99,10 +99,16 @@ pub struct StepPayload<'a> {
     pub animator_updates: Vec<WireAnimatorUpdate>,
     /// The particles of the entities whose particles changed, by ID.
     pub particles_updates: Vec<WireParticlesUpdate>,
+    /// The rigs that changed since the scripts accepted them, by the ID of the model.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rig_updates: Vec<crate::wire_rig::WireRigUpdate>,
     pub(crate) world_links: &'a [crate::wire_transforms::WorldLink],
     pub(crate) local_transforms: &'a [TransformUpdate],
     /// The components that other tools changed after the scripts last had them.
     pub(crate) entity_updates: Vec<crate::script_copies::WireEntityUpdate<'a>>,
+    /// The entities whose 3D transform the scripts read on demand in this phase.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) local_reads: Vec<i64>,
     pub(crate) stale_tree: bool,
     pub(crate) removed_ids: &'a [i64],
     pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],

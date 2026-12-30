@@ -13,6 +13,8 @@ const engineMembers = new Set([
   'onUpdate',
   'onTriggerEnter',
   'onTriggerExit',
+  'onContactEnter',
+  'onContactExit',
   'onDestroy',
 ]);
 

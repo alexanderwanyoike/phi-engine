@@ -4,6 +4,8 @@ import type { EffectPath } from '../assets/EffectPath';
 import type { ModelPath } from '../assets/ModelPath';
 import type { Particles } from '../particles/Particles';
 import { isParticlesKey, type ParticlesKey } from '../particles/ParticlesKey';
+import type { PhysicsRig } from '../physics/PhysicsRig';
+import { isPhysicsRigKey, type PhysicsRigKey } from '../physics/PhysicsRigKey';
 import { ComponentUi } from '../ui/ComponentUi';
 import type { EntityWorld } from '../runtime/EntityWorld';
 import { interfaceBridge } from '../runtime/interfaceBridge';
@@ -87,10 +89,18 @@ export abstract class Component {
     type: AnimatorKey<M, L>,
   ): Animator<M, L> | null;
   get<E extends EffectPath>(type: ParticlesKey<E>): Particles<E> | null;
+  get<M extends ModelPath>(type: PhysicsRigKey<M>): PhysicsRig<M> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
-  get(type: EngineDataClass<EngineData> | AnimatorKey<string> | ParticlesKey<string>): unknown {
+  get(
+    type:
+      | EngineDataClass<EngineData>
+      | AnimatorKey<string>
+      | ParticlesKey<string>
+      | PhysicsRigKey<string>,
+  ): unknown {
     if (typeof type === 'function') return this.entity.get(type);
     if (isParticlesKey(type)) return this.entity.get(type as ParticlesKey<EffectPath>);
+    if (isPhysicsRigKey(type)) return this.entity.get(type as PhysicsRigKey<ModelPath>);
     return this.entity.get(type as AnimatorKey<ModelPath>);
   }
 
@@ -121,6 +131,15 @@ export abstract class Component {
 
   /** Called when this entity or the other entity leaves a sensor. */
   onTriggerExit?(other: Entity): void;
+
+  /**
+   * Called when this entity and the other entity start to touch, if one of them asks for it with
+   * `contactEvents`. One of the two bodies must be dynamic.
+   */
+  onContactEnter?(other: Entity): void;
+
+  /** Called when this entity and the other entity no longer touch. A destroyed entity gives no call. */
+  onContactExit?(other: Entity): void;
 
   /** Called when the entity is removed or the scene ends. */
   onDestroy?(): void;

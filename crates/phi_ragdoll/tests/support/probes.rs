@@ -5,11 +5,11 @@
 
 use std::collections::BTreeMap;
 
-use phi_core::{App, Name, Quat, Transform3D, Vec3, World};
+use phi_core::{App, Entity, Mat4, Name, Quat, Transform3D, Vec3, World};
 use phi_physics::PhysicsWorld3D;
-use phi_scene::{descendants, world_transform_3d, RigPart};
+use phi_scene::{ancestors, descendants, world_transform_3d, InterpolatedPose3D, RigPart};
 
-use super::ragdoll_app::named;
+use super::ragdoll_app::find_named;
 
 /// A bone at one moment of a fixed step.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,9 +37,12 @@ pub struct Probes {
     pub after_step: Vec<Snapshot>,
 }
 
+/// A world with no model, after a despawn or a scene change, has an empty snapshot.
 pub fn snapshot(world: &World) -> Snapshot {
-    let model = named(world, "Body");
     let mut snapshot = Snapshot::default();
+    let Some(model) = find_named(world, "Body") else {
+        return snapshot;
+    };
     let physics = world.get_resource::<PhysicsWorld3D>();
     for entity in descendants(world, model) {
         let Some(name) = world
@@ -91,4 +94,32 @@ pub fn snapshot(world: &World) -> Snapshot {
 
 pub fn probes(app: &App) -> &Probes {
     app.world.get_resource::<Probes>().unwrap()
+}
+
+/// The world position of `entity` in the picture at `fraction` of the last fixed step, from the
+/// pose histories of the entity and the entities above it.
+pub fn drawn(world: &World, entity: Entity, fraction: f32) -> Vec3 {
+    let chain: Vec<Entity> = std::iter::once(entity)
+        .chain(ancestors(world, entity))
+        .collect();
+    let mut matrix = Mat4::IDENTITY;
+    for &node in chain.iter().rev() {
+        let local = *world.get_component::<Transform3D>(node).unwrap();
+        let pose = world
+            .get_component::<InterpolatedPose3D>(node)
+            .map_or(local, |pose| pose.transform(fraction, local.scale));
+        matrix *= Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position);
+    }
+    matrix.w_axis.truncate()
+}
+
+/// The pose of `part` in the space of `above`, in the world of `snapshot`.
+pub fn relative(snapshot: &Snapshot, part: &str, above: &str) -> (Quat, Vec3) {
+    let world = |bone: &str| {
+        let pose = snapshot.bones[bone].world;
+        Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position)
+    };
+    let (_, rotation, position) =
+        (world(above).inverse() * world(part)).to_scale_rotation_translation();
+    (rotation, position)
 }

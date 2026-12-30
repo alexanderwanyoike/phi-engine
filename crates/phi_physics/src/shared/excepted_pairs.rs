@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use phi_core::{Entity, World};
-use phi_scene::{ancestors, joined_body, physics_dimension, CollisionExceptions, Joint, RigPart};
+use phi_scene::{
+    ancestors, joined_body, physics_dimension, ClothBody, CollisionExceptions, Joint, RigPart,
+};
 
 use super::body::PhysicsBody;
 use super::compound_colliders::explicit_body;
@@ -11,8 +13,9 @@ use super::dim::rapier::pipeline::{ActiveHooks, PairFilterContext, PhysicsHooks}
 use super::dim::{self, RapierWorld, Transform};
 
 /// The pairs of bodies that never touch: the two bodies of each enabled joint, each part of a rig
-/// and the nearest body above its model, and the bodies with `CollisionExceptions`. The physics
-/// step and `moveAndSlide` read them. The queries of a game and the sensors do not.
+/// and the nearest body above its model, the cloth of a model and the nearest body above it, and
+/// the bodies with `CollisionExceptions`. The physics step and `moveAndSlide` read them. The
+/// queries of a game and the sensors do not.
 #[derive(Default)]
 pub(crate) struct ExceptedPairs(BTreeSet<Pair>);
 
@@ -24,15 +27,17 @@ fn pair(first: u64, second: u64) -> Pair {
 }
 
 impl ExceptedPairs {
+    /// Gives the entities of the pairs that changed, so that the caller can wake the soft bodies
+    /// of a model in them.
     pub(crate) fn sync(
         &mut self,
         world: &World,
         bodies: &BTreeMap<u32, PhysicsBody>,
         rapier: &mut RapierWorld,
-    ) {
+    ) -> BTreeSet<u64> {
         let pairs = read_pairs(world);
         if pairs.is_empty() && self.0.is_empty() {
-            return;
+            return BTreeSet::new();
         }
         let handle = |&id: &u64| {
             let entity = Entity::from_u64(id);
@@ -40,8 +45,12 @@ impl ExceptedPairs {
             (body.entity == entity).then_some(body.handle)
         };
         // A pair that sleeps keeps its old contacts.
-        let changed: BTreeSet<_> = pairs.symmetric_difference(&self.0).flatten().collect();
-        for body in changed.into_iter().filter_map(handle) {
+        let changed: BTreeSet<u64> = pairs
+            .symmetric_difference(&self.0)
+            .flatten()
+            .copied()
+            .collect();
+        for body in changed.iter().filter_map(handle) {
             if rapier.bodies[body].is_dynamic() {
                 rapier.bodies[body].wake_up(true);
             }
@@ -56,6 +65,7 @@ impl ExceptedPairs {
             set_hooks(rapier, body, ActiveHooks::FILTER_CONTACT_PAIRS);
         }
         self.0 = pairs;
+        changed
     }
 
     /// The other bodies of the pairs of `entity`.
@@ -104,19 +114,31 @@ fn read_pairs(world: &World) -> BTreeSet<Pair> {
         {
             return None;
         }
-        // The model root has no physics, so `joined_body` cannot start at it.
-        let holder = ancestors(world, part.model)
-            .take_while(|&above| world.get_component::<Transform>(above).is_some())
-            .find(|&above| explicit_body(world, above))
-            .filter(|&above| physics_dimension(world, above) == Some(dim::DIMENSION))?;
-        Some(pair(entity.to_u64(), holder.to_u64()))
+        Some(pair(entity.to_u64(), carrier(world, part.model)?.to_u64()))
     });
+    // The soft bodies of cloth have the model root as the entity of their bodies.
+    let cloth = world.query::<ClothBody>().into_iter();
+    let carried_cloth =
+        cloth.filter_map(|(model, _)| Some(pair(model.to_u64(), carrier(world, model)?.to_u64())));
     let lists = world.query::<CollisionExceptions>().into_iter();
     let listed = lists.flat_map(|(entity, exceptions)| {
         let others = exceptions.0.iter();
         others.map(move |other| pair(entity.to_u64(), other.to_u64()))
     });
-    joined.chain(carried).chain(listed).collect()
+    joined
+        .chain(carried)
+        .chain(carried_cloth)
+        .chain(listed)
+        .collect()
+}
+
+/// The nearest body or character body above `model`. The model root has no physics, so
+/// `joined_body` cannot start at it.
+fn carrier(world: &World, model: Entity) -> Option<Entity> {
+    ancestors(world, model)
+        .take_while(|&above| world.get_component::<Transform>(above).is_some())
+        .find(|&above| explicit_body(world, above))
+        .filter(|&above| physics_dimension(world, above) == Some(dim::DIMENSION))
 }
 
 fn set_hooks(rapier: &mut RapierWorld, body: RigidBodyHandle, hooks: ActiveHooks) {

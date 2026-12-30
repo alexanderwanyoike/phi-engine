@@ -23,7 +23,7 @@ use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
 use crate::scene_change::SceneChange;
-use crate::script_copies::ScriptCopies;
+use crate::script_copies::{CopyChanges, ScriptCopies};
 use crate::script_display::ScriptDisplay;
 use crate::script_phase::ScriptPhase;
 use crate::script_saves::ScriptSaves;
@@ -39,6 +39,7 @@ use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::read_marker_events;
 use crate::wire_particles::{read_particles_updates, AcceptedParticles};
 use crate::wire_physics_event::read_physics_events;
+use crate::wire_rig::{read_rig_updates, AcceptedRigs};
 use crate::wire_vibration::WireVibration;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost, SoundPaths};
@@ -72,6 +73,7 @@ pub struct ScriptSession {
     accepted_animation_targets: AnimatorTargets,
     accepted_animator_markers: AnimatorMarkerNames,
     accepted_particles: AcceptedParticles,
+    accepted_rigs: AcceptedRigs,
 }
 
 impl ScriptSession {
@@ -101,6 +103,7 @@ impl ScriptSession {
             accepted_animation_targets: AnimatorTargets::default(),
             accepted_animator_markers: AnimatorMarkerNames::default(),
             accepted_particles: AcceptedParticles::default(),
+            accepted_rigs: AcceptedRigs::default(),
         }
     }
 
@@ -182,6 +185,7 @@ impl ScriptSession {
         self.accepted_animation_targets.clear();
         self.accepted_animator_markers.clear();
         self.accepted_particles.clear();
+        self.accepted_rigs.clear();
         self.script_spawned.clear();
         self.transforms.reset_for_scene(ended.is_err());
         self.copies.clear();
@@ -239,6 +243,7 @@ impl ScriptSession {
         let physics = PhysicsWorlds::take(world);
         let current_body_poses;
         let particles_snapshot;
+        let rig_snapshot;
         let (cmds_result, context, transforms) = {
             let (new_entities, mut transforms) = {
                 self.dead_ids.extend(forget_removed_entities(
@@ -274,20 +279,30 @@ impl ScriptSession {
                 (new_entities, transforms)
             };
             current_body_poses = WireBodyPoses::read(world, &self.world_to_js);
+            rig_snapshot = read_rig_updates(
+                world,
+                physics.three.as_ref(),
+                &self.world_to_js,
+                &self.accepted_rigs,
+                self.last_step_failed,
+            );
             particles_snapshot = read_particles_updates(
                 world,
                 &self.world_to_js,
                 &self.accepted_particles,
                 self.last_accepted_id,
             );
-            let entity_updates = if phase == ScriptPhase::EndScene {
-                Vec::new()
+            let changes = if phase == ScriptPhase::EndScene {
+                CopyChanges {
+                    updates: Vec::new(),
+                    reads: self.copies.last_reads(),
+                }
             } else {
                 match self
                     .copies
                     .updates(world, &self.js_to_world, &current_body_poses)
                 {
-                    Ok(updates) => updates,
+                    Ok(changes) => changes,
                     Err(error) => {
                         physics.put_back(world);
                         return Err(error.into());
@@ -337,9 +352,11 @@ impl ScriptSession {
                 animation_models: animation_snapshot.models.as_ref(),
                 animator_updates: animator_snapshot.updates,
                 particles_updates: particles_snapshot.updates,
+                rig_updates: rig_snapshot.updates,
                 world_links: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
-                entity_updates,
+                entity_updates: changes.updates,
+                local_reads: changes.reads.ids(),
                 stale_tree: transforms.stale_tree,
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
@@ -363,6 +380,7 @@ impl ScriptSession {
             };
             let context = PhaseContext {
                 world_reads: std::mem::take(&mut transforms.reads),
+                local_reads: changes.reads,
                 physics,
                 display,
                 phase,
@@ -400,6 +418,7 @@ impl ScriptSession {
             animator_snapshot.markers,
         );
         self.accepted_particles = particles_snapshot.current;
+        self.accepted_rigs = rig_snapshot.current;
         self.sounds.accept(audio);
         self.saves.accept(saves_revision);
         self.display.accept(context.display);
@@ -420,7 +439,13 @@ impl ScriptSession {
             .flat_map(|cmd| cmd.spawn_ids())
             .copied()
             .collect();
+        let rig_ids: Vec<i64> = cmds.iter().filter_map(RuntimeCommand::rig_id).collect();
         let mut errors = self.apply(world, cmds);
+        for id in rig_ids {
+            if let Some(model) = self.js_to_world.get(&id) {
+                self.accepted_rigs.remove(model);
+            }
+        }
         self.rejected_spawns
             .extend(errors.iter().filter_map(|error| match error {
                 CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
@@ -435,7 +460,8 @@ impl ScriptSession {
         );
         self.dead_ids.sort_unstable();
         if phase != ScriptPhase::EndScene {
-            self.copies.refresh(world, &self.world_to_js);
+            self.copies
+                .refresh(world, &self.world_to_js, &context.local_reads);
             if let Some(mut change) = world.remove_resource::<SceneChange>() {
                 match change.request_assets(world) {
                     Ok(()) => world.insert_resource(change),

@@ -4,7 +4,10 @@ use phi_core::{Entity, World};
 use serde::{Deserialize, Serialize};
 
 use crate::animation_command::animator;
-use crate::{AnimatorMarkers, ClipMarkerTimes, MarkerFile, ModelPath, SceneError, SceneSourcePath};
+use crate::{
+    AnimatorMarkers, ClipMarkerTimes, MarkerFile, MarkerSource, ModelPath, SceneError,
+    SceneSourcePath,
+};
 
 /// The markers of an animator, for agents.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -21,6 +24,20 @@ pub struct MarkerSourceState {
     /// `None` for a scene with no file.
     pub file: Option<String>,
     pub node: String,
+}
+
+impl MarkerSourceState {
+    pub fn of(world: &World, source: &MarkerSource) -> Self {
+        Self {
+            file: match &source.file {
+                MarkerFile::Scene => world
+                    .get_resource::<SceneSourcePath>()
+                    .map(|path| path.0.clone()),
+                MarkerFile::Prefab(path) => Some(path.as_str().to_owned()),
+            },
+            node: source.node.clone(),
+        }
+    }
 }
 
 /// Reads the markers of the animator `id`.
@@ -44,15 +61,7 @@ pub(crate) fn markers_state(
         .unwrap_or_default();
     let source = markers
         .and_then(AnimatorMarkers::source)
-        .map(|source| MarkerSourceState {
-            file: match &source.file {
-                MarkerFile::Scene => world
-                    .get_resource::<SceneSourcePath>()
-                    .map(|path| path.0.clone()),
-                MarkerFile::Prefab(path) => Some(path.as_str().to_owned()),
-            },
-            node: source.node.clone(),
-        });
+        .map(|source| MarkerSourceState::of(world, source));
     AnimatorMarkersState {
         markers: file.markers,
         clip_files: file.clip_files,

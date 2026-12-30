@@ -17,6 +17,7 @@ prebuilt-web-engine = []
 
 [dependencies]
 flate2.workspace = true
+lexopt.workspace = true
 phi_engine.workspace = true
 phi_json.workspace = true
 phi_mcp.workspace = true

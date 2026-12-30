@@ -193,6 +193,8 @@ pub enum SceneCommand {
         id: u64,
     },
     SetParticleEmitter(Box<SetParticleEmitterArgs>),
+    /// Turns a piece of cloth of the model `id` on or off, or changes its values.
+    SetCloth(Box<crate::SetClothArgs>),
     BurstParticles(BurstParticlesArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
@@ -238,10 +240,29 @@ pub enum SceneCommand {
     ResetPhysicsInterpolation {
         id: u64,
     },
-    /// Makes each part of the physics rig of the model `id` a limp body that falls. The bones keep
-    /// their pose and the velocity of the last fixed step.
+    /// Makes each part of the physics rig of the model `id` a limp body that falls, or only the
+    /// parts from the part on the bone `from` down. The bones keep their pose and the velocity of
+    /// the last fixed step.
     StartRagdoll {
         id: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        /// From 0 to 1. A part with a strength above 0 drives toward its clip pose, and 0 is limp.
+        /// A second start sets it on all started parts.
+        #[serde(default, skip_serializing_if = "is_limp")]
+        strength: f32,
+    },
+    /// Makes the started parts of the rig of the model `id` kinematic, and blends their bones back
+    /// to the clip in `blend` seconds. A stop in a blend can only make the blend shorter.
+    StopRagdoll {
+        id: u64,
+        blend: f32,
+    },
+    /// Gives the model `id` a new rig, with the checks of a load. It stops the ragdoll at once,
+    /// removes the parts and makes the new ones. The same rig changes nothing.
+    SetPhysicsRig {
+        id: u64,
+        rig: crate::PhysicsRigFile,
     },
     /// `at` is a point in the world. Without it, the impulse acts at the centre of mass.
     ApplyImpulse {
@@ -331,6 +352,8 @@ pub enum SceneError {
     Particles(#[from] crate::ParticlesError),
     #[error(transparent)]
     Ragdoll(#[from] crate::RagdollError),
+    #[error(transparent)]
+    Cloth(#[from] crate::ClothError),
     #[error("entity {id} is not an instance of prefab {path}")]
     NotPrefabInstance { id: u64, path: String },
     #[error("the world has no asset store for mesh {0}")]
@@ -471,6 +494,7 @@ pub fn apply_scene_command(
         SceneCommand::SetParticles(args) => particles_command::set(world, args),
         SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
         SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
+        SceneCommand::SetCloth(args) => crate::cloth_command::set(world, *args),
         SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
         SceneCommand::SetBody { id, body } => {
             physics_command::set_component(world, id, "body", body, |node, body| node.body = body)
@@ -742,7 +766,13 @@ pub fn apply_scene_command(
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::StartRagdoll { id } => crate::ragdoll_command::start(world, id),
+        SceneCommand::StartRagdoll { id, from, strength } => {
+            crate::ragdoll_command::start(world, id, from.as_deref(), strength)
+        }
+        SceneCommand::StopRagdoll { id, blend } => crate::ragdoll_command::stop(world, id, blend),
+        SceneCommand::SetPhysicsRig { id, rig } => {
+            crate::set_physics_rig::set_physics_rig(world, id, rig)
+        }
         SceneCommand::ApplyImpulse { id, impulse, at } => {
             crate::physics::apply_impulse_3d(world, id, impulse, at)?;
             Ok(SceneCommandResult::Updated { id })
@@ -892,4 +922,8 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Camera3DUpdated(file))
         }
     }
+}
+
+fn is_limp(strength: &f32) -> bool {
+    *strength == 0.0
 }

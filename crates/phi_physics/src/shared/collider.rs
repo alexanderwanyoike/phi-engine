@@ -21,6 +21,8 @@ pub(crate) fn collider(
         shape
             .active_collision_types(ActiveCollisionTypes::all())
             .active_events(ActiveEvents::COLLISION_EVENTS)
+    } else if data.contact_events {
+        shape.active_events(ActiveEvents::COLLISION_EVENTS)
     } else {
         shape
     };
@@ -28,13 +30,15 @@ pub(crate) fn collider(
         .sensor(data.sensor)
         .friction(data.friction)
         .restitution(data.restitution)
-        .collision_groups(match collision_groups(data, layers) {
-            Ok(groups) => groups,
-            Err(name) => {
-                tracing::warn!(?entity, name, "collider has an unknown collision layer");
-                InteractionGroups::none()
-            }
-        })
+        .collision_groups(
+            match collision_groups(&data.layers, data.mask.as_deref(), layers) {
+                Ok(groups) => groups,
+                Err(name) => {
+                    tracing::warn!(?entity, name, "collider has an unknown collision layer");
+                    InteractionGroups::none()
+                }
+            },
+        )
         // The entity link follows bevy_rapier (Apache-2.0).
         .user_data(u128::from(entity.to_u64()));
     Some(match mass {
@@ -43,16 +47,19 @@ pub(crate) fn collider(
     })
 }
 
-fn collision_groups<'a>(
-    data: &'a Collider,
+/// The groups of a collider or a soft body with the layer names `own` and the mask `mask`. No
+/// layers is the first layer, and no mask touches all layers. `Err` names an unknown layer.
+pub(crate) fn collision_groups<'a>(
+    own: &'a [String],
+    mask: Option<&'a [String]>,
     layers: &CollisionLayerNames,
 ) -> Result<InteractionGroups, &'a str> {
-    let memberships = if data.layers.is_empty() {
+    let memberships = if own.is_empty() {
         Group::GROUP_1
     } else {
-        Group::from_bits_retain(layers.bits(&data.layers)?)
+        Group::from_bits_retain(layers.bits(own)?)
     };
-    let filter = match &data.mask {
+    let filter = match mask {
         Some(mask) => Group::from_bits_retain(layers.bits(mask)?),
         None => Group::ALL,
     };

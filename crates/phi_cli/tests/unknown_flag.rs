@@ -164,7 +164,7 @@ fn a_value_flag_refuses_an_empty_value() {
         ),
         (
             &["rpc", "--project=", "state"],
-            "--project needs a folder\n",
+            "flag \"--project\" needs a value.\n",
         ),
     ]);
 }

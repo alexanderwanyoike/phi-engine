@@ -1,9 +1,10 @@
-//! A person can see the debug line of each collider on a dark scene.
+//! A person can see the debug line of each collider, joint and edge of cloth on a dark scene.
 
 use phi_core::{Color, Entity, Transform2D, Vec2, World};
 use phi_scene::{Body, BodyKind, CharacterBody, Collider2D, ColliderShape2D};
 
-use super::collider_debug::collect;
+use super::collider_debug::{collect, JOINT_COLOUR};
+use crate::cloth_edge::ClothEdge;
 use crate::collider_kind::ColliderKind;
 use crate::{PhysicsSettings, PhysicsWorld2D};
 
@@ -101,7 +102,7 @@ fn the_lines_of_a_sleeping_crate_and_of_a_character_are_bright() {
 }
 
 #[test]
-fn each_kind_of_collider_has_its_own_bright_colour() {
+fn each_kind_of_line_has_its_own_bright_colour() {
     let mut world = resting_scene();
     let awake = spawn_box(&mut world, Vec2::new(-6.0, 3.0), Vec2::ONE);
     set_body(&mut world, awake, BodyKind::Dynamic);
@@ -147,15 +148,7 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
             .all(|colour| *colour == kind.colour()));
     }
 
-    let all = [
-        ColliderKind::Static,
-        ColliderKind::Dynamic { asleep: false },
-        ColliderKind::Dynamic { asleep: true },
-        ColliderKind::Kinematic,
-        ColliderKind::Character,
-        ColliderKind::Sensor,
-    ]
-    .map(ColliderKind::colour);
+    let all = line_colours().map(|(_, colour)| colour);
     for (index, colour) in all.iter().enumerate() {
         assert!(luminance(*colour) >= MIN_LUMINANCE, "{colour:?} is dark");
         assert!(
@@ -163,6 +156,21 @@ fn each_kind_of_collider_has_its_own_bright_colour() {
             "{colour:?} is used two times"
         );
     }
+}
+
+/// The colour of each kind of line in the debug view: the colliders, the joints and the cloth.
+fn line_colours() -> [(&'static str, Color); 9] {
+    [
+        ("static", ColliderKind::Static.colour()),
+        ("dynamic", ColliderKind::Dynamic { asleep: false }.colour()),
+        ("asleep", ColliderKind::Dynamic { asleep: true }.colour()),
+        ("kinematic", ColliderKind::Kinematic.colour()),
+        ("character", ColliderKind::Character.colour()),
+        ("sensor", ColliderKind::Sensor.colour()),
+        ("joint", JOINT_COLOUR),
+        ("pinned cloth", ClothEdge::Pinned.colour()),
+        ("free cloth", ClothEdge::Free.colour()),
+    ]
 }
 
 /// The simulation of protanopia and deuteranopia at severity 1.0 in linear RGB, from Machado,
@@ -212,15 +220,8 @@ fn seen(vision: [[f32; 3]; 3], colour: Color) -> [f32; 3] {
 }
 
 #[test]
-fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_kinds_apart() {
-    let kinds = [
-        ColliderKind::Static,
-        ColliderKind::Dynamic { asleep: false },
-        ColliderKind::Dynamic { asleep: true },
-        ColliderKind::Kinematic,
-        ColliderKind::Character,
-        ColliderKind::Sensor,
-    ];
+fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_lines_apart() {
+    let kinds = line_colours();
     for (name, vision) in [
         ("full colour vision", FULL_COLOUR),
         ("protanopia", PROTANOPIA),
@@ -228,7 +229,7 @@ fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_kinds_apart()
     ] {
         for (index, first) in kinds.iter().enumerate() {
             for second in &kinds[index + 1..] {
-                let [a, b] = [first, second].map(|kind| seen(vision, kind.colour()));
+                let [a, b] = [first, second].map(|(_, colour)| seen(vision, *colour));
                 let difference = a
                     .iter()
                     .zip(b)
@@ -237,7 +238,9 @@ fn a_person_with_a_red_green_colour_vision_deficiency_can_tell_the_kinds_apart()
                     .sqrt();
                 assert!(
                     difference >= MIN_DIFFERENCE,
-                    "with {name}, {first:?} and {second:?} differ by only {difference}"
+                    "with {name}, {} and {} differ by only {difference}",
+                    first.0,
+                    second.0
                 );
             }
         }

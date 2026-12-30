@@ -88,7 +88,7 @@ pub(crate) struct PhysicsBody {
     /// The body teleported after the last physics step.
     is_teleported: bool,
     /// A teleport reached the body after the last physics step. Only `end_step` clears it.
-    teleport_since_step: bool,
+    pub teleport_since_step: bool,
     /// The world pose after the last physics step.
     stepped_pose: Transform,
     inherited_target: Option<Transform>,

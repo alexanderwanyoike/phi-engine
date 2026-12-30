@@ -1750,6 +1750,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "lexopt"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "803ec87c9cfb29b9d2633f20cba1f488db3fd53f2158b1024cbefb47ba05d413"
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1989,7 +1995,7 @@ dependencies = [
 [[package]]
 name = "naga"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=4379912a06a63b0b1cf2da1b6ad9cc80e08ab814#4379912a06a63b0b1cf2da1b6ad9cc80e08ab814"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "arrayvec",
  "bit-set 0.10.0",
@@ -2014,7 +2020,7 @@ dependencies = [
 [[package]]
 name = "naga-types"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=4379912a06a63b0b1cf2da1b6ad9cc80e08ab814#4379912a06a63b0b1cf2da1b6ad9cc80e08ab814"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "hashbrown 0.17.2",
  "indexmap",
@@ -2743,7 +2749,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phi_animation"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "glam 0.29.3",
  "gltf-json",
@@ -2758,7 +2764,7 @@ dependencies = [
 
 [[package]]
 name = "phi_asset"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "libc",
  "phi_core",
@@ -2768,7 +2774,7 @@ dependencies = [
 
 [[package]]
 name = "phi_audio"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "hound",
  "kira",
@@ -2786,12 +2792,13 @@ dependencies = [
 
 [[package]]
 name = "phi_cli"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "flate2",
  "glam 0.29.3",
  "gltf-json",
  "image",
+ "lexopt",
  "phi_core",
  "phi_engine",
  "phi_json",
@@ -2808,8 +2815,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "phi_cloth"
+version = "0.17.0"
+dependencies = [
+ "glam 0.29.3",
+ "gltf-json",
+ "phi_animation",
+ "phi_asset",
+ "phi_core",
+ "phi_physics",
+ "phi_ragdoll",
+ "phi_scene",
+ "serde_json",
+]
+
+[[package]]
 name = "phi_core"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "glam 0.29.3",
  "serde",
@@ -2818,7 +2840,7 @@ dependencies = [
 
 [[package]]
 name = "phi_engine"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "etcetera",
  "glam 0.29.3",
@@ -2829,6 +2851,7 @@ dependencies = [
  "phi_animation",
  "phi_asset",
  "phi_audio",
+ "phi_cloth",
  "phi_core",
  "phi_input",
  "phi_json",
@@ -2869,7 +2892,7 @@ dependencies = [
 
 [[package]]
 name = "phi_input"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "gilrs",
  "glam 0.29.3",
@@ -2884,7 +2907,7 @@ dependencies = [
 
 [[package]]
 name = "phi_json"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2894,7 +2917,7 @@ dependencies = [
 
 [[package]]
 name = "phi_mcp"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "glam 0.29.3",
  "phi_core",
@@ -2912,14 +2935,14 @@ dependencies = [
 
 [[package]]
 name = "phi_names"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "strsim",
 ]
 
 [[package]]
 name = "phi_net"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "phi_core",
  "serde",
@@ -2930,7 +2953,7 @@ dependencies = [
 
 [[package]]
 name = "phi_particles"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "glam 0.29.3",
  "libm",
@@ -2944,7 +2967,7 @@ dependencies = [
 
 [[package]]
 name = "phi_physics"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "libm",
  "phi_core",
@@ -2960,7 +2983,7 @@ dependencies = [
 
 [[package]]
 name = "phi_ragdoll"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "gltf-json",
  "phi_animation",
@@ -2968,12 +2991,13 @@ dependencies = [
  "phi_core",
  "phi_physics",
  "phi_scene",
+ "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "phi_render"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "bytemuck",
  "cosmic-text",
@@ -2993,7 +3017,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render_cpu"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "cosmic-text",
  "glam 0.29.3",
@@ -3016,7 +3040,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render_wgpu"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "bytemuck",
  "glam 0.29.3",
@@ -3048,9 +3072,10 @@ dependencies = [
 
 [[package]]
 name = "phi_rpc"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "getrandom 0.4.3",
+ "glam 0.29.3",
  "gltf-json",
  "half",
  "image",
@@ -3060,10 +3085,12 @@ dependencies = [
  "phi_animation",
  "phi_asset",
  "phi_audio",
+ "phi_cloth",
  "phi_core",
  "phi_input",
  "phi_json",
  "phi_physics",
+ "phi_ragdoll",
  "phi_render",
  "phi_render_cpu",
  "phi_render_wgpu",
@@ -3072,6 +3099,7 @@ dependencies = [
  "phi_ui",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "subtle",
  "tempfile",
  "thiserror 2.0.21",
@@ -3080,7 +3108,7 @@ dependencies = [
 
 [[package]]
 name = "phi_scene"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "base64",
  "bevy_mikktspace",
@@ -3107,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "phi_script"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "glam 0.29.3",
  "gltf-json",
@@ -3119,6 +3147,7 @@ dependencies = [
  "phi_core",
  "phi_input",
  "phi_physics",
+ "phi_ragdoll",
  "phi_render",
  "phi_scene",
  "phi_storage",
@@ -3136,7 +3165,7 @@ dependencies = [
 
 [[package]]
 name = "phi_storage"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "phi_core",
  "phi_json",
@@ -3152,7 +3181,7 @@ dependencies = [
 
 [[package]]
 name = "phi_test_log"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -3160,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "phi_ui"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "cosmic-text",
  "phi_core",
@@ -3178,7 +3207,7 @@ dependencies = [
 
 [[package]]
 name = "phi_web"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "image",
  "js-sys",
@@ -4892,7 +4921,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=4379912a06a63b0b1cf2da1b6ad9cc80e08ab814#4379912a06a63b0b1cf2da1b6ad9cc80e08ab814"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -4947,7 +4976,7 @@ dependencies = [
 [[package]]
 name = "wgpu-naga-bridge"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=4379912a06a63b0b1cf2da1b6ad9cc80e08ab814#4379912a06a63b0b1cf2da1b6ad9cc80e08ab814"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "naga",
  "wgpu-types",
@@ -4956,7 +4985,7 @@ dependencies = [
 [[package]]
 name = "wgpu-types"
 version = "30.0.2"
-source = "git+https://github.com/alexanderwanyoike/wgpu?rev=4379912a06a63b0b1cf2da1b6ad9cc80e08ab814#4379912a06a63b0b1cf2da1b6ad9cc80e08ab814"
+source = "git+https://github.com/alexanderwanyoike/wgpu?rev=7682fd5f6fe516ff63c6560f7eeb52708c7ccb62#7682fd5f6fe516ff63c6560f7eeb52708c7ccb62"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",

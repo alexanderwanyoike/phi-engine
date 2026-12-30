@@ -71,7 +71,7 @@ export class Spinner extends Component {
 registerComponents({ Spinner });
 ```
 
-A component can use `onTriggerEnter(other)` and `onTriggerExit(other)` to react to a 3D sensor.
+A component can use `onTriggerEnter(other)` and `onTriggerExit(other)` to react to a sensor, and `onContactEnter(other)` and `onContactExit(other)` to react to a hit. A hit calls them only if one of the two colliders has `contactEvents: true`.
 
 An entity in a scene uses the component by its name. The `props` set public fields of the game component. Phi rejects unknown fields with the scene path, entity, component, prop and a nearby field name if one exists. Phi does not let props set engine members such as `entity`, `scene` or a lifecycle method. Use `#private` fields for values that props must not set at run time.
 

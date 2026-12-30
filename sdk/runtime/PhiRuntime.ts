@@ -2,6 +2,7 @@ import { syncViewNames } from './ViewNames';
 import { commandText } from './commandText';
 import type { AnimatorUpdateWire } from './AnimationWire';
 import type { ParticlesUpdateWire } from './ParticlesWire';
+import type { RigUpdateWire } from './RigWire';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentConstructor } from '../scene/Component';
 import { withCleanupErrors } from './scriptErrors';
@@ -24,6 +25,7 @@ import {
   setUseWorldSnapshot,
   syncAnimator,
   syncParticles,
+  syncRig,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import { runtimeAudio } from './RuntimeAudio';
@@ -71,7 +73,14 @@ const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'revert_display',
 ];
 
-function dispatchTrigger(
+const physicsHooks = {
+  trigger_enter: 'onTriggerEnter',
+  trigger_exit: 'onTriggerExit',
+  contact_enter: 'onContactEnter',
+  contact_exit: 'onContactExit',
+} as const satisfies Record<WirePhysicsEvent['kind'], keyof Component>;
+
+function dispatchPhysicsEvent(
   world: RuntimeWorld,
   entity: RuntimeEntity,
   other: RuntimeEntity,
@@ -80,10 +89,7 @@ function dispatchTrigger(
 ): void {
   for (const component of components) {
     if (world.isLeaving(entity)) break;
-    world.callHook(component, () => {
-      if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
-      else component.onTriggerExit?.(other);
-    });
+    world.callHook(component, () => component[physicsHooks[kind]]?.(other));
   }
 }
 
@@ -356,8 +362,8 @@ export class PhiRuntime {
       const first = this.sync.entities.get(event.first);
       const second = this.sync.entities.get(event.second);
       if (first && second && !this.world.isLeaving(first) && !this.world.isLeaving(second)) {
-        dispatchTrigger(this.world, first, second, event.kind, active.get(first) ?? []);
-        dispatchTrigger(this.world, second, first, event.kind, active.get(second) ?? []);
+        dispatchPhysicsEvent(this.world, first, second, event.kind, active.get(first) ?? []);
+        dispatchPhysicsEvent(this.world, second, first, event.kind, active.get(second) ?? []);
       }
     }
   }
@@ -395,6 +401,11 @@ export class PhiRuntime {
     }
   }
 
+  private applyRigUpdates(updates: readonly RigUpdateWire[] = []): void {
+    for (const update of updates)
+      this.sync.entities.get(update.id)?.[syncRig](update.rig, this.world);
+  }
+
   private applyParticlesUpdates(updates: readonly ParticlesUpdateWire[]): void {
     for (const update of updates) {
       this.sync.entities.get(update.id)?.[syncParticles](update.particles, this.output);
@@ -404,6 +415,7 @@ export class PhiRuntime {
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.world.phase += 1;
+    this.world.localReads = new Set(payload.local_reads);
 
     syncViewNames(payload.views.view_layers, payload.views.render_textures);
     runtimeCamera.sync(payload.views);
@@ -459,6 +471,7 @@ export class PhiRuntime {
       this.addNewEntities(payload.new_entities, false);
       this.applyAnimatorUpdates(payload.animator_updates);
       this.applyParticlesUpdates(payload.particles_updates);
+      this.applyRigUpdates(payload.rig_updates);
       this.endScene();
       this.world.destroyedDuringPhase.clear();
       return commandText(this.output.pendingCommands);
@@ -473,6 +486,7 @@ export class PhiRuntime {
     for (const message of this.sync.applyRustChanges(payload.entity_updates)) {
       this.output.pendingCommands.push({ op: 'lifecycle_error', message });
     }
+    this.applyRigUpdates(payload.rig_updates);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
       this.removeMissingEntities(payload.removed_ids, payload.dead_ids);

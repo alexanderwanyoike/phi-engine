@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 
 use super::validation::{check_layers, validate_shape_3d};
 use super::{
-    Body, BodyKind, Collider3D, ColliderShape3D, CollisionLayerNames, JointFile, PhysicsDimension,
-    ScenePhysicsError,
+    Body, BodyKind, ClothPieceFile, Collider3D, ColliderShape3D, CollisionLayerNames, JointFile,
+    PhysicsDimension, ScenePhysicsError,
 };
 
 /// The `physics_rig` field of a model placement: bodies with joints on the bones of the model.
@@ -17,7 +17,10 @@ pub struct PhysicsRigFile {
     pub linear_damping: f32,
     #[serde(default = "default_angular_damping")]
     pub angular_damping: f32,
+    #[serde(default)]
     pub parts: Vec<RigPartFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cloth: Vec<ClothPieceFile>,
 }
 
 /// One body of a rig, on the bone with the name `bone`.
@@ -72,6 +75,7 @@ impl PhysicsRigFile {
             linear_damping: default_linear_damping(),
             angular_damping: default_angular_damping(),
             parts,
+            cloth: Vec::new(),
         }
     }
 
@@ -105,7 +109,66 @@ impl PhysicsRigFile {
         for (index, part) in self.parts.iter().enumerate() {
             part.check_fields(path, &format!("parts[{index}]"))?;
         }
+        for (index, piece) in self.cloth.iter().enumerate() {
+            let field = format!("cloth[{index}]");
+            if let Some(other) = self.cloth[..index]
+                .iter()
+                .position(|other| other.name == piece.name)
+            {
+                return Err(error(
+                    path,
+                    format_args!("{field}.name"),
+                    format!("{} already names cloth[{other}]", piece.name),
+                ));
+            }
+            piece.check_fields(path, &field, layers)?;
+            self.check_cloth_meets_parts(path, &field, piece)?;
+        }
         Ok(())
+    }
+
+    /// The contact test needs the mask of each side to have a layer of the other side. A piece
+    /// whose mask names a layer of the parts meets them only if the mask of the rig has a layer of
+    /// the piece.
+    fn check_cloth_meets_parts(
+        &self,
+        path: &str,
+        field: &str,
+        piece: &ClothPieceFile,
+    ) -> Result<(), ScenePhysicsError> {
+        let mask = piece.mask.as_ref().unwrap_or(&self.mask);
+        let Some(part_layer) = mask.iter().find(|layer| self.layers.contains(layer)) else {
+            return Ok(());
+        };
+        let cloth_layers = piece.layers.as_ref().unwrap_or(&self.layers);
+        if self.parts.is_empty() || cloth_layers.iter().any(|layer| self.mask.contains(layer)) {
+            return Ok(());
+        }
+        // The fix of the other case, a layer of the parts in the mask of the rig, would make the
+        // parts touch each other.
+        if piece.layers.is_none() {
+            return Err(error(
+                path,
+                format_args!("{field}.mask"),
+                format!(
+                    "has {part_layer}, a layer of the parts, but the cloth has the layers of the \
+                     parts. Give {field} its own layers, such as [\"cloth\"], and add that layer \
+                     to {}.",
+                    rig_field("mask")
+                ),
+            ));
+        }
+        Err(error(
+            path,
+            format_args!("{field}.mask"),
+            format!(
+                "has {part_layer}, a layer of the parts, but the mask of the rig has no layer of \
+                 this cloth ({}). Add {} to {}.",
+                cloth_layers.join(", "),
+                cloth_layers[0],
+                rig_field("mask")
+            ),
+        ))
     }
 }
 

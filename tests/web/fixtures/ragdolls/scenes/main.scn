@@ -1,0 +1,368 @@
+{
+  "version": 24,
+  "camera3d": {
+    "position": [0.1, 1.8, 9.5],
+    "target": [0.1, 1.0, 0],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 40,
+    "near": 0.1,
+    "far": 100
+  },
+  "directional_light": {
+    "direction": [-0.4, -1, -0.5],
+    "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1,
+      "a": 1
+    },
+    "intensity": 2
+  },
+  "post_process": {
+    "bloom_enabled": false
+  },
+  "camera2d": {
+    "position": [0.1, 1.0],
+    "half_height": 3.46,
+    "clear": "sky"
+  },
+  "entities": [
+    {
+      "name": "Floor",
+      "transform3d": {
+        "position": [0, -0.5, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "body": {
+        "kind": "static"
+      },
+      "collider3d": {
+        "shape": {
+          "box": {
+            "half_extents": [20, 0.5, 20]
+          }
+        },
+        "layers": ["world"]
+      }
+    },
+    {
+      "name": "Floor picture",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [30, 1, 24]
+      },
+      "mesh3d": {
+        "shape": "plane",
+        "material": {
+          "albedo": {
+            "r": 0.3,
+            "g": 0.32,
+            "b": 0.36,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 0.8,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Limp fall",
+      "transform3d": {
+        "position": [-4.0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "scripts": [
+        {
+          "component": "RagdollAct",
+          "props": {
+            "act": "limp"
+          }
+        }
+      ],
+      "children": [
+        {
+          "prefab": "prefabs/figure.pfb",
+          "name": "Body"
+        }
+      ]
+    },
+    {
+      "name": "Powered hit",
+      "transform3d": {
+        "position": [-2.4, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "scripts": [
+        {
+          "component": "RagdollAct",
+          "props": {
+            "act": "hit"
+          }
+        }
+      ],
+      "children": [
+        {
+          "prefab": "prefabs/figure.pfb",
+          "name": "Body"
+        }
+      ]
+    },
+    {
+      "name": "From the spine",
+      "transform3d": {
+        "position": [-0.8, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "scripts": [
+        {
+          "component": "RagdollAct",
+          "props": {
+            "act": "from"
+          }
+        }
+      ],
+      "children": [
+        {
+          "prefab": "prefabs/figure.pfb",
+          "name": "Body"
+        }
+      ]
+    },
+    {
+      "name": "Blend back",
+      "transform3d": {
+        "position": [0.8, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "scripts": [
+        {
+          "component": "RagdollAct",
+          "props": {
+            "act": "blend"
+          }
+        }
+      ],
+      "children": [
+        {
+          "prefab": "prefabs/figure.pfb",
+          "name": "Body"
+        }
+      ]
+    },
+    {
+      "name": "Drone",
+      "transform3d": {
+        "position": [2.6, 2.2, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "body": {
+        "kind": "kinematic"
+      },
+      "collider3d": {
+        "shape": {
+          "sphere": {
+            "radius": 0.25
+          }
+        },
+        "layers": ["world"]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "material": {
+          "albedo": {
+            "r": 0.5,
+            "g": 0.55,
+            "b": 0.6,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 0.8,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        },
+        "visible": true
+      },
+      "scripts": [
+        {
+          "component": "DroneBreak",
+          "props": {}
+        }
+      ],
+      "children": [
+        {
+          "name": "Panel",
+          "transform3d": {
+            "position": [0.55, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          "body": {
+            "kind": "dynamic"
+          },
+          "collider3d": {
+            "shape": {
+              "box": {
+                "half_extents": [0.3, 0.02, 0.2]
+              }
+            },
+            "density": 200,
+            "layers": ["world"]
+          },
+          "joint": {
+            "kind": "hinge",
+            "axis": [0, 0, 1],
+            "anchor": [-0.3, 0, 0],
+            "limits_degrees": [-80, 10]
+          },
+          "children": [
+            {
+              "name": "Panel picture",
+              "transform3d": {
+                "position": [0, 0, 0],
+                "rotation": [0, 0, 0, 1],
+                "scale": [0.6, 0.04, 0.4]
+              },
+              "mesh3d": {
+                "shape": "cube",
+                "material": {
+                  "albedo": {
+                    "r": 0.9,
+                    "g": 0.6,
+                    "b": 0.2,
+                    "a": 1
+                  },
+                  "metallic": 0,
+                  "roughness": 0.8,
+                  "emissive": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0,
+                    "a": 1
+                  },
+                  "emissive_strength": 0
+                },
+                "visible": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Drone 2D",
+      "transform2d": {
+        "position": [4.2, 2.2],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "body": {
+        "kind": "kinematic"
+      },
+      "collider2d": {
+        "shape": {
+          "circle": {
+            "radius": 0.25
+          }
+        }
+      },
+      "sprite2d": {
+        "color": {
+          "r": 0.5,
+          "g": 0.55,
+          "b": 0.6,
+          "a": 1
+        },
+        "emissive": 1,
+        "shape": "circle",
+        "visible": true,
+        "shape_half_size": 0.25
+      },
+      "scripts": [
+        {
+          "component": "DroneBreak2D",
+          "props": {}
+        }
+      ],
+      "children": [
+        {
+          "name": "Panel 2D",
+          "transform2d": {
+            "position": [0.55, 0],
+            "rotation": 0,
+            "scale": [1, 1],
+            "z": 0
+          },
+          "body": {
+            "kind": "dynamic"
+          },
+          "collider2d": {
+            "shape": {
+              "rectangle": {
+                "half_extents": [0.3, 0.02]
+              }
+            },
+            "density": 200
+          },
+          "joint": {
+            "kind": "hinge",
+            "anchor": [-0.3, 0],
+            "limits_degrees": [-80, 10]
+          },
+          "children": [
+            {
+              "name": "Panel 2D picture",
+              "transform2d": {
+                "position": [0, 0],
+                "rotation": 0,
+                "scale": [0.6, 0.04],
+                "z": 0
+              },
+              "sprite2d": {
+                "color": {
+                  "r": 0.9,
+                  "g": 0.6,
+                  "b": 0.2,
+                  "a": 1
+                },
+                "emissive": 1,
+                "shape": "quad",
+                "visible": true,
+                "shape_half_size": 0.5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Labels",
+      "scripts": [
+        {
+          "component": "Labels",
+          "props": {}
+        }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ Always keep these docs in sync when changing architecture or APIs:
 - `docs/ARCHITECTURE.md` — Core ECS, stages, and crate dependency graph
 - `docs/PLUGINS.md` — Plugin contract and checklist
 - `docs/RENDERING.md` — `wgpu` HDR pipeline, bloom, color grading, 2D/3D passes
+- `docs/PHYSICS_RIGS.md`: Physics rigs, ragdolls and joints for game makers
 - `docs/SCRIPTING.md` — TypeScript API surface & QuickJS / browser JS bridge
 - `docs/API_STYLE.md`: the rules for each public name of the script API. Each PRD, HLDD and review follows them.
 - `docs/RELEASING.md`: how to make a release.
@@ -43,6 +44,7 @@ phi_animation    phi_core, phi_asset, phi_scene
 phi_physics      phi_core, phi_scene (one plugin for 2D with rapier2d, one for 3D with rapier3d)
 phi_particles    phi_core, phi_asset, phi_scene (only phi_engine depends on it; phi_render_wgpu uses it in tests)
 phi_ragdoll      phi_core, phi_scene, phi_physics (only phi_engine depends on it; a game turns it on in [plugins], ADR 0025)
+phi_cloth        phi_core, phi_scene (only phi_engine depends on it; a game turns it on in [plugins], ADR 0026)
 phi_ui           phi_core, phi_input, phi_names, phi_scene
 phi_render       phi_core, phi_asset, phi_scene, phi_ui (no GPU backend)
 phi_render_wgpu  phi_core, phi_asset, phi_scene, phi_ui, phi_render

@@ -24,14 +24,22 @@ import {
   markEntityDestroyed,
   queueEntityParent,
   queueEntityWorldPosition,
+  readLocalTransform,
   setEntityParent,
+  engineData,
   setUseWorldSnapshot,
+  startedRigPart,
   syncAnimator,
   syncParticles,
+  syncRig,
   watchEntity,
 } from './internal';
+import type { BodyKind } from '../physics/BodyOptions';
+import type { ClothChange } from '../physics/ClothLink';
+import type { RigHost } from '../physics/RigHost';
+import type { PrefabRigWire } from './RigWire';
 import { assetBridge } from './AssetBridge';
-import { setLocalTransforms } from './WireTransforms';
+import { readLocal, setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
 import {
   spawnIds,
@@ -44,8 +52,11 @@ import { MarkerCallbacks } from './MarkerCallbacks';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
-export class RuntimeWorld implements EntityWorld {
+export class RuntimeWorld implements EntityWorld, RigHost {
   phase = 0;
+
+  /** The entities whose 3D transform Rust gives on demand in this phase (ADR 0018). */
+  localReads: ReadonlySet<number> = new Set();
 
   readonly sync = new EntitySync();
 
@@ -190,6 +201,9 @@ export class RuntimeWorld implements EntityWorld {
         if (nodeParent) entity[setUseWorldSnapshot](true);
         this.sync.sharedValues.delete(id);
       }
+      nodes.forEach((node, index) => {
+        if (node.rig) this.spawnRig(entities[index], node.rig, entities);
+      });
       const [root] = entities;
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
@@ -456,8 +470,50 @@ export class RuntimeWorld implements EntityWorld {
     return entity;
   }
 
+  setPart(id: number, kind: BodyKind, started: boolean): void {
+    const entity = this.sync.entities.get(id);
+    if (!entity) return;
+    this.sync.setRustBodyKind(entity, kind);
+    entity[startedRigPart] = started;
+  }
+
+  hasJoint(id: number): boolean {
+    return this.sync.entities.get(id)?.[engineData].joint != null;
+  }
+
+  startRagdoll(id: number, from: string | null, strength: number): void {
+    this.output.pendingCommands.push({ op: 'start_ragdoll', id, from, strength });
+  }
+
+  stopRagdoll(id: number, blend: number): void {
+    this.output.pendingCommands.push({ op: 'stop_ragdoll', id, blend });
+  }
+
+  setCloth(id: number, cloth: string, change: ClothChange): void {
+    this.output.pendingCommands.push({ op: 'set_cloth', id, cloth, ...change });
+  }
+
+  /** The rig of a new model of a prefab is off, with kinematic parts. */
+  private spawnRig(model: RuntimeEntity, rig: PrefabRigWire, entities: RuntimeEntity[]): void {
+    const parts = rig.parts.map(({ node, bone, above }) => ({
+      id: entities[node].id,
+      bone,
+      above,
+      started: false,
+      kind: 'kinematic' as const,
+    }));
+    const cloth = rig.cloth?.map((piece) => ({ ...piece })) ?? null;
+    model[syncRig]({ model: rig.model, state: 'off', settled: false, parts, cloth }, this);
+  }
+
   [markEntityChanged](entity: RuntimeEntity): void {
     this.sync.changedEntities.add(entity);
+  }
+
+  [readLocalTransform](entity: RuntimeEntity): void {
+    if (!this.localReads.has(entity.id)) return;
+    const transform = readLocal(entity.id);
+    if (transform) this.sync.applyLocalRead(entity, transform);
   }
 
   [watchEntity](entity: RuntimeEntity): void {
