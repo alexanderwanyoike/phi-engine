@@ -134,7 +134,7 @@ export class PhysicsRig<M extends ModelPath = ModelPath> {
     const near = typeof name === 'string' ? nearestField(name, names) : undefined;
     let hint = `It has ${names.join(', ')}.`;
     if (near) hint = `Did you mean ${near}?`;
-    else if (names.length === 0) hint = 'Give its physics_rig a cloth list.';
+    else if (names.length === 0) hint = 'Give its model placement a physics_rig with a cloth list.';
     throw new RangeError(`The rig of ${model} has no cloth ${String(name)}. ${hint}`);
   }
 
