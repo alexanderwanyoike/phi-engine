@@ -247,3 +247,44 @@ fn a_value_that_is_not_finite_gives_one_warning_and_keeps_the_last_good_position
     assert!(positions.iter().all(|position| position.is_finite()));
     assert_eq!(positions, &good);
 }
+
+#[test]
+fn a_new_model_with_the_index_of_a_despawned_one_gets_its_own_soft_body() {
+    let mut world = World::new();
+    let old = model(&mut world, |root| vec![piece("strip", root, Vec3::ZERO)]);
+    let mut physics = PhysicsWorld3D::default();
+    step(&mut physics, &mut world, 2);
+    world.despawn(old);
+    let new = model(&mut world, |root| vec![piece("strip", root, Vec3::Z)]);
+    assert_eq!(new.index, old.index);
+    step(&mut physics, &mut world, 1);
+
+    assert_eq!(soft_bodies(&physics), 1);
+    let first = pieces(&world, new)[0].positions[0];
+    assert!((first.z - 1.0).abs() < 1.0e-4, "{first}");
+}
+
+#[test]
+fn a_build_that_keeps_the_particles_of_a_stopped_soft_body_starts_at_rest() {
+    let mut world = World::new();
+    let root = model(&mut world, |root| vec![piece("strip", root, Vec3::ZERO)]);
+    let mut physics = PhysicsWorld3D::default();
+    step(&mut physics, &mut world, 10);
+    let pin = pieces(&world, root)[0].pins[0];
+    world.get_component_mut::<ClothBody>(root).unwrap().pieces[0].pins[0] =
+        ClothPin::Target(Vec3::NAN);
+    phi_test_log::log_text_at(tracing::Level::WARN, || step(&mut physics, &mut world, 1));
+
+    let body = world.get_component_mut::<ClothBody>(root).unwrap();
+    body.pieces[0].pins[0] = pin;
+    body.pieces[0].build += 1;
+    body.pieces[0].keeps_particles = true;
+    step(&mut physics, &mut world, 1);
+    let restarted = &pieces(&world, root)[0];
+    let tip = ROWS * COLUMNS - 2;
+    assert!(restarted.positions[tip].distance(restarted.rest_positions[tip]) < 0.05);
+    assert!(restarted
+        .positions
+        .iter()
+        .all(|position| position.is_finite()));
+}
