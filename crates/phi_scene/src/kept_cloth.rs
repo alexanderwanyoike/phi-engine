@@ -1,12 +1,13 @@
 use phi_core::{Entity, World};
 
-use crate::{ClipPose, PhysicsRigFile, RigCloth, RigClothPiece};
+use crate::{ClipPose, PhysicsRig, PhysicsRigFile, RigCloth, RigClothPiece};
 
 /// The live state of the old cloth of a model while a new rig replaces it (HLDD 8.2). A piece
 /// that the new rig does not change stays as it is. A piece that it changes keeps its name and
 /// `enabled`, and restarts with the new values.
 pub(crate) struct KeptCloth {
-    old: Vec<RigClothPiece>,
+    /// Each old piece, and whether the new rig keeps it as it is.
+    old: Vec<(RigClothPiece, bool)>,
     /// The clip poses of the free bones of the pieces that do not change, because the placement of
     /// the new rig gives each free bone a clip pose at rest.
     clip_poses: Vec<(Entity, Option<ClipPose>)>,
@@ -16,10 +17,18 @@ impl KeptCloth {
     /// Takes the old cloth of `model`. The free bones of each piece that `new` changes or removes
     /// go back to their clip at once, as the bones of the old parts do.
     pub(crate) fn take(world: &mut World, model: Entity, new: &PhysicsRigFile) -> Option<Self> {
+        let old_rig = world.get_component::<PhysicsRig>(model)?.file.clone();
         let old = world.remove_component::<RigCloth>(model)?.pieces;
         let mut clip_poses = Vec::new();
-        for piece in &old {
-            if new.cloth.contains(&piece.file) {
+        let mut kept = Vec::new();
+        for piece in old {
+            // A piece with no layers or mask of its own has those of the rig in the physics.
+            let file = piece.file.in_rig(&old_rig);
+            let stays = new
+                .cloth
+                .iter()
+                .any(|new_file| new_file.in_rig(new) == file);
+            if stays {
                 clip_poses.extend(
                     piece.bones[piece.pinned_bones()..]
                         .iter()
@@ -28,8 +37,12 @@ impl KeptCloth {
             } else {
                 piece.give_free_bones_to_clip(world);
             }
+            kept.push((piece, stays));
         }
-        Some(Self { old, clip_poses })
+        Some(Self {
+            old: kept,
+            clip_poses,
+        })
     }
 
     /// Gives the new cloth of `model` the state of the old pieces with the same names.
@@ -38,10 +51,14 @@ impl KeptCloth {
             return;
         };
         for piece in &mut cloth.pieces {
-            let Some(old) = self.old.iter().find(|old| old.file.name == piece.file.name) else {
+            let Some((old, stays)) = self
+                .old
+                .iter()
+                .find(|(old, _)| old.file.name == piece.file.name)
+            else {
                 continue;
             };
-            if old.file == piece.file {
+            if *stays {
                 piece.clone_from(old);
             } else {
                 piece.enabled = old.enabled;

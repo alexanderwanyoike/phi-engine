@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::physics_rig_file::rig_field;
 use super::validation::check_layers;
-use super::{CollisionLayerNames, ScenePhysicsError};
+use super::{CollisionLayerNames, PhysicsRigFile, ScenePhysicsError};
 
 /// One piece of cloth in the `cloth` list of a physics rig: a grid of bones of the model.
 /// `bones[row * columns + column]` is the bone of that row and column, so the order of the file is
@@ -57,6 +57,15 @@ fn default_mass() -> f32 {
 }
 
 impl ClothPieceFile {
+    /// The piece with the layers and the mask of `rig` where the piece has none of its own.
+    pub fn in_rig(&self, rig: &PhysicsRigFile) -> Self {
+        Self {
+            layers: Some(self.layers.clone().unwrap_or_else(|| rig.layers.clone())),
+            mask: Some(self.mask.clone().unwrap_or_else(|| rig.mask.clone())),
+            ..self.clone()
+        }
+    }
+
     /// Checks the fields that need no model. `piece` is the field of the piece, such as
     /// `cloth[0]`. The sizes come before `pinned_rows`, because its range needs them.
     pub(crate) fn check_fields(
