@@ -6,6 +6,7 @@ use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names, material
 use phi_ui::UiAction;
 
 use crate::marker_names::MarkerNames;
+use crate::placement_files::PlacementFiles;
 use crate::project::{ProjectError, ProjectManifest};
 use crate::project_sources::ProjectSources;
 
@@ -106,7 +107,7 @@ impl GameNames {
             effects: BTreeSet::new(),
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
-            markers: MarkerNames::read(scenes, prefabs)?,
+            markers: MarkerNames::collect(PlacementFiles::read(scenes, prefabs)?.placements()),
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
             cube_maps: BTreeSet::new(),

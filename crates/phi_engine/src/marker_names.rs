@@ -1,11 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
-use phi_scene::{
-    parse_scene_json, ClipMarkerTimes, ModelInstanceNode, SceneDocument, SceneLoadError,
-};
-
-use crate::project::{parse_prefab, ProjectError};
+use phi_scene::{ClipMarkerTimes, ModelInstanceNode};
 
 /// The marker names of each placed model, with the clips that have each name, from the model
 /// placements of the scene and prefab files.
@@ -23,40 +18,10 @@ struct FirstTimes<'a> {
 }
 
 impl MarkerNames {
-    /// Reads the markers of the scene and prefab files, each a path and its text.
-    /// # Errors
-    /// Gives the file and the JSON path of a scene or prefab file that does not parse.
-    pub(crate) fn read(
-        scenes: &BTreeMap<String, String>,
-        prefabs: &BTreeMap<String, String>,
-    ) -> Result<Self, ProjectError> {
-        let mut scene_files = Vec::with_capacity(scenes.len());
-        for (path, text) in scenes {
-            let scene: SceneDocument =
-                parse_scene_json(text.as_bytes()).map_err(|source| SceneLoadError::Json {
-                    path: PathBuf::from(path),
-                    source,
-                })?;
-            scene_files.push((path.as_str(), scene));
-        }
-        let mut prefab_files = Vec::with_capacity(prefabs.len());
-        for (path, text) in prefabs {
-            prefab_files.push((path.as_str(), parse_prefab(path, text)?));
-        }
-        // One path order for both kinds keeps the warnings the same on each run.
-        let mut placements: BTreeMap<&str, Vec<&ModelInstanceNode>> = BTreeMap::new();
-        for (path, scene) in &scene_files {
-            placements.insert(path, scene.model_instances());
-        }
-        for (path, prefab) in &prefab_files {
-            placements.insert(path, prefab.model_instances());
-        }
-        Ok(Self::collect(placements.iter().flat_map(
-            |(&file, nodes)| nodes.iter().map(move |&node| (file, node)),
-        )))
-    }
-
-    fn collect<'a>(placements: impl IntoIterator<Item = (&'a str, &'a ModelInstanceNode)>) -> Self {
+    /// The markers of the model placements, each with the path of its file.
+    pub(crate) fn collect<'a>(
+        placements: impl IntoIterator<Item = (&'a str, &'a ModelInstanceNode)>,
+    ) -> Self {
         let mut names = Self::default();
         let mut first: BTreeMap<(String, &str, &str), FirstTimes<'a>> = BTreeMap::new();
         for (file, placement) in placements {
