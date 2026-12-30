@@ -16,7 +16,7 @@ use phi_input::{
 use phi_render::DisplayControl;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
-    SceneCommand, SceneError, SceneLibrary, WorldPosition,
+    SceneCommand, SceneError, SceneLibrary, SetClothArgs, WorldPosition,
 };
 use phi_ui::{UiTree, UiViewport};
 use std::collections::{HashMap, HashSet};
@@ -274,6 +274,30 @@ pub fn apply_runtime_commands(
                     id,
                     CommandError::UnknownRigModel,
                     |id| SceneCommand::StopRagdoll { id, blend },
+                )
+                .err(),
+            ),
+            RuntimeCommand::SetCloth {
+                id,
+                cloth,
+                enabled,
+                set,
+                reset,
+            } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownClothModel,
+                    |id| {
+                        SceneCommand::SetCloth(Box::new(SetClothArgs {
+                            id,
+                            cloth,
+                            enabled,
+                            set,
+                            reset,
+                        }))
+                    },
                 )
                 .err(),
             ),

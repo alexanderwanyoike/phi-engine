@@ -10,6 +10,7 @@ This page is the reference for the files, the scripts and the tools. These pages
 - [ARCHITECTURE.md](ARCHITECTURE.md#physics-rigs): the components of the parts, the owner of each bone in each step, the drives of powered parts, the blend back and the reload of a saved rig.
 - [SCRIPTING.md](SCRIPTING.md#joints): `Joint3D` and `Joint2D` in scripts, and their errors.
 - [SCRIPTING.md](SCRIPTING.md#ragdolls): `PhysicsRig` in scripts, and its errors.
+- [SCRIPTING.md](SCRIPTING.md#cloth): `ClothPiece` in scripts, and its errors.
 - [MCP_SPEC.md](MCP_SPEC.md): the `ragdoll_*` tools, `physics_set_joint` and the `phi rpc` commands.
 - [ADR 0025](adr/0025-ragdolls-are-an-opt-in-plugin.md): why ragdolls are a plugin.
 

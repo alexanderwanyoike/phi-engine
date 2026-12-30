@@ -39,6 +39,7 @@ export const declareLayers = Symbol('declareLayers');
 export const layerBones = Symbol('layerBones');
 
 export const createRig = Symbol('createRig');
+export const createClothPiece = Symbol('createClothPiece');
 export const updateRig = Symbol('updateRig');
 export const syncRig = Symbol('syncRig');
 export const startedRigPart = Symbol('startedRigPart');

@@ -1,15 +1,16 @@
-#[path = "../../../phi_scene/tests/gltf_fixture/animation.rs"]
-mod animation;
-#[path = "../../../phi_scene/tests/gltf_fixture/glb.rs"]
-mod glb;
+#[path = "../../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
+mod cloth_character;
 #[path = "../../../phi_scene/tests/gltf_fixture/rig.rs"]
 mod rig;
+
+// The cloth model loads these modules too, and a file must load as one module only.
+use cloth_character::{animation, glb};
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, EntityHashMap, Name, World};
 use phi_scene::{
-    apply_scene_command, load_scene_into_world, CollisionLayerNames, GltfLoader, Model,
-    RagdollsEnabled, SceneCommand, SceneDocument,
+    apply_scene_command, load_scene_into_world, ClothEnabled, CollisionLayerNames, GltfLoader,
+    Model, RagdollsEnabled, SceneCommand, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -75,6 +76,7 @@ fn rig(world: &World, ids: &EntityHashMap<i64>, state: &str, kind: &str) -> Valu
             "model": MODEL,
             "state": state,
             "settled": false,
+            "cloth": null,
             "parts": [
                 { "id": id("Hips"), "bone": "Hips", "above": null, "started": started, "kind": kind },
                 { "id": id("Chest"), "bone": "Chest", "above": 0, "started": started, "kind": kind },
@@ -171,9 +173,96 @@ fn a_prefab_node_gives_the_scripts_the_parts_of_its_rig() {
                 bone: "Hips".to_owned(),
                 above: None,
             }],
+            cloth: Some(vec!["cape".to_owned()]),
         }),
     };
     let node = serde_json::to_value(crate::wire_prefab::WirePrefabNode::from(&expanded)).unwrap();
     let parts = json!([{ "node": 2, "bone": "Hips", "above": null }]);
-    assert_eq!(node["rig"], json!({ "model": MODEL, "parts": parts }));
+    let cloth = json!([{ "name": "cape", "enabled": true }]);
+    assert_eq!(
+        node["rig"],
+        json!({ "model": MODEL, "parts": parts, "cloth": cloth })
+    );
+}
+
+const CLOTH_MODEL: &str = "assets/models/cloth.glb";
+
+/// The cloth test model with its two tails, with the cloth plugin on, and the ids of the scripts.
+fn cloth_world() -> (World, EntityHashMap<i64>) {
+    let reader = MemoryReader::default();
+    reader
+        .insert(CLOTH_MODEL, cloth_character::cloth_character())
+        .unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let handle = server.load::<Model>(CLOTH_MODEL).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    let mut world = World::new();
+    world.insert_resource(server);
+    world.insert_resource(CollisionLayerNames::new(vec!["cloth".into()]).unwrap());
+    world.insert_resource(ClothEnabled);
+    let tail = |name: &str, tail: char| {
+        json!({
+            "name": name,
+            "bones": cloth_character::tail_bones(tail),
+            "columns": cloth_character::TAIL_COLUMNS,
+            "pinned_rows": 3,
+        })
+    };
+    let rig = json!({ "layers": ["cloth"], "mask": [], "cloth": [tail("tail_a", 'A'), tail("tail_b", 'B')] });
+    let model = json!({ "name": "Body", "model": CLOTH_MODEL, "physics_rig": rig });
+    let scene: SceneDocument =
+        serde_json::from_value(json!({ "version": 25, "entities": [model] })).unwrap();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let mut ids = EntityHashMap::default();
+    serialize_world_entities(&world, &mut ids, &mut Default::default(), &mut 1, 0).unwrap();
+    (world, ids)
+}
+
+fn cloth(world: &World, ids: &EntityHashMap<i64>) -> Value {
+    updates(world, ids, &AcceptedRigs::default(), false)[0]["rig"]["cloth"].clone()
+}
+
+#[test]
+fn a_rig_with_cloth_gives_the_scripts_each_piece_with_its_state() {
+    let (world, ids) = cloth_world();
+    assert_eq!(
+        cloth(&world, &ids),
+        json!([{ "name": "tail_a", "enabled": true }, { "name": "tail_b", "enabled": true }])
+    );
+    let first = &updates(&world, &ids, &AcceptedRigs::default(), false)[0]["rig"];
+    assert_eq!(first["parts"], json!([]));
+    assert_eq!(first["state"], "off");
+}
+
+#[test]
+fn the_cloth_op_of_a_script_changes_a_piece_and_names_its_rig() {
+    let (mut world, ids) = cloth_world();
+    let body = ids[&named(&world, "Body")];
+    let off = json!({ "op": "set_cloth", "id": body, "cloth": "tail_a", "enabled": false });
+    assert_eq!(apply(&mut world, &ids, off), (Some(body), None));
+    assert_eq!(
+        cloth(&world, &ids)[0],
+        json!({ "name": "tail_a", "enabled": false })
+    );
+
+    let set = json!({
+        "op": "set_cloth", "id": body, "cloth": "tail_b",
+        "set": { "stretch_stiffness": 0.5, "mask": ["cloth"] }, "reset": true,
+    });
+    assert_eq!(apply(&mut world, &ids, set), (Some(body), None));
+
+    let unknown = json!({ "op": "set_cloth", "id": body, "cloth": "tail_c", "reset": true });
+    let (rig_id, error) = apply(&mut world, &ids, unknown);
+    assert_eq!(rig_id, Some(body));
+    assert_eq!(
+        error.as_deref(),
+        Some("The rig of assets/models/cloth.glb has no cloth tail_c. Did you mean tail_a?")
+    );
+    let gone = json!({ "op": "set_cloth", "id": 999, "cloth": "tail_a", "reset": true });
+    assert_eq!(
+        apply(&mut world, &ids, gone).1.as_deref(),
+        Some("the scripts cannot change the cloth of unknown entity 999")
+    );
 }

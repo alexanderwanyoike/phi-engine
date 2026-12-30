@@ -7,7 +7,9 @@ use crate::wire_transforms::{WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use phi_core::{Vec2, Vec3};
 use phi_input::CursorMode;
-use phi_scene::{EnvironmentPatch, PhysicsFields, ShadowMarkerPatch, Tonemap, ViewLayerSelection};
+use phi_scene::{
+    ClothPatch, EnvironmentPatch, PhysicsFields, ShadowMarkerPatch, Tonemap, ViewLayerSelection,
+};
 use phi_ui::ElementId;
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -79,6 +81,16 @@ pub enum RuntimeCommand {
     StopRagdoll {
         id: i64,
         blend: f32,
+    },
+    SetCloth {
+        id: i64,
+        cloth: String,
+        #[serde(default)]
+        enabled: Option<bool>,
+        #[serde(default)]
+        set: Option<ClothPatch>,
+        #[serde(default)]
+        reset: bool,
     },
     Despawn {
         id: i64,
@@ -209,11 +221,13 @@ impl RuntimeCommand {
         )
     }
 
-    /// The model of a start or a stop. The scripts change their copy of the rig at the call, so
-    /// Rust sends the rig again after the step, also when it refused the command.
+    /// The model of a start, a stop or a cloth change. The scripts change their copy of the rig
+    /// at the call, so Rust sends the rig again after the step, also when it refused the command.
     pub(crate) fn rig_id(&self) -> Option<i64> {
         match self {
-            Self::StartRagdoll { id, .. } | Self::StopRagdoll { id, .. } => Some(*id),
+            Self::StartRagdoll { id, .. }
+            | Self::StopRagdoll { id, .. }
+            | Self::SetCloth { id, .. } => Some(*id),
             _ => None,
         }
     }
