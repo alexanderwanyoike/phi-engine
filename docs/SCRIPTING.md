@@ -59,6 +59,27 @@ export class CarryMarker extends Component {
 
 `entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks. This rule also applies when another tool removes an entity. If a hook throws, the other destroy hooks and scripts continue. The entity is removed, and Phi reports the component name and error in the log. For a registered component it reports its registered name. The browser reports it in the console without stopping the game. If a later script throws in the same phase, Phi includes the cleanup error in that exception report.
 
+### Hide a Tree
+
+Set `entity.visible` to `false` to take the entity and all the entities below it out of the picture. The scripts, the physics, the animation and the sound of the tree go on. `entity.isVisibleInTree` is `false` when the entity or an entity above it has `visible = false`. It reads the script tree, so it shows a write or a `setParent` of the same phase at once. A child of a hidden entity keeps its own `visible`, and it cannot show itself.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class LampSwitch extends Component {
+  toggle(): void {
+    const lamp = this.entity.findChild('lamp');
+    if (lamp) lamp.visible = !lamp.visible;
+  }
+}
+```
+
+A blueprint of `scene.spawn()` and the options of `scene.spawnPrefab()` also accept `visible`. With no `visible` option, a prefab keeps `hidden` of its file. `visible` of `Sprite2D` and `Mesh3D` is a different value. It hides only that shape, and it does not change `isVisibleInTree`.
+
+A value that is not `true` or `false` throws a `TypeError`. A write to an entity that is gone throws an error, as `setParent` does. A read of `visible` of such an entity gives its last value. Do not use `isVisibleInTree` of it, because it has no parent.
+
+In Rust, `visible = false` adds the `Hidden` component, and `true` removes it (see [Hidden trees](RENDERING.md#hidden-trees)). The scripts also see a change from `scene.update` or from Rust code (see [Changes from Other Tools](#changes-from-other-tools)).
+
 ### Spawn a Prefab
 
 Use `scene.spawnPrefab(path, options)` to place a prefab from the project. It gives the root entity. The root, its descendants and their script components are ready to read in the same phase.
@@ -79,7 +100,7 @@ export class RoomBuilder extends Component {
 }
 ```
 
-`PrefabSpawnOptions` accepts `name`, `tag`, `parent`, `transform2d` and `transform3d`. The transform options replace only the given fields on the root and are local to the parent. Invalid transform values throw an error before the runtime makes the instance. A new child gets its world transform from Rust in the next phase. Each instance has its own component properties.
+`PrefabSpawnOptions` accepts `name`, `tag`, `visible`, `parent`, `transform2d` and `transform3d`. The transform options replace only the given fields on the root and are local to the parent. Invalid transform values throw an error before the runtime makes the instance. A new child gets its world transform from Rust in the next phase. Each instance has its own component properties.
 
 Run `phi types` after adding or removing a prefab file. The generated `PrefabPath` type accepts only prefab paths in the project. An unknown path from runtime data throws an error at the call.
 
@@ -2506,6 +2527,8 @@ Rust keeps a copy of the shared data that the scripts last had ([ADR 0018](adr/0
 - If a script sets its old value again, the scripts send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, x is 0 in Rust.
 
 Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed`. A render part also gives all render data of the entity, and a physics part gives all physics data. A body pose is not a change, because the scripts get it in `body_poses` or `body_poses_2d`. A NaN value in a render or physics part is not equal to itself, so Rust sends that part again in each phase until the value changes.
+
+Protocol 50 adds the key `hidden`. The update has `"hidden": true` when the entity has `Hidden`, and no `hidden` field when it lost it. The new entities and the prefab nodes have the same field, also only when it is `true`. The scripts send `hidden` with `true` or `false` in a `sync_entity` only when a script changed `visible`. So a game that does not use it sends no extra data. Rust applies `hidden` also when it refuses the other values of the same command.
 
 Protocol 49 gives the 3D transform of some bones only when a script reads it. Such a bone has a `ClipPose` and no body, as a free bone of cloth has ([ADR 0018](adr/0018-show-tool-changes-to-scripts.md)). Its transform is not in `entity_updates`. `local_reads` lists these entities in each phase, and Rust leaves out an empty list. The first read or write of a field of the `Transform3D` of such an entity in a phase calls `__phiLocalTransform(id)`, which gives the transform at the start of the phase as JSON, or `null`. The value replaces the script value with the rule of `entity_updates`, so a script change that Rust does not have yet stays. A `Transform3D` that a script keeps from an earlier phase also gets the value. A new `Transform3D` for such an entity and the compare of the flush read first, so the flush sends only the changes of the scripts. When Rust stops posing the bone, it sends the transform in `entity_updates`, also if the transform did not change. A bone that Rust removed, and each bone at the end of a scene, gives the transform of the last successful step, and the runtime reads it before it removes the entity.
 

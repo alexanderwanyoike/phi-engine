@@ -123,6 +123,7 @@ export class EntityChanger extends Component {
       () => { collider2d.mask = []; },
       ...fieldChanges(character2d, ["floorMaxAngle", "floorSnapLength", "safeMargin", "maxStepHeight", "minStepWidth"]),
       ...fieldChanges(character3d, ["floorMaxAngle", "floorSnapLength", "safeMargin", "maxStepHeight", "minStepWidth"]),
+      () => { this.entity.visible = false; },
     );
     // Confirm the 3D collider returns real vector values, not a raw wire array.
     if (!(collider3d.offset instanceof Vector3)) throw new Error("The collider needs a Vector3 offset.");

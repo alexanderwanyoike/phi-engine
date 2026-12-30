@@ -29,6 +29,7 @@ export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderD
   parent: number | null;
   name: string | null;
   tag: string | null;
+  hidden?: true;
   animator?: AnimatorWire;
   particles?: ParticlesWire;
   scripts?: { component: string; props: Record<string, unknown> }[];

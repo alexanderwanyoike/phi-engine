@@ -454,6 +454,7 @@ Set `"hidden": true` on an entity in a scene or a prefab to take it and all the 
 - **Only the picture**: physics, scripts, animation, sound and the particle simulation go on in a hidden tree.
 - **Each kind of node**: on a model node, `hidden` puts `Hidden` on the root of the model, so its bones and all that hangs on them go too. Each mesh of the model keeps its own `visible`. On a prefab instance, `"hidden": true` or `false` replaces the value of the prefab root, and no value keeps the value of the prefab file. The other entities of the prefab keep their own value.
 - **Agents**: `scene_update_entity` with `"hidden": true` adds `Hidden`, and `false` removes it. A `render.capture` after the change shows it, also while the game is paused, because a capture walks the tree before it extracts the frame.
+- **Scripts**: `entity.visible = false` adds `Hidden`, and `true` removes it. `entity.isVisibleInTree` gives the result in the script tree (see [Hide a Tree](SCRIPTING.md#hide-a-tree)).
 - **`visible`**: the `visible` field of `sprite2d` and `mesh3d` stays. It hides only that sprite or mesh, and not the entities below it.
 - **Cost**: with no `Hidden` in the world and no old `HiddenInTree`, the walk does two table checks and writes no marker, and the extract step looks up the transform and the marker of each mesh, sprite, light and particle draw. When the last `Hidden` goes, the next walk removes all the old markers.
 

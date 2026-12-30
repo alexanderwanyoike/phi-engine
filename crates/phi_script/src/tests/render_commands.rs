@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, EntityHashMap, Transform2D, World};
 use phi_scene::{
-    Camera2D, Mesh3D, RenderTextureSize, RenderTextures, Sprite2D, TextureCamera3D, ViewLayer,
-    ViewLayerNames, ViewLayerSelection,
+    Camera2D, Hidden, Mesh3D, RenderTextureSize, RenderTextures, Sprite2D, TextureCamera3D,
+    ViewLayer, ViewLayerNames, ViewLayerSelection,
 };
 use serde_json::json;
 
@@ -76,6 +76,23 @@ fn a_refused_view_or_texture_link_keeps_the_entity_and_other_commands_apply() {
         assert_eq!(*world.get_component::<Sprite2D>(entity).unwrap(), sprite);
         assert_eq!(*world.get_component::<Mesh3D>(entity).unwrap(), mesh);
         assert_eq!(world.get_resource::<Camera2D>().unwrap().position.x, index as f32);
+    }
+}
+
+#[test]
+fn a_refused_render_value_does_not_lose_hidden_of_the_same_command() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    for hidden in [true, false] {
+        let command = json!({
+            "op": "sync_entity", "id": 1, "hidden": hidden, "view_layer": "missing"
+        });
+        let command = serde_json::from_value(command).unwrap();
+
+        let errors = apply(&mut world, entity, vec![command]);
+
+        assert_eq!(errors.len(), 1);
+        assert_eq!(world.get_component::<Hidden>(entity).is_some(), hidden);
     }
 }
 

@@ -9,8 +9,8 @@ use std::collections::{HashMap, HashSet};
 use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
     has_owned_pose_history_3d, physics_dimension, Body, CharacterBody, Collider2D, Collider3D,
-    Joint, Mesh3D, PhysicsDimension, PointLight, SceneError, SpotLight, Sprite2D, TextureCamera2D,
-    TextureCamera3D, ViewLayer,
+    Hidden, Joint, Mesh3D, PhysicsDimension, PointLight, SceneError, SpotLight, Sprite2D,
+    TextureCamera2D, TextureCamera3D, ViewLayer,
 };
 use serde::Serialize;
 
@@ -37,6 +37,7 @@ pub(crate) enum WireDataKey {
     Collider3d,
     CharacterBody,
     Joint,
+    Hidden,
 }
 
 /// The current value of each component that changed after the scripts last had it. A changed
@@ -45,6 +46,8 @@ pub(crate) enum WireDataKey {
 pub(crate) struct WireEntityUpdate<'w> {
     id: i64,
     changed: Vec<WireDataKey>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    hidden: bool,
     #[serde(flatten)]
     transforms: WireTransforms,
     /// Present when a render component changed.
@@ -57,6 +60,7 @@ pub(crate) struct WireEntityUpdate<'w> {
 
 #[derive(Clone, Default, PartialEq)]
 struct SharedData {
+    hidden: bool,
     transform2d: Option<Transform2D>,
     transform3d: Option<Transform3D>,
     sprite2d: Option<Sprite2D>,
@@ -84,6 +88,7 @@ struct SharedJoint {
 /// time for each entity.
 struct SharedTables<'w> {
     world: &'w World,
+    hidden: Option<&'w EntityHashMap<Hidden>>,
     transform2d: Option<&'w EntityHashMap<Transform2D>>,
     transform3d: Option<&'w EntityHashMap<Transform3D>>,
     sprite2d: Option<&'w EntityHashMap<Sprite2D>>,
@@ -108,6 +113,7 @@ impl<'w> SharedTables<'w> {
     fn new(world: &'w World) -> Self {
         Self {
             world,
+            hidden: world.components(),
             transform2d: world.components(),
             transform3d: world.components(),
             sprite2d: world.components(),
@@ -127,6 +133,7 @@ impl<'w> SharedTables<'w> {
 
     fn read(&self, entity: Entity) -> SharedData {
         SharedData {
+            hidden: self.hidden.is_some_and(|table| table.contains_key(&entity)),
             transform2d: copied(self.transform2d, entity),
             transform3d: copied(self.transform3d, entity),
             sprite2d: copied(self.sprite2d, entity),
@@ -253,6 +260,9 @@ impl ScriptCopies {
             };
             let current = tables.read(entity);
             let mut changed = Vec::new();
+            if current.hidden != copy.hidden {
+                changed.push(WireDataKey::Hidden);
+            }
             if current.transform2d != copy.transform2d_with_pose(poses_2d.get(&id).copied()) {
                 changed.push(WireDataKey::Transform2d);
             }
@@ -270,7 +280,7 @@ impl ScriptCopies {
                 }
                 _ => {}
             }
-            let transform_count = changed.len();
+            let direct_count = changed.len();
             changed.extend(
                 current
                     .render_changes(copy)
@@ -287,7 +297,7 @@ impl ScriptCopies {
             if changed.is_empty() {
                 continue;
             }
-            let render = (render_count > transform_count)
+            let render = (render_count > direct_count)
                 .then(|| WireRenderData::from_world(world, entity))
                 .transpose()?;
             let physics =
@@ -295,6 +305,7 @@ impl ScriptCopies {
             changes.updates.push(WireEntityUpdate {
                 id,
                 changed,
+                hidden: current.hidden,
                 transforms: WireTransforms {
                     transform2d: current.transform2d.as_ref().map(WireTransform2D::from),
                     transform3d: current.transform3d.as_ref().map(WireTransform3D::from),
