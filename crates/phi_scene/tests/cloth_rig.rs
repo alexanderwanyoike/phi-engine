@@ -6,11 +6,11 @@ mod cloth_character;
 use std::collections::BTreeMap;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_core::{Entity, World};
+use phi_core::{Entity, Name, Transform3D, World};
 use phi_scene::{
-    descendants, export_scene, load_scene_into_world, spawn_prefab, AnimationClip, ClothEnabled,
-    CollisionLayerNames, GltfLoader, Model, PhysicsRig, PrefabDocument, PrefabInstanceNode,
-    PrefabLibrary, RagdollsEnabled, SceneDocument,
+    descendants, export_scene, load_scene_into_world, rest_transform, spawn_prefab, AnimationClip,
+    ClipPose, ClothEnabled, CollisionLayerNames, GltfLoader, Model, PhysicsRig, PrefabDocument,
+    PrefabInstanceNode, PrefabLibrary, RagdollsEnabled, RigCloth, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -521,4 +521,40 @@ fn a_piece_on_the_layers_and_mask_of_a_rig_whose_parts_touch_each_other_loads() 
     rig["mask"] = json!(["world", "parts"]);
     let mut world = world(true, true);
     try_spawn(&mut world, prefab(rig)).unwrap();
+}
+
+#[test]
+fn the_placement_gives_each_piece_its_bones_and_each_free_bone_a_clip_pose_at_rest() {
+    let mut world = world(false, true);
+    let root = try_spawn(&mut world, prefab(cloth_rig())).unwrap();
+    let model = descendants(&world, root)
+        .into_iter()
+        .find(|&entity| world.get_component::<PhysicsRig>(entity).is_some())
+        .unwrap();
+    let cloth = world.get_component::<RigCloth>(model).unwrap().clone();
+    let pinned = 3 * TAIL_COLUMNS;
+    for (piece, tail) in cloth.pieces.iter().zip(['A', 'B']) {
+        assert_eq!(
+            piece.file,
+            model_rig(&world, root).file.cloth[tail as usize - 'A' as usize]
+        );
+        let names: Vec<String> = piece
+            .bones
+            .iter()
+            .map(|&bone| world.get_component::<Name>(bone).unwrap().0.clone())
+            .collect();
+        assert_eq!(names, tail_bones(tail));
+        for (index, &bone) in piece.bones.iter().enumerate() {
+            let clip_pose = world.get_component::<ClipPose>(bone).map(|pose| pose.0);
+            let rest: Option<Transform3D> = rest_transform(&world, bone);
+            if index < pinned {
+                assert_eq!(
+                    clip_pose, None,
+                    "the animation keeps the pinned bone {index}"
+                );
+            } else {
+                assert_eq!(clip_pose, rest, "the free bone {index} starts at rest");
+            }
+        }
+    }
 }
