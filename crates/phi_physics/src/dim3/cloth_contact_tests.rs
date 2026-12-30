@@ -1,10 +1,13 @@
 //! The surface collider of a soft body of cloth: its layers and its mask.
 
-use phi_core::{Entity, Transform3D, Vec3, World};
-use phi_scene::{Collider3D, ColliderShape3D, CollisionLayerNames};
+use phi_core::{Entity, Quat, Transform3D, Vec3, World};
+use phi_scene::{CharacterBody, Collider3D, ColliderShape3D, CollisionLayerNames, PhysicsEvents};
 
 use super::cloth_tests::{model, piece, pieces, step, COLLAR};
-use crate::PhysicsWorld3D;
+use crate::{
+    CharacterMove3D, PhysicsWorld3D, QueryOptions3D, RayQuery3D, ShapeCastQuery3D,
+    ShapeOverlapQuery3D,
+};
 
 /// The top of a box below the collar, where the strip falls.
 const SHELF_TOP: f32 = COLLAR.y - 0.15;
@@ -68,4 +71,125 @@ fn a_strip_touches_a_collider_on_its_mask_and_not_one_off_it() {
         lowest < SHELF_TOP - 0.05,
         "the strip through the shelf goes down to {lowest}"
     );
+}
+
+/// A strip that hangs from the collar after one second. Its particles are near x = 0, between
+/// y = 1.75 and 2 and between z = 0 and 0.1.
+fn hanging_strip(world: &mut World) -> (PhysicsWorld3D, Entity) {
+    let root = model(world, |root| vec![piece("strip", root, Vec3::ZERO)]);
+    let mut physics = PhysicsWorld3D::default();
+    step(&mut physics, world, 60);
+    physics.prepare_queries(world);
+    (physics, root)
+}
+
+const THROUGH: Vec3 = Vec3::new(-1.0, COLLAR.y - 0.1, 0.05);
+
+fn ray() -> RayQuery3D {
+    RayQuery3D {
+        from: THROUGH,
+        direction: Vec3::X,
+        max_distance: 2.0,
+        options: QueryOptions3D::default(),
+    }
+}
+
+#[test]
+fn a_ray_through_a_tail_does_not_see_it() {
+    let mut world = World::new();
+    let (mut physics, _) = hanging_strip(&mut world);
+    assert_eq!(physics.intersect_ray("test", &ray()).unwrap(), None);
+}
+
+#[test]
+fn a_shape_cast_through_a_tail_does_not_see_it() {
+    let mut world = World::new();
+    let (mut physics, _) = hanging_strip(&mut world);
+    let query = ShapeCastQuery3D {
+        shape: ColliderShape3D::Sphere { radius: 0.02 },
+        ray: ray(),
+    };
+    assert_eq!(physics.cast_shape("test", &query).unwrap(), None);
+}
+
+#[test]
+fn an_overlap_on_a_tail_does_not_see_it() {
+    let mut world = World::new();
+    let (mut physics, _) = hanging_strip(&mut world);
+    let query = ShapeOverlapQuery3D {
+        shape: ColliderShape3D::Sphere { radius: 0.1 },
+        position: Vec3::new(0.0, COLLAR.y - 0.1, 0.05),
+        options: QueryOptions3D::default(),
+    };
+    assert_eq!(physics.intersect_shape("test", &query).unwrap(), Vec::new());
+}
+
+#[test]
+fn a_character_that_moves_through_a_tail_does_not_see_it() {
+    let mut world = World::new();
+    let character = world.spawn();
+    world.insert_component(
+        character,
+        Transform3D::from_xyz(THROUGH.x, THROUGH.y, THROUGH.z),
+    );
+    world.insert_component(character, CharacterBody::default());
+    let capsule = ColliderShape3D::Capsule {
+        radius: 0.05,
+        height: 0.15,
+    };
+    world.insert_component(
+        character,
+        Collider3D {
+            shape: capsule,
+            ..Default::default()
+        },
+    );
+    let (mut physics, _) = hanging_strip(&mut world);
+    let mut position = THROUGH;
+    for _ in 0..10 {
+        let movement = physics
+            .move_and_slide(&CharacterMove3D {
+                entity: character,
+                position,
+                rotation: Quat::IDENTITY,
+                velocity: Vec3::X * 12.0,
+                settings: CharacterBody::default(),
+                fixed_dt: 1.0 / 60.0,
+            })
+            .unwrap();
+        assert!(movement.collisions.is_empty(), "{:?}", movement.collisions);
+        position = movement.position;
+    }
+    assert!(position.x > 0.9, "the character stops at {position}");
+}
+
+#[test]
+fn a_trigger_zone_gives_no_event_for_a_tail() {
+    let mut world = World::new();
+    let zone = world.spawn();
+    world.insert_component(zone, Transform3D::from_xyz(0.0, COLLAR.y - 0.1, 0.05));
+    let shape = ColliderShape3D::Box {
+        half_extents: Vec3::splat(0.3),
+    };
+    world.insert_component(
+        zone,
+        Collider3D {
+            shape,
+            sensor: true,
+            ..Default::default()
+        },
+    );
+    let root = model(&mut world, |root| vec![piece("strip", root, Vec3::ZERO)]);
+    let mut physics = PhysicsWorld3D::default();
+    for _ in 0..60 {
+        physics.prepare_step(&mut world);
+        physics.step(&mut world);
+        let events = &world.get_resource::<PhysicsEvents>().unwrap().0;
+        assert!(
+            events
+                .iter()
+                .all(|event| event.first != root && event.second != root),
+            "{events:?}"
+        );
+    }
 }
