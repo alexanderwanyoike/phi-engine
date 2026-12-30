@@ -34,6 +34,8 @@ pub struct ClothBodyPiece {
     pub mask: Option<Vec<String>>,
     /// The nearest bone above all bones of the piece.
     pub anchor: Entity,
+    /// The body that the piece goes with in a teleport of that body.
+    pub followed: Option<Entity>,
     /// The pin of each particle of the pinned rows in this step, in particle order. A pin is a
     /// state and not a request, so a new build applies it again.
     pub pins: Vec<ClothPin>,

@@ -12,7 +12,7 @@ use crate::{
 /// The top of a box below the collar, where the strip falls.
 const SHELF_TOP: f32 = COLLAR.y - 0.15;
 
-fn world_with_layers() -> World {
+pub(super) fn world_with_layers() -> World {
     let mut world = World::new();
     let names = ["world", "cloth", "other"].map(str::to_owned).to_vec();
     world.insert_resource(CollisionLayerNames::new(names).unwrap());
@@ -205,7 +205,7 @@ const CAPSULE_HALF_HEIGHT: f32 = 0.15;
 const CAPSULE_AT: Vec3 = Vec3::new(0.0, COLLAR.y - 0.25, 0.05);
 
 /// A character with the layer `world` whose capsule stands on the hanging strip.
-fn spawn_character(world: &mut World, at: Vec3) -> Entity {
+pub(super) fn spawn_character(world: &mut World, at: Vec3) -> Entity {
     let character = world.spawn();
     world.insert_component(character, Transform3D::from_xyz(at.x, at.y, at.z));
     world.insert_component(character, CharacterBody::default());

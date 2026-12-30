@@ -8,10 +8,11 @@ use rapier3d::dynamics::{
     SoftBody, SoftBodyBuilder, SoftBodyHandle, SoftBodyMaterial, SpringCoefficients,
 };
 use rapier3d::geometry::{ColliderBuilder, InteractionGroups};
-use rapier3d::math::Vector;
+use rapier3d::math::{Pose, Vector};
 use rapier3d::pipeline::PhysicsWorld as RapierWorld;
 
 use super::rapier_math::vector;
+use crate::dim3::body::PhysicsBody;
 use crate::dim3::collider::collision_groups;
 
 /// The spring frequency of a stiffness of 1, from the tuning of the first cloth prototype.
@@ -37,6 +38,8 @@ struct SoftPiece {
     name: String,
     build: u64,
     handle: SoftBodyHandle,
+    /// The followed body and its Rapier pose at the end of the last step.
+    followed_at_step_end: Option<(Entity, Pose)>,
 }
 
 impl ClothSync {
@@ -47,16 +50,17 @@ impl ClothSync {
         &mut self,
         world: &World,
         layers: &CollisionLayerNames,
+        bodies: &BTreeMap<u32, PhysicsBody>,
         rapier: &mut RapierWorld,
     ) {
-        let bodies: BTreeMap<u32, (Entity, &ClothBody)> = world
+        let models: BTreeMap<u32, (Entity, &ClothBody)> = world
             .query::<ClothBody>()
             .into_iter()
             .map(|(root, body)| (root.index, (root, body)))
             .collect();
         self.models.retain(|index, model| {
             // A despawn and a spawn in one phase can use the same index again.
-            let stays = bodies
+            let stays = models
                 .get(index)
                 .is_some_and(|(root, _)| *root == model.root);
             if !stays {
@@ -66,7 +70,7 @@ impl ClothSync {
             }
             stays
         });
-        for (index, (root, body)) in bodies {
+        for (index, (root, body)) in models {
             let model = self.models.entry(index).or_insert_with(|| ClothModel {
                 root,
                 pieces: Vec::new(),
@@ -81,9 +85,18 @@ impl ClothSync {
             let mut old = std::mem::take(&mut model.pieces);
             for entry in &body.pieces {
                 let found = old.iter().position(|piece| piece.name == entry.name);
+                // The teleport comes first, so that a build that keeps the particles takes them
+                // from the new place.
                 let piece = match found.map(|at| old.remove(at)) {
-                    Some(piece) if piece.build == entry.build => piece,
-                    piece => build(root, entry, piece, layers, rapier),
+                    Some(piece) => {
+                        teleport(&piece, bodies, rapier);
+                        if piece.build == entry.build {
+                            piece
+                        } else {
+                            build(root, entry, Some(piece), layers, rapier)
+                        }
+                    }
+                    None => build(root, entry, None, layers, rapier),
                 };
                 pin(&mut rapier.soft_bodies[piece.handle], entry);
                 model.pieces.push(piece);
@@ -97,9 +110,14 @@ impl ClothSync {
 
     /// Copies the particles into the entries after the Rapier step and after the poses of the
     /// bodies are written.
-    pub(crate) fn write_back(&self, world: &mut World, rapier: &RapierWorld) {
+    pub(crate) fn write_back(
+        &mut self,
+        world: &mut World,
+        bodies: &BTreeMap<u32, PhysicsBody>,
+        rapier: &RapierWorld,
+    ) {
         let stopped = rapier.quarantine().soft_bodies();
-        for model in self.models.values() {
+        for model in self.models.values_mut() {
             let anchors: Vec<_> = world
                 .get_component::<ClothBody>(model.root)
                 .map(|body| {
@@ -113,7 +131,13 @@ impl ClothSync {
                 continue;
             };
             // The sync left the soft pieces in the order of the entries.
-            for ((entry, anchor), piece) in body.pieces.iter_mut().zip(anchors).zip(&model.pieces) {
+            for ((entry, anchor), piece) in
+                body.pieces.iter_mut().zip(anchors).zip(&mut model.pieces)
+            {
+                piece.followed_at_step_end = entry.followed.and_then(|followed| {
+                    let body = physics_body(bodies, followed)?;
+                    Some((followed, *rapier.bodies[body.handle].position()))
+                });
                 let soft_body = &rapier.soft_bodies[piece.handle];
                 if stopped.contains(&piece.handle) {
                     tracing::warn!(
@@ -246,7 +270,39 @@ fn build(
         name: entry.name.clone(),
         build: entry.build,
         handle,
+        followed_at_step_end: None,
     }
+}
+
+fn physics_body(bodies: &BTreeMap<u32, PhysicsBody>, entity: Entity) -> Option<&PhysicsBody> {
+    bodies
+        .get(&entity.index)
+        .filter(|body| body.entity == entity)
+}
+
+/// After a teleport of the followed body, each particle moves with the change of the Rapier pose
+/// of that body since the last step, and stops. So the cloth keeps its shape and gets no speed.
+/// The body is the one of the last step, because a ragdoll that starts or stops in the phase of
+/// the teleport changes the followed body, and the old body teleported with the character.
+fn teleport(piece: &SoftPiece, bodies: &BTreeMap<u32, PhysicsBody>, rapier: &mut RapierWorld) {
+    let Some((followed, old)) = piece.followed_at_step_end else {
+        return;
+    };
+    let Some(body) = physics_body(bodies, followed) else {
+        return;
+    };
+    let new = *rapier.bodies[body.handle].position();
+    if !body.teleport_since_step || new == old {
+        return;
+    }
+    let change = new * old.inverse();
+    let soft_body = &mut rapier.soft_bodies[piece.handle];
+    for index in 0..soft_body.num_particles() {
+        let place = change.transform_point(soft_body.particle_position(index));
+        soft_body.set_particle_position(index, place);
+        soft_body.set_particle_velocity(index, Vector::ZERO);
+    }
+    soft_body.wake_up();
 }
 
 fn particles(soft_body: &SoftBody) -> Vec<(Vector, Vector)> {

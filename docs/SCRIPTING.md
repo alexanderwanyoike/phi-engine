@@ -2030,6 +2030,8 @@ export class Lift extends Component {
 }
 ```
 
+The cloth of a model goes with its followed body in a teleport, with its shape and no speed. The followed body is the first dynamic body or character body at the anchor of the piece or above it, past the kinematic and fixed bodies. With no such body, it is the nearest body at the anchor or above it. A character that respawns thus keeps its scarf on its shoulders, also when its ragdoll starts or stops in the same phase. A model with no body at its anchor or above it, such as a flag on a pole with no body that a script moves, cannot teleport its cloth. The script must turn the piece off and on in the same phase, so that the piece starts again from its rest shape at the new place. The script API of cloth pieces is not available yet.
+
 ### Joints
 
 A joint holds the body of an entity to the nearest body above it. Give it in the blueprint of a new entity. This drone has a panel on a hinge at the left edge of the panel:

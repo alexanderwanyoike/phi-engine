@@ -6,6 +6,9 @@ mod cloth_rest;
 mod follow_cloth;
 #[cfg(test)]
 mod follow_cloth_tests;
+mod followed_body;
+#[cfg(test)]
+mod followed_body_tests;
 mod free_bone_rest;
 mod grid_frame;
 mod rest_shape;

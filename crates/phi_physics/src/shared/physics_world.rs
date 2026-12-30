@@ -184,7 +184,8 @@ impl PhysicsWorld {
         };
         self.drives
             .sync(world, &self.bodies, &mut self.rapier, this_step);
-        self.cloth.sync(world, &self.query_layers, &mut self.rapier);
+        self.cloth
+            .sync(world, &self.query_layers, &self.bodies, &mut self.rapier);
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
@@ -272,7 +273,7 @@ impl PhysicsWorld {
                 }
             }
             poses.0.sort_unstable_by_key(|pose| pose.entity.index);
-            self.cloth.write_back(world, &self.rapier);
+            self.cloth.write_back(world, &self.bodies, &self.rapier);
             for body in self.bodies.values_mut() {
                 if body.is_moving() && has_interpolated_body(world, body.entity) {
                     let mut interpolation = world
