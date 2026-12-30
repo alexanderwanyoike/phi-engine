@@ -117,6 +117,14 @@ function readWorld3d(t: WireTransform3D): WorldTransform3D {
   );
 }
 
+type LocalHost = typeof globalThis & { __phiLocalTransform?: (id: number) => string };
+
+/** The local 3D transform that Rust gives on demand, or null to keep the transform of the scripts. */
+export function readLocal(id: number): WireTransform3D | null {
+  const { __phiLocalTransform: read } = globalThis as LocalHost;
+  return read ? (JSON.parse(read(id)) as WireTransform3D | null) : null;
+}
+
 type WorldHost = typeof globalThis & { __phiWorldTransform?: (id: number) => string };
 type WorldResult = { Ok: WireTransforms } | { Err: string };
 

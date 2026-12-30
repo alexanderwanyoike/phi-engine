@@ -22,7 +22,7 @@ import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
 import type { SpotLight } from '../scene/SpotLight';
 import type { Sprite2D } from '../scene/Sprite2D';
-import { engineData } from './internal';
+import { engineData, readOnDemand } from './internal';
 import { validateColliderLayers } from './validateCollisionLayers';
 import type { RuntimeEntity } from './RuntimeEntity';
 
@@ -197,7 +197,10 @@ export class EntityValues {
   }
 
   /** Finds out if the 3D transform has no change since the last comparison. */
-  matchesTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
+  matchesTransform3D(entity: RuntimeEntity): boolean {
+    // A read on demand replaces the last values, so it must come before they are kept.
+    entity[readOnDemand]();
+    const { hasTransform3d, transform3d: t } = entity;
     const old = this.transform3d;
     if (!old || !hasTransform3d) return !old && !hasTransform3d;
     return (
@@ -259,7 +262,9 @@ export class EntityValues {
     return !hasTransform2d || old.x !== t.x || old.y !== t.y;
   }
 
-  hasPositionChange3d({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
+  hasPositionChange3d(entity: RuntimeEntity): boolean {
+    entity[readOnDemand]();
+    const { hasTransform3d, transform3d: t } = entity;
     const old = this.transform3d;
     if (!old) return hasTransform3d;
     return !hasTransform3d || old.x !== t.x || old.y !== t.y || old.z !== t.z;

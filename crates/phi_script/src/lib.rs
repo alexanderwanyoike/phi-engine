@@ -26,6 +26,7 @@ mod display_call_error;
 mod display_calls;
 mod entity_write;
 mod image_sizes;
+mod local_reads;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;

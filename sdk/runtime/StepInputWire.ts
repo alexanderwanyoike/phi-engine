@@ -100,6 +100,8 @@ export interface StepInputWire {
   local_transforms: WireTransformUpdate[];
   /** The components that other tools changed after the scripts last had them. */
   entity_updates: WireEntityUpdate[];
+  /** The entities whose 3D transform the scripts read on demand in this phase. Rust leaves out an empty list. */
+  local_reads?: number[];
   stale_tree: boolean;
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];

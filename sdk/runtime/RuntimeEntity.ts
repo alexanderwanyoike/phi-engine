@@ -137,6 +137,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   private snapshotPhase = -1;
 
+  /** The phase of the last on-demand read of the 3D transform. */
+  private localPhase = -1;
+
   private phaseWorld2d: WorldTransform2D | undefined;
 
   private phaseWorld3d: WorldTransform3D | undefined;
@@ -182,6 +185,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
         `entity.transform3d needs a Transform3D, such as new Transform3D({ x: 1 }). It got ${describeTransformValue(value)}.`,
       );
     }
+    this[internal.readOnDemand]();
     const owner = value instanceof Transform3D ? value[internal.transformOwner] : undefined;
     const own = owner === null || owner === this ? value : new Transform3D(value);
     this.#transform3d = adopt(this, this.#transform3d, own);
@@ -190,6 +194,12 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   [internal.markChanged](): void {
     this.world[internal.markEntityChanged](this);
+  }
+
+  [internal.readOnDemand](): void {
+    if (this.localPhase === this.world.phase) return;
+    this.localPhase = this.world.phase;
+    this.world[internal.readLocalTransform](this);
   }
 
   get isAlive(): boolean {
@@ -488,6 +498,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
    * the runtime reports each error after cleanup.
    */
   [internal.markEntityDestroyed](): string[] {
+    // The read of a removed bone in ADR 0018.
+    this[internal.readOnDemand]();
     this.alive = false;
     const errors: string[] = [];
     for (const comp of this.components) {
