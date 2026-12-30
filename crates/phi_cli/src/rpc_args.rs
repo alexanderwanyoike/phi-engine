@@ -27,6 +27,7 @@ fn rpc_request(
     Ok(match cmd {
         "state" if arg.is_none() => ("engine.state", json!({})),
         "list" if arg.is_none() => ("scene.list", json!({})),
+        "tree" if arg.is_none() => ("scene.tree", json!({})),
         "export" if arg.is_none() => ("scene.export", json!({})),
         "bloom" => {
             let bloom = number(cmd, "a finite number, such as 0.5", arg)?;
@@ -108,6 +109,7 @@ fn wrong_number(command: &str, needs: &'static str, arg: Option<&str>) -> RpcReq
 pub(crate) const RPC_COMMANDS: &[&str] = &[
     "state",
     "list",
+    "tree",
     "export",
     "export-prefab",
     "bloom",
