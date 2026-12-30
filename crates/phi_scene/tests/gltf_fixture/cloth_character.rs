@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 #[path = "animation.rs"]
 mod animation;
 #[path = "glb.rs"]
-mod glb;
+pub mod glb;
 
 pub const TAIL_ROWS: usize = 31;
 pub const TAIL_COLUMNS: usize = 3;

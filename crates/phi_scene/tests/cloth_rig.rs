@@ -2,8 +2,6 @@
 
 #[path = "gltf_fixture/cloth_character.rs"]
 mod cloth_character;
-#[path = "gltf_fixture/glb.rs"]
-mod glb;
 
 use std::collections::BTreeMap;
 
@@ -16,7 +14,7 @@ use phi_scene::{
 };
 use serde_json::{json, Value};
 
-use cloth_character::{cloth_character, tail_bones, TAIL_COLUMNS, TAIL_ROWS};
+use cloth_character::{cloth_character, glb, tail_bones, TAIL_COLUMNS, TAIL_ROWS};
 
 const MODEL: &str = "assets/models/cloth.glb";
 const FLAG: &str = "assets/models/flag.glb";
