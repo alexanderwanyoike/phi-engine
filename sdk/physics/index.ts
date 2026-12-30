@@ -12,6 +12,7 @@ export { Collider3D, type Collider3DOptions } from './Collider3D';
 export type { ColliderShape2D } from './ColliderShape2D';
 export type { ColliderShape3D } from './ColliderShape3D';
 export { ClothPiece } from './ClothPiece';
+export type { ClothName } from './ClothName';
 export type { ClothPatch } from './ClothPatch';
 export { PhysicsRig } from './PhysicsRig';
 export type { PhysicsRigKey } from './PhysicsRigKey';

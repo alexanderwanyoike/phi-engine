@@ -62,6 +62,8 @@ mod names_file_state;
 #[cfg(any(target_arch = "wasm32", test))]
 mod page_display;
 #[cfg(not(target_arch = "wasm32"))]
+mod placement_files;
+#[cfg(not(target_arch = "wasm32"))]
 mod player_files;
 mod player_settings;
 mod plugins_meta;

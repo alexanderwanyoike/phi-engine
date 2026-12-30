@@ -38,6 +38,7 @@ declare module "phi-engine/game" {
         "step": "Walk";
       };
     };
+    cloth: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
     cubeMaps: never;
