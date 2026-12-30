@@ -3,8 +3,9 @@
 use phi_core::{App, Entity, Name, Quat, Transform2D, Transform3D};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{
-    render_world_transform_3d, set_parent, Body, BodyKind, InterpolatedPose3D, KeepTransform,
-    PhysicsInterpolationEnabled, PrefabInstance,
+    render_world_transform_2d, render_world_transform_3d, set_parent, Body, BodyKind,
+    InterpolatedPose2D, InterpolatedPose3D, KeepTransform, PhysicsInterpolationEnabled,
+    PhysicsTeleport2D, PhysicsTeleport3D, PrefabInstance,
 };
 use serde_json::{json, Value};
 
@@ -230,27 +231,53 @@ fn a_world_position_gives_the_local_transform_under_the_parent() {
     assert_eq!(call(&mut game, method, params).unwrap_err().0, -32602);
 }
 
+/// A dynamic 2D body and a dynamic 3D body at the origin, after a fixed step.
+fn add_bodies(game: &mut Game) -> [Entity; 2] {
+    let [flat, solid] = ["flat", "solid"].map(|name| game.add(name, None));
+    let world = &mut game.app.world;
+    for body in [flat, solid] {
+        let kind = BodyKind::Dynamic;
+        world.insert_component(
+            body,
+            Body {
+                kind,
+                ..Body::default()
+            },
+        );
+    }
+    world.insert_component(flat, Transform2D::default());
+    world.insert_component(flat, InterpolatedPose2D::new(Transform2D::default()));
+    world.insert_component(solid, Transform3D::default());
+    world.insert_component(solid, InterpolatedPose3D::new(Transform3D::default()));
+    world.insert_resource(PhysicsInterpolationEnabled(true));
+    [flat, solid]
+}
+
+/// If physics takes the last move of each body as a teleport.
+fn teleports(game: &Game, [flat, solid]: [Entity; 2]) -> [bool; 2] {
+    let world = &game.app.world;
+    [
+        world.get_component::<PhysicsTeleport2D>(flat).is_some(),
+        world.get_component::<PhysicsTeleport3D>(solid).is_some(),
+    ]
+}
+
 /// The picture blends the last two fixed poses of a body, so an old pose would stay in the picture.
 #[test]
-fn a_world_position_of_a_body_is_in_the_picture_at_once() {
+fn a_world_position_of_a_body_is_a_teleport_and_in_the_picture_at_once() {
     let mut game = Game::new();
-    let start = Transform3D::default();
-    let body = game.add_3d("body", None, start);
-    let world = &mut game.app.world;
-    world.insert_component(
-        body,
-        Body {
-            kind: BodyKind::Dynamic,
-            ..Body::default()
-        },
-    );
-    world.insert_component(body, InterpolatedPose3D::new(start));
-    world.insert_resource(PhysicsInterpolationEnabled(true));
+    let bodies @ [flat, solid] = add_bodies(&mut game);
 
-    let params = json!({ "id": body.to_u64(), "position": [0.0, 7.0, 0.0] });
-    call(&mut game, "scene.set_world_position", params).unwrap();
+    for (body, position) in [(flat, json!([0, 7])), (solid, json!([0, 7, 0]))] {
+        let params = json!({ "id": body.to_u64(), "position": position });
+        call(&mut game, "scene.set_world_position", params).unwrap();
+    }
 
-    let shown = render_world_transform_3d(&game.app.world, body).unwrap();
+    assert_eq!(teleports(&game, bodies), [true, true]);
+    let world = &game.app.world;
+    let shown = render_world_transform_2d(world, flat).unwrap();
+    assert_eq!(shown.affine.translation.y, 7.0);
+    let shown = render_world_transform_3d(world, solid).unwrap();
     assert_eq!(shown.0.translation.y, 7.0);
 }
 
