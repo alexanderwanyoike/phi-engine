@@ -199,9 +199,10 @@ struct StepStates(Vec<GameState>);
 
 #[test]
 fn frame_times_of_1_30_1_60_and_1_144_give_the_same_bones_after_each_fixed_step() {
-    let runs: Vec<Vec<GameState>> = [(60, 1.0 / 30.0), (120, 1.0 / 60.0), (288, 1.0 / 144.0)]
+    let seconds = STEPS as u32 / 60;
+    let runs: Vec<Vec<GameState>> = [30, 60, 144]
         .into_iter()
-        .map(|(frames, dt)| {
+        .map(|rate| {
             let mut app = game(&scene());
             app.world.insert_resource(StepStates::default());
             app.add_system(Stage::FixedPostUpdate, |world: &mut World| {
@@ -212,18 +213,27 @@ fn frame_times_of_1_30_1_60_and_1_144_give_the_same_bones_after_each_fixed_step(
                     .0
                     .push(state);
             });
-            app.step_frames(frames, dt);
+            app.step_frames(seconds * rate, 1.0 / rate as f32);
             assert_no_script_error(&app);
             app.world.remove_resource::<StepStates>().unwrap().0
         })
         .collect();
-    // A sum of frame times can end just below or above the last step of the two seconds.
+    // A sum of frame times can end just below or above the last step of the round.
     let steps = runs.iter().map(Vec::len).min().unwrap();
-    assert!(steps >= 119, "{steps} fixed steps");
+    assert!(steps >= STEPS - 1, "{steps} fixed steps");
     let steps = runs[0].iter().zip(&runs[1]).zip(&runs[2]).enumerate();
     for (step, ((at_30, at_60), at_144)) in steps {
         assert!(at_30 == at_60, "1/30 and 1/60 differ after step {step}");
         assert!(at_60 == at_144, "1/60 and 1/144 differ after step {step}");
+    }
+    let replayed = played().states.iter();
+    let framed = runs[1].iter().skip(EACH - 1).step_by(EACH);
+    for (index, (replayed, framed)) in replayed.zip(framed).enumerate() {
+        let step = (index + 1) * EACH;
+        assert!(
+            replayed == framed,
+            "the frames and the replay differ after step {step}"
+        );
     }
 }
 
