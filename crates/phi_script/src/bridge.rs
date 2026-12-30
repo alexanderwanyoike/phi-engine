@@ -15,8 +15,8 @@ use phi_input::{
 };
 use phi_render::DisplayControl;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
-    SceneCommand, SceneError, SceneLibrary, SetClothArgs, WorldPosition,
+    apply_scene_command, descendants, despawn_tree, set_hidden, ComponentFile, PhysicsFields,
+    PostProcessPatch, SceneCommand, SceneError, SceneLibrary, SetClothArgs, WorldPosition,
 };
 use phi_ui::{UiTree, UiViewport};
 use std::collections::{HashMap, HashSet};
@@ -103,6 +103,7 @@ pub fn apply_runtime_commands(
                 parent,
                 name,
                 tag,
+                hidden,
                 transform2d,
                 transform3d,
                 render,
@@ -142,6 +143,9 @@ pub fn apply_runtime_commands(
                     });
                     world.despawn(entity);
                     continue;
+                }
+                if hidden {
+                    set_hidden(world, entity, true);
                 }
                 if let Some(raw) = particles {
                     if let Err(error) = crate::particle_commands::spawn(world, entity, raw) {
@@ -189,6 +193,7 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::SyncEntity {
                 id,
+                hidden,
                 transform2d,
                 transform3d,
                 render,
@@ -196,6 +201,11 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
+                        // The scripts send `hidden` once, so a refused value of this command
+                        // must not lose it.
+                        if let Some(hidden) = hidden {
+                            set_hidden(world, entity, hidden);
+                        }
                         let write = EntityWrite {
                             transform2d,
                             transform3d,

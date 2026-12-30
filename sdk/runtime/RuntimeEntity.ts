@@ -19,6 +19,7 @@ import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
+import { describeOption } from './describeOption';
 import { describeTransformValue } from './transformCoordinates';
 import { readWorld, worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
 import type { Body2D } from '../physics/Body2D';
@@ -75,6 +76,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
   public name: string;
 
   public tag: string;
+
+  #visible = true;
 
   public hasTransform2d: boolean;
 
@@ -155,6 +158,27 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this.hasTransform2d = false;
     this.#transform3d = adopt(this, null, new Transform3D());
     this.hasTransform3d = false;
+  }
+
+  get visible(): boolean {
+    return this.#visible;
+  }
+
+  set visible(value: boolean) {
+    if (typeof value !== 'boolean') {
+      throw new TypeError(`entity.visible needs true or false. It got ${describeOption(value)}.`);
+    }
+    if (!this.isAlive) {
+      throw new Error(
+        `entity.visible: entity ${this.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
+      );
+    }
+    this.#visible = value;
+    this[internal.markChanged]();
+  }
+
+  get isVisibleInTree(): boolean {
+    return this.#visible && (this.parentEntity?.isVisibleInTree ?? true);
   }
 
   get transform2d(): Transform2D {

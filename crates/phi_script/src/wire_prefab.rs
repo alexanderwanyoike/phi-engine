@@ -22,6 +22,8 @@ pub(crate) struct WirePrefabNode<'a> {
     parent_index: Option<usize>,
     name: Option<&'a str>,
     tag: Option<&'a str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    hidden: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     animator: Option<WireAnimatorData>,
     /// The parts of the rig of a model node, so a script that spawns the prefab can start it in
@@ -61,6 +63,7 @@ impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
             parent_index: node.parent_index,
             name: entity.name.as_deref(),
             tag: entity.tag.as_deref(),
+            hidden: entity.hidden,
             animator: node
                 .animator
                 .as_ref()
@@ -104,6 +107,7 @@ pub struct SpawnPrefabCommand {
     parent: Option<i64>,
     name: Option<String>,
     tag: Option<String>,
+    hidden: Option<bool>,
     transform2d: Option<WireTransform2D>,
     transform3d: Option<WireTransform3D>,
 }
@@ -144,7 +148,7 @@ impl SpawnPrefabCommand {
             prefab: self.path,
             name: self.name,
             tag: self.tag,
-            hidden: None,
+            hidden: self.hidden,
             transform2d: self.transform2d.map(|value| Transform2DOverride {
                 position: Some(Vec2::new(value.x, value.y)),
                 rotation: Some(value.rotation),

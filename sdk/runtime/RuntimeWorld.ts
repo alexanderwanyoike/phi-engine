@@ -199,7 +199,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
         entities.push(entity);
         entity[setEntityParent](nodeParent);
         if (nodeParent) entity[setUseWorldSnapshot](true);
-        this.sync.sharedValues.delete(id);
+        this.sync.sharedValues.set(id, new EntityValues(!node.hidden));
       }
       nodes.forEach((node, index) => {
         if (node.rig) this.spawnRig(entities[index], node.rig, entities);
@@ -207,6 +207,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
       const [root] = entities;
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
+      if (options.visible !== undefined) root.visible = options.visible;
       applyPrefabTransforms(root, transforms);
       const data = serializeEntity(root, this.collisionLayers);
       this.pendingSpawns.push({
@@ -216,6 +217,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
         parent: parent?.id ?? null,
         name: options.name,
         tag: options.tag,
+        hidden: options.visible === undefined ? undefined : !options.visible,
         transform2d: transforms.transform2d && data.transform2d,
         transform3d: transforms.transform3d && data.transform3d,
       });
@@ -304,6 +306,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
+    if (blueprint.visible !== undefined) entity.visible = blueprint.visible;
 
     if (transform2d || blueprint.sprite2d || blueprint.collider2d || blueprint.textureCamera2d) {
       if (transform2d) applyTransform2DValues(entity.transform2d, transform2d);
@@ -336,7 +339,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
       }
     }
 
-    this.sync.addEntity(entity);
+    this.sync.addEntity(entity, new EntityValues(entity.visible));
     entities.push(entity);
     entity[setEntityParent](parent);
     if (parent) entity[setUseWorldSnapshot](true);
@@ -441,6 +444,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
     source?: string,
   ): RuntimeEntity {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
+    entity.visible = !we.hidden;
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
@@ -453,7 +457,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
     if (we.animator) entity[syncAnimator](we.animator, this.output);
     if (we.particles) entity[syncParticles](we.particles, this.output);
     // Store the values from Rust now, because component properties can change them.
-    const values = new EntityValues();
+    const values = new EntityValues(entity.visible);
     values.update(entity, this.collisionLayers);
     if (attachScripts && we.scripts) {
       for (const s of we.scripts) {
@@ -465,8 +469,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
         }
       }
     }
-    this.sync.addEntity(entity);
-    this.sync.sharedValues.set(we.id, values);
+    this.sync.addEntity(entity, values);
     return entity;
   }
 
