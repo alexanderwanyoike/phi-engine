@@ -57,7 +57,8 @@ pub fn app_of(
 ) -> App {
     let mut app = App::new();
     app.insert_resource(PhysicsSettings {
-        layers: CollisionLayerNames::new(vec!["world".into(), "cloth".into()]).unwrap(),
+        layers: CollisionLayerNames::new(vec!["world".into(), "cloth".into(), "parts".into()])
+            .unwrap(),
         ..PhysicsSettings::default()
     });
     app.add_plugin(Physics3DPlugin).add_plugin(AnimationPlugin);

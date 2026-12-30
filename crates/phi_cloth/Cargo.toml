@@ -16,4 +16,5 @@ gltf-json = { version = "1.4.1", features = ["names"] }
 phi_animation.workspace = true
 phi_asset.workspace = true
 phi_physics.workspace = true
+phi_ragdoll.workspace = true
 serde_json.workspace = true
