@@ -315,3 +315,29 @@ fn a_command_cannot_change_the_physics_of_a_free_bone_of_cloth() {
         "a bone of a pinned row has the refusal of each bone: {error}"
     );
 }
+
+fn set_rig(world: &mut World, pieces: Vec<Value>) -> Result<(), String> {
+    let rig = json!({ "layers": ["cloth"], "mask": ["world"], "cloth": pieces });
+    let id = named(world, "Body").to_u64();
+    let command = json!({ "type": "set_physics_rig", "id": id, "rig": rig });
+    let command: SceneCommand = serde_json::from_value(command).unwrap();
+    apply_scene_command(world, command)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+fn changed_tail_b() -> Value {
+    let mut tail_b = tail("tail_b", 'B');
+    tail_b["damping"] = json!(2);
+    tail_b
+}
+
+#[test]
+fn a_rig_with_only_cloth_needs_no_ragdoll_plugin() {
+    let mut world = world();
+    assert_eq!(
+        set_rig(&mut world, vec![tail("tail_a", 'A'), changed_tail_b()]),
+        Ok(())
+    );
+    assert_eq!(piece(&world, 1).file.damping, 2.0);
+}
