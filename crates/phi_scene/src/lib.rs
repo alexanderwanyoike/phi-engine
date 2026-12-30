@@ -60,6 +60,7 @@ mod image_path;
 mod image_sampler;
 mod imported_model_node;
 mod interpolation;
+mod kept_cloth;
 mod keyframes;
 mod layer_names;
 mod marker_check;
