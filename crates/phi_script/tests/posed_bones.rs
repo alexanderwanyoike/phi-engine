@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
-use phi_core::{App, Color, Entity, Name, Transform3D, Vec3};
+use phi_core::{App, Color, Entity, Name, Quat, Transform3D, Vec3};
 use phi_input::InputPlugin;
 use phi_scene::{
-    set_parent, ClipPose, KeepTransform, PointLight, SceneDocument, SceneLibrary, ScenePlugin,
-    ScriptAttachment, ScriptComponents,
+    set_parent, Body, BodyKind, BodyPose3D, BodyPoses3D, ClipPose, KeepTransform, PointLight,
+    SceneDocument, SceneLibrary, ScenePlugin, ScriptAttachment, ScriptComponents,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 use serde_json::json;
@@ -188,6 +188,37 @@ fn a_failed_step_keeps_the_script_write_of_the_bone() {
     app.step_frames(2, 1.0 / 60.0);
 
     assert_eq!(position(&app, bone), Vec3::new(2.0, 7.0, 0.0));
+}
+
+#[test]
+fn a_failed_step_keeps_the_script_write_of_a_bone_that_physics_moves() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    app.world.insert_component(
+        bone,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        },
+    );
+    let writer = add_scripted(&mut app, "WriteAndThrowOnSignal");
+    run(&mut app);
+    signal(&mut app, writer);
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    let moved = Vec3::new(3.0, 0.0, 0.0);
+    *place(&mut app, bone) = moved;
+    app.insert_resource(BodyPoses3D(vec![BodyPose3D {
+        entity: bone,
+        position: moved,
+        rotation: Quat::IDENTITY,
+        linear_velocity: Vec3::ZERO,
+        angular_velocity: Vec3::ZERO,
+    }]));
+    app.tick(0.0);
+
+    assert_eq!(position(&app, bone).y, 7.0);
 }
 
 #[test]

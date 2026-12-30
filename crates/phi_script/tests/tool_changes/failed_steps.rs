@@ -82,6 +82,17 @@ impl Game {
     fn show(&mut self) {
         self.app.world.remove_component::<Hidden>(self.target);
     }
+
+    fn add_body(&mut self) {
+        let body = Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        };
+        self.app.world.insert_component(self.target, body);
+        self.app
+            .world
+            .insert_component(self.target, Collider2D::default());
+    }
 }
 
 #[test]
@@ -220,14 +231,7 @@ fn an_entity_that_a_tool_removes_after_a_failed_step_leaves_the_scripts() {
 
 fn game_with_a_body() -> Game {
     let mut game = Game::start();
-    let body = Body {
-        kind: BodyKind::Dynamic,
-        ..Body::default()
-    };
-    game.app.world.insert_component(game.target, body);
-    game.app
-        .world
-        .insert_component(game.target, Collider2D::default());
+    game.add_body();
     pose_target(&mut game, 0.0, 0.0);
     game.good_step();
     game
@@ -268,4 +272,25 @@ fn a_tool_that_moves_a_body_back_after_a_failed_step_reaches_the_scripts() {
     game.good_step();
 
     assert_eq!(game.reported().position.x, 0.0);
+}
+
+#[test]
+fn a_script_move_of_a_body_from_a_failed_step_stays_when_the_next_step_has_a_pose() {
+    let old_pose = 0.0;
+    let failed_pose = 3.0;
+    for next_pose in [old_pose, failed_pose, 4.0] {
+        let mut game = Game::start();
+        let [breaker, ..] = game.breakers;
+        game.target = breaker;
+        game.add_body();
+        pose_target(&mut game, old_pose, 0.0);
+        game.good_step();
+        pose_target(&mut game, failed_pose, -2.0);
+        game.failed_step(0);
+
+        pose_target(&mut game, next_pose, 0.0);
+        game.good_step();
+
+        assert_eq!(x(&game.app, breaker), 5.0, "after the pose {next_pose}");
+    }
 }
