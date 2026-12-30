@@ -4,6 +4,8 @@
 
 #[path = "../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
 mod cloth_character;
+#[path = "support/cloth_pixels.rs"]
+mod cloth_pixels;
 mod level_render;
 #[path = "support/recording.rs"]
 mod recording;
@@ -12,6 +14,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Once, OnceLock};
 
+use cloth_pixels::{cloth_pixels, differing_pixels};
 use phi_asset::{AssetServer, DirReader};
 use phi_core::{App, Entity, Name, Stage, Vec3, World};
 use phi_engine::render::RenderLevel;
@@ -281,22 +284,6 @@ fn sky(zenith: [f32; 3], horizon: [f32; 3], glow: [f32; 3]) -> Value {
     })
 }
 
-/// The pixels of the red tails.
-fn tail_pixels(picture: &[u8]) -> usize {
-    picture
-        .chunks_exact(4)
-        .filter(|pixel| u16::from(pixel[0]) > u16::from(pixel[1]) + 40)
-        .count()
-}
-
-fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
-    first
-        .chunks_exact(4)
-        .zip(second.chunks_exact(4))
-        .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 24))
-        .count()
-}
-
 /// The picture of the gameplay camera at `CAPTURE_STEP`.
 fn capture(scene: &Value) -> Vec<u8> {
     let mut app = game(scene);
@@ -341,7 +328,7 @@ fn the_gameplay_camera_shows_the_tails_with_and_without_cloth_on_a_dark_and_a_br
             picture
         });
         for picture in [&with_cloth, &without_cloth] {
-            let tails = tail_pixels(picture);
+            let tails = cloth_pixels(picture);
             assert!(tails > 500, "{tails} pixels of the tails on the {name} sky");
         }
         let changed = differing_pixels(&with_cloth, &without_cloth);
