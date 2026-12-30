@@ -17,6 +17,8 @@ const MODEL: &str = "assets/models/hero.glb";
 const DT: f32 = 1.0 / 60.0;
 const CLOTH_ONLY: &str = "[project]\nname = 'Cloth scripts'\n[plugins]\ncloth = true\n[physics]\n\
                           layers = ['world', 'cloth']\n";
+const BOTH_PLUGINS: &str = "[project]\nname = 'Cloth scripts'\n[plugins]\nragdoll = true\n\
+                            cloth = true\n[physics]\nlayers = ['world', 'parts']\n";
 const RAGDOLL_ONLY: &str = "[project]\nname = 'Cloth scripts'\n[plugins]\nragdoll = true\n\
                             [physics]\nlayers = ['world', 'parts']\n";
 
@@ -283,6 +285,22 @@ fn a_piece_of_a_rig_with_no_cloth_plugin_gives_the_error_of_that_plugin() {
             "rig": true,
             "cloth": "Error: PhysicsRig.cloth needs the cloth plugin. \
                       Set cloth = true in [plugins] of phi.toml.",
+        })]
+    );
+}
+
+#[test]
+fn a_piece_of_a_rig_with_no_cloth_list_gives_the_hint_of_rust() {
+    let mut app = build(BOTH_PLUGINS, json!([hero(&["PluginErrors"], part_rig())]));
+    step(&mut app, 3);
+    let plugins = reports(&app, "plugins");
+    assert_eq!(
+        plugins,
+        [json!({
+            "test": "plugins",
+            "rig": true,
+            "cloth": "RangeError: The rig of assets/models/hero.glb has no cloth tail_a. \
+                      Give its model placement a physics_rig with a cloth list.",
         })]
     );
 }
