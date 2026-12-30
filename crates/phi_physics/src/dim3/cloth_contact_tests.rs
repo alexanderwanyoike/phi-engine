@@ -291,3 +291,20 @@ fn cloth_that_a_script_moves_below_another_character_touches_its_old_one() {
         "the strip goes {depth} into its old capsule"
     );
 }
+
+#[test]
+fn cloth_that_sleeps_in_its_capsule_wakes_when_a_script_moves_it_below_another_character() {
+    let mut world = world_with_layers();
+    let old = spawn_character(&mut world, CAPSULE_AT);
+    let new = spawn_character(&mut world, CAPSULE_AT + Vec3::X * 3.0);
+    let root = strip_below(&mut world, Some(old));
+    let mut physics = PhysicsWorld3D::default();
+    step(&mut physics, &mut world, 180);
+    let still = pieces(&world, root)[0].positions.clone();
+    step(&mut physics, &mut world, 1);
+    assert_eq!(pieces(&world, root)[0].positions, still, "the strip sleeps");
+    phi_scene::set_parent(&mut world, root, Some(new), phi_scene::KeepTransform::World).unwrap();
+    step(&mut physics, &mut world, 60);
+    let depth = depth_in_capsule(&pieces(&world, root)[0].positions, CAPSULE_AT);
+    assert!(depth > -0.005, "the strip stays {depth} in its old capsule");
+}
