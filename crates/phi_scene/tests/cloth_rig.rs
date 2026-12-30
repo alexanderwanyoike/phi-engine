@@ -513,3 +513,12 @@ fn a_piece_on_the_layers_of_the_parts_that_touches_them_needs_its_own_layers() {
          physics_rig.mask."
     );
 }
+
+#[test]
+fn a_piece_on_the_layers_and_mask_of_a_rig_whose_parts_touch_each_other_loads() {
+    let mut rig = cloth_rig();
+    rig["parts"] = json!([torso()]);
+    rig["mask"] = json!(["world", "parts"]);
+    let mut world = world(true, true);
+    try_spawn(&mut world, prefab(rig)).unwrap();
+}
