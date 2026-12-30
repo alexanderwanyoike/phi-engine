@@ -5,6 +5,10 @@ use crate::GlobalTransform3D;
 
 /// One piece of cloth for the physics step. The cloth plugin writes the fields up to `pins`
 /// before the step, and the 3D physics step writes the fields after them.
+///
+/// The physics step does not check the sizes, because the checks of the rig file fix them before
+/// Rapier sees them: 2 or more `columns`, 2 or more whole rows in `rest_positions`, and fewer
+/// `pins` than particles.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClothBodyPiece {
     /// The name of the piece in the rig, unique on its model.
@@ -21,13 +25,14 @@ pub struct ClothBodyPiece {
     pub stretch_stiffness: f32,
     pub bend_stiffness: f32,
     pub damping: f32,
-    /// In kilograms, for the whole piece.
+    /// In kilograms, for the whole piece. Rapier gives each particle the same part, the pinned
+    /// particles too.
     pub mass: f32,
+    /// The nearest bone above all bones of the piece.
+    pub anchor: Entity,
     /// The pin of each particle of the pinned rows in this step, in particle order. A pin is a
     /// state and not a request, so a new build applies it again.
     pub pins: Vec<ClothPin>,
-    /// The nearest bone above all bones of the piece.
-    pub anchor: Entity,
     /// The particles after the last step. They stay as they are when the soft body stops.
     pub positions: Vec<Vec3>,
     /// The world transform of the anchor at the end of the last step.
