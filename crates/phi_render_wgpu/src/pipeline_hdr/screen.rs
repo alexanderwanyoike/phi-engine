@@ -283,15 +283,16 @@ impl ScreenPass {
         if self.cache.is_empty() {
             return base;
         }
-        base.iter()
-            .map(|(p, s)| (p.clone(), s.clone()))
-            .chain(self.cache.values().map(|cached| {
-                let state = match &cached.error {
-                    None => MaterialState::Ready,
-                    Some(error) => MaterialState::Failed(error.clone()),
-                };
-                (cached.source.path().clone(), state)
-            }))
+        let effects = self.cache.values().map(|cached| {
+            let state = match &cached.error {
+                None => MaterialState::Ready,
+                Some(error) => MaterialState::Failed(error.clone()),
+            };
+            (cached.source.path().clone(), state)
+        });
+        // The last state of a path wins, and `base` has the load errors of the material files.
+        effects
+            .chain(base.iter().map(|(p, s)| (p.clone(), s.clone())))
             .collect()
     }
     pub(super) fn draw(
