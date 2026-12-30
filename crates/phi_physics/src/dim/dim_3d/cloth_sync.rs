@@ -255,8 +255,6 @@ fn surface(root: Entity, entry: &ClothBodyPiece, layers: &CollisionLayerNames) -
         .user_data(u128::from(root.to_u64()))
 }
 
-/// A new soft body for the entry. It takes the particles of `old` if the entry keeps them and
-/// `old` is healthy, and otherwise it starts from the rest positions.
 /// The Rapier cloth of the entry, at its rest positions.
 pub(crate) fn cloth_builder(
     root: Entity,
@@ -302,6 +300,8 @@ fn free_surface(surface: &[[u32; 3]], pins: u32) -> Vec<[u32; 3]> {
     }
 }
 
+/// A new soft body for the entry. It takes the particles of `old` if the entry keeps them and
+/// `old` is healthy, and otherwise it starts from the rest positions.
 fn build(
     root: Entity,
     entry: &ClothBodyPiece,
