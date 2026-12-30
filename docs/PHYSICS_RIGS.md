@@ -55,7 +55,7 @@ The `joint` field joins the body of its entity to the nearest body above it. The
 
 ## The rig of a model
 
-A model placement in a scene or a prefab can have a `physics_rig` field. The field needs scene and prefab version 24.
+A model placement in a scene or a prefab can have a `physics_rig` field. The field needs scene and prefab version 24. A `cloth` list, or a rig with no `parts`, needs version 25.
 
 ```json
 {
