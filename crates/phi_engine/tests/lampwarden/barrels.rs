@@ -353,40 +353,50 @@ fn transform(game: &Game, name: &str) -> Transform3D {
 }
 
 #[test]
-fn a_new_night_puts_a_rolling_barrel_back_at_its_start_with_no_motion_and_no_sound() {
-    // The oil ends after 2 seconds, so the night is lost while the barrel rolls.
+fn a_new_night_puts_moving_barrels_back_at_their_start_with_no_motion_and_no_sound() {
+    const MOVING: [&str; 2] = ["Barrel1", "Barrel2"];
+    // The oil ends after 2 seconds, so the night is lost while Barrel1 rolls.
     let mut game = Game::start_with(|app| {
         set_property(app, "Night", "glooms", 0.into());
         set_property(app, "Lantern", "oilPerSecond", 50.into());
     });
     game.app.add_system(Stage::Update, record_knocks);
-    let start = transform(&game, "Barrel1");
+    let starts = MOVING.map(|name| transform(&game, name));
     put(&mut game, "Warden", -7.0, OPEN_Z);
     lay(&mut game, "Barrel1", -5.0, OPEN_Z);
     game.walk(1.0, 0.0);
     game.run(2.0);
     assert!(game.message().contains("went out"), "{}", game.message());
-    let before = game.position("Barrel1");
+    // Barrel2 falls for 0.8 s, so it is in the air when the new night starts.
+    lift(&mut game, "Barrel2", 3.0);
+    game.run(0.3);
+    let before = MOVING.map(|name| game.position(name));
     game.run(FRAME);
-    let speed = game.position("Barrel1").distance(before) / FRAME;
-    assert!(speed > 1.0, "the barrel rolls at {speed} m/s only");
+    for (name, before) in MOVING.into_iter().zip(before) {
+        let speed = game.position(name).distance(before) / FRAME;
+        assert!(speed > 1.0, "{name} moves at {speed} m/s only");
+    }
     take_knocks(&mut game);
 
     // Each frame from here draws the game between two fixed steps.
     game.draw_between_steps();
     game.start_again();
-    let drawn = Vec3::from(game.drawn(game.entity("Barrel1")).translation);
-    assert!(
-        drawn.distance(start.position) < 0.01,
-        "the picture shows the barrel at {drawn}"
-    );
+    for (name, start) in MOVING.into_iter().zip(&starts) {
+        let drawn = Vec3::from(game.drawn(game.entity(name)).translation);
+        assert!(
+            drawn.distance(start.position) < 0.01,
+            "the picture shows {name} at {drawn}"
+        );
+    }
     game.run(2.0);
-    let back = transform(&game, "Barrel1");
-    assert!(
-        back.position.distance(start.position) < 0.01,
-        "the barrel is at {}",
-        back.position
-    );
-    assert!(back.rotation.angle_between(start.rotation) < 0.01);
+    for (name, start) in MOVING.into_iter().zip(&starts) {
+        let back = transform(&game, name);
+        assert!(
+            back.position.distance(start.position) < 0.01,
+            "{name} is at {}",
+            back.position
+        );
+        assert!(back.rotation.angle_between(start.rotation) < 0.01);
+    }
     assert_eq!(take_knocks(&mut game), Vec::<f32>::new());
 }
