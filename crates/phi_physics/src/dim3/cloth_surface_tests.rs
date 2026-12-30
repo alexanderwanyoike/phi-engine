@@ -1,9 +1,13 @@
 //! The collision surface of cloth leaves out the triangles of the pinned rows.
 
 use phi_core::{Vec3, World};
-use phi_scene::ClothPin;
+use phi_scene::{ClothPin, CollisionLayerNames};
+use rapier3d::dynamics::SoftBodyBuilder;
+use rapier3d::math::Vector;
+use rapier3d::pipeline::PhysicsWorld as RapierWorld;
 
 use super::cloth_tests::{model, piece, step};
+use super::dim::cloth_builder;
 use crate::PhysicsWorld3D;
 
 const ROWS: usize = 6;
@@ -54,4 +58,55 @@ fn a_piece_with_one_free_row_keeps_the_full_surface() {
     let (surface, edges) = strip_surface(ROWS - 1);
     assert_eq!(surface.len(), 2 * (ROWS - 1) * (COLUMNS - 1));
     assert_eq!(edges, EDGES);
+}
+
+/// The particles after 60 steps of a strip with two pinned rows and no contact.
+fn steps_alone(builder: SoftBodyBuilder) -> Vec<[f32; 3]> {
+    let mut rapier = RapierWorld::default();
+    rapier.gravity = Vector::new(0.0, -9.81, 0.0);
+    let handle = rapier.insert_soft_body(builder);
+    for _ in 0..60 {
+        rapier.step();
+    }
+    rapier.soft_bodies[handle]
+        .particle_positions()
+        .map(|position| position.to_array())
+        .collect()
+}
+
+#[test]
+fn the_smaller_surface_changes_no_spring_and_no_step_with_no_contact() {
+    let mut strip = piece("strip", World::new().spawn(), Vec3::ZERO);
+    strip.pins = strip.rest_positions[..2 * COLUMNS]
+        .iter()
+        .map(|&place| ClothPin::Target(place))
+        .collect();
+    let layers = CollisionLayerNames::default();
+    let root = World::new().spawn();
+    let smaller = cloth_builder(root, &strip, &layers);
+    let mut full = cloth_builder(root, &strip, &layers);
+    full.surface =
+        SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, ROWS, COLUMNS).surface;
+    assert!(smaller.surface.len() < full.surface.len());
+
+    let mut rapier = RapierWorld::default();
+    let a = rapier.insert_soft_body(smaller.clone());
+    let b = rapier.insert_soft_body(full.clone());
+    let (a, b) = (&rapier.soft_bodies[a], &rapier.soft_bodies[b]);
+    let springs = |edges: &[rapier3d::dynamics::SoftBodyEdge]| {
+        edges
+            .iter()
+            .map(|edge| (edge.vertices, edge.kind, edge.rest_length.to_bits()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(springs(a.edges()), springs(b.edges()));
+    assert_eq!(a.dihedrals().len(), b.dihedrals().len());
+
+    let alone = |builder: SoftBodyBuilder| {
+        steps_alone(builder)
+            .into_iter()
+            .map(|position| position.map(f32::to_bits))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(alone(smaller), alone(full));
 }

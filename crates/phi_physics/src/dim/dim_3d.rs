@@ -24,6 +24,8 @@ pub(crate) mod rapier_math;
 #[path = "dim_3d/shapes.rs"]
 mod shapes;
 
+#[cfg(test)]
+pub(crate) use cloth_sync::cloth_builder;
 pub(crate) use cloth_sync::ClothSync;
 pub(crate) use compound_transforms::{
     body_stretch, chain_transform, own_transform, relative_transform,
