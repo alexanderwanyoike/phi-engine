@@ -2818,8 +2818,14 @@ dependencies = [
 name = "phi_cloth"
 version = "0.16.0"
 dependencies = [
+ "glam 0.29.3",
+ "gltf-json",
+ "phi_animation",
+ "phi_asset",
  "phi_core",
+ "phi_physics",
  "phi_scene",
+ "serde_json",
 ]
 
 [[package]]
