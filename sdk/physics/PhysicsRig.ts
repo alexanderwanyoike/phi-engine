@@ -3,6 +3,7 @@ import { checkOptions } from '../runtime/checkOptions';
 import { nearestField } from '../runtime/nearestField';
 import type { ClothWire, RigPartWire, RigWire } from '../runtime/RigWire';
 import { createClothPiece, createRig, physicsRigKey, updateRig } from '../runtime/internal';
+import type { ClothName } from './ClothName';
 import { ClothPiece } from './ClothPiece';
 import type { PhysicsRigKey } from './PhysicsRigKey';
 import type { RagdollState } from './RagdollState';
@@ -111,9 +112,9 @@ export class PhysicsRig<M extends ModelPath = ModelPath> {
   }
 
   /** Gives the piece of cloth with the name from the `cloth` list of the rig. */
-  cloth(name: string): ClothPiece {
+  cloth(name: ClothName<M>): ClothPiece<M> {
     const piece = this.#pieceNamed(name);
-    return ClothPiece[createClothPiece](piece.name, {
+    return ClothPiece[createClothPiece]<M>(name, {
       enabled: () =>
         this.#state.cloth?.find((found) => found.name === piece.name)?.enabled ?? false,
       send: (change) => this.#host.setCloth(this.#id, piece.name, change),

@@ -1,8 +1,10 @@
+import type { ModelPath } from '../assets/ModelPath';
 import { checkRequiredOptions } from '../runtime/checkOptions';
 import { describeOption } from '../runtime/describeOption';
 import { createClothPiece } from '../runtime/internal';
 import { nearestField } from '../runtime/nearestField';
 import type { ClothChange, ClothLink, ClothWireKey } from './ClothLink';
+import type { ClothName } from './ClothName';
 import type { ClothPatch } from './ClothPatch';
 
 const FIELDS = ['stretchStiffness', 'bendStiffness', 'damping', 'mass', 'mask'] as const;
@@ -33,20 +35,23 @@ function typeOf(value: unknown): string {
  * A piece of cloth of a physics rig. Get it with `rig.cloth(name)`. A change goes to Rust at the
  * end of the script phase, and the getters read the state from the start of the phase.
  */
-export class ClothPiece {
+export class ClothPiece<M extends ModelPath = ModelPath> {
   /** The name of the piece in the `cloth` list of the rig. */
-  readonly name: string;
+  readonly name: ClothName<M>;
 
   readonly #link: ClothLink;
 
-  private constructor(name: string, link: ClothLink) {
+  private constructor(name: ClothName<M>, link: ClothLink) {
     this.name = name;
     this.#link = link;
   }
 
   /** @hidden */
-  static [createClothPiece](name: string, link: ClothLink): ClothPiece {
-    return new ClothPiece(name, link);
+  static [createClothPiece]<M extends ModelPath>(
+    name: ClothName<M>,
+    link: ClothLink,
+  ): ClothPiece<M> {
+    return new ClothPiece<M>(name, link);
   }
 
   /** `false` while the piece is off. Each write sends a change, also of the same value. */
