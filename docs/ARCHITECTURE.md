@@ -284,12 +284,12 @@ Each physics step first sets the rest poses, then the joints (`phi_physics/src/s
 * Rapier corrects an overlap or a joint past its limit at up to 3 units or radians per second in 3D, and at up to 10 in 2D (`MAX_CORRECTION_SPEED`). In 2D the limbs of a body often lie below its heavy torso, because they cannot move to the side. With 3, a hinge there can stay far past its limit. The value is for the full 2D world, also with no joint.
 * The debug view draws each enabled joint that physics makes in white: a line from the centre of each of its two bodies to the anchor, and a line of 0.3 m along the free axis. A fixed joint has no axis line, and a 2D hinge has none, because its axis goes out of the picture. A broken joint, a joint without its two bodies and a joint with no dynamic body show nothing.
 
-Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): the two bodies of each enabled joint, each part of a physics rig and the nearest body above its model (see [Physics rigs](#physics-rigs)), and each body with the bodies in its `CollisionExceptions`. `phi_ragdoll` writes this component of `phi_scene`, for the parts of a rig that overlap in the rest pose. It has no form in a scene file or in a script. The rules are:
+Some pairs of bodies never touch (`phi_physics/src/shared/excepted_pairs.rs`): the two bodies of each enabled joint, each part of a physics rig and the nearest body above its model (see [Physics rigs](#physics-rigs)), the cloth of a model and the nearest body above the model (see [Cloth soft bodies](#cloth-soft-bodies)), and each body with the bodies in its `CollisionExceptions`. `phi_ragdoll` writes this component of `phi_scene`, for the parts of a rig that overlap in the rest pose. It has no form in a scene file or in a script. The rules are:
 
-* Each sync reads the pairs, in 2D and 3D. A change of a pair wakes its bodies.
+* Each sync reads the pairs, in 2D and 3D. A change of a pair wakes its dynamic bodies and the cloth of its model.
 * The physics step reads them in a contact hook of Rapier. Only the colliders of these bodies have the hook flag. The hook is also necessary for joints, because the sweep of Rapier for fast bodies does not look at a joint. Rapier calculates all contacts of these bodies again in each step. For a body of 15 parts, this costs about 0.01 ms.
 * `moveAndSlide()` does not see the other body of a pair. It is no wall, no floor and no platform for the character.
-* Rays, shape casts, overlaps and sensors find both bodies.
+* Rays, shape casts, overlaps and sensors find both bodies, but never cloth.
 
 ### Physics rigs
 
