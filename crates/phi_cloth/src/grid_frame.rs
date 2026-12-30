@@ -1,7 +1,7 @@
 use glam::{Mat3, Vec3};
 
-/// Below this part of the product of the two lengths, the cross product of the row and the column
-/// directions is too short to give an axis.
+/// Below this part of the product of the two squared lengths, the squared cross product of the row
+/// and the column directions is too short to give an axis.
 const PARALLEL: f32 = 1.0e-12;
 
 /// The frame of the particle `index` of a grid with `columns` columns and `count` particles, from
@@ -31,8 +31,7 @@ pub(crate) fn grid_frame(
     let across = place(next_column) - place(column_before);
     let normal = along.cross(across);
     let shortest = along.length_squared() * across.length_squared() * PARALLEL;
-    // A value that is not finite fails the comparison too.
-    if !(normal.length_squared() > shortest) || !normal.is_finite() {
+    if !(along.is_finite() && across.is_finite()) || normal.length_squared() <= shortest {
         return None;
     }
     let along = along.normalize();
