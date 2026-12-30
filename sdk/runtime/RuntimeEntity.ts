@@ -185,6 +185,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
         `entity.transform3d needs a Transform3D, such as new Transform3D({ x: 1 }). It got ${describeTransformValue(value)}.`,
       );
     }
+    this[internal.readOnDemand]();
     const owner = value instanceof Transform3D ? value[internal.transformOwner] : undefined;
     const own = owner === null || owner === this ? value : new Transform3D(value);
     this.#transform3d = adopt(this, this.#transform3d, own);
