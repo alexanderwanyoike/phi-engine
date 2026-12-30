@@ -163,16 +163,24 @@ fn a_platform_that_moves_for_one_step_gets_its_velocity_and_then_none() {
 
 #[test]
 fn a_still_body_that_becomes_dynamic_needs_its_own_time_to_sleep() {
-    for mut rest in Rest::each() {
-        rest.world.despawn(rest.crate_box);
-        rest.rest();
-        let platform = rest.world.get_component_mut::<Body>(rest.platform);
-        platform.unwrap().kind = BodyKind::Dynamic;
-        for step in 0..60 {
-            rest.step(Vect::ZERO);
-            let platform = rest.body(rest.platform);
-            assert!(!platform.is_sleeping(), "{} step {step}", rest.case);
-        }
-        assert!(rest.platform_velocity().length() > 9.0, "{}", rest.case);
+    let mut rest = Rest::new(160.0, [3.7, -1.3]);
+    let along = rotate(tilt(160.0_f32.to_radians()), Vect::X) * 0.01;
+    // The box moves on the platform and keeps it awake, so the platform has no time left to wait.
+    for step in 0..REST_STEPS {
+        let crate_box = rest.world.get_component_mut::<Transform>(rest.crate_box);
+        crate_box.unwrap().position += if step % 2 == 0 { along } else { -along };
+        rest.step(Vect::ZERO);
     }
+    let platform = rest.body(rest.platform);
+    assert!(!platform.is_sleeping());
+    assert_eq!(platform.activation().time_until_sleep, 0.0);
+
+    rest.world.despawn(rest.crate_box);
+    let platform = rest.world.get_component_mut::<Body>(rest.platform);
+    platform.unwrap().kind = BodyKind::Dynamic;
+    for step in 0..60 {
+        rest.step(Vect::ZERO);
+        assert!(!rest.body(rest.platform).is_sleeping(), "step {step}");
+    }
+    assert!(rest.platform_velocity().length() > 9.0);
 }
