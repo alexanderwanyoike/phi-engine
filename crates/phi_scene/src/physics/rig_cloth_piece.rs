@@ -1,4 +1,6 @@
-use phi_core::Entity;
+use phi_core::{Entity, World};
+
+use crate::{ClipPose, InterpolatedPose3D};
 
 use super::{ClothPatch, ClothPieceFile};
 
@@ -34,5 +36,16 @@ impl RigClothPiece {
     /// The number of bones in the pinned rows, which the animation keeps.
     pub fn pinned_bones(&self) -> usize {
         self.file.pinned_rows as usize * self.file.columns as usize
+    }
+
+    /// Puts each free bone at its clip pose of this step, and the animation owns it again.
+    pub fn give_free_bones_to_clip(&self, world: &mut World) {
+        for &bone in &self.bones[self.pinned_bones()..] {
+            if let Some(&ClipPose(pose)) = world.get_component::<ClipPose>(bone) {
+                world.insert_component(bone, pose);
+            }
+            world.remove_component::<ClipPose>(bone);
+            world.remove_component::<InterpolatedPose3D>(bone);
+        }
     }
 }
