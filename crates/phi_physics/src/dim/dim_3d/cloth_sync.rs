@@ -1,0 +1,248 @@
+//! The soft bodies of `ClothBody` in the 3D physics step (ADR 0026).
+
+use std::collections::BTreeMap;
+
+use phi_core::{Entity, Vec3, World};
+use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, ClothPin};
+use rapier3d::dynamics::{
+    SoftBody, SoftBodyBuilder, SoftBodyHandle, SoftBodyMaterial, SpringCoefficients,
+};
+use rapier3d::math::Vector;
+use rapier3d::pipeline::PhysicsWorld as RapierWorld;
+
+use super::rapier_math::vector;
+
+/// The spring frequency of a stiffness of 1, from the tuning of the first cloth prototype.
+pub(crate) const CLOTH_STIFFEST_HZ: f32 = 650.0;
+
+/// More solver substeps for the particles. Section 11 of the cloth design gives the stretch with
+/// 0, 2 and 6.
+pub(crate) const CLOTH_EXTRA_ITERATIONS: usize = 2;
+
+/// The soft bodies of each model root, by the index of the entity.
+#[derive(Default)]
+pub(crate) struct ClothSync {
+    models: BTreeMap<u32, ClothModel>,
+}
+
+struct ClothModel {
+    root: Entity,
+    pieces: Vec<SoftPiece>,
+}
+
+struct SoftPiece {
+    name: String,
+    build: u64,
+    handle: SoftBodyHandle,
+}
+
+impl ClothSync {
+    /// Makes, removes and pins the soft bodies before the Rapier step. Rapier needs the same
+    /// insertion order on each target, so the models go by entity index and their pieces by
+    /// the list.
+    pub(crate) fn sync(&mut self, world: &World, rapier: &mut RapierWorld) {
+        let bodies: BTreeMap<u32, (Entity, &ClothBody)> = world
+            .query::<ClothBody>()
+            .into_iter()
+            .map(|(root, body)| (root.index, (root, body)))
+            .collect();
+        self.models.retain(|index, model| {
+            // A despawn and a spawn in one phase can use the same index again.
+            let stays = bodies
+                .get(index)
+                .is_some_and(|(root, _)| *root == model.root);
+            if !stays {
+                for piece in &model.pieces {
+                    rapier.remove_soft_body(piece.handle);
+                }
+            }
+            stays
+        });
+        for (index, (root, body)) in bodies {
+            let model = self.models.entry(index).or_insert_with(|| ClothModel {
+                root,
+                pieces: Vec::new(),
+            });
+            model.pieces.retain(|piece| {
+                let stays = body.pieces.iter().any(|entry| entry.name == piece.name);
+                if !stays {
+                    rapier.remove_soft_body(piece.handle);
+                }
+                stays
+            });
+            let mut old = std::mem::take(&mut model.pieces);
+            for entry in &body.pieces {
+                let found = old.iter().position(|piece| piece.name == entry.name);
+                let piece = match found.map(|at| old.remove(at)) {
+                    Some(piece) if piece.build == entry.build => piece,
+                    piece => build(root, entry, piece, rapier),
+                };
+                pin(&mut rapier.soft_bodies[piece.handle], entry);
+                model.pieces.push(piece);
+            }
+        }
+    }
+
+    pub(crate) fn has_soft_bodies(&self) -> bool {
+        self.models.values().any(|model| !model.pieces.is_empty())
+    }
+
+    /// Copies the particles into the entries after the Rapier step and after the poses of the
+    /// bodies are written.
+    pub(crate) fn write_back(&self, world: &mut World, rapier: &RapierWorld) {
+        let stopped = rapier.quarantine().soft_bodies();
+        for model in self.models.values() {
+            let anchors: Vec<_> = world
+                .get_component::<ClothBody>(model.root)
+                .map(|body| {
+                    body.pieces
+                        .iter()
+                        .map(|entry| world_transform_3d(world, entry.anchor))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let Some(body) = world.get_component_mut::<ClothBody>(model.root) else {
+                continue;
+            };
+            for (entry, anchor) in body.pieces.iter_mut().zip(anchors) {
+                let Some(piece) = model.pieces.iter().find(|piece| piece.name == entry.name) else {
+                    continue;
+                };
+                let soft_body = &rapier.soft_bodies[piece.handle];
+                if stopped.contains(&piece.handle) {
+                    tracing::warn!(
+                        model = ?model.root,
+                        piece = %entry.name,
+                        "Cloth stopped by a value that is not finite. Its bones keep their last \
+                         pose until the piece starts again"
+                    );
+                }
+                if !soft_body.is_enabled() {
+                    continue;
+                }
+                entry.positions.clear();
+                entry.positions.extend(
+                    soft_body
+                        .particle_positions()
+                        .map(|position| Vec3::from_array(position.to_array())),
+                );
+                entry.anchor_at_step_end = anchor;
+            }
+        }
+    }
+
+    /// Rapier does not apply a new gravity to a soft body that sleeps.
+    pub(crate) fn wake_up(&self, rapier: &mut RapierWorld) {
+        for model in self.models.values() {
+            for piece in &model.pieces {
+                rapier.soft_bodies[piece.handle].wake_up();
+            }
+        }
+    }
+
+    /// For a scene change, which makes a new Rapier world.
+    pub(crate) fn clear(&mut self) {
+        self.models.clear();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.models.is_empty()
+    }
+}
+
+/// A new soft body for the entry. It takes the particles of `old` if the entry keeps them and
+/// `old` is healthy, and otherwise it starts from the rest positions.
+fn build(
+    root: Entity,
+    entry: &ClothBodyPiece,
+    old: Option<SoftPiece>,
+    rapier: &mut RapierWorld,
+) -> SoftPiece {
+    let particles = old.and_then(|old| {
+        let soft_body = rapier.remove_soft_body(old.handle)?;
+        (entry.keeps_particles
+            && soft_body.is_enabled()
+            && soft_body.num_particles() == entry.rest_positions.len())
+        .then(|| particles(&soft_body))
+    });
+    let columns = entry.columns as usize;
+    let rows = entry.rest_positions.len() / columns;
+    let material = SoftBodyMaterial {
+        edge_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.stretch_stiffness, 1.0),
+        bend_softness: SpringCoefficients::new(CLOTH_STIFFEST_HZ * entry.bend_stiffness, 1.0),
+        ..SoftBodyMaterial::default()
+    };
+    let builder = SoftBodyBuilder::cloth(Vector::ZERO, Vector::X, Vector::Y, rows, columns)
+        .positions(entry.rest_positions.iter().copied().map(vector).collect())
+        .pinned_particles(0..entry.pins.len() as u32)
+        .material(material)
+        .mass(entry.mass)
+        .linear_damping(entry.damping)
+        .particle_radius(shortest_edge(&entry.rest_positions, columns) / 2.0)
+        .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
+        .user_data(u128::from(root.to_u64()))
+        // Card 6 of the cloth design adds the surface collider with its contact filters.
+        .no_surface_collider();
+    let handle = rapier.insert_soft_body(builder);
+    let soft_body = &mut rapier.soft_bodies[handle];
+    match particles {
+        Some(particles) => {
+            for (index, (position, velocity)) in particles.into_iter().enumerate() {
+                soft_body.set_particle_position(index, position);
+                soft_body.set_particle_velocity(index, velocity);
+            }
+        }
+        None => {
+            // So that the first step has no gap between a pinned particle and its pin.
+            for (index, pin) in entry.pins.iter().enumerate() {
+                match *pin {
+                    ClothPin::Target(place) => {
+                        soft_body.set_particle_position(index, vector(place))
+                    }
+                }
+            }
+        }
+    }
+    SoftPiece {
+        name: entry.name.clone(),
+        build: entry.build,
+        handle,
+    }
+}
+
+fn particles(soft_body: &SoftBody) -> Vec<(Vector, Vector)> {
+    soft_body
+        .particle_positions()
+        .zip(soft_body.particle_velocities())
+        .collect()
+}
+
+/// A pinned particle with no target in a step moves at its velocity, so each step sets each
+/// target, also when it did not move.
+fn pin(soft_body: &mut SoftBody, entry: &ClothBodyPiece) {
+    for (index, pin) in entry.pins.iter().enumerate() {
+        match *pin {
+            ClothPin::Target(place) => {
+                soft_body.set_particle_kinematic_target(index, vector(place))
+            }
+        }
+    }
+}
+
+/// The shortest edge along a row or a column. Half of it is the particle radius of the Rapier
+/// cloth.
+fn shortest_edge(positions: &[Vec3], columns: usize) -> f32 {
+    let along_rows = positions
+        .windows(2)
+        .enumerate()
+        .filter(|(index, _)| (index + 1) % columns != 0)
+        .map(|(_, pair)| pair[0].distance(pair[1]));
+    let along_columns = positions
+        .iter()
+        .zip(positions.iter().skip(columns))
+        .map(|(a, b)| a.distance(*b));
+    along_rows
+        .chain(along_columns)
+        .fold(f32::INFINITY, f32::min)
+}

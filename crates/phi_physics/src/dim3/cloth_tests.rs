@@ -185,7 +185,7 @@ fn a_build_that_keeps_the_particles_goes_on_from_them_and_another_build_starts_a
     let tip = ROWS * COLUMNS - 2;
 
     let rebuild = |world: &mut World, keeps_particles: bool| {
-        let mut body = world.get_component_mut::<ClothBody>(root).unwrap();
+        let body = world.get_component_mut::<ClothBody>(root).unwrap();
         body.pieces[0].build += 1;
         body.pieces[0].keeps_particles = keeps_particles;
     };

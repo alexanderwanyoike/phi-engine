@@ -11,8 +11,8 @@ use super::compound_colliders::collect_parts;
 use super::dim::rapier::dynamics::RigidBody;
 use super::dim::rapier::parry::partitioning::Bvh;
 use super::dim::{
-    self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
-    PhysicsTeleport, RapierWorld, Vect,
+    self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, ClothSync, Collider,
+    InterpolatedPose, PhysicsTeleport, RapierWorld, Vect,
 };
 use super::drives::{Drives, ThisStep};
 use super::event_collector::EventCollector;
@@ -29,6 +29,7 @@ pub struct PhysicsWorld {
     joints: Joints,
     drives: Drives,
     excepted_pairs: ExceptedPairs,
+    pub(super) cloth: ClothSync,
     scene_revision: SceneRevision,
     events: EventCollector,
     query_bvh: Option<Bvh>,
@@ -181,6 +182,7 @@ impl PhysicsWorld {
         };
         self.drives
             .sync(world, &self.bodies, &mut self.rapier, this_step);
+        self.cloth.sync(world, &mut self.rapier);
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
@@ -235,7 +237,10 @@ impl PhysicsWorld {
             world.remove_component::<InterpolatedPose>(entity);
         }
         let mut events = Vec::new();
-        if !self.bodies.is_empty() || self.events.has_known_colliders() {
+        if !self.bodies.is_empty()
+            || self.events.has_known_colliders()
+            || self.cloth.has_soft_bodies()
+        {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
             self.set_gravity(this_step.gravity);
             let parameters = &mut self.rapier.integration_parameters;
@@ -265,6 +270,7 @@ impl PhysicsWorld {
                 }
             }
             poses.0.sort_unstable_by_key(|pose| pose.entity.index);
+            self.cloth.write_back(world, &self.rapier);
             for body in self.bodies.values_mut() {
                 if body.is_moving() && has_interpolated_body(world, body.entity) {
                     let mut interpolation = world
@@ -309,7 +315,8 @@ impl PhysicsWorld {
             .collect()
     }
 
-    /// Rapier does not apply a new gravity to a body that sleeps, so a change wakes the bodies.
+    /// Rapier does not apply a new gravity to a body or a soft body that sleeps, so a change wakes
+    /// them.
     fn set_gravity(&mut self, gravity: Vect) {
         if self.last_gravity.is_some_and(|last| last != gravity) {
             for body in self.bodies.values() {
@@ -317,6 +324,7 @@ impl PhysicsWorld {
                     self.rapier.bodies[body.handle].wake_up(true);
                 }
             }
+            self.cloth.wake_up(&mut self.rapier);
         }
         self.last_gravity = Some(gravity);
         self.rapier.gravity = rapier_math::vector(gravity);
@@ -359,6 +367,7 @@ impl PhysicsWorld {
             self.joints = Joints::default();
             self.drives = Drives::default();
             self.excepted_pairs = ExceptedPairs::default();
+            self.cloth.clear();
             self.events = EventCollector::default();
             self.query_bvh = None;
         }
