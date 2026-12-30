@@ -22,8 +22,22 @@ const PINNED: usize = PINNED_ROWS * TAIL_COLUMNS;
 #[test]
 fn after_two_seconds_still_each_row_hangs_below_the_row_above() {
     let mut app = app("idle", |_| {});
-    app.step_frames(120, DT);
-    for tail in particles(&app.world) {
+    app.step_frames(1, DT);
+    let rest: Vec<Vec<_>> = app
+        .world
+        .get_component::<ClothBody>(named(&app.world, "Body"))
+        .unwrap()
+        .pieces
+        .iter()
+        .map(|piece| piece.rest_positions.clone())
+        .collect();
+    app.step_frames(119, DT);
+    for (tail, rest) in particles(&app.world).into_iter().zip(rest) {
+        // The rest shape hangs straight down, so a still model keeps it.
+        for (particle, rest) in tail.iter().zip(&rest) {
+            let side = (*particle - *rest) * phi_core::Vec3::new(1.0, 0.0, 1.0);
+            assert!(side.length() < 1.0e-3, "{particle} {rest}");
+        }
         assert_eq!(tail.len(), TAIL_ROWS * TAIL_COLUMNS);
         for row in 1..TAIL_ROWS {
             for column in 0..TAIL_COLUMNS {
@@ -31,8 +45,9 @@ fn after_two_seconds_still_each_row_hangs_below_the_row_above() {
                     tail[(row - 1) * TAIL_COLUMNS + column],
                     tail[row * TAIL_COLUMNS + column],
                 );
+                let edge = above.y - below.y;
                 assert!(
-                    below.y < above.y,
+                    (edge - 0.025).abs() < 0.025 * 0.05,
                     "row {row} column {column}: {below} {above}"
                 );
             }
@@ -56,14 +71,10 @@ fn count_misses(world: &mut World) {
     let places = bone_places(world, model);
     let mut misses = Vec::new();
     for (piece, places) in pieces.iter().zip(places) {
-        for index in 0..PINNED {
-            if piece.positions[index].to_array().map(f32::to_bits)
-                != places[index].to_array().map(f32::to_bits)
-            {
-                misses.push(format!(
-                    "{} {index}: {} {}",
-                    piece.name, piece.positions[index], places[index]
-                ));
+        let pinned = piece.positions.iter().zip(&places).take(PINNED);
+        for (index, (particle, place)) in pinned.enumerate() {
+            if particle.to_array().map(f32::to_bits) != place.to_array().map(f32::to_bits) {
+                misses.push(format!("{} {index}: {particle} {place}", piece.name));
             }
         }
     }
