@@ -18,6 +18,8 @@ const TORSO_RADIUS: f32 = 0.13;
 const TORSO_HALF_HEIGHT: f32 = 0.2;
 /// Half of the shortest rest edge, the rule of the Rapier cloth.
 const PARTICLE_RADIUS: f32 = 0.0125;
+/// The deepest that a particle centre can go into the torso, about half of the particle radius.
+const MAX_DEPTH: f32 = 0.006;
 
 const RUN_START: f32 = 2.0;
 const RUN_SPEED: f32 = 6.0;
@@ -157,7 +159,6 @@ fn run_app(tail_mask: &[&str], motion: Motion) -> App {
 struct Run {
     trail: f32,
     swing_after_stop: f32,
-    lag_in_turn: f32,
     swing_past_turn: f32,
     tail_stretch: f32,
     edge_stretch: f32,
@@ -165,7 +166,9 @@ struct Run {
     gap_in_jump: f32,
     depth_before_jump: f32,
     depth_in_jump: f32,
-    finite: bool,
+    /// A step in the motion before the jump left all particles where they were. Rapier stops a soft
+    /// body with a value that is not finite, and its entry then keeps the last good positions.
+    stopped: bool,
     /// The time from the landing until no particle moves again.
     sleep_after_landing: Option<f32>,
 }
@@ -243,7 +246,6 @@ fn second_run(tail_mask: &[&str], motion: Motion) -> Run {
         gap_in_jump: f32::MAX,
         depth_before_jump: f32::MIN,
         depth_in_jump: f32::MIN,
-        finite: true,
         ..Run::default()
     };
     let mut rest_tips = Vec::new();
@@ -275,9 +277,6 @@ fn second_run(tail_mask: &[&str], motion: Motion) -> Run {
             if t > RUN_START + RUN_TIME && t <= TURN_START {
                 run.swing_after_stop = run.swing_after_stop.max(offset.z);
             }
-            if t > TURN_START && t <= TURN_START + TURN_TIME {
-                run.lag_in_turn = run.lag_in_turn.max(offset.x);
-            }
             if t > TURN_START + TURN_TIME && t <= TURN_START + 2.0 * TURN_TIME {
                 // The model turns from +Z toward +X, so in the space of the anchor the tips lag to
                 // +X and swing past to -X.
@@ -304,7 +303,9 @@ fn second_run(tail_mask: &[&str], motion: Motion) -> Run {
                 run.depth_in_jump = run.depth_in_jump.max(depth);
             }
         }
-        run.finite &= positions.iter().flatten().all(|place| place.is_finite());
+        if t > RUN_START && t < JUMP_START {
+            run.stopped |= last.as_ref() == Some(&positions);
+        }
         let gap = smallest_gap(&positions[0], &positions[1]);
         if t < JUMP_START {
             run.gap_before_jump = run.gap_before_jump.min(gap);
@@ -327,7 +328,7 @@ fn second_run(tail_mask: &[&str], motion: Motion) -> Run {
 #[test]
 fn in_the_second_run_the_tails_trail_swing_and_do_not_go_through_the_torso_or_each_other() {
     let run = second_run(&["parts", "cloth"], FREE_SWING);
-    assert!(run.finite, "{run:#?}");
+    assert!(!run.stopped, "{run:#?}");
     assert!(run.trail >= 0.5, "{run:#?}");
     assert!(run.swing_after_stop >= 0.15, "{run:#?}");
     assert!(run.swing_past_turn >= 0.08, "{run:#?}");
@@ -335,13 +336,14 @@ fn in_the_second_run_the_tails_trail_swing_and_do_not_go_through_the_torso_or_ea
     assert!(run.edge_stretch < 1.6, "{run:#?}");
     assert!(run.gap_before_jump > PARTICLE_RADIUS, "{run:#?}");
     assert!(run.gap_in_jump > PARTICLE_RADIUS, "{run:#?}");
-    assert!(run.depth_before_jump < PARTICLE_RADIUS / 2.0, "{run:#?}");
-    assert!(run.depth_in_jump < PARTICLE_RADIUS / 2.0, "{run:#?}");
+    assert!(run.depth_before_jump < MAX_DEPTH, "{run:#?}");
+    assert!(run.depth_in_jump < MAX_DEPTH, "{run:#?}");
 }
 
 #[test]
 fn after_the_landing_the_tails_sleep_in_less_than_four_seconds() {
     let run = second_run(&["parts", "cloth"], SLEEP);
+    assert!(!run.stopped, "{run:#?}");
     assert!(
         run.sleep_after_landing.is_some_and(|time| time < 4.0),
         "{run:#?}"
@@ -351,16 +353,16 @@ fn after_the_landing_the_tails_sleep_in_less_than_four_seconds() {
 #[test]
 fn tails_that_press_against_the_torso_after_the_stop_do_not_go_into_it() {
     let run = second_run(&["parts", "cloth"], PRESS);
-    assert!(run.finite, "{run:#?}");
-    assert!(run.depth_before_jump < PARTICLE_RADIUS / 2.0, "{run:#?}");
+    assert!(!run.stopped, "{run:#?}");
+    assert!(run.depth_before_jump < MAX_DEPTH, "{run:#?}");
 }
 
 #[test]
 fn with_the_cheaper_mask_the_tails_touch_the_torso_and_not_each_other() {
     let run = second_run(&["parts"], FREE_SWING);
     assert!(run.gap_before_jump < PARTICLE_RADIUS, "{run:#?}");
-    assert!(run.depth_before_jump < PARTICLE_RADIUS / 2.0, "{run:#?}");
-    assert!(run.depth_in_jump < PARTICLE_RADIUS / 2.0, "{run:#?}");
+    assert!(run.depth_before_jump < MAX_DEPTH, "{run:#?}");
+    assert!(run.depth_in_jump < MAX_DEPTH, "{run:#?}");
 }
 
 /// The time of each fixed step for the four cases of contacts of section 11: in the run and the
