@@ -3,8 +3,8 @@ use phi_core::{Entity, World};
 use crate::{ClipPose, PhysicsRig, PhysicsRigFile, RigCloth, RigClothPiece};
 
 /// The live state of the old cloth of a model while a new rig replaces it (HLDD 8.2). A piece
-/// that the new rig does not change stays as it is. A piece that it changes keeps its name and
-/// `enabled`, and restarts with the new values.
+/// that the new rig does not change keeps its live state and takes its new file. A piece that it
+/// changes keeps its name and `enabled`, and restarts with the new values.
 pub(crate) struct KeptCloth {
     /// Each old piece, and whether the new rig keeps it as it is.
     old: Vec<(RigClothPiece, bool)>,
@@ -60,7 +60,11 @@ impl KeptCloth {
                 continue;
             };
             if *stays {
+                // The own layers and mask of the new file can differ when the values in the rig
+                // are equal.
+                let file = piece.file.clone();
                 piece.clone_from(old);
+                piece.file = file;
             } else {
                 piece.enabled = old.enabled;
                 piece.tune = old.tune;
