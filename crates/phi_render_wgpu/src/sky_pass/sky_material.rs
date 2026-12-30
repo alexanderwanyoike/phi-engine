@@ -35,8 +35,27 @@ struct CachedSky {
     params: Option<SkyParams>,
 }
 
-/// The pipelines and params of the game sky material of the frame. A sky that loads or failed
-/// has none, so the frame draws the gradient.
+impl CachedSky {
+    fn pack_params(&mut self, device: &wgpu::Device, frame: &FrameDesc) {
+        let Ok(pipeline) = &self.pipeline else {
+            return;
+        };
+        if !self.params.as_ref().is_some_and(|old| old.matches(frame)) {
+            let packed = SkyParams::pack(device, &self.asset, &pipeline.schema, frame);
+            self.params = Some(packed);
+        }
+    }
+
+    fn error(&self) -> Option<&ShaderError> {
+        match &self.pipeline {
+            Err(error) => Some(error),
+            Ok(_) => self.params.as_ref().and_then(SkyParams::error),
+        }
+    }
+}
+
+/// The pipelines and params of the game sky material of the frame. A sky that loads, or that
+/// failed with no last good version, has none, so the frame draws the gradient.
 pub(super) struct SkyMaterialPipelines {
     view_layout: wgpu::BindGroupLayout,
     forward_layout: Option<wgpu::BindGroupLayout>,
@@ -44,7 +63,10 @@ pub(super) struct SkyMaterialPipelines {
     level: RenderLevel,
     black: wgpu::TextureView,
     sampler: wgpu::Sampler,
+    /// The newest version of the material.
     cached: Option<CachedSky>,
+    /// The version that drew before a broken save, while the newest version has an error.
+    last_good: Option<CachedSky>,
     params_group: Option<wgpu::BindGroup>,
     /// The error of the last bind of the param textures, kept so the log shows it once.
     bind_error: Option<ShaderError>,
@@ -69,6 +91,7 @@ impl SkyMaterialPipelines {
             black: solid_map(device, queue, "phi_zero_sky_parameter", [0; 4]),
             sampler: game_sampler(device),
             cached: None,
+            last_good: None,
             params_group: None,
             bind_error: None,
             light_key: None,
@@ -83,19 +106,16 @@ impl SkyMaterialPipelines {
         textures: &mut FrameTextures<'_>,
     ) {
         self.prepare_material(device, queue, frame, textures);
-        self.light_key = self
-            .ready()
-            .and(self.cached.as_ref())
-            .map(|cached| GameSkyKey {
-                material: cached.handle,
-                version: cached.version,
-                params: frame.sky.params.clone(),
-                images: cached
-                    .params
-                    .as_ref()
-                    .map(|params| params.image_versions(frame))
-                    .unwrap_or_default(),
-            });
+        self.light_key = self.ready().and(self.drawn()).map(|cached| GameSkyKey {
+            material: cached.handle,
+            version: cached.version,
+            params: frame.sky.params.clone(),
+            images: cached
+                .params
+                .as_ref()
+                .map(|params| params.image_versions(frame))
+                .unwrap_or_default(),
+        });
     }
 
     fn prepare_material(
@@ -105,6 +125,7 @@ impl SkyMaterialPipelines {
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
     ) {
+        let was_ready = self.ready().is_some();
         self.params_group = None;
         let materials = &frame.assets.materials;
         let Some((handle, asset)) = frame.sky.material.and_then(|handle| {
@@ -112,17 +133,22 @@ impl SkyMaterialPipelines {
             (asset.kind() == MaterialKind::Sky).then_some((handle, asset))
         }) else {
             self.cached = None;
+            self.last_good = None;
             return;
         };
         let version = materials.version(handle);
-        if !self.cached.as_ref().is_some_and(|cached| {
+        let current = self.cached.as_ref().filter(|cached| {
             cached.handle == handle
                 && cached.version == version
                 && Arc::ptr_eq(&cached.asset, asset)
-        }) {
+        });
+        let old_error = current.and_then(CachedSky::error).cloned();
+        if current.is_none() {
             let pipeline = self.make(device, asset);
-            if let Err(error) = &pipeline {
-                warn(asset, error);
+            match self.cached.take().filter(|old| old.handle == handle) {
+                None => self.last_good = None,
+                Some(old) if was_ready && self.last_good.is_none() => self.last_good = Some(old),
+                Some(_) => {}
             }
             self.bind_error = None;
             self.cached = Some(CachedSky {
@@ -133,26 +159,31 @@ impl SkyMaterialPipelines {
                 params: None,
             });
         }
+        let Some(newest) = &mut self.cached else {
+            return;
+        };
+        newest.pack_params(device, frame);
+        if newest.error().is_none() {
+            self.last_good = None;
+        } else if let Some(last_good) = &mut self.last_good {
+            last_good.pack_params(device, frame);
+        }
+        let drawn = self.drawn();
+        let new_error = self.cached.as_ref().and_then(CachedSky::error);
+        if let Some(error) = new_error.filter(|error| old_error.as_ref() != Some(error)) {
+            let look = if drawn.is_some() { LAST_GOOD } else { GRADIENT };
+            warn(asset, error, look);
+        }
         let Some(CachedSky {
             asset,
             pipeline: Ok(pipeline),
-            params,
+            params: Some(params),
             ..
-        }) = &mut self.cached
+        }) = drawn
         else {
             return;
         };
-        if !params.as_ref().is_some_and(|params| params.matches(frame)) {
-            let packed = SkyParams::pack(device, asset, &pipeline.schema, frame);
-            if let Some(error) = packed
-                .error()
-                .filter(|error| params.as_ref().and_then(SkyParams::error) != Some(error))
-            {
-                warn(asset, error);
-            }
-            *params = Some(packed);
-        }
-        let (Some(params), Some(layout)) = (params, &pipeline.params_layout) else {
+        let Some(layout) = &pipeline.params_layout else {
             return;
         };
         let group = params.group(
@@ -163,20 +194,29 @@ impl SkyMaterialPipelines {
             (layout, &pipeline.schema),
             (&self.black, &self.sampler),
         );
-        let error = match group {
-            Ok(group) => {
-                self.params_group = group;
-                None
+        let (group, error) = match group {
+            Ok(group) => (group, None),
+            Err(error) => {
+                let error = ShaderError::at_file(asset.path(), error.to_string());
+                (None, Some(error))
             }
-            Err(error) => Some(ShaderError::at_file(asset.path(), error.to_string())),
         };
         if let Some(error) = error
             .as_ref()
             .filter(|error| self.bind_error.as_ref() != Some(error))
         {
-            warn(asset, error);
+            warn(asset, error, GRADIENT);
         }
+        self.params_group = group;
         self.bind_error = error;
+    }
+
+    /// The newest version, or the last good one when the newest has an error.
+    fn drawn(&self) -> Option<&CachedSky> {
+        self.cached
+            .iter()
+            .chain(&self.last_good)
+            .find(|sky| sky.error().is_none())
     }
 
     fn make(
@@ -249,7 +289,7 @@ impl SkyMaterialPipelines {
     /// The game sky for the light cubes, when its pipelines are ready.
     pub(super) fn light(&self) -> Option<GameSkyLight<'_>> {
         let key = self.light_key.as_ref()?;
-        let pipeline = self.cached.as_ref()?.pipeline.as_ref().ok()?;
+        let pipeline = self.drawn()?.pipeline.as_ref().ok()?;
         Some(GameSkyLight {
             pipeline: &pipeline.light,
             params: self.params_group.as_ref(),
@@ -261,14 +301,7 @@ impl SkyMaterialPipelines {
         let Some(cached) = &self.cached else {
             return base;
         };
-        let error = match &cached.pipeline {
-            Err(error) => Some(error),
-            Ok(_) => cached
-                .params
-                .as_ref()
-                .and_then(SkyParams::error)
-                .or(self.bind_error.as_ref()),
-        };
+        let error = cached.error().or(self.bind_error.as_ref());
         let state = error.map_or(MaterialState::Ready, |error| {
             MaterialState::Failed(error.clone())
         });
@@ -280,11 +313,7 @@ impl SkyMaterialPipelines {
 
     /// The pipelines of the game sky and its params group, when they are ready.
     pub(super) fn ready(&self) -> Option<(&SkyPipelines, Option<&wgpu::BindGroup>)> {
-        let cached = self.cached.as_ref()?;
-        let pipeline = cached.pipeline.as_ref().ok()?;
-        if cached.params.as_ref()?.error().is_some() {
-            return None;
-        }
+        let pipeline = self.drawn()?.pipeline.as_ref().ok()?;
         if pipeline.params_layout.is_some() && self.params_group.is_none() {
             return None;
         }
@@ -292,6 +321,9 @@ impl SkyMaterialPipelines {
     }
 }
 
-fn warn(asset: &GameMaterial, error: &ShaderError) {
-    tracing::warn!(material = %asset.path(), %error, "Draw the gradient sky");
+const GRADIENT: &str = "Draw the gradient sky";
+const LAST_GOOD: &str = "Draw the last good sky";
+
+fn warn(asset: &GameMaterial, error: &ShaderError, look: &str) {
+    tracing::warn!(material = %asset.path(), %error, "{look}");
 }
