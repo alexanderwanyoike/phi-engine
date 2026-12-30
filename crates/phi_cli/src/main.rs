@@ -14,6 +14,7 @@ mod asset_inspect;
 mod asset_report_text;
 mod audio_rpc;
 mod capture_rpc;
+mod cloth_rpc;
 mod display_rpc;
 mod flag;
 mod flag_error;
