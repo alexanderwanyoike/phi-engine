@@ -207,6 +207,9 @@ mod stair_speed_tests;
 #[cfg(test)]
 mod step_tests;
 #[cfg(test)]
+#[path = "shared/still_kinematic_tests.rs"]
+mod still_kinematic_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod turned_wall_tests;

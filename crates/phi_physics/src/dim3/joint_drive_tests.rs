@@ -177,6 +177,18 @@ fn a_crate_held_with_the_same_bits_sleeps() {
 }
 
 #[test]
+fn a_crate_held_with_a_turn_away_from_the_origin_sleeps() {
+    let mut scene = JointScene::new(a_crate());
+    let held = JointDrive3D {
+        rotation: Quat::from_rotation_y(2.8) * Quat::from_rotation_x(0.4),
+        ..in_the_world(Vec3::new(3.7, 2.0, -41.3))
+    };
+    drive(&mut scene, "Crate", held);
+    scene.step(600);
+    assert!(scene.body("Crate").is_sleeping());
+}
+
+#[test]
 fn a_drive_past_a_limit_of_the_joint_widens_the_limit() {
     let mut scene = JointScene::new(on_a_base(panel(hinge())));
     drive(&mut scene, "Panel", turned(-80.0));
