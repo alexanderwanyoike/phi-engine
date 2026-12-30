@@ -1,4 +1,5 @@
-//! A saved shader changes each mesh material that uses it while the game runs. A broken save keeps the last good look.
+//! A saved shader changes each mesh material and each screen effect that uses it while the game
+//! runs. A broken save keeps the last good look.
 
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -37,6 +38,21 @@ fn surface(input: SurfaceInput) -> Surface {{
     surface.albedo = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     surface.emissive = {colour};
     return surface;
+}}
+"
+    )
+}
+
+fn screen_shader(colour: &str) -> String {
+    format!(
+        "import phi::screen::ScreenInput;
+
+struct Params {{ start: f32 }}
+@group(3) @binding(10) var<uniform> params: Params;
+
+fn screen(input: ScreenInput) -> vec4<f32> {{
+    let inside = input.uv.x >= params.start && input.uv.x < params.start + 0.5;
+    return vec4<f32>(select(input.color.rgb, {colour}, inside), 1.0);
 }}
 "
     )
@@ -144,4 +160,19 @@ fn a_saved_mesh_shader_changes_each_material_and_a_broken_save_keeps_the_last_go
     });
     let material = json!({ "kind": "mesh", "shader": SHADER });
     check_saves(&scene, [material.clone(), material], mesh_shader);
+}
+
+#[test]
+fn a_saved_screen_shader_changes_each_effect_and_a_broken_save_keeps_the_last_good_look() {
+    let scene = json!({
+        "version": 24,
+        "environment": { "screen_effects": MATERIALS },
+        "entities": []
+    });
+    let effect = |stage: &str, start: f32| json!({ "kind": "screen", "stage": stage, "shader": SHADER, "params": { "start": start } });
+    check_saves(
+        &scene,
+        [effect("before-tonemap", 0.0), effect("after-tonemap", 0.5)],
+        screen_shader,
+    );
 }
