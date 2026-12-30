@@ -97,7 +97,7 @@ impl Game {
 
 #[test]
 fn a_tool_change_that_goes_back_after_a_failed_step_reaches_the_scripts() {
-    for breaker in 0..BREAKERS.len() {
+    for (breaker, name) in BREAKERS.into_iter().enumerate() {
         let mut game = Game::start();
         game.hide();
         set_x(&mut game.app, game.target, 3.0);
@@ -113,8 +113,7 @@ fn a_tool_change_that_goes_back_after_a_failed_step_reaches_the_scripts() {
         assert_eq!(
             (seen.position.x, seen.position.y, seen.z),
             (0.0, 1.0, 1.0),
-            "{}",
-            BREAKERS[breaker]
+            "{name}"
         );
     }
 }
@@ -157,19 +156,14 @@ fn game_with_a_new_target(breaker: usize) -> Game {
 
 #[test]
 fn a_tool_change_to_an_entity_whose_first_step_failed_reaches_the_scripts() {
-    for breaker in 0..BREAKERS.len() {
+    for (breaker, name) in BREAKERS.into_iter().enumerate() {
         let mut game = game_with_a_new_target(breaker);
         game.hide();
         set_x(&mut game.app, game.target, 3.0);
         game.good_step();
 
         let seen = game.reported();
-        assert_eq!(
-            (seen.position.x, seen.position.y),
-            (3.0, -1.0),
-            "{}",
-            BREAKERS[breaker]
-        );
+        assert_eq!((seen.position.x, seen.position.y), (3.0, -1.0), "{name}");
     }
 }
 
