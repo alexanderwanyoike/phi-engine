@@ -378,3 +378,124 @@ fn a_script_and_an_agent_with_the_same_actions_give_the_same_steps() {
         assert_eq!(script, agent, "step {}", index + 1);
     }
 }
+
+/// The bones of `BoneReads.ts`.
+const READ_BONES: [&str; 4] = ["TailA_3_0", "TailA_15_1", "TailA_30_2", "TailB_30_0"];
+
+/// The local transform of each bone of `READ_BONES` that is alive.
+fn read_poses(world: &World) -> Vec<Option<Vec<f32>>> {
+    let names = world.query::<Name>();
+    READ_BONES
+        .iter()
+        .map(|&bone| {
+            let (entity, _) = names.iter().find(|(_, name)| name.0 == bone)?;
+            let local = world.get_component::<Transform3D>(*entity)?;
+            let mut values = local.position.to_array().to_vec();
+            values.extend(local.rotation.to_array());
+            Some(values)
+        })
+        .collect()
+}
+
+/// The numbers of a report as the f32 values that Rust sent. The step data has the shortest text
+/// of each f32, and JSON has no NaN.
+fn reported(value: &Value) -> Option<Vec<f32>> {
+    let numbers = value.as_array()?.iter();
+    Some(
+        numbers
+            .map(|number| number.as_f64().map_or(f32::NAN, |number| number as f32))
+            .collect(),
+    )
+}
+
+/// Compares the bits, so NaN equals NaN.
+fn same(read: Option<Vec<f32>>, rust: &[f32]) -> bool {
+    read.is_some_and(|read| {
+        read.iter()
+            .map(|v| v.to_bits())
+            .eq(rust.iter().map(|v| v.to_bits()))
+    })
+}
+
+fn command(world: &mut World, command: Value) {
+    let command: phi_scene::SceneCommand = serde_json::from_value(command).unwrap();
+    phi_scene::apply_scene_command(world, command).unwrap();
+}
+
+/// A tail goes off and on, stops on a value that is not finite, starts again, gets a new rig and
+/// loses its model, while the character moves. In each fixed step, the scripts read the local pose
+/// of the step start. A transform that a script kept keeps the last pose of its bone, which the
+/// update of the frame read.
+#[test]
+fn the_scripts_read_the_pose_of_the_free_bones_when_a_piece_changes() {
+    let scripts = ["Swing", "Director", "Cutscene", "BoneReads"];
+    let mut app = build(CLOTH_ONLY, json!([hero(&scripts, cloth_rig())]));
+    let mut rig = cloth_rig();
+    rig["cloth"][0]["pinned_rows"] = json!(4);
+    let mut last_alive = read_poses(&app.world);
+    let body = named(&app.world, "Body").to_u64();
+    let mut broken = None;
+    let mut stopped = Vec::new();
+    for frame in 1..=90 {
+        match frame {
+            50 => {
+                let collar = named(&app.world, "TailA_0_1");
+                let good = *app.world.get_component::<Transform3D>(collar).unwrap();
+                let mut nan = good;
+                nan.position = Vec3::NAN;
+                app.world.insert_component(collar, nan);
+                broken = Some((collar, good));
+            }
+            51 => {
+                let (collar, good) = broken.take().unwrap();
+                app.world.insert_component(collar, good);
+            }
+            60 => command(
+                &mut app.world,
+                json!({ "type": "set_cloth", "id": body, "cloth": "tail_a", "reset": true }),
+            ),
+            70 => command(
+                &mut app.world,
+                json!({ "type": "set_physics_rig", "id": body, "rig": rig }),
+            ),
+            80 => command(
+                &mut app.world,
+                json!({ "type": "despawn_entity", "id": body }),
+            ),
+            _ => {}
+        }
+        let before = read_poses(&app.world);
+        step(&mut app, 1);
+        let reports = reports(&app, "bones");
+        let report = reports
+            .iter()
+            .find(|report| report["step"] == frame)
+            .unwrap();
+        for (index, read) in report["bones"].as_array().unwrap().iter().enumerate() {
+            let place = format!("{} in step {frame}", READ_BONES[index]);
+            match &before[index] {
+                Some(local) => {
+                    assert!(same(reported(&read["local"]), local), "{place}: {read}");
+                    assert!(same(reported(&read["kept"]), local), "{place}: {read}");
+                }
+                None => {
+                    assert_eq!(read["local"], Value::Null, "{place}");
+                    let kept = last_alive[index].as_ref().unwrap();
+                    assert!(same(reported(&read["kept"]), kept), "{place}: {read}");
+                }
+            }
+        }
+        match frame {
+            21 => assert!(!rig_piece(&app.world, "tail_a").enabled),
+            52 => stopped = body_piece(&app.world, "tail_a").positions,
+            59 => assert_eq!(body_piece(&app.world, "tail_a").positions, stopped),
+            70 => assert_eq!(rig_piece(&app.world, "tail_a").file.pinned_rows, 4),
+            _ => {}
+        }
+        let after = read_poses(&app.world);
+        if after.iter().all(Option::is_some) {
+            last_alive = after;
+        }
+    }
+    assert!(read_poses(&app.world).iter().all(Option::is_none));
+}

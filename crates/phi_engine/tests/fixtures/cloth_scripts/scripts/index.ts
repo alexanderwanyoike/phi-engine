@@ -1,5 +1,6 @@
 import { registerComponents } from 'phi-engine/scene';
 
+import { BoneReads } from './BoneReads';
 import { ClothErrors } from './ClothErrors';
 import { ClothSteps } from './ClothSteps';
 import { Cutscene } from './Cutscene';
@@ -11,6 +12,7 @@ import { SpawnCloth } from './SpawnCloth';
 import { Swing } from './Swing';
 
 registerComponents({
+  BoneReads,
   ClothErrors,
   ClothSteps,
   Cutscene,
