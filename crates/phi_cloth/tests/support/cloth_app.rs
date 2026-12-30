@@ -38,17 +38,22 @@ pub fn body() -> Value {
 }
 
 /// The app with the model at the root of the scene, and the clip `clip` that loops on it.
-/// The systems in `before` run in the app after the cloth plugin.
-pub fn app(clip: &str, before: impl FnOnce(&mut App)) -> App {
+/// `after` adds systems after the cloth plugin.
+pub fn app(clip: &str, after: impl FnOnce(&mut App)) -> App {
+    app_with(clip, |_| {}, after)
+}
+
+/// The same app, and `between` adds systems between the clips and the cloth plugin.
+pub fn app_with(clip: &str, between: impl FnOnce(&mut App), after: impl FnOnce(&mut App)) -> App {
     let mut app = App::new();
     app.insert_resource(PhysicsSettings {
         layers: CollisionLayerNames::new(vec!["world".into(), "cloth".into()]).unwrap(),
         ..PhysicsSettings::default()
     });
-    app.add_plugin(Physics3DPlugin)
-        .add_plugin(AnimationPlugin)
-        .add_plugin(ClothPlugin);
-    before(&mut app);
+    app.add_plugin(Physics3DPlugin).add_plugin(AnimationPlugin);
+    between(&mut app);
+    app.add_plugin(ClothPlugin);
+    after(&mut app);
     let reader = MemoryReader::default();
     reader.insert(MODEL, cloth_character()).unwrap();
     let mut server = AssetServer::new(reader);

@@ -12,7 +12,9 @@ use phi_scene::{
 };
 use serde_json::json;
 
-use support::cloth_app::{app, bone_places, named, particles, play, rig, DT, MODEL, PINNED_ROWS};
+use support::cloth_app::{
+    app, app_with, bone_places, named, particles, play, rig, DT, MODEL, PINNED_ROWS,
+};
 use support::cloth_character::{TAIL_COLUMNS, TAIL_ROWS};
 
 const PINNED: usize = PINNED_ROWS * TAIL_COLUMNS;
@@ -87,13 +89,23 @@ fn in_each_step_of_each_clip_the_pinned_particles_are_at_their_bones() {
 
 #[test]
 fn a_pinned_bone_away_from_its_rest_place_does_not_change_the_rest_lengths() {
-    let mut app = app("idle", |_| {});
-    let model = named(&app.world, "Body");
-    let moved = app.world.get_component::<RigCloth>(model).unwrap().pieces[0].bones[1];
-    let mut transform = *app.world.get_component::<Transform3D>(moved).unwrap();
-    transform.position.x += 0.05;
-    app.world.insert_component(moved, transform);
+    // It stands in for a clip that moves the second bone of the first tail.
+    let move_bone = |world: &mut World| {
+        let model = named(world, "Body");
+        let moved = world.get_component::<RigCloth>(model).unwrap().pieces[0].bones[1];
+        let mut transform = rest_transform(world, moved).unwrap();
+        transform.position.x += 0.05;
+        world.insert_component::<Transform3D>(moved, transform);
+    };
+    let mut app = app_with(
+        "idle",
+        |app| {
+            app.add_system(Stage::FixedUpdate, move_bone);
+        },
+        |_| {},
+    );
     app.step_frames(1, DT);
+    let model = named(&app.world, "Body");
 
     let cloth = app.world.get_component::<RigCloth>(model).unwrap().clone();
     let body = app.world.get_component::<ClothBody>(model).unwrap().clone();
