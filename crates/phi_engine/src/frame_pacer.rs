@@ -123,17 +123,18 @@ mod tests {
     #[test]
     fn a_limit_of_200_holds_40_frames_for_at_least_200_ms() {
         let mut pacer = FramePacer::new(NonZeroU32::new(200));
-        pacer.wait();
+        // The clock starts before the first frame, so a busy computer can make the time longer, but
+        // never shorter.
         let start = Instant::now();
+        pacer.wait();
 
         for _ in 0..40 {
             pacer.wait();
         }
 
-        // A busy computer can make the wait longer, but never shorter.
         let elapsed = start.elapsed();
         assert!(
-            elapsed >= Duration::from_millis(195),
+            elapsed >= Duration::from_millis(200),
             "too fast: {elapsed:?}"
         );
     }
@@ -165,12 +166,11 @@ mod tests {
     fn the_same_limit_again_keeps_the_plan() {
         // The window host gives the limit at each frame.
         let mut pacer = FramePacer::new(NonZeroU32::new(10));
-        pacer.wait();
+        let first = Instant::now();
+        pacer.start_frame(first);
+
         pacer.set_limit(NonZeroU32::new(10), None);
-        let start = Instant::now();
 
-        pacer.wait();
-
-        assert!(start.elapsed() >= Duration::from_millis(90));
+        assert_eq!(pacer.next_start, Some(first + Duration::from_millis(100)));
     }
 }
