@@ -15,8 +15,9 @@ use super::rapier_math::vector;
 /// The spring frequency of a stiffness of 1, from the tuning of the first cloth prototype.
 pub(crate) const CLOTH_STIFFEST_HZ: f32 = 650.0;
 
-/// More solver substeps for the particles. Section 11 of the cloth design gives the stretch with
-/// 0, 2 and 6.
+/// More solver substeps for the particles. In a turn of 160 degrees in 0.5 s, the longest row edge
+/// of a tail became 1.41 times its rest length with 0, 1.33 with 2 and 1.25 with 6. 2 cost 0.1 to
+/// 0.45 ms more for each step with contacts.
 pub(crate) const CLOTH_EXTRA_ITERATIONS: usize = 2;
 
 /// The soft bodies of each model root, by the index of the entity.
@@ -182,7 +183,7 @@ fn build(
         .particle_radius(shortest_edge(&entry.rest_positions, columns) / 2.0)
         .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
         .user_data(u128::from(root.to_u64()))
-        // Card 6 of the cloth design adds the surface collider with its contact filters.
+        // Rays, triggers and contacts need filters for a cloth collider first.
         .no_surface_collider();
     let handle = rapier.insert_soft_body(builder);
     let soft_body = &mut rapier.soft_bodies[handle];
