@@ -9,6 +9,7 @@ height = 400
 
 [plugins]
 ragdoll = true
+cloth = true
 
 [physics]
 layers = ["world", "parts"]

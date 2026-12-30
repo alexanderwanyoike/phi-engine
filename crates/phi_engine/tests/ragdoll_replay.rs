@@ -1,6 +1,7 @@
 //! The ragdoll scene of the browser tests: a limp fall, a powered hit, a start from a bone, a
 //! blend back, and a 3D and a 2D drone panel. The desktop gives the recording that
-//! `tests/web/ragdollReplay.spec.ts` compares with Chromium.
+//! `tests/web/ragdollReplay.spec.ts` compares with Chromium. The project turns on the cloth plugin
+//! with no cloth, so the replay also shows that the plugin changes no step.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
