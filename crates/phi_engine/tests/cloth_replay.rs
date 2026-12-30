@@ -1,0 +1,184 @@
+//! The cloth scene of the browser tests: a character with two tails that touch each other and the
+//! torso runs, runs back, turns and jumps. The desktop gives the recording that
+//! `tests/web/physicsParentReplay.spec.ts` compares with Chromium.
+
+#[path = "../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
+mod cloth_character;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Once, OnceLock};
+
+use phi_asset::{AssetServer, DirReader};
+use phi_core::{App, Entity, Name, Vec3, World};
+use phi_engine::{check_names_file, GameState, LoadedProject, NamesFileState, ReplayInput};
+use phi_scene::{world_transform_3d, ClothBody};
+use phi_script::{ScriptRuntime, ScriptSource};
+use serde_json::Value;
+
+/// One round of the `Runner` script.
+const STEPS: usize = 360;
+/// The recording keeps the state at the end of each part of the round, so it stays small.
+const EACH: usize = 30;
+/// Half of the shortest edge of a tail, as `phi_physics` makes it.
+const PARTICLE_RADIUS: f32 = 0.0125;
+/// The torso part of the rig in `scenes/main.scn`.
+const TORSO_RADIUS: f32 = 0.13;
+const TORSO_HALF_LENGTH: f32 = 0.2;
+
+fn fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/web/fixtures/cloth")
+}
+
+/// The model is made in code, as `scripts/build-cloth-test.sh` makes it for the browser test.
+/// A runner with one process for each test writes it in each process, so each process writes its
+/// own file one time and renames it, and a test that reads it never sees a part of a file.
+fn write_model(folder: &Path) {
+    static WRITTEN: Once = Once::new();
+    WRITTEN.call_once(|| write_model_file(folder));
+}
+
+fn write_model_file(folder: &Path) {
+    let models = folder.join("assets/models");
+    std::fs::create_dir_all(&models).unwrap();
+    let part = models.join(format!("cloth.glb.{}.part", std::process::id()));
+    std::fs::write(&part, cloth_character::cloth_character()).unwrap();
+    std::fs::rename(&part, models.join("cloth.glb")).unwrap();
+}
+
+fn scene() -> Value {
+    let text = std::fs::read_to_string(fixture().join("scenes/main.scn")).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+/// The game of the fixture with `scene` as its entry scene.
+fn game(scene: &Value) -> App {
+    let folder = fixture();
+    write_model(&folder);
+    let manifest = std::fs::read_to_string(folder.join("phi.toml")).unwrap();
+    LoadedProject::from_sources(
+        &manifest,
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        ScriptSource::Watched(folder.join("scripts/index.ts")),
+    )
+    .unwrap()
+    .build_app_with_assets(true, AssetServer::new(DirReader::new(&folder).unwrap()))
+    .unwrap()
+}
+
+fn named(world: &World, name: &str) -> Entity {
+    let names = world.query::<Name>();
+    let found = names.into_iter().find(|(_, found)| found.0 == name);
+    found.map(|(entity, _)| entity).unwrap()
+}
+
+fn assert_no_script_error(app: &App) {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+}
+
+/// The distance of `point` from the segment from `start` to `end`.
+fn segment_distance(point: Vec3, start: Vec3, end: Vec3) -> f32 {
+    let along = end - start;
+    let part = ((point - start).dot(along) / along.length_squared()).clamp(0.0, 1.0);
+    point.distance(start + along * part)
+}
+
+/// The smallest distance between the particles of the two tails, and the depth of the deepest
+/// particle centre inside the torso capsule (below 0 when all are outside), after a step.
+fn contacts(world: &World) -> (f32, f32) {
+    let body = world
+        .get_component::<ClothBody>(named(world, "Body"))
+        .unwrap();
+    let [tail_a, tail_b] = [0, 1].map(|index| &body.pieces[index].positions);
+    let closest = tail_a
+        .iter()
+        .flat_map(|a| tail_b.iter().map(move |b| a.distance(*b)))
+        .fold(f32::INFINITY, f32::min);
+    let torso = world_transform_3d(world, named(world, "Torso")).unwrap().0;
+    let [start, end] = [-TORSO_HALF_LENGTH, TORSO_HALF_LENGTH]
+        .map(|y| Vec3::from(torso.transform_point3a((Vec3::Y * y).into())));
+    let deepest = tail_a
+        .iter()
+        .chain(tail_b)
+        .map(|&particle| TORSO_RADIUS - segment_distance(particle, start, end))
+        .fold(f32::NEG_INFINITY, f32::max);
+    (closest, deepest)
+}
+
+struct Run {
+    states: Vec<GameState>,
+    closest: f32,
+    deepest: f32,
+}
+
+/// The tests share one run with `cargo test`, so the scene plays only once.
+fn played() -> &'static Run {
+    static RUN: OnceLock<Run> = OnceLock::new();
+    RUN.get_or_init(play)
+}
+
+fn play() -> Run {
+    let mut app = game(&scene());
+    // A load of the project writes a stale names file, so a model change must fail here instead.
+    assert_eq!(
+        check_names_file(&fixture()).unwrap().state,
+        NamesFileState::Current,
+        "Run `phi types tests/web/fixtures/cloth` and commit the file."
+    );
+    app.startup();
+    let mut run = Run {
+        states: Vec::new(),
+        closest: f32::INFINITY,
+        deepest: f32::NEG_INFINITY,
+    };
+    for step in 1..=STEPS {
+        ReplayInput::default().step_fixed(&mut app).unwrap();
+        let (closest, deepest) = contacts(&app.world);
+        run.closest = run.closest.min(closest);
+        run.deepest = run.deepest.max(deepest);
+        if step % EACH == 0 {
+            run.states.push(GameState::of(&app.world));
+        }
+    }
+    assert_no_script_error(&app);
+    run
+}
+
+#[test]
+fn the_tails_touch_each_other_and_go_through_nothing() {
+    let run = played();
+    for state in &run.states {
+        assert!(state.duplicates.is_empty(), "{:?}", state.duplicates);
+    }
+    let runner: Vec<[f32; 3]> = run
+        .states
+        .iter()
+        .map(|state| state.positions["Runner"])
+        .collect();
+    assert!(runner[2][2] > 2.0, "no run forward: {:?}", runner[2]);
+    assert!(runner[5][2].abs() < 0.01, "no run back: {:?}", runner[5]);
+    assert!(runner[10][1] > 1.05, "no jump: {:?}", runner[10]);
+    assert!(
+        run.closest > PARTICLE_RADIUS,
+        "the tails go through each other: {} m",
+        run.closest
+    );
+    assert!(
+        run.closest < 2.0 * PARTICLE_RADIUS + 0.005,
+        "the tails do not touch: {} m",
+        run.closest
+    );
+    assert!(
+        run.deepest < PARTICLE_RADIUS / 2.0,
+        "a particle centre is {} m inside the torso",
+        run.deepest
+    );
+    assert!(
+        run.deepest > -0.01,
+        "the tails do not touch the torso: {} m",
+        run.deepest
+    );
+}
