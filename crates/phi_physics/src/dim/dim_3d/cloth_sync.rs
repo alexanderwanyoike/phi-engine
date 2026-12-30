@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use phi_core::{Entity, Vec3, World};
 use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, ClothPin, CollisionLayerNames};
 use rapier3d::dynamics::{
-    SoftBody, SoftBodyBuilder, SoftBodyHandle, SoftBodyMaterial, SpringCoefficients,
+    RigidBodyHandle, RigidBodySet, SoftBody, SoftBodyBuilder, SoftBodyHandle, SoftBodyMaterial,
+    SpringCoefficients,
 };
 use rapier3d::geometry::{ColliderBuilder, InteractionGroups};
 use rapier3d::math::{Pose, Vector};
@@ -40,6 +41,20 @@ struct SoftPiece {
     handle: SoftBodyHandle,
     /// The followed body and its Rapier pose at the end of the last step.
     followed_at_step_end: Option<(Entity, Pose)>,
+    /// What each pinned particle does in Rapier now, in the order of the pins.
+    held: Vec<Held>,
+}
+
+/// The state in Rapier of one pinned particle.
+#[derive(Clone, Copy, PartialEq)]
+enum Held {
+    /// Pinned, with a target or at its place.
+    Pinned,
+    /// Attached to the body `handle` at `place` in the space of its pose.
+    On {
+        handle: RigidBodyHandle,
+        place: Vec3,
+    },
 }
 
 impl ClothSync {
@@ -87,7 +102,7 @@ impl ClothSync {
                 let found = old.iter().position(|piece| piece.name == entry.name);
                 // The teleport comes first, so that a build that keeps the particles takes them
                 // from the new place.
-                let piece = match found.map(|at| old.remove(at)) {
+                let mut piece = match found.map(|at| old.remove(at)) {
                     Some(piece) => {
                         teleport(&piece, bodies, rapier);
                         if piece.build == entry.build {
@@ -98,7 +113,13 @@ impl ClothSync {
                     }
                     None => build(root, entry, None, layers, rapier),
                 };
-                pin(&mut rapier.soft_bodies[piece.handle], entry);
+                pin(
+                    &mut rapier.soft_bodies[piece.handle],
+                    &mut piece.held,
+                    entry,
+                    bodies,
+                    &rapier.bodies,
+                );
                 model.pieces.push(piece);
             }
         }
@@ -203,6 +224,14 @@ impl ClothSync {
     }
 
     #[cfg(test)]
+    pub(crate) fn handles(&self) -> impl Iterator<Item = SoftBodyHandle> + '_ {
+        self.models
+            .values()
+            .flat_map(|model| &model.pieces)
+            .map(|piece| piece.handle)
+    }
+
+    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.models.is_empty()
     }
@@ -269,12 +298,11 @@ fn build(
             }
         }
         None => {
-            // So that the first step has no gap between a pinned particle and its pin.
+            // So that the first step has no gap between a pinned particle and its pin. The pins
+            // then put an attached particle on its body.
             for (index, pin) in entry.pins.iter().enumerate() {
-                match *pin {
-                    ClothPin::Target(place) => {
-                        soft_body.set_particle_position(index, vector(place))
-                    }
+                if let ClothPin::Target(place) = *pin {
+                    soft_body.set_particle_position(index, vector(place));
                 }
             }
         }
@@ -284,6 +312,7 @@ fn build(
         build: entry.build,
         handle,
         followed_at_step_end: None,
+        held: vec![Held::Pinned; entry.pins.len()],
     }
 }
 
@@ -326,12 +355,48 @@ fn particles(soft_body: &SoftBody) -> Vec<(Vector, Vector)> {
 }
 
 /// A pinned particle with no target in a step moves at its velocity, so each step sets each
-/// target, also when it did not move.
-fn pin(soft_body: &mut SoftBody, entry: &ClothBodyPiece) {
+/// target, also when it did not move. Rapier keeps the place of an attachment from the time of
+/// the call and gives no write access to it, and a second attach adds a second attachment. So
+/// each change of a pin detaches the particle first, and a new place moves it before the attach.
+fn pin(
+    soft_body: &mut SoftBody,
+    held: &mut [Held],
+    entry: &ClothBodyPiece,
+    bodies: &BTreeMap<u32, PhysicsBody>,
+    rigid: &RigidBodySet,
+) {
     for (index, pin) in entry.pins.iter().enumerate() {
-        match *pin {
-            ClothPin::Target(place) => {
-                soft_body.set_particle_kinematic_target(index, vector(place))
+        let wanted = match *pin {
+            ClothPin::Target(_) => None,
+            ClothPin::Attached { body, place } => {
+                // A body that has no Rapier body now holds the particle where it is.
+                physics_body(bodies, body).map(|body| Held::On {
+                    handle: body.handle,
+                    place,
+                })
+            }
+        };
+        match wanted {
+            Some(on) if held[index] == on => {}
+            Some(on @ Held::On { handle, place }) => {
+                soft_body.detach_particle(index);
+                if held[index] == Held::Pinned {
+                    soft_body.set_particle_pinned(index, false);
+                }
+                let at = rigid[handle].position().transform_point(vector(place));
+                soft_body.set_particle_position(index, at);
+                soft_body.attach_particle(index, handle, rigid);
+                held[index] = on;
+            }
+            Some(Held::Pinned) | None => {
+                if held[index] != Held::Pinned {
+                    soft_body.detach_particle(index);
+                    soft_body.set_particle_pinned(index, true);
+                    held[index] = Held::Pinned;
+                }
+                if let ClothPin::Target(place) = *pin {
+                    soft_body.set_particle_kinematic_target(index, vector(place));
+                }
             }
         }
     }
