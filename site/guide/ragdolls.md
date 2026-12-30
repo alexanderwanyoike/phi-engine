@@ -38,7 +38,7 @@ The command gives each capsule the mass of water. A game character of 1.8 m with
 | Each upper arm | 2.7 to 3.4 kg |
 | Each forearm   | 2.4 kg        |
 
-Give each arm and each leg its parts. The skin of a bone with no part goes to the nearest part above it, so a torso with no arm parts below it gets too wide. A model with no skin gets thin parts with a radius of one tenth of the bone, and their masses are too small. Set these masses by hand.
+Give each arm and each leg its parts. The skin of a bone with no part goes to the nearest part above it, so a torso with no arm parts below it gets too wide. A shin with no foot part also gets too wide, as in this table. Add a foot part, or make the shin smaller by hand. A model with no skin gets thin parts with a radius of one tenth of the bone, and their masses are too small. Set these masses by hand.
 
 If you change a mass, keep each part at most 20 times as heavy as the lightest part that carries it. A heavy part on a light part makes a chain that shakes and stretches.
 

@@ -174,7 +174,7 @@ phi rig make prefabs/enemies/enemy.pfb --bones Hips,Spine02,Head,LeftArm --layer
 ```
 
 - Each part is a capsule along +Y, around the middle of its bone. Its height is the length of the bone to its child that is farthest along +Y. A bone with no child along +Y is an error. Add its part by hand.
-- The radius is the mean distance of the skin from the +Y axis of the bone. Each vertex belongs to the bone with its largest weight. The vertices of a bone with no part go to the nearest part above it, so give each arm and each leg its parts. If not, the torso gets their vertices and is too wide.
+- The radius is the mean distance of the skin from the +Y axis of the bone. Each vertex belongs to the bone with its largest weight. The vertices of a bone with no part go to the nearest part above it, so give each arm and each leg its parts. If not, the torso gets their vertices and is too wide. A shin with no foot part gets the vertices of the foot and is also too wide. Add a foot part, or make the radius and the mass of the shin smaller by hand.
 - A part that is wider than its bone is long, such as the hips, is a ball.
 - A part with fewer than 8 vertices gets the radius of the nearest part above it, or of the first part below it. A radius is at least a tenth of the length of the bone. A model with no skin gets this tenth for each part.
 - Each part with a part above it gets a ball. Its `swing_degrees` and `twist_degrees` contain the angles of all clips of the model, with 5 degrees more on each side. A model with no clips gets 45 degrees and -30 to 30 degrees.
