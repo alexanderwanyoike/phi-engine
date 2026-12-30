@@ -10,6 +10,8 @@ mod audio;
 mod audio_tool_schemas;
 mod capture_renderer;
 mod client;
+mod cloth;
+mod cloth_tool_schemas;
 mod current_storage;
 mod data_folder;
 mod dispatch;
