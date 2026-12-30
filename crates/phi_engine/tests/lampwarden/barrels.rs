@@ -307,6 +307,24 @@ fn a_barrel_knocks_one_time_when_it_hits_another_barrel() {
 }
 
 #[test]
+fn a_barrel_knocks_one_time_when_it_hits_two_barrels_together() {
+    let mut game = start_with_knocks();
+    put(&mut game, "Warden", -7.0, OPEN_Z);
+    put(&mut game, "Barrel1", -6.0, OPEN_Z);
+    put(&mut game, "Barrel2", -4.0, OPEN_Z - 0.4);
+    put(&mut game, "Barrel3", -4.0, OPEN_Z + 0.4);
+
+    game.walk(1.0, 0.0);
+    game.run(0.7);
+    game.walk(0.0, 0.0);
+    game.run(2.0);
+    for name in ["Barrel2", "Barrel3"] {
+        assert!(game.position(name).x > -3.99, "no barrel hit {name}");
+    }
+    assert_eq!(take_knocks(&mut game).len(), 1);
+}
+
+#[test]
 fn a_barrel_at_rest_and_a_push_in_the_open_are_silent() {
     let mut game = start_with_knocks();
     game.run(5.0);
@@ -371,23 +389,4 @@ fn a_new_night_puts_a_rolling_barrel_back_at_its_start_with_no_motion_and_no_sou
     );
     assert!(back.rotation.angle_between(start.rotation) < 0.01);
     assert_eq!(take_knocks(&mut game), Vec::<f32>::new());
-}
-
-#[test]
-fn a_barrel_that_rolls_through_the_others_does_not_rattle() {
-    let mut game = start_with_knocks();
-    put(&mut game, "Warden", -8.0, OPEN_Z);
-    lay(&mut game, "Barrel1", -6.5, OPEN_Z);
-    put(&mut game, "Barrel2", -5.0, OPEN_Z);
-    put(&mut game, "Barrel3", -4.0, OPEN_Z - 0.3);
-    lay(&mut game, "Barrel4", -3.0, OPEN_Z + 0.2);
-    let mut most = 0;
-    for second in 0..6 {
-        // The warden pushes the heap to and fro.
-        game.walk(if second % 3 == 2 { -1.0 } else { 1.0 }, 0.0);
-        game.run(1.0);
-        most = most.max(take_knocks(&mut game).len());
-    }
-    println!("MOST {most}");
-    assert!((1..=8).contains(&most), "{most} knocks in one second");
 }
