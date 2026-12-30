@@ -59,7 +59,7 @@ fn default_mass() -> f32 {
 impl ClothPieceFile {
     /// Checks the fields that need no model. `piece` is the field of the piece, such as
     /// `cloth[0]`. The sizes come before `pinned_rows`, because its range needs them.
-    pub(super) fn check_fields(
+    pub(crate) fn check_fields(
         &self,
         path: &str,
         piece: &str,

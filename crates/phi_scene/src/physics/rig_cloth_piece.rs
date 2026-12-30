@@ -38,6 +38,11 @@ impl RigClothPiece {
         self.file.pinned_rows as usize * self.file.columns as usize
     }
 
+    /// The file values with the values of `SetCloth`.
+    pub fn values(&self) -> ClothPieceFile {
+        self.patch.apply(&self.file)
+    }
+
     /// Puts each free bone at its clip pose of this step, and the animation owns it again.
     pub fn give_free_bones_to_clip(&self, world: &mut World) {
         for &bone in &self.bones[self.pinned_bones()..] {
