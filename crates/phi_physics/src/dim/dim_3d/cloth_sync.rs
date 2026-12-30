@@ -395,37 +395,32 @@ fn pin(
 ) {
     for (index, pin) in entry.pins.iter().enumerate() {
         let wanted = match *pin {
-            ClothPin::Target(_) => None,
+            // A body that has no Rapier body now holds the particle where it is.
             ClothPin::Attached { body, place } => {
-                // A body that has no Rapier body now holds the particle where it is.
-                physics_body(bodies, body).map(|body| Held::On {
+                physics_body(bodies, body).map_or(Held::Pinned, |body| Held::On {
                     handle: body.handle,
                     place,
                 })
             }
+            ClothPin::Target(_) => Held::Pinned,
         };
-        match wanted {
-            Some(on) if held[index] == on => {}
-            Some(on @ Held::On { handle, place }) => {
-                soft_body.detach_particle(index);
-                if held[index] == Held::Pinned {
-                    soft_body.set_particle_pinned(index, false);
+        if held[index] != wanted {
+            soft_body.detach_particle(index);
+            match wanted {
+                Held::On { handle, place } => {
+                    if held[index] == Held::Pinned {
+                        soft_body.set_particle_pinned(index, false);
+                    }
+                    let at = rigid[handle].position().transform_point(vector(place));
+                    soft_body.set_particle_position(index, at);
+                    soft_body.attach_particle(index, handle, rigid);
                 }
-                let at = rigid[handle].position().transform_point(vector(place));
-                soft_body.set_particle_position(index, at);
-                soft_body.attach_particle(index, handle, rigid);
-                held[index] = on;
+                Held::Pinned => soft_body.set_particle_pinned(index, true),
             }
-            Some(Held::Pinned) | None => {
-                if held[index] != Held::Pinned {
-                    soft_body.detach_particle(index);
-                    soft_body.set_particle_pinned(index, true);
-                    held[index] = Held::Pinned;
-                }
-                if let ClothPin::Target(place) = *pin {
-                    soft_body.set_particle_kinematic_target(index, vector(place));
-                }
-            }
+        }
+        held[index] = wanted;
+        if let ClothPin::Target(place) = *pin {
+            soft_body.set_particle_kinematic_target(index, vector(place));
         }
     }
 }
