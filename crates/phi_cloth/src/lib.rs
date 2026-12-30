@@ -11,6 +11,7 @@ mod followed_body;
 mod followed_body_tests;
 mod free_bone_rest;
 mod grid_frame;
+mod piece_build;
 mod rest_shape;
 #[cfg(test)]
 mod rest_shape_tests;

@@ -49,9 +49,18 @@ fn follow_model(
     body: &ClothBody,
     blends: bool,
 ) {
-    for ((piece, shape), entry) in cloth.pieces.iter().zip(&rest.shapes).zip(&body.pieces) {
+    for entry in &body.pieces {
+        let Some(index) = cloth
+            .pieces
+            .iter()
+            .position(|piece| piece.file.name == entry.name)
+        else {
+            continue;
+        };
+        let (piece, shape) = (&cloth.pieces[index], &rest.shapes[index]);
         // A command in a trigger callback can change the piece after the step.
-        let stepped = entry.build == rest.build && entry.positions.len() == piece.bones.len();
+        let stepped = rest.builds[index].is_some_and(|built| built.build == entry.build)
+            && entry.positions.len() == piece.bones.len();
         let Some(anchor) = entry.anchor_at_step_end.filter(|_| stepped) else {
             continue;
         };
