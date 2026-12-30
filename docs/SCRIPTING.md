@@ -1999,8 +1999,6 @@ Use `body`, `collider2d`, `collider3d`, `characterBody` and `joint` in an entity
 
 A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. All its parts move with that body, but a ray gives the entity of the collider part that it hits. A character uses its own collider for `moveAndSlide()`. Other attached parts still take part in Rapier collisions.
 
-`Body` is the old name of `Body3D`. The next minor release removes it, so use `Body3D` in new code.
-
 Physics sends changed dynamic poses and velocities before each script phase, as well as the local poses of character bodies under parents. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `linearVelocity` and `angularVelocity` of a body give the latest velocities. They are copies of two `Vector3` values on a `Body3D`. On a `Body2D`, they are a copy of a `Vector2` and a number in radians per second. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
 
 

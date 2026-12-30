@@ -121,5 +121,5 @@ Each PRD and HLDD that adds script API shows a component that uses it.
 ## 21. Mark an old name as deprecated for one minor release, then remove it.
 
 An old name gets a `@deprecated` note that gives the new way. The next minor release removes it.
-- Good: ``@deprecated Use `Body3D`. The next minor release removes this name.`` on `Body`. The game colours of `Color`, such as `NEON_CYAN`, get the same form with their own new way.
+- Good: ``@deprecated Use `Body3D`. The next minor release removes this name.`` on `Body`. The game colours of `Color`, such as `NEON_CYAN`, had the same form with their own new way.
 - Bad: an old name that stays with no note, or that goes away in the release that adds the new name.
