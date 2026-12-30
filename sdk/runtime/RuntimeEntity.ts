@@ -171,6 +171,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
         `entity.visible: entity ${this.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
       );
     }
+    if (value === this.#visible) return;
     this.#visible = value;
     this[internal.markChanged]();
   }
