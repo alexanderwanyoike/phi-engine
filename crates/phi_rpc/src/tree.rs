@@ -44,7 +44,14 @@ pub(crate) fn set_world_position(
     params: Value,
 ) -> Result<Value, RpcErrorObject> {
     let SetWorldPositionArgs { id, position } = typed_params(params)?;
-    apply(world, SceneCommand::SetWorldPosition { id, position })
+    apply(
+        world,
+        SceneCommand::SetWorldPosition {
+            id,
+            position,
+            teleport: true,
+        },
+    )
 }
 
 fn apply(world: &mut World, command: SceneCommand) -> Result<Value, RpcErrorObject> {

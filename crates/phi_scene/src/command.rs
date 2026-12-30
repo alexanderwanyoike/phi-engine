@@ -289,6 +289,9 @@ pub enum SceneCommand {
     SetWorldPosition {
         id: u64,
         position: WorldPosition,
+        /// Resets the physics interpolation of a body, as `UpdateEntity` does. A script does this
+        /// itself, because its move can also be a motion.
+        teleport: bool,
     },
     SetPostProcess(PostProcessPatch),
     SetEnvironment(EnvironmentPatch),
@@ -804,11 +807,19 @@ pub fn apply_scene_command(
             }
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::SetWorldPosition { id, position } => {
+        SceneCommand::SetWorldPosition {
+            id,
+            position,
+            teleport,
+        } => {
             let entity = Entity::from_u64(id);
             match position {
                 WorldPosition::TwoD(position) => set_world_position_2d(world, entity, position)?,
                 WorldPosition::ThreeD(position) => set_world_position_3d(world, entity, position)?,
+            }
+            if teleport {
+                crate::physics::reset_interpolation_2d(world, entity);
+                crate::physics::reset_interpolation_3d(world, entity);
             }
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })

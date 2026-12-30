@@ -95,7 +95,11 @@ fn teleport(app: &mut ParticleApp, entity: Entity) {
     let id = entity.to_u64();
     apply_scene_command(
         &mut app.app.world,
-        SceneCommand::SetWorldPosition { id, position },
+        SceneCommand::SetWorldPosition {
+            id,
+            position,
+            teleport: false,
+        },
     )
     .unwrap();
 }

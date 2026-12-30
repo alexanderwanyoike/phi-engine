@@ -376,6 +376,7 @@ pub fn apply_runtime_commands(
                 let command = SceneCommand::SetWorldPosition {
                     id: entity.to_u64(),
                     position,
+                    teleport: false,
                 };
                 match apply_scene_command(world, command) {
                     Ok(_) => transforms.moved(world, entity, id, position),
