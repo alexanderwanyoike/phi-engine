@@ -276,6 +276,8 @@ fn a_barrel_knocks_one_time_at_a_wall_also_while_the_warden_still_pushes_it() {
 #[test]
 fn a_barrel_knocks_one_time_when_it_falls_to_the_ground_and_a_harder_fall_is_louder() {
     let mut game = start_with_knocks();
+    // A barrel is silent for a short time at the start of a night.
+    game.run(0.5);
     let mut fall = |height: f32| {
         lift(&mut game, "Barrel1", height);
         game.run(3.0);
