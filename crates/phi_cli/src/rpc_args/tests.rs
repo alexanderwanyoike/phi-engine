@@ -31,6 +31,33 @@ fn the_tree_command_uses_the_tree_method() {
 }
 
 #[test]
+fn the_set_parent_command_takes_an_entity_and_its_parent_or_none() {
+    for (args, params) in [
+        (vec!["8", "3"], json!({ "id": 8, "parent": 3 })),
+        (vec!["8", "none"], json!({ "id": 8, "parent": null })),
+        (
+            vec!["8", "3", "--keep-world", "false"],
+            json!({ "id": 8, "parent": 3, "keep_world": false }),
+        ),
+    ] {
+        assert_eq!(
+            rpc_command("set-parent", &args).ok(),
+            Some(("scene.set_parent", params)),
+            "{args:?}"
+        );
+    }
+    for args in [
+        vec!["8"],
+        vec!["8", "root"],
+        vec!["none", "3"],
+        vec!["8", "3", "4"],
+        vec!["8", "3", "--keep-world", "no"],
+    ] {
+        assert!(rpc_command("set-parent", &args).is_err(), "{args:?}");
+    }
+}
+
+#[test]
 fn fonts_command_uses_the_ui_fonts_method() {
     assert_eq!(rpc_command("fonts", &[]).unwrap(), ("ui.fonts", json!({})));
     assert!(rpc_command("fonts", &["extra"]).is_err());
