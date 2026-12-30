@@ -156,17 +156,10 @@ export class PhiRuntime {
     }
   }
 
-  private applyBodyPoses(poses: WireBodyPose3D[]): void {
+  private applyBodyPoses(poses: WireBodyPose3D[], lastStepFailed: boolean): void {
     for (const pose of poses) {
       const entity = this.sync.entities.get(pose.id);
       if (entity) {
-        const [x, y, z] = pose.position;
-        if (!entity.hasTransform3d) entity.transform3d = new Transform3D();
-        entity.hasTransform3d = true;
-        entity.transform3d.x = x;
-        entity.transform3d.y = y;
-        entity.transform3d.z = z;
-        entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
         const { body } = entity[engineData];
         if (body instanceof Body3D) {
           body[physicsVelocity](
@@ -174,24 +167,36 @@ export class PhiRuntime {
             new Vector3(...pose.angular_velocity),
           );
         }
+      }
+      // A script move from the failed step is newer than the pose, and Rust does not have it yet.
+      if (entity && (!lastStepFailed || this.sync.takesRustValue(entity, 'transform3d'))) {
+        const [x, y, z] = pose.position;
+        if (!entity.hasTransform3d) entity.transform3d = new Transform3D();
+        entity.hasTransform3d = true;
+        entity.transform3d.x = x;
+        entity.transform3d.y = y;
+        entity.transform3d.z = z;
+        entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
         this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
       }
     }
   }
 
-  private applyBodyPoses2d(poses: WireBodyPose2D[]): void {
+  private applyBodyPoses2d(poses: WireBodyPose2D[], lastStepFailed: boolean): void {
     for (const pose of poses) {
       const entity = this.sync.entities.get(pose.id);
       if (entity) {
+        const { body } = entity[engineData];
+        if (body instanceof Body2D) {
+          body[physicsVelocity](new Vector2(...pose.linear_velocity), pose.angular_velocity);
+        }
+      }
+      if (entity && (!lastStepFailed || this.sync.takesRustValue(entity, 'transform2d'))) {
         const [x, y] = pose.position;
         entity.hasTransform2d = true;
         entity.transform2d.x = x;
         entity.transform2d.y = y;
         entity.transform2d.rotation = pose.rotation;
-        const { body } = entity[engineData];
-        if (body instanceof Body2D) {
-          body[physicsVelocity](new Vector2(...pose.linear_velocity), pose.angular_velocity);
-        }
         this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose2d(entity);
       }
     }
@@ -500,8 +505,8 @@ export class PhiRuntime {
       }
     }
 
-    this.applyBodyPoses(payload.body_poses);
-    this.applyBodyPoses2d(payload.body_poses_2d);
+    this.applyBodyPoses(payload.body_poses, payload.last_step_failed);
+    this.applyBodyPoses2d(payload.body_poses_2d, payload.last_step_failed);
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.
