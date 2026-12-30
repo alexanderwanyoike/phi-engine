@@ -191,6 +191,8 @@ pub enum SceneCommand {
         id: u64,
     },
     SetParticleEmitter(Box<SetParticleEmitterArgs>),
+    /// Turns a piece of cloth of the model `id` on or off, or changes its values.
+    SetCloth(Box<crate::SetClothArgs>),
     BurstParticles(BurstParticlesArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
@@ -348,6 +350,8 @@ pub enum SceneError {
     Particles(#[from] crate::ParticlesError),
     #[error(transparent)]
     Ragdoll(#[from] crate::RagdollError),
+    #[error(transparent)]
+    Cloth(#[from] crate::ClothError),
     #[error("entity {id} is not an instance of prefab {path}")]
     NotPrefabInstance { id: u64, path: String },
     #[error("the world has no asset store for mesh {0}")]
@@ -488,6 +492,7 @@ pub fn apply_scene_command(
         SceneCommand::SetParticles(args) => particles_command::set(world, args),
         SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
         SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
+        SceneCommand::SetCloth(args) => crate::cloth_command::set(world, *args),
         SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
         SceneCommand::SetBody { id, body } => {
             physics_command::set_component(world, id, "body", body, |node, body| node.body = body)

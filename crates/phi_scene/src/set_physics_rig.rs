@@ -95,13 +95,7 @@ fn remove_cloth(world: &mut World, model: Entity) {
         return;
     };
     for piece in &cloth.pieces {
-        for &bone in &piece.bones[piece.pinned_bones()..] {
-            if let Some(&ClipPose(pose)) = world.get_component::<ClipPose>(bone) {
-                world.insert_component(bone, pose);
-            }
-            world.remove_component::<ClipPose>(bone);
-            world.remove_component::<InterpolatedPose3D>(bone);
-        }
+        piece.give_free_bones_to_clip(world);
     }
     world.remove_component::<RigCloth>(model);
     world.remove_component::<ClothBody>(model);

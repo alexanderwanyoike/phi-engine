@@ -43,9 +43,8 @@ pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
         let pieces: Vec<RigClothPiece> = rig
             .cloth
             .iter()
-            .map(|file| RigClothPiece {
-                file: file.clone(),
-                bones: file
+            .map(|file| {
+                let entities = file
                     .bones
                     .iter()
                     .map(|bone| {
@@ -53,7 +52,8 @@ pub(crate) fn place_rig_parts(world: &mut World, entities: &[Entity]) {
                             .get(bone)
                             .expect("check_rig found each bone of the rig")
                     })
-                    .collect(),
+                    .collect();
+                RigClothPiece::new(file.clone(), entities)
             })
             .collect();
         for piece in &pieces {

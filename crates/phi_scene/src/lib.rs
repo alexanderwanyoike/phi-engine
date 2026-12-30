@@ -23,6 +23,8 @@ mod camera_limits;
 mod clip_markers;
 mod clip_plane;
 mod clock_span;
+mod cloth_command;
+mod cloth_error;
 mod command;
 mod components;
 mod components_command;
@@ -135,6 +137,7 @@ mod screen_effects;
 mod script_props;
 mod set_animation_layer_args;
 mod set_animation_markers_args;
+mod set_cloth_args;
 mod set_particle_emitter_args;
 mod set_particles_args;
 mod set_physics_rig;
@@ -182,6 +185,7 @@ pub use camera_limits::{CameraLimitError, CameraLimits, CAMERA_LIMITS};
 pub use clip_markers::{ClipMarker, ClipMarkers};
 pub use clip_plane::{ClipPlane, ClipPlaneError};
 pub use clock_span::ClockSpan;
+pub use cloth_error::ClothError;
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
     SceneError, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
@@ -271,7 +275,7 @@ pub use physics::{
     physics_dimension, update_joint_rests, BlendBack, BlendFrom, Body, BodyImpulse2D,
     BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D,
     BodyPoses3D, CharacterBody, CharacterSettingsError, ClipPose, ClothBody, ClothBodyPiece,
-    ClothEnabled, ClothPieceFile, ClothPin, Collider2D, Collider3D, ColliderShape2D,
+    ClothEnabled, ClothPatch, ClothPieceFile, ClothPin, Collider2D, Collider3D, ColliderShape2D,
     ColliderShape3D, CollisionExceptions, CollisionLayerNames, CollisionLayerNamesError,
     DriveSpace, HangingPart, InterpolatedPose2D, InterpolatedPose3D, Joint, JointDrive3D,
     JointFile, JointKind, JointKindName, JointPose, JointRest, MotionMode, NewRig,
@@ -316,6 +320,7 @@ pub use scene_upgrade::{PHYSICS_RIG_SCENE_VERSION, SCENE_VERSION};
 pub use screen_effects::{EnvironmentFile, ProjectScreenEffects, ScreenEffects, ScreenStage};
 pub use set_animation_layer_args::SetAnimationLayerArgs;
 pub use set_animation_markers_args::SetAnimationMarkersArgs;
+pub use set_cloth_args::SetClothArgs;
 pub use set_particle_emitter_args::SetParticleEmitterArgs;
 pub use set_particles_args::SetParticlesArgs;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
