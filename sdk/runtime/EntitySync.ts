@@ -176,14 +176,7 @@ export class EntitySync {
     const entity = this.entities.get(update.id);
     if (!entity || !this.isCurrent(entity)) return;
     const values = this.sharedValues.get(entity.id);
-    const sent = this.pendingKeys.get(entity);
-    const stored = values?.incompleteKeys;
-    const accepted = update.changed.filter(
-      (key) =>
-        sent?.has(key) !== true &&
-        stored?.has(key) !== true &&
-        values?.matches(entity, key) !== false,
-    );
+    const accepted = update.changed.filter((key) => this.takesRustValue(entity, key));
     // The flush compares the entity again, so it sends each script change that stays.
     this.changedEntities.add(entity);
     if (accepted.length === 0) return;
@@ -199,6 +192,16 @@ export class EntitySync {
     values?.accept(entity, applyPhysicsChanges(entity, update, kept, refused));
   }
 
+  /** A script change of the key that Rust does not have yet stays, so the Rust value does not. */
+  private takesRustValue(entity: RuntimeEntity, key: DataKey): boolean {
+    const values = this.sharedValues.get(entity.id);
+    return (
+      this.pendingKeys.get(entity)?.has(key) !== true &&
+      values?.incompleteKeys?.has(key) !== true &&
+      values?.matches(entity, key) !== false
+    );
+  }
+
   /**
    * Sets the kind of a body as Rust has it, with no edit command. A body change of the script that
    * Rust does not have yet stays unsent, so the flush sends it with this kind.
@@ -206,14 +209,10 @@ export class EntitySync {
   setRustBodyKind(entity: RuntimeEntity, kind: BodyKind): void {
     const { body } = entity[engineData];
     if (!body || body.kind === kind) return;
-    const values = this.sharedValues.get(entity.id);
-    const unsent =
-      this.pendingKeys.get(entity)?.has('body') === true ||
-      values?.incompleteKeys?.has('body') === true ||
-      values?.matches(entity, 'body') === false;
+    const unsent = !this.takesRustValue(entity, 'body');
     body.kind = kind;
     if (unsent) this.changedEntities.add(entity);
-    else values?.accept(entity, ['body']);
+    else this.sharedValues.get(entity.id)?.accept(entity, ['body']);
   }
 
   removeEntity(id: number): void {
