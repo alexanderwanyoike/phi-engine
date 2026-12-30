@@ -105,10 +105,8 @@ impl ClothSync {
             let Some(body) = world.get_component_mut::<ClothBody>(model.root) else {
                 continue;
             };
-            for (entry, anchor) in body.pieces.iter_mut().zip(anchors) {
-                let Some(piece) = model.pieces.iter().find(|piece| piece.name == entry.name) else {
-                    continue;
-                };
+            // The sync left the soft pieces in the order of the entries.
+            for ((entry, anchor), piece) in body.pieces.iter_mut().zip(anchors).zip(&model.pieces) {
                 let soft_body = &rapier.soft_bodies[piece.handle];
                 if stopped.contains(&piece.handle) {
                     tracing::warn!(
