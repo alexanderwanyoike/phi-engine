@@ -1,11 +1,7 @@
 export { Physics } from './Physics';
 export { Physics2D } from './Physics2D';
 export { Body2D } from './Body2D';
-export {
-  Body3D,
-  /** @deprecated Use `Body3D`. The next minor release removes this name. */
-  Body3D as Body,
-} from './Body3D';
+export { Body3D } from './Body3D';
 export type { BodyKind, BodyOptions } from './BodyOptions';
 export { Collider2D, type Collider2DOptions } from './Collider2D';
 export { Collider3D, type Collider3DOptions } from './Collider3D';
