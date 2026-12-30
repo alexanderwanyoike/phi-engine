@@ -138,7 +138,7 @@ phi-engine/
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
-│   ├── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
+│   ├── lampwarden/       # Playable 3D game with three nights, lamps, Glooms and barrels to push
 │   ├── particle_gallery/ # Particle effects in a 3D scene and a 2D scene
 │   ├── material_gallery/ # Skies, unlit surfaces and material maps in a 3D scene and a 2D scene
 │   └── animation_gallery/# Animation markers in a 3D scene and a side view
