@@ -654,9 +654,9 @@ The surface function runs after the built-in material applies its texture maps. 
 
 On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer.
 
-A missing or invalid material file or shader uses the built-in material. On desktop, a pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The web build checks game shaders before it writes the output folder.
+A missing or invalid material file or shader uses the built-in material when no good version loaded before. On desktop, a pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The web build checks game shaders before it writes the output folder.
 
-When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
+When a new asset version arrives, the renderer prepares its pipelines again. If the new shader or the new params have an error, or if the saved material file does not load, a mesh material and a screen effect keep their last good look. `MaterialStates` and the log give the error until a good save. A save of a shader reloads each material that uses it.
 
 ### Web game shaders
 
@@ -795,7 +795,7 @@ fn screen(s: ScreenInput) -> vec4<f32> {
 On Full, `before-tonemap` (the default) runs on linear colour after the scene and before bloom.
 The `after-tonemap` stage runs after the composite and before FXAA.
 Standard runs both stages in that order on the 8-bit scene colour. Basic skips both stages.
-Each stage keeps the list order. On desktop, a failed shader leaves the previous colour in place.
+Each stage keeps the list order. On desktop, an effect whose shader never worked leaves the previous colour in place.
 
 The input gives the current colour, UV, pixel centre, frame size in pixels and time in seconds.
 Import `color_at(pixel)`, `depth_at(pixel)` or `normal_at(pixel)` from `phi::screen` to read another pixel.
