@@ -126,6 +126,13 @@ fn values(damping: f32) -> Value {
     })
 }
 
+/// The values of the piece in the rig file, which gives the piece no mask.
+fn file(damping: f32) -> Value {
+    let mut file = values(damping);
+    file["mask"] = Value::Null;
+    file
+}
+
 #[test]
 fn cloth_state_gives_each_piece_with_its_live_and_file_values_the_source_and_no_file_error() {
     let (mut agent, id) = Agent::new();
@@ -134,8 +141,8 @@ fn cloth_state_gives_each_piece_with_its_live_and_file_values_the_source_and_no_
         state,
         json!({
             "pieces": [
-                { "name": "tail_a", "enabled": true, "values": values(4.0), "file": values(4.0) },
-                { "name": "tail_b", "enabled": true, "values": values(2.0), "file": values(2.0) }
+                { "name": "tail_a", "enabled": true, "values": values(4.0), "file": file(4.0) },
+                { "name": "tail_b", "enabled": true, "values": values(2.0), "file": file(2.0) }
             ],
             "source": { "file": SCENE, "node": "entities[0]" },
             "file_error": null
