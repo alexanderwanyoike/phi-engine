@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use phi_core::{App, Entity, Name, Transform3D, Vec3};
+use phi_core::{App, Color, Entity, Name, Transform3D, Vec3};
 use phi_input::InputPlugin;
 use phi_scene::{
-    set_parent, ClipPose, KeepTransform, SceneDocument, SceneLibrary, ScenePlugin,
+    set_parent, ClipPose, KeepTransform, PointLight, SceneDocument, SceneLibrary, ScenePlugin,
     ScriptAttachment, ScriptComponents,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
@@ -102,6 +102,28 @@ fn a_bone_that_rust_poses_goes_in_no_entity_update() {
     let counts = position(&app, watch);
     assert!(counts.y > 0.0, "the watch did not see the moves of Other");
     assert_eq!(counts.x, 0.0);
+}
+
+#[test]
+fn a_rust_change_of_another_component_of_the_bone_sends_no_transform_from_the_scripts() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    app.world
+        .insert_component(bone, PointLight::new(Color::WHITE, 0.0, 1.0));
+    let watch = add_scripted(&mut app, "UpdateWatch");
+    run(&mut app);
+
+    for x in 1..=5 {
+        place(&mut app, bone).x = x as f32;
+        app.world
+            .get_component_mut::<PointLight>(bone)
+            .unwrap()
+            .intensity = x as f32;
+        run(&mut app);
+    }
+
+    assert!(position(&app, watch).x > 0.0, "Rust sent no light change");
+    assert_eq!(position(&app, watch).z, 0.0);
 }
 
 #[test]
