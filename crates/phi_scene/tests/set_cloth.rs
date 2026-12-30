@@ -296,8 +296,8 @@ fn a_command_cannot_change_the_physics_of_a_free_bone_of_cloth() {
         assert_eq!(
             error.to_string(),
             format!(
-                "entity {id}.{field}: entity {id} is the free bone {free} of the cloth tail_a, \
-                 and the cloth moves it. Change the physics_rig field of its model."
+                "entity {id}.{field}: entity {id} is the free bone {free} of the cloth tail_a. \
+                 Change the physics_rig field of its model."
             )
         );
     }
