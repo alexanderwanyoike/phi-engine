@@ -654,9 +654,18 @@ The surface function runs after the built-in material applies its texture maps. 
 
 On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer.
 
-A missing or invalid material file or shader uses the built-in material. On desktop, a pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The web build checks game shaders before it writes the output folder.
+A missing or invalid material file or shader uses the built-in material when it has no last good version (see [Hot reload of materials](#hot-reload-of-materials)). On desktop, a pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The web build checks game shaders before it writes the output folder.
 
-When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
+### Hot reload of materials
+
+When a new asset version arrives, the renderer prepares its pipelines again. A save of a shader reloads each material that uses it. If the new shader or the new params have an error, or if the saved material file does not load, a mesh material, a screen effect and a sky keep their last good version. The log gives the error once, and `MaterialStates` holds it until a good save.
+
+The last good version has these limits:
+
+- The renderer keeps the last good version of a sky only while the scene uses the sky. After a change to a scene without it, a file that is still broken draws the gradient.
+- The renderer keeps the last good version of a screen effect only if the scene uses the effect at the time of the broken save. Else the effect does not draw until a good save.
+- A mesh can set its own value for a param. If a save renames or removes that param, the mesh draws with the built-in material, and the log gives the error.
+- On Full, a screen material that changes its `stage` and has an error in the same save loses its last good version, because the two stages have different colour formats.
 
 ### Web game shaders
 
@@ -795,7 +804,7 @@ fn screen(s: ScreenInput) -> vec4<f32> {
 On Full, `before-tonemap` (the default) runs on linear colour after the scene and before bloom.
 The `after-tonemap` stage runs after the composite and before FXAA.
 Standard runs both stages in that order on the 8-bit scene colour. Basic skips both stages.
-Each stage keeps the list order. On desktop, a failed shader leaves the previous colour in place.
+Each stage keeps the list order. On desktop, a failed effect with no last good version leaves the previous colour in place.
 
 The input gives the current colour, UV, pixel centre, frame size in pixels and time in seconds.
 Import `color_at(pixel)`, `depth_at(pixel)` or `normal_at(pixel)` from `phi::screen` to read another pixel.
@@ -819,7 +828,7 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 - A sky material cannot set `stage` (only a screen material can) or `passes` (only a mesh material can). The loader gives the error with the file, for example `assets/materials/space-sky.mat: the file is not a valid Material: only a screen material can set stage`.
 - `environment.sky` is `"gradient"` or `{ "material": "<path>", "params": { ... } }`. The scene params use the value forms of mesh material params: numbers, vectors, colours and texture links. With no `sky` field, the scene has the gradient.
 - The scene load waits for the sky material and the images of its params, as it waits for mesh materials.
-- A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error, and the frame draws the gradient.
+- A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error. The frame draws the gradient when the sky has no last good version.
 - Export writes `environment.sky` from the `Sky` resource, and leaves it out for the gradient. The field has a default, so it needs no new scene version.
 - The extract step copies the `Sky` resource into `FrameDesc.sky`. Full and Standard draw the sky shader on the desktop and in the browser (see [Sky shaders](#sky-shaders)). The sky light cubes show the game sky too (see [Sky light from the game sky](#sky-light-from-the-game-sky)). Basic draws the gradient of the `Environment` colours.
 
@@ -899,7 +908,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 `SkyMaterialPipelines` in `sky_pass/sky_material.rs` keeps the pipeline of the sky material of the frame. It makes the pipeline again when the handle or the version of the material changes, and packs the params again when the scene params or the render textures change.
 
-**Errors.** A sky that is loading or that failed draws the gradient. The renderer logs the error once, and `MaterialStates` holds it under the path of the material. A script that sets the same wrong param in each frame also gives one line. A new line comes only when the error changes:
+**Errors.** A sky that is loading draws the gradient, and so does a sky that failed with no last good version (see [Hot reload of materials](#hot-reload-of-materials)). The renderer logs the error once, and `MaterialStates` holds it under the path of the material. A script that sets the same wrong param in each frame also gives one line. A new line comes only when the error changes:
 
 - A WGSL error gives the file, line and message of the composer diagnostics, for example `assets/shaders/space.wesl: in fn sky (line 4): ...`.
 - A param name that no shader of the material has gives the material file and the known names: `assets/materials/space-sky.mat: no shader of this material has a parameter "starDensty". Its parameters are planetDirection, starDensity`. The renderer checks the names of the file params and of the scene params.
@@ -911,11 +920,11 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 **Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, for example `Basic draws the gradient for assets/materials/space-sky.mat`.
 
-**Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
+**Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. After a broken save, the sky and its light keep the last good version (see [Hot reload of materials](#hot-reload-of-materials)), and `sky_state` gives the error until a good save. When the scene changes to another material file with an error, the gradient draws and not the sky of the old file. A scene param that a script sets to a wrong value is not a save, so it draws the gradient. A new image version uploads the image again.
 
 ### Sky light from the game sky
 
-`SkyLight` draws the six source faces of the sky light cube with the `fs_sky_light` pipeline of the game sky and its params at group 3. The diffuse and specular filters then run as for the gradient. A sky that is loading or that failed, and a desktop build with no shader composer, draw the gradient faces.
+`SkyLight` draws the six source faces of the sky light cube with the `fs_sky_light` pipeline of the game sky and its params at group 3. The diffuse and specular filters then run as for the gradient. A sky that is loading or that failed with no last good version, and a desktop build with no shader composer, draw the gradient faces.
 
 - In this pass `light_pass` is true and `time` is 0, so a shader can leave out small details such as stars. The sun is the sun of the frame of the redraw.
 - `SkyKey` holds the three sky colours and, when the sky pipelines are ready, the material handle, its asset version, the scene params and the versions of the param images. The cubes draw again only when the key changes and `sky_light_intensity` is above 0. A change of time, sun or camera does not draw them again. A day cycle that shows the sun in its sky light must change a param when the sun moves far enough.
@@ -923,7 +932,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 - `sky_light_rotation` tilts the reflections of a game sky away from the visible sky. A game sky leaves it at 0.
 - A change of `sky_turn` draws the cubes again, because the sun that the shader gets turns with the sky (see [The turn of the sky](#the-turn-of-the-sky)).
 
-`tests/sky_light_game.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload, a failed shader and colour changes. `tests/sky_light.rs` checks the gradient sky light.
+`tests/sky_light_game.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload, a broken save and colour changes. `tests/sky_light.rs` checks the gradient sky light.
 
 ### The sky light file
 

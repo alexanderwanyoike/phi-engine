@@ -17,7 +17,9 @@ use targets::StageTargets;
 struct CachedEffect {
     source: Arc<GameMaterial>,
     format: wgpu::TextureFormat,
-    result: Result<Effect, ShaderError>,
+    /// The effect of `source`, or the last good one when `source` has an error.
+    effect: Option<Effect>,
+    error: Option<ShaderError>,
 }
 
 #[derive(Default)]
@@ -158,11 +160,9 @@ impl ScreenPass {
             self.targets.clone_from(&frame.render_textures);
         }
         self.cache.retain(|handle, cached| {
-            frame
-                .assets
-                .materials
-                .get(*handle)
-                .is_some_and(|asset| Arc::ptr_eq(asset, &cached.source))
+            frame.assets.materials.get(*handle).is_some_and(|asset| {
+                Arc::ptr_eq(asset, &cached.source) || frame.screen_effects.contains(handle)
+            })
         });
         let full = config.level == RenderLevel::Full;
         for &handle in &frame.screen_effects {
@@ -176,22 +176,33 @@ impl ScreenPass {
                 ScreenStage::BeforeTonemap => (&mut self.before, config.format),
                 ScreenStage::AfterTonemap => (&mut self.after, format),
             };
-            let create = || {
-                let result = Effect::new(device, &self.layout, asset, config.level, target, frame);
-                if let Err(error) = &result {
-                    tracing::error!(%error,"Cannot prepare screen material");
-                }
-                CachedEffect {
+            let current = self.cache.get(&handle).is_some_and(|cached| {
+                cached.format == target && Arc::ptr_eq(asset, &cached.source)
+            });
+            if !current {
+                let old = self.cache.remove(&handle);
+                let (effect, error) =
+                    match Effect::new(device, &self.layout, asset, config.level, target, frame) {
+                        Ok(effect) => (Some(effect), None),
+                        Err(error) => {
+                            tracing::error!(%error,"Cannot prepare screen material");
+                            let last_good = old
+                                .filter(|old| old.format == target)
+                                .and_then(|old| old.effect);
+                            (last_good, Some(error))
+                        }
+                    };
+                let cached = CachedEffect {
                     source: asset.clone(),
                     format: target,
-                    result,
-                }
-            };
-            let cached = self.cache.entry(handle).or_insert_with(&create);
-            if cached.format != target {
-                *cached = create();
+                    effect,
+                    error,
+                };
+                self.cache.insert(handle, cached);
             }
-            let Ok(effect) = &cached.result else { continue };
+            let Some(effect) = &self.cache[&handle].effect else {
+                continue;
+            };
             list.files.push(handle);
             self.prepass |= full && (effect.inputs.depth || effect.inputs.normals);
             self.sample_depth |= !full && effect.inputs.depth && samples == Msaa::Off;
@@ -246,7 +257,7 @@ impl ScreenPass {
 
     fn effect(&self, file: &Handle<GameMaterial>) -> &Effect {
         self.cache[file]
-            .result
+            .effect
             .as_ref()
             .expect("only ready effects are scheduled")
     }
@@ -272,15 +283,16 @@ impl ScreenPass {
         if self.cache.is_empty() {
             return base;
         }
-        base.iter()
-            .map(|(p, s)| (p.clone(), s.clone()))
-            .chain(self.cache.values().map(|cached| {
-                let state = match &cached.result {
-                    Ok(_) => MaterialState::Ready,
-                    Err(error) => MaterialState::Failed(error.clone()),
-                };
-                (cached.source.path().clone(), state)
-            }))
+        let effects = self.cache.values().map(|cached| {
+            let state = match &cached.error {
+                None => MaterialState::Ready,
+                Some(error) => MaterialState::Failed(error.clone()),
+            };
+            (cached.source.path().clone(), state)
+        });
+        // The last state of a path wins, and `base` has the load errors of the material files.
+        effects
+            .chain(base.iter().map(|(p, s)| (p.clone(), s.clone())))
             .collect()
     }
     pub(super) fn draw(

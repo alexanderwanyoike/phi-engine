@@ -17,7 +17,7 @@ The engine calls the hook for each view with the ray of that view, and for the s
 
 ## Consequences
 
-Skies reuse the material params, the shader layout reflection, the web shader check, `MaterialStates` and hot reload of mesh and screen materials. The engine holds no sky look. A loading or failed sky material draws the gradient, as a loading mesh material draws the built-in material.
+Skies reuse the material params, the shader layout reflection, the web shader check, `MaterialStates` and hot reload of mesh and screen materials. The engine holds no sky look. A sky material that loads draws the gradient, as a loading mesh material draws the built-in material. After a broken save, the sky and its light keep the last good version, as mesh and screen materials do. [RENDERING.md](../RENDERING.md#hot-reload-of-materials) gives the limits. A sky material that failed with no last good version draws the gradient.
 
 The cards of the feature add this in steps. The first card adds the file form, the scene field, the load wait, export and `FrameDesc.sky`. A later card adds the web shader check for skies.
 

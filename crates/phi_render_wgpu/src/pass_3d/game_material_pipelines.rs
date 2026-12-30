@@ -42,8 +42,12 @@ type PassPipelines = Vec<Shared<PipelineSet>>;
 type PassValues = Vec<GameMaterialGpuParams>;
 
 struct CachedMaterial {
+    /// The material that draws. After a broken save it is older than `newest`.
     asset: Arc<GameMaterial>,
+    newest: Arc<GameMaterial>,
     version: u32,
+    /// The error of `newest` while the last good `asset` draws.
+    reload_error: Option<ShaderError>,
     pipelines: Result<PassPipelines, ShaderError>,
     params: Result<Option<Shared<PassValues>>, ShaderError>,
 }
@@ -66,15 +70,17 @@ impl CachedMaterial {
                     .collect(),
             ))
         });
-        if let Err(error) = &self.params {
-            tracing::warn!(%error, "Draw with the built-in material");
-        }
+    }
+
+    /// The error that makes the material draw as the built-in one.
+    fn draw_error(&self) -> Option<&ShaderError> {
+        self.pipelines.as_ref().err().or(self.params.as_ref().err())
     }
 
     fn state(&self) -> MaterialState {
-        match (&self.pipelines, &self.params) {
-            (Err(error), _) | (_, Err(error)) => MaterialState::Failed(error.clone()),
-            _ => MaterialState::Ready,
+        match self.reload_error.as_ref().or(self.draw_error()) {
+            Some(error) => MaterialState::Failed(error.clone()),
+            None => MaterialState::Ready,
         }
     }
 }
@@ -158,20 +164,26 @@ impl GameMaterialPipelines {
             return;
         }
         let loaded = &assets.materials;
-        let before = self.materials.len();
-        self.materials.retain(|&handle, cached| {
-            loaded.version(handle) == Some(cached.version)
-                && loaded
-                    .get(handle)
-                    .is_some_and(|asset| Arc::ptr_eq(asset, &cached.asset))
-        });
-        let mut changed = self.materials.len() != before;
+        let mut stale: HashMap<_, _> = self
+            .materials
+            .extract_if(|&handle, cached| {
+                loaded.version(handle) != Some(cached.version)
+                    || loaded
+                        .get(handle)
+                        .is_none_or(|asset| !Arc::ptr_eq(asset, &cached.newest))
+            })
+            .collect();
+        let mut changed = !stale.is_empty();
         let mut by_shader = HashMap::new();
         for (handle, _, asset) in loaded
             .iter()
             .filter(|(_, _, asset)| asset.kind() == MaterialKind::Mesh)
         {
-            if let Some(Ok(sets)) = self.materials.get(&handle).map(|cached| &cached.pipelines) {
+            let current = self
+                .materials
+                .get(&handle)
+                .filter(|cached| cached.reload_error.is_none());
+            if let Some(Ok(sets)) = current.map(|cached| &cached.pipelines) {
                 for (source, set) in shader_keys(asset).zip(sets) {
                     by_shader.insert(source, Ok(set.clone()));
                 }
@@ -184,6 +196,9 @@ impl GameMaterialPipelines {
             if let Some(cached) = self.materials.get_mut(&handle) {
                 if targets_changed {
                     cached.update_params(device, targets);
+                    if let Err(error) = &cached.params {
+                        tracing::warn!(%error, "Draw with the built-in material");
+                    }
                 }
                 continue;
             }
@@ -196,16 +211,32 @@ impl GameMaterialPipelines {
                         .clone()
                 })
                 .collect::<Result<Vec<_>, _>>();
-            if let Err(error) = &pipelines {
-                tracing::warn!(material = %asset.path(), %error, "Draw with the built-in material");
-            }
             let mut cached = CachedMaterial {
                 asset: asset.clone(),
+                newest: asset.clone(),
                 version,
+                reload_error: None,
                 pipelines,
                 params: Ok(None),
             };
             cached.update_params(device, targets);
+            if let Some(error) = cached.draw_error().cloned() {
+                let last_good = stale.remove(&handle).and_then(|mut old| {
+                    old.update_params(device, targets);
+                    old.draw_error().is_none().then_some(old)
+                });
+                if let Some(last_good) = last_good {
+                    tracing::warn!(material = %asset.path(), %error, "Draw with the last good shader and params");
+                    cached = CachedMaterial {
+                        newest: cached.newest,
+                        version,
+                        reload_error: Some(error),
+                        ..last_good
+                    };
+                } else {
+                    tracing::warn!(material = %asset.path(), %error, "Draw with the built-in material");
+                }
+            }
             self.materials.insert(handle, cached);
         }
         let errors_changed = self
@@ -345,14 +376,6 @@ impl GameMaterialPipelines {
 
     fn prepared(&self, key: GameMaterialKey) -> Option<(&PipelineSet, &GameMaterialGpuParams)> {
         let cached = self.materials.get(&key.file)?;
-        if self
-            .assets
-            .as_ref()?
-            .material_load_errors
-            .contains_key(cached.asset.path())
-        {
-            return None;
-        }
         let defaults = cached.params.as_ref().ok()?.as_ref()?;
         let params = match key.instance {
             // A mesh override owns all of the pass buffers.

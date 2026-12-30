@@ -1,26 +1,24 @@
 //! A saved sky material, sky shader or param image changes the running desktop game, and a sky
-//! error of the renderer shows in `engine.state`.
+//! error of the renderer shows in `engine.state`. A broken save keeps the last good sky.
 
 #![cfg(not(target_arch = "wasm32"))]
 
-use std::fs;
-use std::path::Path;
-use std::time::{Duration, Instant};
+#[path = "support/reload_project.rs"]
+mod reload_project;
 
+use phi_asset::AssetPath;
 use phi_core::App;
-use phi_engine::{LoadedProject, MANIFEST_FILE};
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{MaterialState, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::MaterialFile;
+use reload_project::{save, start, wait_for_colours, SIZE};
 use serde_json::{json, Value};
 
-const FRAME: f32 = 1.0 / 60.0;
 const MATERIAL: &str = "assets/materials/test-sky.mat";
 const SHADER: &str = "assets/shaders/test-sky.wesl";
 const IMAGE: &str = "assets/images/sky.png";
 const RED: &[u8] = include_bytes!("fixtures/asset_reload/red.png");
 const BLUE: &[u8] = include_bytes!("fixtures/asset_reload/blue.png");
-const SIZE: u32 = 32;
 
 /// A test sky of the colour of its image times `gain`.
 const IMAGE_SKY: &str = r#"
@@ -42,21 +40,6 @@ fn material(gain: f32) -> Value {
 
 /// A project with the image sky and a cube far below the default camera, so the 3D pass draws.
 fn project() -> tempfile::TempDir {
-    let folder = tempfile::tempdir().unwrap();
-    let path = folder.path();
-    for folder in [
-        "scenes",
-        "assets/materials",
-        "assets/shaders",
-        "assets/images",
-    ] {
-        fs::create_dir_all(path.join(folder)).unwrap();
-    }
-    fs::write(
-        path.join(MANIFEST_FILE),
-        "[project]\nname = \"Sky reload\"\nentry_scene = \"scenes/main.scn\"\nscripts_entry = \"scripts/index.js\"\n",
-    )
-    .unwrap();
     let scene = json!({
         "version": 21,
         "environment": { "sky": { "material": MATERIAL } },
@@ -72,60 +55,38 @@ fn project() -> tempfile::TempDir {
             }
         ]
     });
-    fs::write(path.join("scenes/main.scn"), scene.to_string()).unwrap();
-    fs::write(path.join(MATERIAL), material(1.0).to_string()).unwrap();
-    fs::write(path.join(SHADER), IMAGE_SKY).unwrap();
-    fs::write(path.join(IMAGE), RED).unwrap();
-    folder
+    reload_project::project(
+        &scene,
+        &[
+            (MATERIAL, material(1.0).to_string().as_bytes()),
+            (SHADER, IMAGE_SKY.as_bytes()),
+            (IMAGE, RED),
+        ],
+    )
 }
 
-fn start(project: &Path) -> App {
-    let mut app = LoadedProject::load(project)
-        .unwrap()
-        .build_app(true)
-        .unwrap();
-    app.startup();
-    app.step_frames(1, FRAME);
-    app
-}
-
-/// Saves `bytes` to `file` as an editor does: a new file that replaces the old one.
-fn save(file: &Path, bytes: &[u8]) {
-    let temporary = file.with_extension("new");
-    fs::write(&temporary, bytes).unwrap();
-    fs::rename(temporary, file).unwrap();
-}
-
-/// The colour of the centre pixel of the next frame.
-fn centre(renderer: &mut HeadlessRenderer, app: &App) -> [u8; 3] {
-    let frame = app.world.get_resource::<FrameDesc>().unwrap();
-    let pixels = renderer.render_to_rgba8(frame, None).unwrap();
-    let offset = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
-    pixels[offset..offset + 3].try_into().unwrap()
-}
-
-/// Steps the game and draws frames until the centre pixel passes `test`. The file watch sends
-/// its events from another thread, so the test waits for 5 seconds at most.
 fn wait_for_sky(
     app: &mut App,
     renderer: &mut HeadlessRenderer,
     description: &str,
     test: impl Fn([u8; 3]) -> bool,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let colour = centre(renderer, app);
-        if test(colour) {
-            return;
-        }
-        assert!(Instant::now() < deadline, "{description}: {colour:?}");
-        app.step_frames(1, FRAME);
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    wait_for_colours(app, renderer, [SIZE / 2], description, |[colour], _| {
+        test(colour)
+    });
 }
 
 fn red([r, g, b]: [u8; 3]) -> bool {
     r > 120 && r > g.saturating_add(60) && r > b.saturating_add(60)
+}
+
+fn sky_error(renderer: &HeadlessRenderer) -> Option<String> {
+    let states = renderer.material_states();
+    match states.get(&AssetPath::new(MATERIAL).unwrap()).unwrap() {
+        MaterialState::Ready => None,
+        MaterialState::Failed(error) => Some(error.to_string()),
+        MaterialState::LoadFailed(error) => Some(error.to_string()),
+    }
 }
 
 #[test]
@@ -168,10 +129,72 @@ fn a_saved_sky_material_shader_or_param_image_changes_the_running_game() {
     );
 }
 
+#[test]
+fn a_broken_sky_save_keeps_the_last_good_sky_and_the_next_good_save_clears_its_error() {
+    let project = project();
+    let path = project.path();
+    let mut app = start(path);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Standard)).unwrap();
+    wait_for_sky(&mut app, &mut renderer, "the red sky did not show", red);
+
+    // WESL and Naga accept an override with no value. Only the pipeline of wgpu refuses it.
+    let pipeline_error =
+        IMAGE_SKY.replace("params.gain;", "params.gain * level;") + "override level: f32;\n";
+    let mut wrong_param = material(1.0);
+    wrong_param["params"]["gian"] = json!(1.0);
+    for (file, text, message) in [
+        (
+            SHADER,
+            IMAGE_SKY.to_owned() + "fn broken( {\n",
+            Some("expected"),
+        ),
+        (SHADER, pipeline_error, Some("level")),
+        (SHADER, IMAGE_SKY.to_owned(), None),
+        (MATERIAL, wrong_param.to_string(), Some("gian")),
+        (MATERIAL, "{".to_owned(), Some("EOF")),
+    ] {
+        let log = phi_test_log::log_text(|| {
+            save(&path.join(file), text.as_bytes());
+            wait_for_colours(
+                &mut app,
+                &mut renderer,
+                [SIZE / 2],
+                "the save did not change the state of the sky",
+                |[colour], renderer| {
+                    let error = sky_error(renderer);
+                    assert!(
+                        red(colour),
+                        "the last good sky is gone: {colour:?} {error:?}"
+                    );
+                    match (&error, message) {
+                        (Some(error), Some(message)) => error.contains(message),
+                        (error, message) => error.is_none() && message.is_none(),
+                    }
+                },
+            );
+        });
+        if let Some(error) = sky_error(&renderer) {
+            let line = error.lines().next().unwrap();
+            assert_eq!(log.matches(line).count(), 1, "{error}\n{log}");
+        }
+    }
+
+    save(&path.join(MATERIAL), material(0.0).to_string().as_bytes());
+    wait_for_colours(
+        &mut app,
+        &mut renderer,
+        [SIZE / 2],
+        "the good save did not show",
+        |[colour], renderer| {
+            colour.iter().all(|channel| *channel < 20) && sky_error(renderer).is_none()
+        },
+    );
+}
+
 #[cfg(feature = "live_tools")]
 #[test]
 fn a_bad_sky_shader_from_the_renderer_shows_in_the_sky_state_of_the_engine() {
-    use phi_render::MaterialState;
     use phi_rpc::{ProjectFolder, RpcDispatcher};
     /// A sky shader with a type error in `fn sky` on line 3.
     const BAD_SKY: &str = "import phi::sky::SkyInput;\n\nfn sky(input: SkyInput) -> vec3<f32> {\n    return input.ray.x;\n}\n";
@@ -183,19 +206,21 @@ fn a_bad_sky_shader_from_the_renderer_shows_in_the_sky_state_of_the_engine() {
         HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Standard)).unwrap();
     wait_for_sky(&mut app, &mut renderer, "the red sky did not show", red);
     let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(path));
-    let material = phi_asset::AssetPath::new(MATERIAL).unwrap();
+    let material = AssetPath::new(MATERIAL).unwrap();
 
     save(&path.join(SHADER), BAD_SKY.as_bytes());
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !matches!(
-        renderer.material_states().get(&material),
-        Some(MaterialState::Failed(_))
-    ) {
-        assert!(Instant::now() < deadline, "the bad shader did not fail");
-        app.step_frames(1, FRAME);
-        centre(&mut renderer, &app);
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    wait_for_colours(
+        &mut app,
+        &mut renderer,
+        [],
+        "the bad shader did not fail",
+        |[], renderer| {
+            matches!(
+                renderer.material_states().get(&material),
+                Some(MaterialState::Failed(_))
+            )
+        },
+    );
     // The desktop host gives the renderer states to the world after each frame.
     app.world.insert_resource(renderer.material_states());
 
