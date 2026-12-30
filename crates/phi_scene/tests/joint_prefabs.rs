@@ -46,6 +46,7 @@ fn spawn(world: &mut World, parent: Option<Entity>) -> Result<Entity, String> {
         prefab: PREFAB.to_owned(),
         name: None,
         tag: None,
+        hidden: None,
         transform2d: None,
         transform3d: None,
         props: BTreeMap::default(),
