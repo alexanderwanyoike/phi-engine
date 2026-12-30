@@ -20,7 +20,7 @@ use glam::{Mat4, Quat, Vec3};
 use serde_json::{json, Value};
 
 #[path = "animation.rs"]
-mod animation;
+pub mod animation;
 #[path = "glb.rs"]
 pub mod glb;
 

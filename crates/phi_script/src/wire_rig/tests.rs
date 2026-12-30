@@ -1,11 +1,10 @@
-#[path = "../../../phi_scene/tests/gltf_fixture/animation.rs"]
-mod animation;
 #[path = "../../../phi_scene/tests/gltf_fixture/cloth_character.rs"]
 mod cloth_character;
-#[path = "../../../phi_scene/tests/gltf_fixture/glb.rs"]
-mod glb;
 #[path = "../../../phi_scene/tests/gltf_fixture/rig.rs"]
 mod rig;
+
+// The cloth model loads these modules too, and a file must load as one module only.
+use cloth_character::{animation, glb};
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, EntityHashMap, Name, World};
