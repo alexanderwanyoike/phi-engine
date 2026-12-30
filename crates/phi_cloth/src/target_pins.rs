@@ -28,16 +28,23 @@ pub(crate) fn pin_cloth(world: &mut World) {
         let Some(cloth) = world.get_component::<RigCloth>(model) else {
             continue;
         };
-        let pins: Vec<Option<Vec<ClothPin>>> = cloth
-            .pieces
-            .iter()
-            .map(|piece| target_pins(world, piece))
-            .collect();
-        // A script can move the model below another body, so the walk runs in each step.
-        let followed: Vec<Option<Entity>> = world
+        let entries = &world
             .get_component::<ClothBody>(model)
             .expect("the query found the entries")
-            .pieces
+            .pieces;
+        // The entries are only those of the pieces that run, so they find their piece by name.
+        let pins: Vec<Option<Vec<ClothPin>>> = entries
+            .iter()
+            .map(|entry| {
+                let piece = cloth
+                    .pieces
+                    .iter()
+                    .find(|piece| piece.file.name == entry.name)?;
+                target_pins(world, piece)
+            })
+            .collect();
+        // A script can move the model below another body, so the walk runs in each step.
+        let followed: Vec<Option<Entity>> = entries
             .iter()
             .map(|entry| followed_body(world, entry.anchor))
             .collect();
