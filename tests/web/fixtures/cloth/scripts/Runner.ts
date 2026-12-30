@@ -41,7 +41,8 @@ function yaw(part: number): Quaternion {
 export class Runner extends Component {
   private step = 0;
 
-  private walking = false;
+  /** The clip that plays: undefined before the first one. */
+  private walking: boolean | undefined;
 
   override onStart(): void {
     this.play(false);
@@ -67,7 +68,7 @@ export class Runner extends Component {
   }
 
   private play(walking: boolean): void {
-    if (walking === this.walking && this.step > 0) return;
+    if (walking === this.walking) return;
     this.walking = walking;
     this.entity
       .findChild('Body')
