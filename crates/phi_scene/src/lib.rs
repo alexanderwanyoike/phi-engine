@@ -185,6 +185,7 @@ pub use camera_limits::{CameraLimitError, CameraLimits, CAMERA_LIMITS};
 pub use clip_markers::{ClipMarker, ClipMarkers};
 pub use clip_plane::{ClipPlane, ClipPlaneError};
 pub use clock_span::ClockSpan;
+pub use cloth_command::live_cloth;
 pub use cloth_error::ClothError;
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
@@ -303,7 +304,7 @@ pub use ragdoll_state::{ragdoll_state, ragdoll_state_of_parts, rig_part_bones, R
 pub use render_pose_3d::RenderPose3D;
 pub use render_texture_size::{RenderTextureSize, RenderTextureSizeError};
 pub use render_textures::{RenderTextureId, RenderTextures, RenderTexturesError};
-pub use rig_file_error::{set_rig_file_error, RigFileErrors};
+pub use rig_file_error::{rig_source_state, set_rig_file_error, RigFileErrors};
 pub use rig_reload::{reload_prefab_rigs, reload_scene_rigs};
 pub use scene_document::{
     export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,

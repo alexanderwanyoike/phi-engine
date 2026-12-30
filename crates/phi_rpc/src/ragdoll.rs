@@ -4,6 +4,7 @@ use phi_scene::{apply_scene_command, PhysicsRigFile, RagdollError, SceneCommand,
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::typed_params::typed_params;
 use crate::RpcErrorObject;
 
 /// The blend of `PhysicsRig.stopRagdoll()` with no options.
@@ -41,30 +42,23 @@ fn default_blend() -> f32 {
 }
 
 pub(crate) fn start(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
-    let StartArgs { id, strength, from } = args(params)?;
+    let StartArgs { id, strength, from } = typed_params(params)?;
     command(world, id, SceneCommand::StartRagdoll { id, from, strength })
 }
 
 pub(crate) fn stop(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
-    let StopArgs { id, blend } = args(params)?;
+    let StopArgs { id, blend } = typed_params(params)?;
     command(world, id, SceneCommand::StopRagdoll { id, blend })
 }
 
 pub(crate) fn set_rig(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
-    let SetRigArgs { id, rig } = args(params)?;
+    let SetRigArgs { id, rig } = typed_params(params)?;
     command(world, id, SceneCommand::SetPhysicsRig { id, rig })
 }
 
 pub(crate) fn state(world: &World, params: Value) -> Result<Value, RpcErrorObject> {
-    let StateArgs { id } = args(params)?;
+    let StateArgs { id } = typed_params(params)?;
     report(world, id)
-}
-
-/// An error in the rig names the field, such as `rig.parts[0].mass`, as a scene load does.
-fn args<T: for<'de> Deserialize<'de>>(params: Value) -> Result<T, RpcErrorObject> {
-    serde_path_to_error::deserialize(params).map_err(|error| {
-        RpcErrorObject::invalid_params(phi_json::error_at(error.path(), error.inner()))
-    })
 }
 
 /// Each command gives the state after it, as `animation.play` does.

@@ -164,10 +164,11 @@ rig?.startRagdoll({ strength: 0.6 });
 - **Hold the clip after a death.** The clip still moves each bone that has no part, such as the fingers. Play the clip with `speed: 0` after a lethal hit.
 - **Move the character in `onFixedUpdate()`.** A part gets the speed of the fixed steps of its character. A character that `onUpdate()` moves gives no walk speed to its parts, and the picture shows the bones at a wrong place until the next fixed step.
 - **Stop before a teleport.** A started body stays where it is when the character teleports. Call `stopRagdoll({ blend: 0 })` first, then move the character and call `Physics.resetPhysicsInterpolation()` on it. A teleport in the same phase as a start puts the parts at the new place with no speed, in both orders.
-- **Do not change a part.** A script, RPC or MCP cannot change the body, the collider or the joint of a part. Change the `physics_rig` field of the model.
+- **Do not change a part.** A script, RPC or MCP cannot change the body, the collider or the joint of a part, or of a free bone of cloth. Change the `physics_rig` field of the model.
 
 ## Agents and saved files
 
 - `ragdoll_start`, `ragdoll_stop` and `ragdoll_get_state` start, stop and read a ragdoll. `ragdoll_set_rig` gives a model a new rig, and `prefab_export_json` writes the rig of a prefab instance into its prefab file. `physics_set_joint` adds, changes or removes a joint. `phi rpc ragdoll <id>` prints the state.
+- `cloth_set` turns a piece of cloth off and on, tunes it and resets it, and `cloth_get_state` reads the pieces. `phi rpc cloth <id>` prints the state.
 - On the desktop, a saved prefab or a save of the current scene changes the rigs of the running game. A bad file keeps the last good rigs, and `ragdoll_get_state` gives its error as `file_error`.
 - A new rig stops the ragdoll of its model at once.
