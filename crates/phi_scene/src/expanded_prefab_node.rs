@@ -5,8 +5,8 @@ use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacem
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
 use crate::{
-    AnimatorState, BonePathId, EntityNode, ModelPath, PrefabDocument, PrefabRig, PrefabRigPart,
-    SceneError, SceneNode,
+    AnimatorState, BonePathId, ClothEnabled, EntityNode, ModelPath, PhysicsRigFile, PrefabDocument,
+    PrefabRig, PrefabRigPart, SceneError, SceneNode,
 };
 
 /// The expanded index and the bone of each part of one rig, in the order of the rig file.
@@ -108,15 +108,16 @@ impl PrefabDocument {
             entity.joint = part.joint.clone();
         }
         let (mut expanded, new_index) = attach_expanded(expanded, &attachments, &indices);
-        let mut rigs: Vec<(usize, &ModelPath, RigNodes)> = Vec::new();
-        for (model, path, part, _, file) in parts {
+        let mut rigs: Vec<(usize, &ModelPath, &PhysicsRigFile, RigNodes)> = Vec::new();
+        for (model, path, part, rig_file, file) in parts {
             let (model, part) = (new_index[model], new_index[part]);
-            match rigs.iter_mut().find(|(found, _, _)| *found == model) {
-                Some((_, _, rig)) => rig.push((part, &file.bone)),
-                None => rigs.push((model, path, vec![(part, &file.bone)])),
+            match rigs.iter_mut().find(|(found, _, _, _)| *found == model) {
+                Some((_, _, _, rig)) => rig.push((part, &file.bone)),
+                None => rigs.push((model, path, rig_file, vec![(part, &file.bone)])),
             }
         }
-        for (model, path, rig) in rigs {
+        let cloth_on = world.get_resource::<ClothEnabled>().is_some();
+        for (model, path, rig_file, rig) in rigs {
             let parts = rig
                 .iter()
                 .map(|&(node, bone)| PrefabRigPart {
@@ -125,9 +126,17 @@ impl PrefabDocument {
                     above: part_above(&expanded, &rig, node, model),
                 })
                 .collect();
+            let cloth = cloth_on.then(|| {
+                rig_file
+                    .cloth
+                    .iter()
+                    .map(|piece| piece.name.clone())
+                    .collect()
+            });
             expanded[model].rig = Some(PrefabRig {
                 model: path.clone(),
                 parts,
+                cloth,
             });
         }
         Ok(expanded)

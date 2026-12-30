@@ -2,8 +2,8 @@ use phi_core::{Entity, EntityHashMap, World};
 use phi_physics::PhysicsWorld3D;
 use phi_ragdoll::is_settled;
 use phi_scene::{
-    ancestors, ragdoll_state_of_parts, rig_part_bones, Body, BodyKind, ClipPose, ModelInstance,
-    PhysicsRig, RagdollState,
+    ancestors, ragdoll_state_of_parts, rig_part_bones, Body, BodyKind, ClipPose, ClothEnabled,
+    ModelInstance, PhysicsRig, RagdollState, RigCloth,
 };
 use serde::Serialize;
 
@@ -14,6 +14,25 @@ pub(crate) struct WireRig {
     settled: bool,
     /// In the order of the rig file, as the errors of Rust list them.
     parts: Vec<WireRigPart>,
+    /// `None` while the cloth plugin is off, so a script gets the error of the plugin.
+    cloth: Option<Vec<WireCloth>>,
+}
+
+/// A piece of cloth of a rig, in the order of the rig file.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct WireCloth {
+    name: String,
+    enabled: bool,
+}
+
+impl WireCloth {
+    /// A piece of a new model, which is on.
+    pub(crate) fn new(name: String) -> Self {
+        Self {
+            name,
+            enabled: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -62,6 +81,17 @@ impl WireRig {
             state: ragdoll_state_of_parts(world, &entities),
             settled: physics.is_some_and(|physics| is_settled(world, physics, model)),
             parts,
+            cloth: world.get_resource::<ClothEnabled>().map(|_| {
+                let pieces = world.get_component::<RigCloth>(model);
+                let pieces = pieces.map_or(&[][..], |cloth| &cloth.pieces);
+                pieces
+                    .iter()
+                    .map(|piece| WireCloth {
+                        name: piece.file.name.clone(),
+                        enabled: piece.enabled,
+                    })
+                    .collect()
+            }),
         })
     }
 }
