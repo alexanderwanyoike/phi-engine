@@ -36,27 +36,27 @@ pub(crate) fn follow_cloth(world: &mut World) {
                 continue;
             };
             for free in &shape.free {
-                let Some(pose) = free_pose(world, piece, shape, entry, anchor.0, free) else {
+                let bone = piece.bones[free.index];
+                let Some(&last) = world.get_component::<Transform3D>(bone) else {
                     continue;
                 };
-                let bone = piece.bones[free.index];
-                let last = *world
-                    .get_component::<Transform3D>(bone)
-                    .expect("free_pose read it");
-                let mut history = world
-                    .get_component::<InterpolatedPose3D>(bone)
-                    .copied()
-                    .unwrap_or_else(|| InterpolatedPose3D::new(last));
-                history.advance(pose, blends);
-                world.insert_component(bone, pose);
+                // A skipped bone stays at its last pose, so its blend stops there too.
+                let mut history = InterpolatedPose3D::new(last);
+                if let Some(pose) = free_pose(world, piece, shape, entry, anchor.0, free, last) {
+                    if let Some(&old) = world.get_component::<InterpolatedPose3D>(bone) {
+                        history = old;
+                    }
+                    history.advance(pose, blends);
+                    world.insert_component(bone, pose);
+                }
                 world.insert_component(bone, history);
             }
         }
     }
 }
 
-/// The new local pose of a free bone. `None` if a script despawned it or an entity above it, or
-/// if a value is not finite.
+/// The new local pose of a free bone, with `last` its pose now. `None` if a script despawned an
+/// entity above it or gave it a new parent, or if a value is not finite.
 fn free_pose(
     world: &World,
     piece: &RigClothPiece,
@@ -64,8 +64,11 @@ fn free_pose(
     entry: &ClothBodyPiece,
     anchor: Affine3A,
     free: &FreeBoneRest,
+    last: Transform3D,
 ) -> Option<Transform3D> {
-    let last = *world.get_component::<Transform3D>(piece.bones[free.index])?;
+    if ancestors(world, piece.bones[free.index]).next() != Some(free.parent) {
+        return None;
+    }
     let parent = parent_at_step_end(world, free.parent, shape.anchor, anchor)?;
     if parent.matrix3.determinant() == 0.0 {
         return None;
