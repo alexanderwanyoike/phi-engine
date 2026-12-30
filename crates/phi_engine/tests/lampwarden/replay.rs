@@ -13,7 +13,10 @@ use serde::{Deserialize, Serialize};
 use crate::game::Game;
 use crate::project::project_dir;
 
-const POSITIONS: [&str; 6] = ["Warden", "Gloom1", "Gloom2", "Gloom3", "Gloom4", "Gloom5"];
+const POSITIONS: [&str; 10] = [
+    "Warden", "Gloom1", "Gloom2", "Gloom3", "Gloom4", "Gloom5", "Barrel1", "Barrel2", "Barrel3",
+    "Barrel4",
+];
 const LIGHTS: [&str; 6] = ["Lantern", "Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 const WON: &str = "You kept the light";
 
