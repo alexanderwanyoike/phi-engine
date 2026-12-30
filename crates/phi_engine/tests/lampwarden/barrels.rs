@@ -310,20 +310,29 @@ fn a_barrel_knocks_one_time_when_it_hits_another_barrel() {
 
 #[test]
 fn a_barrel_knocks_one_time_when_it_hits_two_barrels_together() {
-    let mut game = start_with_knocks();
-    put(&mut game, "Warden", -7.0, OPEN_Z);
-    put(&mut game, "Barrel1", -6.0, OPEN_Z);
-    put(&mut game, "Barrel2", -4.0, OPEN_Z - 0.4);
-    put(&mut game, "Barrel3", -4.0, OPEN_Z + 0.4);
+    // The engine gives the event to both barrels of a hit, in the order of their ids. So each
+    // barrel must be the one that moves.
+    for [moving, left, right] in [
+        ["Barrel1", "Barrel2", "Barrel3"],
+        ["Barrel2", "Barrel1", "Barrel3"],
+        ["Barrel3", "Barrel1", "Barrel2"],
+    ] {
+        let mut game = start_with_knocks();
+        put(&mut game, "Warden", -7.0, OPEN_Z);
+        put(&mut game, moving, -6.0, OPEN_Z);
+        put(&mut game, left, -4.0, OPEN_Z - 0.4);
+        put(&mut game, right, -4.0, OPEN_Z + 0.4);
 
-    game.walk(1.0, 0.0);
-    game.run(0.7);
-    game.walk(0.0, 0.0);
-    game.run(2.0);
-    for name in ["Barrel2", "Barrel3"] {
-        assert!(game.position(name).x > -3.99, "no barrel hit {name}");
+        game.walk(1.0, 0.0);
+        game.run(0.7);
+        game.walk(0.0, 0.0);
+        game.run(2.0);
+        for name in [left, right] {
+            assert!(game.position(name).x > -3.99, "{moving} did not hit {name}");
+        }
+        let knocks = take_knocks(&mut game);
+        assert_eq!(knocks.len(), 1, "{moving} hit two barrels");
     }
-    assert_eq!(take_knocks(&mut game).len(), 1);
 }
 
 #[test]
