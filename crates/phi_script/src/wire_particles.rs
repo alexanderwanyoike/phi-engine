@@ -85,12 +85,14 @@ pub(crate) struct ParticlesUpdates {
 }
 
 /// The particles that changed since the scripts last accepted a step. The data of a new entity
-/// has its particles, so a new entity gets no update.
+/// has its particles, so a new entity gets no update. A `retry` after a failed step has all
+/// particles, because the scripts can have the particles of that step.
 pub(crate) fn read_particles_updates(
     world: &World,
     ids: &EntityHashMap<i64>,
     accepted: &AcceptedParticles,
     last_accepted_id: i64,
+    retry: bool,
 ) -> ParticlesUpdates {
     let mut updates = Vec::new();
     let mut current = AcceptedParticles::default();
@@ -101,7 +103,7 @@ pub(crate) fn read_particles_updates(
         let Some(particles) = WireParticles::read(world, entity) else {
             continue;
         };
-        if id <= last_accepted_id && accepted.get(&entity) != Some(&particles) {
+        if retry || (id <= last_accepted_id && accepted.get(&entity) != Some(&particles)) {
             updates.push(WireParticlesUpdate {
                 id,
                 particles: Some(particles.clone()),

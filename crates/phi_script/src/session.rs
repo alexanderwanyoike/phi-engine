@@ -291,6 +291,7 @@ impl ScriptSession {
                 &self.world_to_js,
                 &self.accepted_particles,
                 self.last_accepted_id,
+                self.last_step_failed,
             );
             let changes = if phase == ScriptPhase::EndScene {
                 CopyChanges {
@@ -409,6 +410,10 @@ impl ScriptSession {
             Ok(cmds) => cmds,
             Err(error) => {
                 self.transforms.retry(transforms);
+                // The next step then tells the scripts when an entity loses its particles.
+                for (entity, particles) in particles_snapshot.current {
+                    self.accepted_particles.entry(entity).or_insert(particles);
+                }
                 self.keep_saves_of_failed_step(world);
                 return Err(error);
             }
