@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Once;
 
 use phi_core::{App, Entity, Name, Vec3};
-use phi_engine::LoadedProject;
+use phi_engine::{check_names_file, LoadedProject, NamesFileState};
 use phi_input::GamepadBackend;
 use phi_scene::world_transform_3d;
 use phi_script::ScriptRuntime;
@@ -43,6 +43,12 @@ fn start() -> App {
         std::fs::write(&part, cloth_character::cloth_character(ROWS)).unwrap();
         std::fs::rename(&part, models.join("runner.glb")).unwrap();
     });
+    // The load writes a stale names file again, so the check comes first.
+    assert_eq!(
+        check_names_file(Path::new(PROJECT)).unwrap().state,
+        NamesFileState::Current,
+        "Run `phi types {PROJECT}` and commit the file."
+    );
     let mut app = LoadedProject::load(PROJECT)
         .unwrap()
         .build_app(true)

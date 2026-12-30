@@ -19,6 +19,10 @@ const WEB_FIXTURES: [&str; 7] = [
     "tests/web/fixtures/sky-light-file",
 ];
 
+/// The guide projects whose model a test makes in code, so a clean checkout has no model to read the
+/// names from. `guide_cloth.rs` and `guide_ragdolls.rs` make the model and check the file.
+const MADE_MODEL_GUIDES: [&str; 2] = ["tests/guides/cloth", "tests/guides/ragdolls"];
+
 /// The folders of the projects that Rust tests load in place. A load in place writes a stale
 /// names file, so a test run would hide it. Each project that commits a names file is checked,
 /// also a new one. A web fixture in these folders is checked two times.
@@ -50,11 +54,13 @@ fn projects_in(folder: &str) -> Vec<PathBuf> {
 fn each_example_template_and_fixture_has_a_current_names_file() {
     let mut projects = [projects_in("examples"), projects_in("templates")].concat();
     projects.extend(WEB_FIXTURES.map(in_repository));
+    let made_model_guides = MADE_MODEL_GUIDES.map(in_repository);
     projects.extend(
         RUST_FIXTURE_FOLDERS
             .iter()
             .flat_map(|folder| projects_in(folder))
-            .filter(|project| project.join(NAMES_FILE).is_file()),
+            .filter(|project| project.join(NAMES_FILE).is_file())
+            .filter(|project| !made_model_guides.contains(project)),
     );
     assert!(projects.len() >= 10, "found only {projects:?}");
     for project in projects {
