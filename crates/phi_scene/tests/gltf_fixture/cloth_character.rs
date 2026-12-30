@@ -198,7 +198,7 @@ fn add_tails_mesh(root: &mut Value, bin: &mut Vec<u8>) {
                 (0..columns - 1).flat_map(move |column| {
                     let a = tail_index * tail + row * columns + column;
                     let (b, c, d) = (a + 1, a + columns, a + columns + 1);
-                    [a, c, b, b, c, d]
+                    [a, b, c, b, d, c]
                 })
             })
         })
