@@ -250,3 +250,66 @@ fn a_teleport_of_the_body_that_holds_the_pins_moves_them_one_time() {
         .fold(0.0, f32::max);
     assert!(shape < 0.01, "the cloth keeps its shape: {shape}");
 }
+
+/// The gap of the collar in each of 180 steps, and the longest edge between two rows divided by
+/// its rest length at the end, for a holding box around the collar row. The rows go along +X at
+/// 0.05 from each other, and the collar row goes from 0 to 0.1 along +Z.
+fn collar_in_box(half_extent_x: f32) -> (Vec<f32>, f32) {
+    let mut world = world_with_layers();
+    let carrier = spawn_carrier(&mut world, COLLAR);
+    let collider = world.get_component_mut::<Collider3D>(carrier).unwrap();
+    collider.offset = Vec3::Z * 0.05;
+    collider.shape = ColliderShape3D::Box {
+        half_extents: Vec3::new(half_extent_x, 0.05, 0.08),
+    };
+    let root = strip_on(&mut world, carrier);
+    let mut physics = PhysicsWorld3D::default();
+    let gaps = (0..180)
+        .map(|_| {
+            step(&mut physics, &mut world, 1);
+            pin_gap(&physics, &world, root, carrier)
+        })
+        .collect();
+    let strip = pieces(&world, root).remove(0);
+    let stretch = strip
+        .positions
+        .iter()
+        .zip(&strip.positions[COLUMNS..])
+        .zip(
+            strip
+                .rest_positions
+                .iter()
+                .zip(&strip.rest_positions[COLUMNS..]),
+        )
+        .map(|((a, b), (rest_a, rest_b))| a.distance(*b) / rest_a.distance(*rest_b))
+        .fold(0.0, f32::max);
+    (gaps, stretch)
+}
+
+fn report(case: &str, gaps: &[f32], stretch: f32) -> (f32, f32, f32) {
+    let rest = &gaps[120..];
+    let at_rest = rest.iter().copied().fold(0.0, f32::max);
+    let tremble = at_rest - rest.iter().copied().fold(f32::MAX, f32::min);
+    println!(
+        "{case}: gap after 1 step {} m, at rest {at_rest} m, tremble {tremble} m, row edge {stretch}",
+        gaps[0]
+    );
+    (gaps[0], at_rest, tremble)
+}
+
+#[test]
+fn a_collar_inside_its_holding_body_stays_at_its_place() {
+    // The particle radius is 0.025, so the first free row at 0.05 does not touch the box.
+    let (gaps, stretch) = collar_in_box(0.02);
+    let (first, at_rest, tremble) = report("collar inside", &gaps, stretch);
+    assert!(first < 1.0e-3 && at_rest < 1.0e-3 && tremble < 1.0e-4);
+}
+
+#[test]
+fn a_first_free_row_inside_the_holding_body_pulls_at_the_collar_a_little() {
+    // The second free row at 0.1 does not touch the box.
+    let (gaps, stretch) = collar_in_box(0.07);
+    let (first, at_rest, tremble) = report("first free row inside", &gaps, stretch);
+    assert!(first < 0.01 && at_rest < 0.01 && tremble < 1.0e-3);
+    assert!(stretch < 1.25, "{stretch}");
+}

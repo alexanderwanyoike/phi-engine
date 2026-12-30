@@ -68,6 +68,8 @@ mod cloth_attach_tests;
 #[cfg(test)]
 mod cloth_contact_tests;
 #[cfg(test)]
+mod cloth_surface_tests;
+#[cfg(test)]
 mod cloth_teleport_tests;
 #[cfg(test)]
 mod cloth_tests;
