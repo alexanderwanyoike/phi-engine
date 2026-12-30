@@ -86,6 +86,25 @@ fn signal(app: &mut App, entity: Entity) {
 }
 
 #[test]
+fn a_bone_that_rust_poses_goes_in_no_entity_update() {
+    let mut app = start();
+    let bone = posed_bone(&mut app);
+    let other = named(&mut app, "Other", Transform3D::default());
+    let watch = add_scripted(&mut app, "UpdateWatch");
+    run(&mut app);
+
+    for x in 1..=5 {
+        place(&mut app, bone).x = x as f32;
+        place(&mut app, other).x = x as f32;
+        run(&mut app);
+    }
+
+    let counts = position(&app, watch);
+    assert!(counts.y > 0.0, "the watch did not see the moves of Other");
+    assert_eq!(counts.x, 0.0);
+}
+
+#[test]
 fn the_scripts_read_the_pose_of_the_phase_also_through_a_kept_transform() {
     let mut app = start();
     let bone = posed_bone(&mut app);
