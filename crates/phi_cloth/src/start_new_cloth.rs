@@ -2,6 +2,7 @@ use phi_core::{Entity, World};
 use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, PhysicsRig, RigCloth};
 
 use crate::cloth_rest::ClothRest;
+use crate::followed_body::followed_body;
 use crate::target_pins::target_pins;
 
 /// Gives each model with cloth and no entries, after its placement or a new rig, its rest shapes
@@ -67,7 +68,7 @@ fn entries(world: &World, model: Entity, rest: &ClothRest) -> Option<Vec<ClothBo
                     .clone()
                     .or_else(|| rig.map(|rig| rig.mask.clone())),
                 anchor: shape.anchor,
-                followed: None,
+                followed: followed_body(world, shape.anchor),
                 pins: target_pins(world, piece)?,
                 positions: Vec::new(),
                 anchor_at_step_end: None,

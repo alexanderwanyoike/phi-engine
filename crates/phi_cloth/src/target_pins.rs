@@ -1,6 +1,8 @@
 use phi_core::{Entity, Vec3, World};
 use phi_scene::{world_transform_3d, ClothBody, ClothPin, RigCloth, RigClothPiece};
 
+use crate::followed_body::followed_body;
+
 /// The pin of each particle of the pinned rows, from the clip pose of this step. The animation
 /// writes the pose of the pinned bones before this system. `None` if a script despawned a bone.
 pub(crate) fn target_pins(world: &World, piece: &RigClothPiece) -> Option<Vec<ClothPin>> {
@@ -31,11 +33,20 @@ pub(crate) fn pin_cloth(world: &mut World) {
             .iter()
             .map(|piece| target_pins(world, piece))
             .collect();
+        // A script can move the model below another body, so the walk runs in each step.
+        let followed: Vec<Option<Entity>> = world
+            .get_component::<ClothBody>(model)
+            .expect("the query found the entries")
+            .pieces
+            .iter()
+            .map(|entry| followed_body(world, entry.anchor))
+            .collect();
         let body = world
             .get_component_mut::<ClothBody>(model)
             .expect("the query found the entries");
-        // A piece with a despawned bone keeps the pins of its last step.
-        for (entry, pins) in body.pieces.iter_mut().zip(pins) {
+        for ((entry, pins), followed) in body.pieces.iter_mut().zip(pins).zip(followed) {
+            entry.followed = followed;
+            // A piece with a despawned bone keeps the pins of its last step.
             if let Some(pins) = pins {
                 entry.pins = pins;
             }
