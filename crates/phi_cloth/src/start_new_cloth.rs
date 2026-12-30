@@ -1,17 +1,18 @@
-use phi_core::{Entity, World};
+use phi_core::{Entity, Transform3D, World};
 use phi_scene::{
-    world_transform_3d, ClothBody, ClothBodyPiece, PhysicsRig, PhysicsRigFile, RigCloth,
+    world_transform_3d, ClipPose, ClothBody, ClothBodyPiece, PhysicsRig, PhysicsRigFile, RigCloth,
     RigClothPiece,
 };
 
 use crate::cloth_rest::ClothRest;
 use crate::followed_body::followed_body;
 use crate::piece_build::PieceBuild;
+use crate::piece_scale::{anchor_scale, has_inverse};
 use crate::rest_shape::RestShape;
 use crate::target_pins::target_pins;
 
 /// Gives each model with cloth its rest shapes after its placement or a new rig, and an entry to
-/// each piece with no entry. The entry has only the rest positions, placed with the world
+/// each piece with no entry that is enabled and has a scale with an inverse. The entry has only the rest positions, placed with the world
 /// transform of the anchor now, because Rapier takes its rest lengths from them. The physics then
 /// puts the pinned particles at their pins.
 pub(crate) fn start_new_cloth(world: &mut World) {
@@ -37,7 +38,7 @@ pub(crate) fn start_new_cloth(world: &mut World) {
 }
 
 fn start_pieces(world: &mut World, model: Entity) {
-    let new: Vec<(usize, ClothBodyPiece)> = {
+    let new: Vec<(usize, ClothBodyPiece, PieceBuild, Vec<Entity>)> = {
         let (Some(cloth), Some(rest)) = (
             world.get_component::<RigCloth>(model),
             world.get_component::<ClothRest>(model),
@@ -52,16 +53,36 @@ fn start_pieces(world: &mut World, model: Entity) {
             .iter()
             .zip(&rest.shapes)
             .enumerate()
-            .filter(|&(index, _)| rest.builds[index].is_none())
-            .filter_map(|(index, (piece, shape))| Some((index, entry(world, rig, piece, shape)?)))
+            .filter(|&(index, (piece, shape))| {
+                rest.builds[index].is_none() && piece.enabled && has_inverse(world, piece, shape)
+            })
+            .filter_map(|(index, (piece, shape))| {
+                let built = PieceBuild {
+                    build: 0,
+                    tune: piece.tune,
+                    restart: piece.restart,
+                    scale: anchor_scale(world, shape)?,
+                };
+                let free = piece.bones[piece.pinned_bones()..].to_vec();
+                Some((index, entry(world, rig, piece, shape)?, built, free))
+            })
             .collect()
     };
-    for (index, mut entry) in new {
+    for (index, mut entry, mut built, free) in new {
+        // A piece that was off gives its bones to the cloth again from their pose of now.
+        for bone in free {
+            if world.get_component::<ClipPose>(bone).is_none() {
+                if let Some(&pose) = world.get_component::<Transform3D>(bone) {
+                    world.insert_component(bone, ClipPose(pose));
+                }
+            }
+        }
         let rest = world
             .get_component_mut::<ClothRest>(model)
             .expect("the model has its rest shapes");
         entry.build = rest.next_build();
-        rest.builds[index] = Some(PieceBuild { build: entry.build });
+        built.build = entry.build;
+        rest.builds[index] = Some(built);
         let at = rest.entry_index(index);
         world
             .get_component_mut::<ClothBody>(model)
@@ -71,15 +92,16 @@ fn start_pieces(world: &mut World, model: Entity) {
     }
 }
 
-/// The entry of a piece with no build number. `None` if a script despawned a bone.
-fn entry(
+/// The entry of a piece with no build number, with the values of `SetCloth`. `None` if a script
+/// despawned a bone.
+pub(crate) fn entry(
     world: &World,
     rig: Option<&PhysicsRigFile>,
     piece: &RigClothPiece,
     shape: &RestShape,
 ) -> Option<ClothBodyPiece> {
     let anchor = world_transform_3d(world, shape.anchor)?;
-    let file = &piece.file;
+    let file = &piece.values();
     Some(ClothBodyPiece {
         name: file.name.clone(),
         build: 0,

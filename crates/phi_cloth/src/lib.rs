@@ -1,6 +1,7 @@
 //! Cloth on a grid of bones of a model. A game turns the plugin on with `cloth = true` in
 //! `[plugins]` of `phi.toml` (ADR 0026).
 
+mod change_cloth;
 mod cloth_plugin;
 mod cloth_rest;
 mod follow_cloth;
@@ -12,6 +13,7 @@ mod followed_body_tests;
 mod free_bone_rest;
 mod grid_frame;
 mod piece_build;
+mod piece_scale;
 mod rest_shape;
 #[cfg(test)]
 mod rest_shape_tests;
