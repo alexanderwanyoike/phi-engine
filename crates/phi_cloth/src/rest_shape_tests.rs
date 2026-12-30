@@ -42,10 +42,7 @@ fn each_bone_of_a_chain_has_its_place_in_the_space_of_the_anchor() {
         .collect();
     let file = json!({ "name": "chain", "bones": names, "columns": 2 });
     let file: ClothPieceFile = serde_json::from_value(file).unwrap();
-    let piece = RigClothPiece {
-        file,
-        bones: bones.clone(),
-    };
+    let piece = RigClothPiece::new(file, bones.clone());
 
     let shape = RestShape::of(&world, &piece).unwrap();
     assert_eq!(shape.anchor, anchor);

@@ -49,10 +49,7 @@ fn chain() -> (World, Entity, Vec<Entity>) {
         .collect();
     let file = json!({ "name": "chain", "bones": names, "columns": COLUMNS, "pinned_rows": 1 });
     let file: ClothPieceFile = serde_json::from_value(file).unwrap();
-    let piece = RigClothPiece {
-        file,
-        bones: bones.clone(),
-    };
+    let piece = RigClothPiece::new(file, bones.clone());
     world.insert_component(
         model,
         RigCloth {

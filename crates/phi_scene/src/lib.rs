@@ -271,7 +271,7 @@ pub use physics::{
     physics_dimension, update_joint_rests, BlendBack, BlendFrom, Body, BodyImpulse2D,
     BodyImpulse3D, BodyImpulses2D, BodyImpulses3D, BodyKind, BodyPose2D, BodyPose3D, BodyPoses2D,
     BodyPoses3D, CharacterBody, CharacterSettingsError, ClipPose, ClothBody, ClothBodyPiece,
-    ClothEnabled, ClothPieceFile, ClothPin, Collider2D, Collider3D, ColliderShape2D,
+    ClothEnabled, ClothPatch, ClothPieceFile, ClothPin, Collider2D, Collider3D, ColliderShape2D,
     ColliderShape3D, CollisionExceptions, CollisionLayerNames, CollisionLayerNamesError,
     DriveSpace, HangingPart, InterpolatedPose2D, InterpolatedPose3D, Joint, JointDrive3D,
     JointFile, JointKind, JointKindName, JointPose, JointRest, MotionMode, NewRig,
