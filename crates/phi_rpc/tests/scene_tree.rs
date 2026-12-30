@@ -195,3 +195,34 @@ fn set_parent_refuses_a_cycle_and_an_entity_that_is_gone() {
     let error = call(&mut game, "scene.set_parent", json!({ "id": child })).unwrap_err();
     assert_eq!(error.0, -32602);
 }
+
+#[test]
+fn a_world_position_gives_the_local_transform_under_the_parent() {
+    let mut game = Game::new();
+    let root = game.add_3d("root", None, turned_and_doubled());
+    let child = game.add_3d("child", Some(root), Transform3D::from_xyz(5.0, 5.0, 5.0));
+    let [root_id, id] = [root, child].map(Entity::to_u64);
+    let method = "scene.set_world_position";
+
+    let params = json!({ "id": id, "position": [10.0, 2.0, 0.0] });
+    assert_eq!(call(&mut game, method, params).unwrap()["id"], id);
+    let entry = game.entry(child);
+    assert_near(&entry["transform3d"]["position"], &[1.0, 0.0, 0.0]);
+    assert_near(&entry["world_transform3d"]["position"], &[10.0, 2.0, 0.0]);
+
+    let flat = game.add("flat", None);
+    let world = &mut game.app.world;
+    world.insert_component(flat, Transform2D::from_xy(1.0, 1.0));
+    let params = json!({ "id": flat.to_u64(), "position": [3.0, 4.0] });
+    call(&mut game, method, params).unwrap();
+    assert_near(&game.entry(flat)["transform2d"]["position"], &[3.0, 4.0]);
+
+    let params = json!({ "id": root_id, "position": [3.0, 4.0] });
+    let error = call(&mut game, method, params).unwrap_err();
+    assert_eq!(
+        error,
+        (-32000, format!("entity {root_id} has no 2D transform"))
+    );
+    let params = json!({ "id": id, "position": [3.0] });
+    assert_eq!(call(&mut game, method, params).unwrap_err().0, -32602);
+}
