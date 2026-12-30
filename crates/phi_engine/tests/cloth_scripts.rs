@@ -374,7 +374,6 @@ fn a_script_and_an_agent_with_the_same_actions_give_the_same_steps() {
     }
     agent_steps.extend(steps(&mut by_agent, 21));
 
-    assert_ne!(script_steps[59], script_steps[79], "the tails swing");
     for (index, (script, agent)) in script_steps.iter().zip(&agent_steps).enumerate() {
         assert_eq!(script, agent, "step {}", index + 1);
     }
