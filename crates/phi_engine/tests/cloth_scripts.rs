@@ -13,7 +13,7 @@ use phi_scene::{ClothBody, ClothBodyPiece, ClothPatch, RigCloth, RigClothPiece};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
-const MODEL: &str = "assets/models/cloth.glb";
+const MODEL: &str = "assets/models/hero.glb";
 const DT: f32 = 1.0 / 60.0;
 const CLOTH_ONLY: &str = "[project]\nname = 'Cloth scripts'\n[plugins]\ncloth = true\n[physics]\n\
                           layers = ['world', 'cloth']\n";
@@ -216,9 +216,9 @@ fn each_bad_call_of_a_piece_gives_its_error_and_sends_no_command() {
             "test": "errors",
             "name": "tail_a",
             "enabled": true,
-            "unknown": "RangeError: The rig of assets/models/cloth.glb has no cloth tail_c. \
+            "unknown": "RangeError: The rig of assets/models/hero.glb has no cloth tail_c. \
                         Did you mean tail_a?",
-            "far": "RangeError: The rig of assets/models/cloth.glb has no cloth cape. \
+            "far": "RangeError: The rig of assets/models/hero.glb has no cloth cape. \
                     It has tail_a, tail_b.",
             "stiffness": "RangeError: ClothPiece.set needs a stretchStiffness above 0 up to 1. \
                           It got 0.",
