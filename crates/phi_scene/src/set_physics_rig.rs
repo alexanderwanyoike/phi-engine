@@ -7,10 +7,9 @@ use crate::rig_placement::place_rig_parts;
 use crate::world_transform::pose_below_3d_with;
 use crate::{
     descendants, joined_body, rest_transform, rig_part_bones, BlendBack, Body, BodyImpulses3D,
-    ClipPose, ClothBody, ClothEnabled, Collider3D, CollisionExceptions, HangingPart,
-    InterpolatedPose3D, Joint, JointDrive3D, JointPose, JointRest, ModelInstance, PhysicsRig,
-    PhysicsRigFile, PoweredPart, RagdollError, RagdollsEnabled, RigCloth, RigPart,
-    SceneCommandResult, SceneError,
+    ClipPose, ClothBody, Collider3D, CollisionExceptions, HangingPart, InterpolatedPose3D, Joint,
+    JointDrive3D, JointPose, JointRest, ModelInstance, PhysicsRig, PhysicsRigFile, PoweredPart,
+    RagdollError, RigCloth, RigPart, SceneCommandResult, SceneError,
 };
 
 /// Gives the model `id` the rig `file`, with the checks of a load. A new rig stops the ragdoll at
@@ -23,12 +22,6 @@ pub(crate) fn set_physics_rig(
     let model = Entity::from_u64(id);
     if !world.is_alive(model) {
         return Err(SceneError::EntityNotFound(id));
-    }
-    // `check_rig` refuses parts with no ragdoll plugin and cloth with no cloth plugin.
-    if world.get_resource::<RagdollsEnabled>().is_none()
-        && world.get_resource::<ClothEnabled>().is_none()
-    {
-        return Err(RagdollError::PluginOff.into());
     }
     let (Some(rig), Some(instance)) = (
         world.get_component::<PhysicsRig>(model),
