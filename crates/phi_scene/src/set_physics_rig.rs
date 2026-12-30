@@ -1,5 +1,6 @@
 use phi_core::{Entity, Transform3D, World};
 
+use crate::kept_cloth::KeptCloth;
 use crate::prepared_models::PreparedModels;
 use crate::rig_check::check_rig;
 use crate::rig_placement::place_rig_parts;
@@ -8,7 +9,7 @@ use crate::{
     descendants, joined_body, rest_transform, rig_part_bones, BlendBack, Body, BodyImpulses3D,
     ClipPose, ClothBody, Collider3D, CollisionExceptions, HangingPart, InterpolatedPose3D, Joint,
     JointDrive3D, JointPose, JointRest, ModelInstance, PhysicsRig, PhysicsRigFile, PoweredPart,
-    RagdollError, RagdollsEnabled, RigCloth, RigPart, SceneCommandResult, SceneError,
+    RagdollError, RigCloth, RigPart, SceneCommandResult, SceneError,
 };
 
 /// Gives the model `id` the rig `file`, with the checks of a load. A new rig stops the ragdoll at
@@ -21,9 +22,6 @@ pub(crate) fn set_physics_rig(
     let model = Entity::from_u64(id);
     if !world.is_alive(model) {
         return Err(SceneError::EntityNotFound(id));
-    }
-    if world.get_resource::<RagdollsEnabled>().is_none() {
-        return Err(RagdollError::PluginOff.into());
     }
     let (Some(rig), Some(instance)) = (
         world.get_component::<PhysicsRig>(model),
@@ -45,11 +43,18 @@ pub(crate) fn set_physics_rig(
 /// Gives `model` the rig `file`, which passed the checks of a load.
 pub(crate) fn replace_rig(world: &mut World, model: Entity, file: PhysicsRigFile) {
     remove_parts(world, model);
-    remove_cloth(world, model);
+    let kept = KeptCloth::take(world, model, &file);
     if let Some(rig) = world.get_component_mut::<PhysicsRig>(model) {
         rig.file = file;
     }
     place_rig_parts(world, &[model]);
+    if let Some(kept) = kept {
+        kept.give(world, model);
+    }
+    // The cloth plugin keeps the entries of the pieces that the new rig keeps.
+    if world.get_component::<RigCloth>(model).is_none() {
+        world.remove_component::<ClothBody>(model);
+    }
     rest_in_model_pose(world, model);
     let tree: Vec<Entity> = std::iter::once(model)
         .chain(descendants(world, model))
@@ -86,19 +91,6 @@ fn remove_parts(world: &mut World, model: Entity) {
         world.remove_component::<BlendBack>(part);
         world.remove_component::<InterpolatedPose3D>(part);
     }
-}
-
-/// The free bones of the old cloth go back to their clip at once, as the bones of the old parts
-/// do, and the cloth of the new rig starts again from its rest shape.
-fn remove_cloth(world: &mut World, model: Entity) {
-    let Some(cloth) = world.get_component::<RigCloth>(model).cloned() else {
-        return;
-    };
-    for piece in &cloth.pieces {
-        piece.give_free_bones_to_clip(world);
-    }
-    world.remove_component::<RigCloth>(model);
-    world.remove_component::<ClothBody>(model);
 }
 
 /// Each new joint rests in the rest pose of the model, as at a load, and not in the clip pose of

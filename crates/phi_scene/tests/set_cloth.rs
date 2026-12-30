@@ -1,19 +1,23 @@
-//! `SetCloth` changes the live state of a piece of cloth: `reset`, then `set`, then `enabled`.
+//! `SetCloth` changes the live state of a piece of cloth: `reset`, then `set`, then `enabled`. A
+//! new rig keeps the state of each piece that it does not change (HLDD 8.2).
 
 #[path = "gltf_fixture/cloth_character.rs"]
 mod cloth_character;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_core::{Entity, Name, World};
+use phi_core::{Entity, Name, Transform3D, World};
 use phi_scene::{
-    apply_scene_command, load_scene_into_world, Body, ClothEnabled, ClothPatch, Collider3D,
-    CollisionLayerNames, GltfLoader, Model, RigCloth, RigClothPiece, SceneCommand, SceneDocument,
+    apply_scene_command, load_scene_into_world, Body, ClipPose, ClothEnabled, ClothPatch,
+    Collider3D, CollisionLayerNames, GltfLoader, Model, RigCloth, RigClothPiece, SceneCommand,
+    SceneDocument,
 };
 use serde_json::{json, Value};
 
 use cloth_character::{cloth_character, tail_bones, TAIL_COLUMNS};
 
 const MODEL: &str = "assets/models/cloth.glb";
+/// The free bones of a tail start after its 3 pinned rows.
+const FREE: usize = 3 * TAIL_COLUMNS;
 
 fn tail(name: &str, tail: char) -> Value {
     json!({ "name": name, "bones": tail_bones(tail), "columns": TAIL_COLUMNS, "pinned_rows": 3 })
@@ -313,5 +317,152 @@ fn a_command_cannot_change_the_physics_of_a_free_bone_of_cloth() {
             .to_string()
             .contains("cannot keep the physics of a model"),
         "a bone of a pinned row has the refusal of each bone: {error}"
+    );
+}
+
+fn set_rig(world: &mut World, pieces: Vec<Value>) -> Result<(), String> {
+    set_rig_file(
+        world,
+        json!({ "layers": ["cloth"], "mask": ["world"], "cloth": pieces }),
+    )
+}
+
+fn set_rig_file(world: &mut World, rig: Value) -> Result<(), String> {
+    let id = named(world, "Body").to_u64();
+    let command = json!({ "type": "set_physics_rig", "id": id, "rig": rig });
+    let command: SceneCommand = serde_json::from_value(command).unwrap();
+    apply_scene_command(world, command)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+fn changed_tail_b() -> Value {
+    let mut tail_b = tail("tail_b", 'B');
+    tail_b["damping"] = json!(2);
+    tail_b
+}
+
+#[test]
+fn a_rig_with_only_cloth_needs_no_ragdoll_plugin() {
+    let mut world = world();
+    assert_eq!(
+        set_rig(&mut world, vec![tail("tail_a", 'A'), changed_tail_b()]),
+        Ok(())
+    );
+    assert_eq!(piece(&world, 1).file.damping, 2.0);
+}
+
+#[test]
+fn a_new_rig_restarts_each_piece_that_it_changes_and_keeps_the_others() {
+    let mut world = world();
+    let off_and_tuned = json!({ "enabled": false, "set": { "damping": 8 } });
+    for name in ["tail_a", "tail_b"] {
+        let mut args = off_and_tuned.clone();
+        args["cloth"] = json!(name);
+        set_cloth(&mut world, "Body", args).unwrap();
+    }
+    let (tail_a, tail_b) = (piece(&world, 0), piece(&world, 1));
+    // The clip owns the last free bone of tail_a, as after a stop of the piece, and the other
+    // free bone has a clip pose of the walk.
+    let given_back = *tail_a.bones.last().unwrap();
+    world.remove_component::<ClipPose>(given_back);
+    let walking = tail_a.bones[FREE];
+    let mut pose = world.get_component::<ClipPose>(walking).unwrap().0;
+    pose.position.x += 0.5;
+    world.insert_component(walking, ClipPose(pose));
+
+    set_rig(&mut world, vec![tail("tail_a", 'A'), changed_tail_b()]).unwrap();
+
+    assert_eq!(
+        piece(&world, 0),
+        tail_a,
+        "the piece that did not change stays"
+    );
+    assert!(world.get_component::<ClipPose>(given_back).is_none());
+    assert_eq!(
+        world.get_component::<ClipPose>(walking),
+        Some(&ClipPose(pose))
+    );
+    let new_b = piece(&world, 1);
+    assert_eq!(new_b.file.damping, 2.0);
+    assert_eq!(new_b.patch, ClothPatch::default(), "its set() values go");
+    assert_eq!(state(&new_b), (false, tail_b.tune, tail_b.restart + 1));
+    assert_eq!(new_b.bones, tail_b.bones);
+    for &bone in &new_b.bones[FREE..] {
+        let pose = world.get_component::<ClipPose>(bone);
+        assert!(
+            pose.is_none(),
+            "the clip owns the bones of a piece that is off"
+        );
+    }
+}
+
+#[test]
+fn a_new_rig_with_no_piece_gives_its_free_bones_back_to_the_clip() {
+    let mut world = world();
+    let tuned = json!({ "cloth": "tail_a", "set": { "damping": 8 } });
+    set_cloth(&mut world, "Body", tuned).unwrap();
+    let tail_a = piece(&world, 0);
+    let free_b = piece(&world, 1).bones[FREE..].to_vec();
+    let clip_poses: Vec<ClipPose> = free_b
+        .iter()
+        .map(|&bone| *world.get_component::<ClipPose>(bone).unwrap())
+        .collect();
+
+    set_rig(&mut world, vec![tail("tail_a", 'A')]).unwrap();
+
+    let cloth = world
+        .get_component::<RigCloth>(named(&world, "Body"))
+        .unwrap();
+    assert_eq!(cloth.pieces, [tail_a]);
+    for (&bone, ClipPose(pose)) in free_b.iter().zip(clip_poses) {
+        assert!(world.get_component::<ClipPose>(bone).is_none());
+        assert_eq!(world.get_component::<Transform3D>(bone), Some(&pose));
+    }
+}
+
+#[test]
+fn a_new_mask_of_the_rig_restarts_each_piece_with_no_mask_of_its_own() {
+    let mut world = world();
+    let mut tail_b = tail("tail_b", 'B');
+    tail_b["mask"] = json!(["world"]);
+    set_rig(&mut world, vec![tail("tail_a", 'A'), tail_b.clone()]).unwrap();
+    let (tail_a, kept) = (piece(&world, 0), piece(&world, 1));
+    let rig = json!({ "layers": ["cloth"], "mask": ["world", "parts"], "cloth": [tail("tail_a", 'A'), tail_b] });
+    set_rig_file(&mut world, rig).unwrap();
+    assert_eq!(piece(&world, 0).restart, tail_a.restart + 1);
+    assert_eq!(piece(&world, 1), kept, "a piece with its own mask keeps it");
+}
+
+#[test]
+fn a_piece_that_stays_takes_the_fields_of_the_new_file() {
+    let mut world = world();
+    let tuned = json!({ "cloth": "tail_a", "enabled": false, "set": { "damping": 8 } });
+    set_cloth(&mut world, "Body", tuned).unwrap();
+    let before = piece(&world, 0);
+    let mut own = tail("tail_a", 'A');
+    own["layers"] = json!(["cloth"]);
+    own["mask"] = json!(["world"]);
+
+    // The rig gets new layers and a new mask, and the piece gets the old ones as its own.
+    let rig = json!({ "layers": ["parts"], "mask": ["world", "parts"], "cloth": [own] });
+    set_rig_file(&mut world, rig).unwrap();
+    let kept = piece(&world, 0);
+    assert_eq!(kept.file.layers, Some(vec!["cloth".into()]));
+    assert_eq!(kept.file.mask, Some(vec!["world".into()]));
+    assert_eq!(
+        (&kept.bones, &kept.patch, state(&kept)),
+        (&before.bones, &before.patch, state(&before)),
+        "the piece stays"
+    );
+
+    // The piece loses its own layers and mask, and the rig has the same ones again.
+    set_rig(&mut world, vec![tail("tail_a", 'A')]).unwrap();
+    let kept = piece(&world, 0);
+    assert_eq!((&kept.file.layers, &kept.file.mask), (&None, &None));
+    assert_eq!(
+        (&kept.bones, &kept.patch, state(&kept)),
+        (&before.bones, &before.patch, state(&before)),
+        "the piece stays"
     );
 }
