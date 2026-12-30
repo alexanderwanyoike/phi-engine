@@ -2,7 +2,10 @@
 
 use phi_core::{App, Entity, Name, Quat, Transform2D, Transform3D};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{set_parent, KeepTransform, PrefabInstance};
+use phi_scene::{
+    render_world_transform_3d, set_parent, Body, BodyKind, InterpolatedPose3D, KeepTransform,
+    PhysicsInterpolationEnabled, PrefabInstance,
+};
 use serde_json::{json, Value};
 
 struct Game {
@@ -225,4 +228,28 @@ fn a_world_position_gives_the_local_transform_under_the_parent() {
     );
     let params = json!({ "id": id, "position": [3.0] });
     assert_eq!(call(&mut game, method, params).unwrap_err().0, -32602);
+}
+
+/// The picture blends the last two fixed poses of a body, so an old pose would stay in the picture.
+#[test]
+fn a_world_position_of_a_body_is_in_the_picture_at_once() {
+    let mut game = Game::new();
+    let start = Transform3D::default();
+    let body = game.add_3d("body", None, start);
+    let world = &mut game.app.world;
+    world.insert_component(
+        body,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        },
+    );
+    world.insert_component(body, InterpolatedPose3D::new(start));
+    world.insert_resource(PhysicsInterpolationEnabled(true));
+
+    let params = json!({ "id": body.to_u64(), "position": [0.0, 7.0, 0.0] });
+    call(&mut game, "scene.set_world_position", params).unwrap();
+
+    let shown = render_world_transform_3d(&game.app.world, body).unwrap();
+    assert_eq!(shown.0.translation.y, 7.0);
 }
