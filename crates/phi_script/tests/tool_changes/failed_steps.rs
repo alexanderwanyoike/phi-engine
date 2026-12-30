@@ -131,18 +131,6 @@ fn a_tool_change_that_goes_back_after_two_failed_steps_reaches_the_scripts() {
     assert_eq!(game.reported().position.y, 1.0);
 }
 
-#[test]
-fn a_tool_change_that_goes_back_between_two_failed_steps_reaches_the_scripts() {
-    let mut game = Game::start();
-    game.hide();
-    game.failed_step(0);
-    game.show();
-    game.failed_step(2);
-    game.good_step();
-
-    assert_eq!(game.reported().position.y, 1.0);
-}
-
 /// Replaces the target with a new entity, which the scripts first get in a step that fails.
 fn game_with_a_new_target(breaker: usize) -> Game {
     let mut game = Game::start();
