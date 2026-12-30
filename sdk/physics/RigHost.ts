@@ -1,4 +1,5 @@
 import type { BodyKind } from './BodyOptions';
+import type { ClothChange } from './ClothLink';
 
 /** The runtime side of a rig. */
 export interface RigHost {
@@ -10,4 +11,7 @@ export interface RigHost {
   hasJoint(id: number): boolean;
   startRagdoll(id: number, from: string | null, strength: number): void;
   stopRagdoll(id: number, blend: number): void;
+  setCloth(id: number, cloth: string, change: ClothChange): void;
+  /** The layers of phi.toml. */
+  readonly collisionLayers: readonly string[];
 }

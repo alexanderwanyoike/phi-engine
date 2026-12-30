@@ -11,11 +11,19 @@ export interface RigPartWire {
   kind: BodyKind;
 }
 
+/** A piece of cloth of a rig, in the order of the rig file. */
+export interface ClothWire {
+  name: string;
+  enabled: boolean;
+}
+
 export interface RigWire {
   model: string;
   state: RagdollState;
   settled: boolean;
   parts: RigPartWire[];
+  /** `null` while the cloth plugin is off. */
+  cloth: ClothWire[] | null;
 }
 
 export interface RigUpdateWire {
@@ -27,4 +35,5 @@ export interface RigUpdateWire {
 export interface PrefabRigWire {
   model: string;
   parts: { node: number; bone: string; above: number | null }[];
+  cloth: ClothWire[] | null;
 }
