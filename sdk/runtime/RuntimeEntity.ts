@@ -19,7 +19,7 @@ import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
-import { describeOption } from './describeOption';
+import { checkVisible } from './checkVisible';
 import { describeTransformValue } from './transformCoordinates';
 import { readWorld, worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
 import type { Body2D } from '../physics/Body2D';
@@ -165,9 +165,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
   }
 
   set visible(value: boolean) {
-    if (typeof value !== 'boolean') {
-      throw new TypeError(`entity.visible needs true or false. It got ${describeOption(value)}.`);
-    }
+    checkVisible(value, 'entity.visible');
     if (!this.isAlive) {
       throw new Error(
         `entity.visible: entity ${this.id} does not exist or was despawned. Use a live entity, such as this.entity.`,

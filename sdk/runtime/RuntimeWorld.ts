@@ -8,6 +8,7 @@ import { spawnedParticles } from '../particles/spawnedParticles';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
 import { applyPrefabTransforms, withPlacedTransforms } from './applyPrefabTransforms';
+import { checkVisible } from './checkVisible';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
 import type { CheckedEntityBlueprint, EntityBlueprintInput } from '../scene/SceneAccessor';
@@ -176,6 +177,8 @@ export class RuntimeWorld implements EntityWorld, RigHost {
     const parent = options.parent ?? null;
     this.requireSpawnParent(parent, 'spawnPrefab');
     const transforms = validatePrefabTransforms(options);
+    if (options.visible !== undefined)
+      checkVisible(options.visible, 'spawnPrefab: options.visible');
     const entities: RuntimeEntity[] = [];
     try {
       for (const node of nodes) {
