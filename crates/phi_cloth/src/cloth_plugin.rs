@@ -23,6 +23,7 @@ impl Plugin for ClothPlugin {
             .add_system(Stage::FixedUpdate, pin_cloth)
             .add_system(Stage::FixedUpdate, change_cloth)
             .add_system(Stage::FixedUpdate, start_new_cloth)
+            .add_system(Stage::FixedPostUpdate, follow_new_rig)
             .add_system(Stage::FixedPostUpdate, follow_cloth);
     }
 }
