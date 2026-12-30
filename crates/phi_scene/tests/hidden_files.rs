@@ -21,7 +21,7 @@ fn origin() -> Value {
 }
 
 fn scene(entities: Value) -> SceneDocument {
-    serde_json::from_value(json!({ "version": 24, "entities": entities })).unwrap()
+    serde_json::from_value(json!({ "version": 26, "entities": entities })).unwrap()
 }
 
 fn named(world: &World, name: &str) -> Entity {
@@ -123,7 +123,7 @@ fn library(root_hidden: bool) -> PrefabLibrary {
         root["hidden"] = json!(true);
     }
     let prefab: PrefabDocument =
-        serde_json::from_value(json!({ "version": 24, "root": root })).unwrap();
+        serde_json::from_value(json!({ "version": 26, "root": root })).unwrap();
     PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap()
 }
 
@@ -237,4 +237,28 @@ fn the_export_of_a_hidden_prefab_instance_and_a_hidden_model_loads_with_the_same
         serde_json::from_value(serde_json::to_value(export_scene(&world).unwrap()).unwrap())
             .unwrap();
     assert_eq!(picture(&load(&exported)), before);
+}
+
+/// A model node had the field before version 26, so its older files stay valid.
+#[test]
+fn hidden_on_an_entity_or_a_prefab_instance_needs_version_26() {
+    let old_scene = |entity: Value| {
+        serde_json::from_value::<SceneDocument>(json!({ "version": 25, "entities": [entity] }))
+            .map_err(|error| error.to_string())
+    };
+    let error = "entities[0].hidden: hidden needs scene version 26";
+    for entity in [
+        json!({ "name": "Lamp", "hidden": true }),
+        json!({ "prefab": PREFAB, "hidden": false }),
+    ] {
+        assert_eq!(old_scene(entity).unwrap_err(), error);
+    }
+    assert!(old_scene(json!({ "model": MODEL, "hidden": true })).is_ok());
+    let old_prefab = json!({ "version": 25, "root": { "name": "Lamp", "hidden": true } });
+    assert_eq!(
+        serde_json::from_value::<PrefabDocument>(old_prefab)
+            .unwrap_err()
+            .to_string(),
+        "root.hidden: hidden needs prefab version 26"
+    );
 }
