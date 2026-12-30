@@ -12,9 +12,9 @@ use crate::rest_shape::RestShape;
 use crate::target_pins::target_pins;
 
 /// Gives each model with cloth its rest shapes after its placement or a new rig, and an entry to
-/// each piece with no entry that is enabled and has a scale with an inverse. The entry has only the rest positions, placed with the world
-/// transform of the anchor now, because Rapier takes its rest lengths from them. The physics then
-/// puts the pinned particles at their pins.
+/// each piece with no entry that is enabled and has a scale with an inverse. The entry has only
+/// the rest positions, placed with the world transform of the anchor now, because Rapier takes
+/// its rest lengths from them. The physics then puts the pinned particles at their pins.
 pub(crate) fn start_new_cloth(world: &mut World) {
     let models: Vec<Entity> = world
         .query::<RigCloth>()
