@@ -15,6 +15,9 @@ pub struct EntitySnapshot {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
+    /// Only the entity with `Hidden` shows it. The entities below it are also not in the picture.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<Transform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -56,6 +59,7 @@ pub fn snapshot_entities(world: &World) -> Result<Vec<EntitySnapshot>, SceneErro
                 id: entity.to_u64(),
                 name: node.name,
                 tag: node.tag,
+                hidden: node.hidden,
                 transform2d: node.transform2d,
                 sprite2d: node.sprite2d,
                 transform3d: node.transform3d,

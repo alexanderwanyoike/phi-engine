@@ -120,6 +120,8 @@ pub struct UpdateEntityArgs {
     #[serde(default)]
     pub visible: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<MaterialPatch>,
 }
 
@@ -694,6 +696,15 @@ pub fn apply_scene_command(
             }
             if pose_changed_3d {
                 crate::physics::reset_interpolation_3d(world, entity);
+            }
+            match args.hidden {
+                Some(true) => {
+                    world.insert_component(entity, crate::Hidden);
+                }
+                Some(false) => {
+                    world.remove_component::<crate::Hidden>(entity);
+                }
+                None => {}
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
                 if let Some(c) = args.color {

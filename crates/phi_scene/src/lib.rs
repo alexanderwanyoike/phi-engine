@@ -52,6 +52,7 @@ mod game_shader_source;
 mod gltf_bone_names;
 mod gltf_clip_names;
 mod gltf_loader;
+mod hidden;
 mod hierarchy;
 mod image_asset;
 mod image_loader;
@@ -220,6 +221,7 @@ pub use game_shader_source::GameShaderSource;
 pub use gltf_bone_names::gltf_bone_names;
 pub use gltf_clip_names::{gltf_clip_names, GltfClipNamesError};
 pub use gltf_loader::{inspect_gltf, inspect_gltf_with_reader, GltfLoader};
+pub use hidden::{visible_in_tree, visible_in_tree_now, Hidden};
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform, TransformKind,

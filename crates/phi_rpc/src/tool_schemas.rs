@@ -130,7 +130,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_update_entity",
             "rpcMethod": "scene.update",
-            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, HDR emissive glow, or the material of its 3D mesh.",
+            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, hidden tree, HDR emissive glow, or the material of its 3D mesh.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -148,6 +148,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
                     "shape_half_size": { "type": "number", "exclusiveMinimum": 0, "description": "The half size of the shape at a scale of 1." },
                     "visible": { "type": "boolean" },
+                    "hidden": { "type": "boolean", "description": "true takes the entity and all entities below it out of the picture. Physics, scripts, animation and sound go on." },
                     "material": material_patch_schema()
                 }
             }

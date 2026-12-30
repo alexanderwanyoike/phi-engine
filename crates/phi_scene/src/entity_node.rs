@@ -10,10 +10,10 @@ use crate::physics::{check_scene_entity, live_joint_file, BodiesAbove, NodeParts
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
-    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, JointFile, JointRest,
-    MeshFile, MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile,
-    RenderTextures, SceneError, SceneNode, SpotLight, SpotLightFile, SpriteFile, TextureCamera2D,
-    TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile, ViewLayer,
+    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, Hidden, JointFile,
+    JointRest, MeshFile, MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles,
+    ParticlesFile, RenderTextures, SceneError, SceneNode, SpotLight, SpotLightFile, SpriteFile,
+    TextureCamera2D, TextureCamera2DFile, TextureCamera3D, TextureCamera3DFile, ViewLayer,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -30,6 +30,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub tag: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view_layer: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<Transform2D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -156,6 +158,7 @@ impl<Child> EntityNode<Child> {
             name: self.name,
             tag: self.tag,
             view_layer: self.view_layer,
+            hidden: self.hidden,
             transform2d: self.transform2d,
             texture_camera2d: self.texture_camera2d,
             sprite2d: self.sprite2d,
@@ -193,6 +196,7 @@ impl EntityNode {
                         .map(str::to_owned)
                 })
                 .transpose()?,
+            hidden: world.get_component::<Hidden>(entity).is_some(),
             transform2d: world.get_component::<Transform2D>(entity).copied(),
             texture_camera2d: world
                 .get_component::<TextureCamera2D>(entity)
@@ -333,6 +337,9 @@ impl EntityNode {
                 world.insert_component(entity, params);
             }
         }
+        if self.hidden {
+            world.insert_component(entity, Hidden);
+        }
         if self.not_shadow_caster {
             world.insert_component(entity, NotShadowCaster);
         }
@@ -388,6 +395,7 @@ impl Default for EntityNode {
             name: None,
             tag: None,
             view_layer: None,
+            hidden: false,
             transform2d: None,
             texture_camera2d: None,
             sprite2d: None,

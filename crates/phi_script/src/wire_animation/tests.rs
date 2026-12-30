@@ -154,7 +154,6 @@ fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
         ModelInstance {
             view_layer: None,
             path: path.clone(),
-            hidden: false,
         },
     );
     world.insert_component(root, Animator::new(path.clone()));
