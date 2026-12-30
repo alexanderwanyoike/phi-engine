@@ -117,6 +117,8 @@ struct Run {
     states: Vec<GameState>,
     closest: f32,
     deepest: f32,
+    /// The highest place of the runner.
+    highest: f32,
 }
 
 /// The tests share one run with `cargo test`, so the scene plays only once.
@@ -138,12 +140,19 @@ fn play() -> Run {
         states: Vec::new(),
         closest: f32::INFINITY,
         deepest: f32::NEG_INFINITY,
+        highest: f32::NEG_INFINITY,
     };
+    let runner = named(&app.world, "Runner");
     for step in 1..=STEPS {
         ReplayInput::default().step_fixed(&mut app).unwrap();
         let (closest, deepest) = contacts(&app.world);
         run.closest = run.closest.min(closest);
         run.deepest = run.deepest.max(deepest);
+        let place = world_transform_3d(&app.world, runner)
+            .unwrap()
+            .0
+            .translation;
+        run.highest = run.highest.max(place.y);
         if step % EACH == 0 {
             run.states.push(GameState::of(&app.world));
         }
@@ -165,7 +174,9 @@ fn the_tails_touch_each_other_and_go_through_nothing() {
         .collect();
     assert!(runner[2][2] > 2.0, "no run forward: {:?}", runner[2]);
     assert!(runner[5][2].abs() < 0.01, "no run back: {:?}", runner[5]);
-    assert!(runner[10][1] > 1.05, "no jump: {:?}", runner[10]);
+    // A jump at 6 m/s with a gravity of 24 m/s² goes 0.75 m up.
+    let jump = run.highest - runner[0][1];
+    assert!(jump > 0.6, "the jump goes {jump} m up");
     assert!(
         run.closest > PARTICLE_RADIUS,
         "the tails go through each other: {} m",
