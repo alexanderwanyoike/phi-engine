@@ -253,3 +253,39 @@ fn a_world_position_of_a_body_is_in_the_picture_at_once() {
     let shown = render_world_transform_3d(&game.app.world, body).unwrap();
     assert_eq!(shown.0.translation.y, 7.0);
 }
+
+#[test]
+fn a_spawn_can_put_the_entity_under_a_parent() {
+    let mut game = Game::new();
+    let root = game.add_3d("root", None, turned_and_doubled()).to_u64();
+    for (method, position) in [
+        ("scene.spawn", json!({ "x": 1.0, "parent": root })),
+        (
+            "scene.spawn3d",
+            json!({ "position": [1.0, 0.0, 0.0], "parent": root }),
+        ),
+    ] {
+        let id = call(&mut game, method, position).unwrap()["id"].clone();
+        let child = game.entry(Entity::from_u64(id.as_u64().unwrap()));
+        assert_eq!(child["parent"], root, "{method}");
+    }
+    let answer = call(&mut game, "scene.tree", json!({})).unwrap();
+    assert_eq!(answer["roots"], json!([root]));
+    let mesh = &answer["entities"][2];
+    assert_near(&mesh["transform3d"]["position"], &[1.0, 0.0, 0.0]);
+    assert_near(&mesh["world_transform3d"]["position"], &[10.0, 2.0, 0.0]);
+}
+
+#[test]
+fn a_spawn_under_a_parent_that_is_gone_makes_no_entity() {
+    let mut game = Game::new();
+    let gone = game.add("gone", None);
+    game.app.world.despawn(gone);
+    let gone = gone.to_u64();
+    for method in ["scene.spawn", "scene.spawn3d"] {
+        let error = call(&mut game, method, json!({ "parent": gone })).unwrap_err();
+        let expected = format!("the parent {gone} does not exist or was despawned");
+        assert_eq!(error, (-32000, expected), "{method}");
+    }
+    assert_eq!(game.app.world.entity_count(), 0);
+}
