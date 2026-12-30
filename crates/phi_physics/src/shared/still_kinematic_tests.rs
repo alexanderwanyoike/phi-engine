@@ -135,6 +135,17 @@ fn a_box_on_a_very_slow_platform_stays_awake() {
 }
 
 #[test]
+fn a_box_on_a_platform_that_teleports_in_each_step_stays_awake() {
+    let mut rest = Rest::new(160.0, [3.7, -1.3]);
+    for step in 0..600 {
+        let platform = rest.world.get_component_mut::<Transform>(rest.platform);
+        platform.unwrap().position += Vect::X * 0.001 * FIXED_DT;
+        rest.step(Vect::ZERO);
+        assert_eq!(rest.sleeps(), [false, false], "step {step}");
+    }
+}
+
+#[test]
 fn a_platform_that_moves_for_one_step_gets_its_velocity_and_then_none() {
     for mut rest in Rest::each() {
         rest.rest();
