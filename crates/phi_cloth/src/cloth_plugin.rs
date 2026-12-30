@@ -3,6 +3,7 @@ use phi_scene::ClothEnabled;
 
 use crate::change_cloth::change_cloth;
 use crate::follow_cloth::follow_cloth;
+use crate::follow_new_rig::follow_new_rig;
 use crate::pins::pin_cloth;
 use crate::start_new_cloth::start_new_cloth;
 
@@ -18,6 +19,7 @@ impl Plugin for ClothPlugin {
 
     fn build(&self, app: &mut App) {
         app.insert_resource(ClothEnabled)
+            .add_system(Stage::FixedUpdate, follow_new_rig)
             .add_system(Stage::FixedUpdate, pin_cloth)
             .add_system(Stage::FixedUpdate, change_cloth)
             .add_system(Stage::FixedUpdate, start_new_cloth)

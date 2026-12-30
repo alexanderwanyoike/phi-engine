@@ -9,8 +9,8 @@ use crate::{
     descendants, joined_body, rest_transform, rig_part_bones, BlendBack, Body, BodyImpulses3D,
     ClipPose, ClothBody, ClothEnabled, Collider3D, CollisionExceptions, HangingPart,
     InterpolatedPose3D, Joint, JointDrive3D, JointPose, JointRest, ModelInstance, PhysicsRig,
-    PhysicsRigFile, PoweredPart, RagdollError, RagdollsEnabled, RigPart, SceneCommandResult,
-    SceneError,
+    PhysicsRigFile, PoweredPart, RagdollError, RagdollsEnabled, RigCloth, RigPart,
+    SceneCommandResult, SceneError,
 };
 
 /// Gives the model `id` the rig `file`, with the checks of a load. A new rig stops the ragdoll at
@@ -51,14 +51,16 @@ pub(crate) fn set_physics_rig(
 pub(crate) fn replace_rig(world: &mut World, model: Entity, file: PhysicsRigFile) {
     remove_parts(world, model);
     let kept = KeptCloth::take(world, model, &file);
-    // The cloth plugin makes the entries of all pieces again.
-    world.remove_component::<ClothBody>(model);
     if let Some(rig) = world.get_component_mut::<PhysicsRig>(model) {
         rig.file = file;
     }
     place_rig_parts(world, &[model]);
     if let Some(kept) = kept {
         kept.give(world, model);
+    }
+    // The cloth plugin keeps the entries of the pieces that the new rig keeps.
+    if world.get_component::<RigCloth>(model).is_none() {
+        world.remove_component::<ClothBody>(model);
     }
     rest_in_model_pose(world, model);
     let tree: Vec<Entity> = std::iter::once(model)
