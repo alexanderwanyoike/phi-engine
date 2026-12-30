@@ -100,6 +100,11 @@ The load, the spawn of a prefab and the agent tools check the field with the mod
 - Put the layer of the parts in the `mask` of the rig, so that the limbs of a limp body touch each other. Two parts that overlap in the rest pose of the model never touch, so the hips and the thighs do not push each other away.
 - A ray with the layer of the parts gives the entity of the bone.
 
+### Cloth on parts
+
+- The pinned rows of cloth below a limp or a powered part hold on to that part, so a collar stays on the neck in a fall and in a hit.
+- Keep the free rows of cloth outside each part that the cloth touches. Free rows inside a light limp part push it around, and it does not come to rest. If a small part, such as a neck, has free rows inside it, make its shape smaller, or pin the rows that are inside it with a larger `pinned_rows`.
+
 ### Masses
 
 - A part keeps its mass at each scale of the model.
