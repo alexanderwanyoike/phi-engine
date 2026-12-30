@@ -6,7 +6,7 @@ use phi_scene::{
 };
 
 use super::cloth_contact_tests::{spawn_character, world_with_layers};
-use super::cloth_tests::{model, piece, pieces, step, COLLAR};
+use super::cloth_tests::{model, piece, pieces, step};
 use crate::PhysicsWorld3D;
 
 const DT: f32 = 1.0 / 60.0;
@@ -37,7 +37,7 @@ fn change(from: Transform3D, to: Transform3D) -> impl Fn(Vec3) -> Vec3 {
 
 /// The pins move with the character, as the cloth plugin gives them.
 fn move_pins(world: &mut World, root: Entity, moved: &impl Fn(Vec3) -> Vec3) {
-    let mut body = world.get_component_mut::<ClothBody>(root).unwrap();
+    let body = world.get_component_mut::<ClothBody>(root).unwrap();
     for entry in &mut body.pieces {
         for pin in &mut entry.pins {
             let ClothPin::Target(place) = pin;
@@ -119,7 +119,7 @@ fn a_build_from_the_rest_shape_in_the_step_of_a_teleport_takes_no_teleport() {
     let moved = change(pose(&world, character), far_and_turned());
     teleport(&mut world, character, root, far_and_turned());
     let rest: Vec<Vec3> = {
-        let mut body = world.get_component_mut::<ClothBody>(root).unwrap();
+        let body = world.get_component_mut::<ClothBody>(root).unwrap();
         let entry = &mut body.pieces[0];
         entry.build += 1;
         entry.keeps_particles = false;
@@ -134,19 +134,24 @@ fn a_build_from_the_rest_shape_in_the_step_of_a_teleport_takes_no_teleport() {
     );
 }
 
-/// The particles after 60 steps of a character that walks along +Z, with the strip that follows
-/// it or not, and with a mark of a teleport and no move in step 30 if `marked`.
+const STOP: usize = 30;
+
+/// The particles after 60 steps of a character that walks along +Z and stops in step `STOP`, with
+/// the strip that follows it or not, and with a mark of a teleport in that step if `marked`.
 fn walk(follows: bool, marked: bool) -> Vec<Vec3> {
     let (mut world, character, root) = character_with_strip(follows);
     let mut physics = PhysicsWorld3D::default();
     for index in 0..60 {
-        let from = pose(&world, character);
-        let mut to = from;
-        to.position.z += 0.02;
-        move_pins(&mut world, root, &change(from, to));
-        world.insert_component(character, to);
-        if marked && index == 30 {
-            world.insert_component(character, PhysicsTeleport3D);
+        if index == STOP {
+            if marked {
+                world.insert_component(character, PhysicsTeleport3D);
+            }
+        } else {
+            let from = pose(&world, character);
+            let mut to = from;
+            to.position.z += 0.02;
+            move_pins(&mut world, root, &change(from, to));
+            world.insert_component(character, to);
         }
         step(&mut physics, &mut world, 1);
     }
@@ -159,6 +164,6 @@ fn a_followed_body_that_does_not_teleport_gives_the_same_steps() {
 }
 
 #[test]
-fn a_mark_of_a_teleport_with_no_jump_gives_the_same_steps() {
+fn a_mark_of_a_teleport_in_a_step_with_no_move_gives_the_same_steps() {
     assert_eq!(walk(true, true), walk(false, false));
 }
