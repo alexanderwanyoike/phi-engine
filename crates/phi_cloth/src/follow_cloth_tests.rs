@@ -151,3 +151,46 @@ fn a_piece_before_its_first_step_and_an_old_build_move_no_bone() {
     follow_cloth(&mut world);
     assert_eq!(locals(&world, &bones), rest, "an old build");
 }
+
+fn history(world: &World, bone: Entity) -> phi_scene::InterpolatedPose3D {
+    *world
+        .get_component::<phi_scene::InterpolatedPose3D>(bone)
+        .unwrap()
+}
+
+#[test]
+fn a_skipped_bone_stops_its_blend_at_its_last_pose() {
+    let (mut world, anchor, bones) = chain();
+    step_end(&mut world, anchor, Affine3A::from_rotation_z(0.5));
+    follow_cloth(&mut world);
+    let model = world.query::<ClothBody>()[0].0;
+    world.get_component_mut::<ClothBody>(model).unwrap().pieces[0].positions[ROWS * COLUMNS - 1] +=
+        Vec3::X * 0.01;
+    follow_cloth(&mut world);
+    let tip = bones[ROWS * COLUMNS - 1];
+    assert_ne!(
+        history(&world, tip).previous_position,
+        history(&world, tip).current_position
+    );
+
+    let model = world.query::<ClothBody>()[0].0;
+    world.get_component_mut::<ClothBody>(model).unwrap().pieces[0].positions[ROWS * COLUMNS - 1] =
+        Vec3::NAN;
+    follow_cloth(&mut world);
+    let last = *world.get_component::<Transform3D>(tip).unwrap();
+    assert_eq!(
+        history(&world, tip),
+        phi_scene::InterpolatedPose3D::new(last)
+    );
+}
+
+#[test]
+fn a_free_bone_with_a_new_parent_is_skipped() {
+    let (mut world, anchor, bones) = chain();
+    let tip = bones[ROWS * COLUMNS - 1];
+    set_parent(&mut world, tip, Some(anchor), KeepTransform::Local).unwrap();
+    let before = *world.get_component::<Transform3D>(tip).unwrap();
+    step_end(&mut world, anchor, Affine3A::from_rotation_z(0.5));
+    follow_cloth(&mut world);
+    assert_eq!(*world.get_component::<Transform3D>(tip).unwrap(), before);
+}
