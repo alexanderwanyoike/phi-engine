@@ -28,6 +28,10 @@ pub struct ClothBodyPiece {
     /// In kilograms, for the whole piece. Rapier gives each particle the same part, the pinned
     /// particles too.
     pub mass: f32,
+    /// The collision layers of the surface of the piece, as the layers of a collider.
+    pub layers: Vec<String>,
+    /// The layers that the surface touches, as the mask of a collider.
+    pub mask: Option<Vec<String>>,
     /// The nearest bone above all bones of the piece.
     pub anchor: Entity,
     /// The pin of each particle of the pinned rows in this step, in particle order. A pin is a

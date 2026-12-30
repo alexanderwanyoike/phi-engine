@@ -3,14 +3,16 @@
 use std::collections::BTreeMap;
 
 use phi_core::{Entity, Vec3, World};
-use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, ClothPin};
+use phi_scene::{world_transform_3d, ClothBody, ClothBodyPiece, ClothPin, CollisionLayerNames};
 use rapier3d::dynamics::{
     SoftBody, SoftBodyBuilder, SoftBodyHandle, SoftBodyMaterial, SpringCoefficients,
 };
+use rapier3d::geometry::{ColliderBuilder, InteractionGroups};
 use rapier3d::math::Vector;
 use rapier3d::pipeline::PhysicsWorld as RapierWorld;
 
 use super::rapier_math::vector;
+use crate::dim3::collider::collision_groups;
 
 /// The spring frequency of a stiffness of 1, from the tuning of the first cloth prototype.
 pub(crate) const CLOTH_STIFFEST_HZ: f32 = 650.0;
@@ -41,7 +43,12 @@ impl ClothSync {
     /// Makes, removes and pins the soft bodies before the Rapier step. Rapier needs the same
     /// insertion order on each target, so the models go by entity index and their pieces by
     /// the list.
-    pub(crate) fn sync(&mut self, world: &World, rapier: &mut RapierWorld) {
+    pub(crate) fn sync(
+        &mut self,
+        world: &World,
+        layers: &CollisionLayerNames,
+        rapier: &mut RapierWorld,
+    ) {
         let bodies: BTreeMap<u32, (Entity, &ClothBody)> = world
             .query::<ClothBody>()
             .into_iter()
@@ -76,7 +83,7 @@ impl ClothSync {
                 let found = old.iter().position(|piece| piece.name == entry.name);
                 let piece = match found.map(|at| old.remove(at)) {
                     Some(piece) if piece.build == entry.build => piece,
-                    piece => build(root, entry, piece, rapier),
+                    piece => build(root, entry, piece, layers, rapier),
                 };
                 pin(&mut rapier.soft_bodies[piece.handle], entry);
                 model.pieces.push(piece);
@@ -150,12 +157,31 @@ impl ClothSync {
     }
 }
 
+/// The friction of the surface, from the tuning of the first cloth prototype.
+pub(crate) const CLOTH_FRICTION: f32 = 0.15;
+
+/// The collider of the surface of the soft body. Rapier takes the shape from the cloth.
+fn surface(root: Entity, entry: &ClothBodyPiece, layers: &CollisionLayerNames) -> ColliderBuilder {
+    let groups = match collision_groups(&entry.layers, entry.mask.as_deref(), layers) {
+        Ok(groups) => groups,
+        Err(name) => {
+            tracing::warn!(?root, piece = %entry.name, name, "cloth has an unknown collision layer");
+            InteractionGroups::none()
+        }
+    };
+    ColliderBuilder::ball(0.0)
+        .friction(CLOTH_FRICTION)
+        .collision_groups(groups)
+        .user_data(u128::from(root.to_u64()))
+}
+
 /// A new soft body for the entry. It takes the particles of `old` if the entry keeps them and
 /// `old` is healthy, and otherwise it starts from the rest positions.
 fn build(
     root: Entity,
     entry: &ClothBodyPiece,
     old: Option<SoftPiece>,
+    layers: &CollisionLayerNames,
     rapier: &mut RapierWorld,
 ) -> SoftPiece {
     let particles = old.and_then(|old| {
@@ -181,8 +207,7 @@ fn build(
         .particle_radius(shortest_edge(&entry.rest_positions, columns) / 2.0)
         .additional_solver_iterations(CLOTH_EXTRA_ITERATIONS)
         .user_data(u128::from(root.to_u64()))
-        // Rays, triggers and contacts need filters for a cloth collider first.
-        .no_surface_collider();
+        .surface_collider(surface(root, entry, layers));
     let handle = rapier.insert_soft_body(builder);
     let soft_body = &mut rapier.soft_bodies[handle];
     match particles {

@@ -2,13 +2,20 @@
 //! scope. The shared physics world calls the same functions in both dimensions.
 
 use phi_core::World;
+use phi_scene::CollisionLayerNames;
 use rapier2d::pipeline::PhysicsWorld as RapierWorld;
 
 #[derive(Default)]
 pub(crate) struct ClothSync;
 
 impl ClothSync {
-    pub(crate) fn sync(&mut self, _world: &World, _rapier: &mut RapierWorld) {}
+    pub(crate) fn sync(
+        &mut self,
+        _world: &World,
+        _layers: &CollisionLayerNames,
+        _rapier: &mut RapierWorld,
+    ) {
+    }
 
     pub(crate) fn has_soft_bodies(&self) -> bool {
         false
