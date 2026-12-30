@@ -106,6 +106,12 @@ The load, the spawn of a prefab and the agent tools check the field with the mod
 - The pinned rows of cloth below a limp or a powered part hold on to that part, so a collar stays on the neck in a fall and in a hit.
 - Keep the free rows of cloth outside each part that the cloth touches. Free rows inside a light limp part push it around, and it does not come to rest. If a small part, such as a neck, has free rows inside it, make its shape smaller, or pin the rows that are inside it with a larger `pinned_rows`.
 
+### See the cloth
+
+Turn on the debug view (`debug_view = true` under `[physics]` in `phi.toml`, or `physics_set_settings` with `{"debug_view":true}`). It draws a line for each edge of the grid of each piece of cloth that runs, between its particles after the last step. The edges of the pinned rows are light yellow green, and the edges of the free rows are dark yellow green.
+
+If a piece of cloth looks wrong, look at the pinned rows first. A wrong `columns` with the same number of bones, such as 31 in place of 3 for a piece of 93 bones with 1 pinned row, passes the checks. The light lines then go in a zigzag over the top third of the piece, and not only along its top row.
+
 ### Masses
 
 - A part keeps its mass at each scale of the model.

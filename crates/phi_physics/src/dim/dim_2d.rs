@@ -7,6 +7,8 @@ use rapier2d::math::Vector;
 
 use crate::PhysicsSettings;
 
+#[path = "dim_2d/cloth_lines.rs"]
+mod cloth_lines;
 #[path = "dim_2d/cloth_sync.rs"]
 mod cloth_sync;
 #[path = "dim_2d/compound_transforms.rs"]
@@ -24,6 +26,7 @@ pub(crate) mod rapier_math;
 #[path = "dim_2d/shapes.rs"]
 mod shapes;
 
+pub(crate) use cloth_lines::add_cloth_lines;
 pub(crate) use cloth_sync::ClothSync;
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
 pub(crate) use drive_data::{
