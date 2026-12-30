@@ -318,3 +318,64 @@ fn a_script_turns_off_the_tail_of_a_new_prefab_in_the_same_phase() {
     assert!(!rig_piece(&app.world, "tail_a").enabled);
     assert!(rig_piece(&app.world, "tail_b").enabled);
 }
+
+/// The places of the bones of both tails after each step.
+#[cfg(feature = "live_tools")]
+fn steps(app: &mut App, count: u32) -> Vec<Vec<Vec3>> {
+    use phi_scene::world_transform_3d;
+
+    let bones: Vec<Entity> = ['A', 'B']
+        .iter()
+        .flat_map(|&tail| cloth_character::tail_bones(tail))
+        .map(|bone| named(&app.world, &bone))
+        .collect();
+    (0..count)
+        .map(|_| {
+            step(app, 1);
+            bones
+                .iter()
+                .map(|&bone| {
+                    world_transform_3d(&app.world, bone)
+                        .unwrap()
+                        .0
+                        .translation
+                        .into()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[cfg(feature = "live_tools")]
+#[test]
+fn a_script_and_an_agent_with_the_same_actions_give_the_same_steps() {
+    use phi_engine::rpc::{ProjectFolder, RpcDispatcher};
+
+    let mut by_script = build(
+        CLOTH_ONLY,
+        json!([hero(&["Swing", "ClothSteps"], cloth_rig())]),
+    );
+    let script_steps = steps(&mut by_script, 80);
+
+    let mut by_agent = build(CLOTH_ONLY, json!([hero(&["Swing"], cloth_rig())]));
+    let id = named(&by_agent.world, "Body").to_u64();
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    let mut agent_steps = Vec::new();
+    for (count, params) in [
+        (19, json!({ "id": id, "cloth": "tail_a", "enabled": false })),
+        (
+            20,
+            json!({ "id": id, "cloth": "tail_a", "set": { "damping": 8 }, "enabled": true }),
+        ),
+        (20, json!({ "id": id, "cloth": "tail_a", "reset": true })),
+    ] {
+        agent_steps.extend(steps(&mut by_agent, count));
+        rpc.dispatch(&mut by_agent, "cloth.set", params).unwrap();
+    }
+    agent_steps.extend(steps(&mut by_agent, 21));
+
+    assert_ne!(script_steps[59], script_steps[79], "the tails swing");
+    for (index, (script, agent)) in script_steps.iter().zip(&agent_steps).enumerate() {
+        assert_eq!(script, agent, "step {}", index + 1);
+    }
+}
