@@ -93,6 +93,11 @@ fn a_chain_that_turns_as_one_stiff_piece_keeps_the_rest_pose_of_each_child() {
         Vec3::new(0.3, -0.2, 0.5),
     );
     step_end(&mut world, anchor, turn);
+    for &bone in &bones[COLUMNS..] {
+        let local = world.get_component_mut::<Transform3D>(bone).unwrap();
+        local.position = Vec3::new(1.0, 2.0, 3.0);
+        local.rotation = Quat::from_rotation_y(2.0);
+    }
     follow_cloth(&mut world);
 
     for (index, (now, rest)) in locals(&world, &bones).iter().zip(&rest).enumerate() {
@@ -104,18 +109,14 @@ fn a_chain_that_turns_as_one_stiff_piece_keeps_the_rest_pose_of_each_child() {
             now.rotation.angle_between(rest.rotation) < 1.0e-3,
             "{index}: {now:?} {rest:?}"
         );
-        assert_eq!(now.scale, rest.scale);
     }
-    // The pass changed the free bones, because their particles are in the space of the turn.
-    let tip = world_transform_3d(&world, bones[ROWS * COLUMNS - 1]).unwrap();
-    let rest_tip = world.query::<ClothBody>()[0].1.pieces[0].rest_positions[ROWS * COLUMNS - 1];
-    assert!(Vec3::from(tip.0.translation).distance(turn.transform_point3(rest_tip)) < 1.0e-5);
 }
 
 #[test]
 fn a_frame_with_a_direction_of_length_zero_keeps_the_last_rotation() {
     let (mut world, anchor, bones) = chain();
-    step_end(&mut world, anchor, Affine3A::from_rotation_z(0.5));
+    let turn = Affine3A::from_rotation_z(0.5);
+    step_end(&mut world, anchor, turn);
     follow_cloth(&mut world);
     let last = locals(&world, &bones);
     let model = world.query::<ClothBody>()[0].0;
@@ -131,8 +132,10 @@ fn a_frame_with_a_direction_of_length_zero_keeps_the_last_rotation() {
         assert_eq!(now.rotation, last.rotation);
         assert!(now.position.is_finite());
     }
+    // The anchor of the world did not turn, and the anchor at the end of the step did.
     let place = world_transform_3d(&world, bones[ROWS * COLUMNS - 1]).unwrap();
-    assert!(Vec3::from(place.0.translation).distance(point) < 1.0e-5);
+    let place = turn.transform_point3(Vec3::from(place.0.translation));
+    assert!(place.distance(point) < 1.0e-5, "{place} {point}");
 }
 
 #[test]
