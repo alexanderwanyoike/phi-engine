@@ -1,15 +1,37 @@
 use phi_core::{Entity, Vec3, World};
-use phi_scene::{world_transform_3d, ClothBody, ClothPin, RigCloth, RigClothPiece};
+use phi_scene::{pose_below_3d, world_transform_3d, ClothBody, ClothPin, RigCloth, RigClothPiece};
 
+use crate::body_above::BodyAbove;
 use crate::followed_body::followed_body;
 
-/// The pin of each particle of the pinned rows, from the clip pose of this step. The animation
-/// writes the pose of the pinned bones before this system. `None` if a script despawned a bone.
+/// The pin of each particle of the pinned rows. The animation writes the pose of the pinned bones
+/// before this system. `None` if a script despawned a bone.
 pub(crate) fn target_pins(world: &World, piece: &RigClothPiece) -> Option<Vec<ClothPin>> {
     piece.bones[..piece.pinned_bones()]
         .iter()
-        .map(|&bone| world_place(world, bone).map(ClothPin::Target))
+        .map(|&bone| pin(world, bone))
         .collect()
+}
+
+/// A target one step behind a body that the step moves is 10 cm off at 6 m/s, so a bone below a
+/// dynamic body holds on to it (section 7.1).
+fn pin(world: &World, bone: Entity) -> Option<ClothPin> {
+    let Some(BodyAbove::Dynamic(body)) = BodyAbove::of(world, bone) else {
+        return world_place(world, bone).map(ClothPin::Target);
+    };
+    let below = if bone == body {
+        Vec3::ZERO
+    } else {
+        pose_below_3d(world, bone, body)?.0
+    };
+    // A Rapier pose has no scale, so `place` has the world scale of the body in it.
+    let (scale, _, _) = world_transform_3d(world, body)?
+        .0
+        .to_scale_rotation_translation();
+    Some(ClothPin::Attached {
+        body,
+        place: below * scale,
+    })
 }
 
 fn world_place(world: &World, entity: Entity) -> Option<Vec3> {
