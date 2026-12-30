@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+glam.workspace = true
 phi_core.workspace = true
 phi_scene.workspace = true
 

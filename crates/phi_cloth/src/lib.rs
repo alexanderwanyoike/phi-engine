@@ -3,8 +3,11 @@
 
 mod cloth_plugin;
 mod cloth_rest;
+mod follow_cloth;
 #[cfg(test)]
 mod follow_cloth_tests;
+mod free_bone_rest;
+mod grid_frame;
 mod rest_shape;
 #[cfg(test)]
 mod rest_shape_tests;
