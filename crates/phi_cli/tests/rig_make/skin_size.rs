@@ -104,12 +104,20 @@ fn the_skin_of_a_bone_with_no_part_goes_to_the_part_above() {
 }
 
 #[test]
+fn a_shin_with_no_foot_part_gets_the_skin_of_the_turned_foot() {
+    let parts = parts("no_foot", &human(), "LeftShin");
+    // The mean of 6 cm for the shin and of the distance of the foot from the line of the shin.
+    assert_radius(&parts, "LeftShin", 8.346);
+}
+
+#[test]
 fn a_part_with_few_vertices_gets_the_radius_of_the_part_above() {
     let mut limbs = human();
     let hand = limb(&mut limbs, "LeftHand");
-    hand.rings = 0;
+    hand.rings = 1;
+    hand.corners = 7;
     hand.units = 1000.0;
-    let parts = parts("no_skin_on_hand", &limbs, "LeftForeArm,LeftHand");
+    let parts = parts("few_vertices_on_hand", &limbs, "LeftForeArm,LeftHand");
     // LeftForeArm has a radius of 4.5 cm, and LeftHand is in millimetres.
     assert_radius(&parts, "LeftHand", 45.0);
 }

@@ -4,8 +4,6 @@
 use glam::{Mat4, Quat, Vec3};
 use serde_json::{json, Value};
 
-/// The vertices of one ring of a tube.
-const RING: usize = 8;
 const CENTIMETRES: f32 = 100.0;
 /// The nodes of the model before the first bone.
 const FIRST_BONE: usize = 2;
@@ -18,6 +16,8 @@ pub struct Limb {
     pub tail: Vec3,
     pub radius: f32,
     pub rings: usize,
+    /// The vertices of one ring.
+    pub corners: usize,
     /// The units of the space of the bone in one metre.
     pub units: f32,
 }
@@ -35,6 +35,7 @@ fn limb(
         tail: Vec3::from(tail),
         radius,
         rings: 4,
+        corners: 8,
         units: CENTIMETRES,
     }
 }
@@ -109,15 +110,15 @@ pub fn skinned_model(limbs: &[Limb]) -> (Value, Vec<u8>) {
         let length = limb.head.distance(limb.tail);
         for ring in 0..limb.rings {
             let first = positions.len() / 3;
-            for corner in 0..RING {
-                let angle = std::f32::consts::TAU * corner as f32 / RING as f32;
+            for corner in 0..limb.corners {
+                let angle = std::f32::consts::TAU * corner as f32 / limb.corners as f32;
                 let up = length * (ring as f32 + 0.5) / limb.rings as f32;
                 let point = Vec3::new(limb.radius * angle.cos(), up, limb.radius * angle.sin());
                 let point = bind(limb).transform_point3(point * limb.units);
                 positions.extend(point.to_array());
                 joints.extend([above as u16, index as u16, 0, 0]);
                 weights.extend([0.25_f32, 0.75, 0.0, 0.0]);
-                let next = first + (corner + 1) % RING;
+                let next = first + (corner + 1) % limb.corners;
                 indices.extend([first as u16, (first + corner) as u16, next as u16]);
             }
         }
