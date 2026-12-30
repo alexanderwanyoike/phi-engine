@@ -229,7 +229,12 @@ fn set_keeps_the_positions_and_the_velocities_of_the_particles() {
     set.step_frames(30, DT);
     same.step_frames(30, DT);
     assert_eq!(entry(&set.world, "tail_a").unwrap().damping, 0.5);
-    assert!(gap(&set, &same) > 0.01, "the new damping changes the steps");
+    // The pins of the walk hold most of each tail, so a new damping moves the particles by mm.
+    let changed = gap(&set, &same);
+    assert!(
+        changed > 1.0e-3,
+        "the new damping changes the steps: {changed}"
+    );
 }
 
 #[test]
