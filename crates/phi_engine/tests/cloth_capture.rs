@@ -8,9 +8,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use phi_asset::{AssetServer, MemoryReader};
-use phi_core::{App, Name, Time};
+use phi_core::{App, Entity, Name, Stage, Time, Transform3D, Vec3, World};
 use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
 use phi_engine::LoadedProject;
+use phi_scene::{world_transform_3d, ClothBody, RigCloth};
 use phi_script::{ScriptRuntime, ScriptSource};
 use phi_ui::UiViewport;
 use serde_json::{json, Value};
@@ -58,7 +59,9 @@ fn rig() -> Value {
     })
 }
 
-fn scene() -> Value {
+/// The scene with the character, which walks back if `walks`.
+fn scene(walks: bool) -> Value {
+    let walker = json!([{ "component": "Walker", "props": { "vx": 0, "vz": -1.5 } }]);
     json!({
         "version": 25,
         "camera3d": {
@@ -98,7 +101,7 @@ fn scene() -> Value {
                     "layers": ["world"]
                 },
                 // The tails hang at -Z, so a walk to -Z presses them on the torso.
-                "scripts": [{ "component": "Walker", "props": { "vx": 0, "vz": -1.5 } }],
+                "scripts": if walks { walker } else { json!([]) },
                 "children": [
                     {
                         "name": "Body",
@@ -125,7 +128,7 @@ fn torso_picture(name: &str, shape: &str, y: f32, height: f32) -> Value {
     })
 }
 
-fn build() -> App {
+fn build(walks: bool) -> App {
     let scripts =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rig_character/scripts/index.ts");
     let reader = MemoryReader::default();
@@ -135,7 +138,7 @@ fn build() -> App {
     let mut app = LoadedProject::from_sources(
         "[project]\nname = 'Cloth capture'\n[plugins]\ncloth = true\nragdoll = true\n\
          [physics]\nlayers = ['world', 'cloth', 'parts']\ninterpolation = true\n",
-        BTreeMap::from([("scenes/main.scn".to_owned(), scene().to_string())]),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene(walks).to_string())]),
         BTreeMap::new(),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
@@ -147,6 +150,15 @@ fn build() -> App {
         .resource_or_default::<UiViewport>()
         .resize(WIDTH, HEIGHT, 1.0);
     app
+}
+
+fn named(world: &World, name: &str) -> Entity {
+    let names = world.query::<Name>();
+    names
+        .into_iter()
+        .find(|(_, found)| found.0 == name)
+        .unwrap()
+        .0
 }
 
 fn step(app: &mut App, frames: u32, dt: f32) {
@@ -182,7 +194,7 @@ fn cloth_pixels(picture: &[u8]) -> usize {
 
 #[test]
 fn the_picture_between_two_fixed_steps_shows_the_tails_between_their_two_poses() {
-    let mut app = build();
+    let mut app = build(true);
     let names = app.world.query::<Name>();
     let body = names
         .into_iter()
@@ -221,4 +233,87 @@ fn the_picture_between_two_fixed_steps_shows_the_tails_between_their_two_poses()
     assert!(step_change > 0, "the model walks");
     assert!(differing_pixels(&before, &between) < step_change);
     assert!(differing_pixels(&between, &after) < step_change);
+}
+
+/// The largest distance of a pinned particle from its bone.
+fn pin_gap(world: &World) -> f32 {
+    let model = named(world, "Body");
+    let cloth = world.get_component::<RigCloth>(model).unwrap();
+    let body = world.get_component::<ClothBody>(model).unwrap();
+    cloth
+        .pieces
+        .iter()
+        .zip(&body.pieces)
+        .flat_map(|(piece, entry)| {
+            piece.bones[..piece.pinned_bones()]
+                .iter()
+                .zip(&entry.positions)
+                .map(|(&bone, &particle)| {
+                    let bone = Vec3::from(world_transform_3d(world, bone).unwrap().0.translation);
+                    particle.distance(bone)
+                })
+        })
+        .fold(0.0, f32::max)
+}
+
+/// Puts the pictures of the torso, which are children of `Hero`, on the torso part of the limp
+/// rig in each frame.
+fn torso_pictures_follow_the_torso(world: &mut World) {
+    let torso = world_transform_3d(world, named(world, "Torso")).unwrap().0;
+    let hero = world_transform_3d(world, named(world, "Hero")).unwrap().0;
+    let (_, rotation, translation) = (hero.inverse() * torso).to_scale_rotation_translation();
+    for (name, y) in [
+        ("TorsoPicture", 0.0),
+        ("TorsoTop", TORSO_LENGTH / 2.0),
+        ("TorsoBottom", -TORSO_LENGTH / 2.0),
+    ] {
+        let picture = named(world, name);
+        let transform = world.get_component_mut::<Transform3D>(picture).unwrap();
+        transform.position = translation + rotation * (Vec3::Y * y);
+        transform.rotation = rotation;
+    }
+}
+
+#[test]
+fn the_tails_stay_on_their_collar_in_a_limp_fall_onto_the_floor() {
+    let mut app = build(false);
+    app.add_system(Stage::PostUpdate, torso_pictures_follow_the_torso);
+    let id = named(&app.world, "Body").to_u64();
+    let command = json!({ "type": "play_animation", "id": id, "clip": "idle", "loop": true });
+    phi_scene::apply_scene_command(&mut app.world, serde_json::from_value(command).unwrap())
+        .unwrap();
+    step(&mut app, 30, DT);
+    let command = json!({ "type": "start_ragdoll", "id": id });
+    phi_scene::apply_scene_command(&mut app.world, serde_json::from_value(command).unwrap())
+        .unwrap();
+    let mut pictures = Vec::new();
+    let mut gap: f32 = 0.0;
+    for frames in [1, 15, 15, 30] {
+        for _ in 0..frames {
+            step(&mut app, 1, DT);
+            gap = gap.max(pin_gap(&app.world));
+        }
+        app.world.get_resource_mut::<Time>().unwrap().accumulator = 0.0;
+        pictures.push(render(&mut app));
+    }
+    if let Some(dir) = std::env::var_os("PHI_CLOTH_CAPTURE_DIR") {
+        let mut row = image::RgbaImage::new(WIDTH * 4, HEIGHT);
+        for (index, picture) in pictures.iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("cloth-fall.png")).unwrap();
+    }
+    for picture in &pictures {
+        assert!(
+            cloth_pixels(picture) > 500,
+            "{} cloth pixels",
+            cloth_pixels(picture)
+        );
+    }
+    assert!(
+        differing_pixels(&pictures[0], &pictures[3]) > 0,
+        "the rig falls"
+    );
+    assert!(gap < 0.01, "a pin is {gap} from its bone");
 }
