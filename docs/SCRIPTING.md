@@ -2147,7 +2147,7 @@ A wrong call throws and changes nothing.
 
 [The cloth list](ARCHITECTURE.md#the-cloth-list) has the fields of a piece of cloth.
 
-`rig.cloth(name)` of a [`PhysicsRig`](#ragdolls) gives the piece with that name from the `cloth` list of the rig, as a `ClothPiece` of `phi-engine/physics`. Get the rig with `entity.get(PhysicsRig.of(model))` on the model entity. A rig with only cloth works with only `cloth = true` in `[plugins]` of `phi.toml`. Each call of the rig checks its own plugin, so Rust refuses `startRagdoll()` of that rig with the error of the ragdoll plugin. TypeScript checks the name: `ClothName<M>` from `phi types` has the piece names of model `M`, so a misspelt name is a TypeScript error. A JavaScript game has no names file, so it gets the error of the call.
+`rig.cloth(name)` of a [`PhysicsRig`](#ragdolls) gives the piece with that name from the `cloth` list of the rig, as a `ClothPiece` of `phi-engine/physics`. Get the rig with `entity.get(PhysicsRig.of(model))` on the model entity. A rig with only cloth works with only `cloth = true` in `[plugins]` of `phi.toml`. Each call of the rig checks its own plugin, so Rust refuses `startRagdoll()` of that rig with the error of the ragdoll plugin. TypeScript checks the name. `ClothName<M>` from `phi types` has the piece names of model `M`, so a misspelt name is a TypeScript error. A JavaScript game has no names file, so it gets the error of the call.
 
 A respawn needs no cloth call. The cloth goes with the body of the character in the teleport (see [Teleport a Body](#teleport-a-body)):
 
