@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use phi_core::{App, Color, Entity, Transform2D, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, RenderPlugin};
+use phi_render::{with_current_frame, FrameDesc, RenderPlugin};
 use phi_scene::{
     set_parent, Hidden, KeepTransform, LayerMask, Material3D, Mesh3D, MeshShape3D, ParticleBlend,
     ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace, ParticleQuadKind,
@@ -94,6 +94,12 @@ fn world() -> (World, Tree, Tree) {
     (world, shown, hidden)
 }
 
+/// The entities whose particles the main 3D camera draws.
+fn emitters(frame: &FrameDesc) -> Vec<Entity> {
+    let draws = frame.particles.draws_3d(&frame.camera_3d);
+    draws.into_iter().map(|(draw, _)| draw.entity).collect()
+}
+
 /// The entities of the meshes, sprites and particle draws of a frame, and the number of each kind
 /// of light.
 fn drawn(frame: &FrameDesc) -> (BTreeSet<u64>, usize, usize) {
@@ -102,7 +108,7 @@ fn drawn(frame: &FrameDesc) -> (BTreeSet<u64>, usize, usize) {
         .iter()
         .filter_map(|mesh| mesh.entity)
         .chain(frame.sprites.iter().filter_map(|sprite| sprite.entity))
-        .chain(frame.particles.draws.draws.iter().map(|draw| draw.entity))
+        .chain(emitters(frame))
         .map(Entity::to_u64)
         .collect();
     (entities, frame.point_lights.len(), frame.spot_lights.len())
@@ -141,4 +147,18 @@ fn a_hidden_parent_turns_off_its_point_light_and_spot_light() {
     assert_eq!(lights(&world), (2, 2));
     world.insert_component(hidden.root_3d, Hidden);
     assert_eq!(lights(&world), (1, 1));
+}
+
+/// A capture reuses the particle draws of the last step, and `hidden` can change after it.
+#[test]
+fn a_capture_shows_the_particles_of_a_tree_as_hidden_is_now() {
+    let (world, shown, hidden) = world();
+    let mut app = App::new();
+    app.world = world;
+    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
+    app.step_frames(1, 1.0 / 60.0);
+    app.world.insert_component(shown.root_3d, Hidden);
+    app.world.remove_component::<Hidden>(hidden.root_3d);
+    let captured = with_current_frame(&mut app.world, |frame, _| emitters(frame));
+    assert_eq!(captured, [hidden.emitter]);
 }
