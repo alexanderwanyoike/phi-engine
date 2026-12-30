@@ -7,11 +7,7 @@ use crate::hierarchy::ancestors;
 /// The position and the rotation of `entity` in the space of `ancestor`. The rotation comes from
 /// the rotations of the chain, as in the physics. The matrix has a shear below a scaled entity.
 /// `None` if an entity between the two has no transform.
-pub(crate) fn pose_below_3d(
-    world: &World,
-    entity: Entity,
-    ancestor: Entity,
-) -> Option<(Vec3, Quat)> {
+pub fn pose_below_3d(world: &World, entity: Entity, ancestor: Entity) -> Option<(Vec3, Quat)> {
     let local = world.get_component::<Transform3D>(entity)?;
     pose_below_3d_from(world, local, entity, Some(ancestor))
 }
