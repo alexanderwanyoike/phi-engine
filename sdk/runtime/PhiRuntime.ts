@@ -415,6 +415,7 @@ export class PhiRuntime {
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.world.phase += 1;
+    this.world.localReads = new Set(payload.local_reads);
 
     syncViewNames(payload.views.view_layers, payload.views.render_textures);
     runtimeCamera.sync(payload.views);

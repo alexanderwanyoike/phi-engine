@@ -9,7 +9,7 @@ import { applyRenderChanges, serializeRenderData } from './RenderWire';
 import type { SpawnParticlesWire } from './ParticlesWire';
 import type { OutCommand, SpawnCommand } from './StepInputWire';
 import type { WireEntityUpdate } from './WireEntityUpdate';
-import { setLocalTransforms } from './WireTransforms';
+import { setLocalTransforms, type WireTransform3D } from './WireTransforms';
 
 export function serializeEntity(
   e: RuntimeEntity,
@@ -190,6 +190,13 @@ export class EntitySync {
     if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
     const kept = applyRenderChanges(entity, update, accepted, refused);
     values?.accept(entity, applyPhysicsChanges(entity, update, kept, refused));
+  }
+
+  /** Gives the entity a 3D transform that Rust sent on demand, with the rule of `applyRustChange`. */
+  applyLocalRead(entity: RuntimeEntity, transform3d: WireTransform3D): void {
+    if (!this.isCurrent(entity) || !this.takesRustValue(entity, 'transform3d')) return;
+    setLocalTransforms(entity, { transform3d });
+    this.sharedValues.get(entity.id)?.accept(entity, ['transform3d']);
   }
 
   /** A script change of the key that Rust does not have yet stays, so the Rust value does not. */

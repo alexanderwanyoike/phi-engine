@@ -4,6 +4,7 @@ import { Vector3 } from '../math/Vector3';
 import {
   markChanged,
   physicsRotation,
+  readOnDemand,
   readTransformOptions,
   setTransformOwner,
   transformOwner,
@@ -125,55 +126,67 @@ export class Transform3D {
   #rotation = Quaternion.Identity;
 
   get x(): number {
+    this.#owner?.[readOnDemand]();
     return this.#x;
   }
 
   set x(value: number) {
+    this.#owner?.[readOnDemand]();
     if (value !== this.#x) this.#owner?.[markChanged]();
     this.#x = value;
   }
 
   get y(): number {
+    this.#owner?.[readOnDemand]();
     return this.#y;
   }
 
   set y(value: number) {
+    this.#owner?.[readOnDemand]();
     if (value !== this.#y) this.#owner?.[markChanged]();
     this.#y = value;
   }
 
   get z(): number {
+    this.#owner?.[readOnDemand]();
     return this.#z;
   }
 
   set z(value: number) {
+    this.#owner?.[readOnDemand]();
     if (value !== this.#z) this.#owner?.[markChanged]();
     this.#z = value;
   }
 
   get scaleX(): number {
+    this.#owner?.[readOnDemand]();
     return this.#scaleX;
   }
 
   set scaleX(value: number) {
+    this.#owner?.[readOnDemand]();
     if (value !== this.#scaleX) this.#owner?.[markChanged]();
     this.#scaleX = value;
   }
 
   get scaleY(): number {
+    this.#owner?.[readOnDemand]();
     return this.#scaleY;
   }
 
   set scaleY(value: number) {
+    this.#owner?.[readOnDemand]();
     if (value !== this.#scaleY) this.#owner?.[markChanged]();
     this.#scaleY = value;
   }
 
   get scaleZ(): number {
+    this.#owner?.[readOnDemand]();
     return this.#scaleZ;
   }
 
   set scaleZ(value: number) {
+    this.#owner?.[readOnDemand]();
     if (value !== this.#scaleZ) this.#owner?.[markChanged]();
     this.#scaleZ = value;
   }
@@ -185,6 +198,7 @@ export class Transform3D {
 
   /** The rotation of the entity, with a length of 1. Set a new quaternion to turn it. */
   get rotation(): Quaternion {
+    this.#owner?.[readOnDemand]();
     return this.#rotation;
   }
 
@@ -201,6 +215,7 @@ export class Transform3D {
   }
 
   #setRotation(rotation: Quaternion): void {
+    this.#owner?.[readOnDemand]();
     const old = this.#rotation;
     if (
       rotation.x !== old.x ||

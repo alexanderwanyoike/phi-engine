@@ -10,6 +10,7 @@ use crate::script_phase::ScriptPhase;
 
 pub(crate) struct PhaseContext {
     pub world_reads: crate::world_reads::WorldReads,
+    pub local_reads: crate::local_reads::LocalReads,
     pub physics: PhysicsWorlds,
     pub display: DisplayControl,
     pub phase: ScriptPhase,
@@ -47,5 +48,15 @@ impl PhaseCalls {
                     .unwrap_or_default()
             });
         serde_json::to_string(&result).expect("world transforms contain only JSON values")
+    }
+
+    /// `null` outside a phase and for an entity whose transform Rust does not give on demand, so
+    /// the scripts keep the transform that they have.
+    pub(crate) fn local_transform(&self, id: f64) -> String {
+        let slot = self.0.borrow();
+        let read = slot
+            .as_ref()
+            .and_then(|context| context.local_reads.read(id as i64));
+        serde_json::to_string(&read).expect("local transforms contain only JSON values")
     }
 }

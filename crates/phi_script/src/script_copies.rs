@@ -4,16 +4,17 @@
 //! without the command bus. So this compares the world with a copy, as bevy_rapier compares with
 //! the last value that it synced (ADR 0018).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
-    physics_dimension, Body, CharacterBody, Collider2D, Collider3D, Joint, Mesh3D,
-    PhysicsDimension, PointLight, SceneError, SpotLight, Sprite2D, TextureCamera2D,
+    has_owned_pose_history_3d, physics_dimension, Body, CharacterBody, Collider2D, Collider3D,
+    Joint, Mesh3D, PhysicsDimension, PointLight, SceneError, SpotLight, Sprite2D, TextureCamera2D,
     TextureCamera3D, ViewLayer,
 };
 use serde::Serialize;
 
+use crate::local_reads::LocalReads;
 use crate::wire_body_pose::{WireBodyPose2D, WireBodyPose3D, WireBodyPoses};
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_render_data::WireRenderData;
@@ -204,20 +205,33 @@ impl SharedData {
     }
 }
 
+/// What the scripts get of the changes of other tools in a phase.
+#[derive(Default)]
+pub(crate) struct CopyChanges<'w> {
+    pub(crate) updates: Vec<WireEntityUpdate<'w>>,
+    pub(crate) reads: LocalReads,
+}
+
 #[derive(Default)]
 pub(crate) struct ScriptCopies {
     copies: HashMap<i64, SharedData>,
+    /// The entities whose 3D transform the scripts read on demand in the last successful step.
+    on_demand: HashSet<i64>,
 }
 
 impl ScriptCopies {
-    /// Compares the world with the copies. The scripts get these updates until a step succeeds,
+    /// Compares the world with the copies. The scripts get these changes until a step succeeds,
     /// because `refresh` replaces the copies only after a successful step.
+    ///
+    /// The 3D transform of a bone that a Rust system poses goes into `reads` and not into an
+    /// update. When the bone stops being posed, its transform is an update also with no change,
+    /// because the scripts can have an older read.
     pub(crate) fn updates<'w>(
         &self,
         world: &'w World,
         js_to_world: &HashMap<i64, Entity>,
         body_poses: &WireBodyPoses,
-    ) -> Result<Vec<WireEntityUpdate<'w>>, SceneError> {
+    ) -> Result<CopyChanges<'w>, SceneError> {
         let poses_2d: HashMap<i64, &WireBodyPose2D> =
             body_poses.two.iter().map(|pose| (pose.id, pose)).collect();
         let poses_3d: HashMap<i64, &WireBodyPose3D> = body_poses
@@ -226,21 +240,37 @@ impl ScriptCopies {
             .map(|pose| (pose.id, pose))
             .collect();
         let tables = SharedTables::new(world);
-        let mut updates = Vec::new();
+        let mut changes = CopyChanges::default();
         for (&id, copy) in &self.copies {
-            let Some(&entity) = js_to_world.get(&id) else {
+            let Some(entity) = js_to_world
+                .get(&id)
+                .copied()
+                .filter(|&entity| world.is_alive(entity))
+            else {
+                // A script can keep the transform of a removed bone, so it reads the last pose.
+                if let Some(transform) = copy.transform3d.filter(|_| self.on_demand.contains(&id)) {
+                    changes.reads.insert(id, transform);
+                }
                 continue;
             };
-            if !world.is_alive(entity) {
-                continue;
-            }
             let current = tables.read(entity);
             let mut changed = Vec::new();
             if current.transform2d != copy.transform2d_with_pose(poses_2d.get(&id).copied()) {
                 changed.push(WireDataKey::Transform2d);
             }
-            if current.transform3d != copy.transform3d_with_pose(poses_3d.get(&id).copied()) {
-                changed.push(WireDataKey::Transform3d);
+            match current.transform3d {
+                Some(transform)
+                    if copy.transform3d.is_some() && has_owned_pose_history_3d(world, entity) =>
+                {
+                    changes.reads.insert(id, transform);
+                }
+                _ if self.on_demand.contains(&id)
+                    || current.transform3d
+                        != copy.transform3d_with_pose(poses_3d.get(&id).copied()) =>
+                {
+                    changed.push(WireDataKey::Transform3d);
+                }
+                _ => {}
             }
             let transform_count = changed.len();
             changed.extend(
@@ -264,7 +294,7 @@ impl ScriptCopies {
                 .transpose()?;
             let physics =
                 (changed.len() > render_count).then(|| WirePhysicsData::from_world(world, entity));
-            updates.push(WireEntityUpdate {
+            changes.updates.push(WireEntityUpdate {
                 id,
                 changed,
                 transforms: WireTransforms {
@@ -275,14 +305,31 @@ impl ScriptCopies {
                 physics,
             });
         }
-        updates.sort_unstable_by_key(|update| update.id);
-        Ok(updates)
+        changes.updates.sort_unstable_by_key(|update| update.id);
+        Ok(changes)
+    }
+
+    /// The reads of the end of a scene, which has no updates: the poses of the last step.
+    pub(crate) fn last_reads(&self) -> LocalReads {
+        let mut reads = LocalReads::default();
+        for &id in &self.on_demand {
+            if let Some(transform) = self.copies.get(&id).and_then(|copy| copy.transform3d) {
+                reads.insert(id, transform);
+            }
+        }
+        reads
     }
 
     /// After a successful step and its commands, the scripts have the values of the world, apart
-    /// from the values that Rust refused.
-    pub(crate) fn refresh(&mut self, world: &World, world_to_js: &EntityHashMap<i64>) {
+    /// from the values that Rust refused, and they read on demand the transforms of `reads`.
+    pub(crate) fn refresh(
+        &mut self,
+        world: &World,
+        world_to_js: &EntityHashMap<i64>,
+        reads: &LocalReads,
+    ) {
         let tables = SharedTables::new(world);
+        self.on_demand = reads.ids().into_iter().collect();
         self.copies.clear();
         self.copies.extend(
             world_to_js
@@ -294,6 +341,7 @@ impl ScriptCopies {
 
     pub(crate) fn clear(&mut self) {
         self.copies.clear();
+        self.on_demand.clear();
     }
 }
 
@@ -316,11 +364,12 @@ mod tests {
     fn an_unchanged_world_gives_no_update() {
         let (world, _, world_to_js, js_to_world) = world_with_entity();
         let mut copies = ScriptCopies::default();
-        copies.refresh(&world, &world_to_js);
+        copies.refresh(&world, &world_to_js, &LocalReads::default());
 
         assert!(copies
             .updates(&world, &js_to_world, &WireBodyPoses::default())
             .unwrap()
+            .updates
             .is_empty());
     }
 
@@ -328,7 +377,7 @@ mod tests {
     fn an_update_lists_only_the_changed_component() {
         let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
         let mut copies = ScriptCopies::default();
-        copies.refresh(&world, &world_to_js);
+        copies.refresh(&world, &world_to_js, &LocalReads::default());
         world
             .get_component_mut::<Transform2D>(entity)
             .unwrap()
@@ -336,7 +385,8 @@ mod tests {
 
         let updates = copies
             .updates(&world, &js_to_world, &WireBodyPoses::default())
-            .unwrap();
+            .unwrap()
+            .updates;
 
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].changed, [WireDataKey::Transform2d]);
@@ -346,12 +396,13 @@ mod tests {
     fn a_removed_component_is_a_change_with_no_value() {
         let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
         let mut copies = ScriptCopies::default();
-        copies.refresh(&world, &world_to_js);
+        copies.refresh(&world, &world_to_js, &LocalReads::default());
         world.remove_component::<Transform3D>(entity);
 
         let updates = copies
             .updates(&world, &js_to_world, &WireBodyPoses::default())
-            .unwrap();
+            .unwrap()
+            .updates;
 
         assert_eq!(updates[0].changed, [WireDataKey::Transform3d]);
         assert!(updates[0].transforms.transform3d.is_none());
@@ -362,7 +413,7 @@ mod tests {
         let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
         world.insert_component(entity, Sprite2D::default());
         let mut copies = ScriptCopies::default();
-        copies.refresh(&world, &world_to_js);
+        copies.refresh(&world, &world_to_js, &LocalReads::default());
         world
             .get_component_mut::<Sprite2D>(entity)
             .unwrap()
@@ -370,7 +421,8 @@ mod tests {
 
         let updates = copies
             .updates(&world, &js_to_world, &WireBodyPoses::default())
-            .unwrap();
+            .unwrap()
+            .updates;
 
         assert_eq!(updates[0].changed, [WireDataKey::Sprite2d]);
         assert!(updates[0].render.as_ref().unwrap().sprite2d.is_some());
@@ -380,7 +432,7 @@ mod tests {
     fn a_body_pose_is_not_a_change() {
         let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
         let mut copies = ScriptCopies::default();
-        copies.refresh(&world, &world_to_js);
+        copies.refresh(&world, &world_to_js, &LocalReads::default());
         let moved = Vec3::new(1.0, 2.0, 3.0);
         world
             .get_component_mut::<Transform3D>(entity)
@@ -401,6 +453,7 @@ mod tests {
         assert!(copies
             .updates(&world, &js_to_world, &poses)
             .unwrap()
+            .updates
             .is_empty());
     }
 
@@ -408,7 +461,7 @@ mod tests {
     fn a_2d_body_pose_is_not_a_change() {
         let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
         let mut copies = ScriptCopies::default();
-        copies.refresh(&world, &world_to_js);
+        copies.refresh(&world, &world_to_js, &LocalReads::default());
         let transform = world.get_component_mut::<Transform2D>(entity).unwrap();
         transform.position = Vec2::new(1.0, 2.0);
         transform.rotation = 0.5;
@@ -425,11 +478,15 @@ mod tests {
         assert!(copies
             .updates(&world, &js_to_world, &poses)
             .unwrap()
+            .updates
             .is_empty());
 
         let transform = world.get_component_mut::<Transform2D>(entity).unwrap();
         transform.scale.x = 3.0;
-        let updates = copies.updates(&world, &js_to_world, &poses).unwrap();
+        let updates = copies
+            .updates(&world, &js_to_world, &poses)
+            .unwrap()
+            .updates;
         assert_eq!(updates[0].changed, [WireDataKey::Transform2d]);
     }
 }

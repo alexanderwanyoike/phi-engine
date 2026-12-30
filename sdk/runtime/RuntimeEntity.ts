@@ -137,6 +137,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   private snapshotPhase = -1;
 
+  /** The phase of the last on-demand read of the 3D transform. */
+  private localPhase = -1;
+
   private phaseWorld2d: WorldTransform2D | undefined;
 
   private phaseWorld3d: WorldTransform3D | undefined;
@@ -190,6 +193,12 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   [internal.markChanged](): void {
     this.world[internal.markEntityChanged](this);
+  }
+
+  [internal.readOnDemand](): void {
+    if (this.localPhase === this.world.phase) return;
+    this.localPhase = this.world.phase;
+    this.world[internal.readLocalTransform](this);
   }
 
   get isAlive(): boolean {
@@ -488,6 +497,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
    * the runtime reports each error after cleanup.
    */
   [internal.markEntityDestroyed](): string[] {
+    // A transform that a script keeps has the last pose of the entity after it is removed.
+    this[internal.readOnDemand]();
     this.alive = false;
     const errors: string[] = [];
     for (const comp of this.components) {

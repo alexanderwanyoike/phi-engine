@@ -39,6 +39,13 @@ impl QuickJsHost {
                     Func::from(move |id: f64| reads.world_transform(id)),
                 )
                 .map_err(|e| ScriptError::Runtime(e.to_string()))?;
+            let locals = slot.clone();
+            ctx.globals()
+                .set(
+                    crate::local_reads::LOCAL_GLOBAL,
+                    Func::from(move |id: f64| locals.local_transform(id)),
+                )
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
             let display = slot.clone();
             ctx.globals()
                 .set(

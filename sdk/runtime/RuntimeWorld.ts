@@ -24,6 +24,7 @@ import {
   markEntityDestroyed,
   queueEntityParent,
   queueEntityWorldPosition,
+  readLocalTransform,
   setEntityParent,
   engineData,
   setUseWorldSnapshot,
@@ -38,7 +39,7 @@ import type { ClothChange } from '../physics/ClothLink';
 import type { RigHost } from '../physics/RigHost';
 import type { PrefabRigWire } from './RigWire';
 import { assetBridge } from './AssetBridge';
-import { setLocalTransforms } from './WireTransforms';
+import { readLocal, setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
 import {
   spawnIds,
@@ -53,6 +54,9 @@ import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
 export class RuntimeWorld implements EntityWorld, RigHost {
   phase = 0;
+
+  /** The entities whose 3D transform Rust gives on demand in this phase (ADR 0018). */
+  localReads: ReadonlySet<number> = new Set();
 
   readonly sync = new EntitySync();
 
@@ -504,6 +508,12 @@ export class RuntimeWorld implements EntityWorld, RigHost {
 
   [markEntityChanged](entity: RuntimeEntity): void {
     this.sync.changedEntities.add(entity);
+  }
+
+  [readLocalTransform](entity: RuntimeEntity): void {
+    if (!this.localReads.has(entity.id)) return;
+    const transform = readLocal(entity.id);
+    if (transform) this.sync.applyLocalRead(entity, transform);
   }
 
   [watchEntity](entity: RuntimeEntity): void {
