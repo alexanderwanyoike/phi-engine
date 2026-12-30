@@ -262,7 +262,12 @@ fn a_script_move_of_a_body_from_a_failed_step_stays_when_the_next_step_has_a_pos
     let failed_pose = 3.0;
     for next_pose in [old_pose, failed_pose, 4.0] {
         let mut game = Game::start();
-        let [breaker, ..] = game.breakers;
+        game.app.world.despawn(game.target);
+        let breaker = add_scripted(&mut game.app, "ThrowOnSignal");
+        game.app
+            .world
+            .insert_component(breaker, Tag("target".to_owned()));
+        game.breakers[0] = breaker;
         game.target = breaker;
         game.add_body();
         pose_target(&mut game, old_pose, 0.0);
@@ -270,9 +275,10 @@ fn a_script_move_of_a_body_from_a_failed_step_stays_when_the_next_step_has_a_pos
         pose_target(&mut game, failed_pose, -2.0);
         game.failed_step(0);
 
-        pose_target(&mut game, next_pose, 0.0);
+        pose_target(&mut game, next_pose, -1.0);
         game.good_step();
 
         assert_eq!(x(&game.app, breaker), 5.0, "after the pose {next_pose}");
+        assert_eq!(game.reported().rotation, -1.0, "the velocity");
     }
 }
