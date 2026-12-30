@@ -5,7 +5,7 @@ mod support;
 use phi_core::{Transform3D, Vec3, World};
 use phi_scene::{
     apply_scene_command, despawn_tree, rest_transform, world_transform_3d, ClipPose, ClothBody,
-    RagdollsEnabled, RigCloth, SceneCommand,
+    RigCloth, SceneCommand,
 };
 use serde_json::json;
 
@@ -25,7 +25,6 @@ fn entries(world: &World) -> Vec<(String, u64, usize)> {
 #[test]
 fn a_new_rig_with_one_piece_less_gives_the_other_bones_back_to_the_clip() {
     let mut app = app("idle", |_| {});
-    app.world.insert_resource(RagdollsEnabled);
     app.step_frames(30, DT);
     let model = named(&app.world, "Body");
     let tail_b = app.world.get_component::<RigCloth>(model).unwrap().pieces[1]
