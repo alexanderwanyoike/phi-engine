@@ -276,8 +276,8 @@ pub use physics::{
     InterpolatedPose3D, Joint, JointDrive3D, JointFile, JointKind, JointKindName, JointPose,
     JointRest, MotionMode, NewRig, PhysicsDimension, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
     PhysicsFields, PhysicsInterpolationEnabled, PhysicsRig, PhysicsRigFile, PhysicsTeleport2D,
-    PhysicsTeleport3D, PoseOffset, PoweredPart, RagdollsEnabled, RigPart, RigPartFile,
-    ScenePhysicsError,
+    PhysicsTeleport3D, PoseOffset, PoweredPart, RagdollsEnabled, RigCloth, RigClothPiece, RigPart,
+    RigPartFile, ScenePhysicsError,
 };
 pub use physics::{validate_collider_shape_2d, validate_collider_shape_3d};
 pub use play_animation_args::PlayAnimationArgs;
