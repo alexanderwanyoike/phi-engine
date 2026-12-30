@@ -1,6 +1,6 @@
 import { Audio } from 'phi-engine/audio';
-import { Vector3 } from 'phi-engine/math';
-import { Body3D, CharacterBody3D } from 'phi-engine/physics';
+import { Quaternion, Vector3 } from 'phi-engine/math';
+import { Body3D, CharacterBody3D, Physics } from 'phi-engine/physics';
 import { Component, type Entity } from 'phi-engine/scene';
 import { EFFECT_SOUNDS } from './effectSounds';
 
@@ -20,6 +20,10 @@ export class Barrel extends Component {
 
   private body!: Body3D;
 
+  private startPosition = new Vector3();
+
+  private startRotation = Quaternion.Identity;
+
   private silentSeconds = 0;
 
   /**
@@ -32,6 +36,17 @@ export class Barrel extends Component {
     const body = this.get(Body3D);
     if (!body) throw new Error(`${this.entity.name} needs a body`);
     this.body = body;
+    this.startPosition = this.transform3d.position;
+    this.startRotation = this.transform3d.rotation;
+  }
+
+  /** Puts the barrel back at rest. Physics stops a dynamic body that a script moves. */
+  returnToStart(): void {
+    this.transform3d.position = this.startPosition;
+    this.transform3d.rotation = this.startRotation;
+    // The contact with the ground starts again, and `velocity` can still be the one of the roll.
+    this.silentSeconds = this.secondsBetweenKnocks;
+    Physics.resetPhysicsInterpolation(this.entity);
   }
 
   override onFixedUpdate(dt: number): void {

@@ -1,6 +1,7 @@
 import { Assets } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Component } from 'phi-engine/scene';
+import { Barrel } from './Barrel';
 import { EFFECT_SOUNDS } from './effectSounds';
 import { findComponent } from './findComponent';
 import { GloomGates } from './GloomGates';
@@ -45,6 +46,8 @@ export class Night extends Component {
 
   private lamps: Lamp[] = [];
 
+  private barrels: Barrel[] = [];
+
   get number(): number {
     return this.currentNight;
   }
@@ -66,6 +69,7 @@ export class Night extends Component {
     this.warden = findComponent(this.scene, Warden);
     this.lantern = findComponent(this.scene, Lantern);
     this.lamps = this.scene.findAllWith(Lamp);
+    this.barrels = this.scene.findAllWith(Barrel);
   }
 
   /** Starts the night, such as the same night after a loss, in the next fixed update. */
@@ -86,6 +90,7 @@ export class Night extends Component {
     this.currentNight = number;
     this.enter('play');
     this.warden.returnToStart();
+    this.barrels.forEach((barrel) => barrel.returnToStart());
     this.lantern.refill(this.lantern.capacity);
     this.lamps.forEach((lamp) => {
       lamp.reset(this.burnSeconds - extraNights * this.fewerBurnSecondsEachNight);
