@@ -6,7 +6,8 @@ use serde_json::json;
 use crate::rpc_flag::RpcFlag;
 use crate::rpc_line::RpcLine;
 use crate::{
-    animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc, physics_rpc, ragdoll_rpc,
+    animation_rpc, audio_rpc, capture_rpc, cloth_rpc, display_rpc, particle_rpc, physics_rpc,
+    ragdoll_rpc,
     rpc_params::{entity_id, on_off},
     rpc_request_error::RpcRequestError,
     saves_rpc, settings_rpc, vibration_rpc,
@@ -157,6 +158,8 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "start-ragdoll",
     "stop-ragdoll",
     "set-rig",
+    "cloth",
+    "set-cloth",
     "audio-state",
     "audio-play",
     "audio-stop",
@@ -197,6 +200,7 @@ pub(crate) fn rpc_command(
         "ragdoll" | "start-ragdoll" | "stop-ragdoll" | "set-rig" => {
             ragdoll_rpc::request(command, line)
         }
+        "cloth" | "set-cloth" => cloth_rpc::request(command, line),
         "play-clip" | "clip-state" | "set-layer" | "stop-layer" | "markers" | "set-markers" => {
             animation_rpc::request(command, line)
         }
