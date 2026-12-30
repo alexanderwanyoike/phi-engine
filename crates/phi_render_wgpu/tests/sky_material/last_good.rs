@@ -20,6 +20,40 @@ fn wait_ready(world: &mut World, material: &str) {
 }
 
 #[test]
+fn another_sky_material_with_an_error_draws_the_gradient_and_not_the_old_sky() {
+    const OTHER: &str = "assets/materials/other-sky.mat";
+    const OTHER_SHADER: &str = "assets/shaders/other-sky.wesl";
+    let reader = MemoryReader::default();
+    let mut world = world_from(reader.clone(), RED_SKY, json!({}), json!({}));
+    look(&mut world, Vec3::ZERO, Vec3::Z);
+    let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, LEVEL).unwrap();
+    let old_sky = render(&mut renderer, &world);
+
+    let other = json!({ "kind": "sky", "shader": OTHER_SHADER }).to_string();
+    reader.insert(OTHER, other.into_bytes()).unwrap();
+    reader
+        .insert(OTHER_SHADER, TYPE_ERROR_SKY.as_bytes().to_vec())
+        .unwrap();
+    set_sky(&mut world, OTHER, json!({}));
+    wait_ready(&mut world, OTHER);
+    let pixels = render(&mut renderer, &world);
+
+    assert!(matches!(
+        renderer
+            .material_states()
+            .get(&AssetPath::new(OTHER).unwrap()),
+        Some(MaterialState::Failed(_))
+    ));
+    world.insert_resource(Sky::default());
+    let gradient = render(&mut renderer, &world);
+    assert!(old_sky != gradient);
+    assert!(
+        pixels == gradient,
+        "the other sky did not draw the gradient"
+    );
+}
+
+#[test]
 fn a_saved_shader_that_waits_for_new_scene_params_shows_when_the_scene_sets_them() {
     let reader = MemoryReader::default();
     let red = json!({ "tint": [1.0, 0.0, 0.0, 1.0] });
