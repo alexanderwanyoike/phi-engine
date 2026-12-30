@@ -105,6 +105,26 @@ fn a_bone_that_rust_poses_goes_in_no_entity_update() {
 }
 
 #[test]
+fn a_good_step_ends_the_updates_that_a_failed_step_repeats() {
+    let mut app = start();
+    posed_bone(&mut app);
+    let other = named(&mut app, "Other", Transform3D::default());
+    let breaker = add_scripted(&mut app, "ReadAndThrowOnSignal");
+    let watch = add_scripted(&mut app, "UpdateWatch");
+    run(&mut app);
+    assert_eq!(position(&app, watch).y, 0.0);
+
+    place(&mut app, other).x = 2.0;
+    signal(&mut app, breaker);
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+    place(&mut app, other).x = 0.0;
+    app.step_frames(3, 1.0 / 60.0);
+
+    assert_eq!(position(&app, watch).y, 2.0);
+}
+
+#[test]
 fn a_rust_change_of_another_component_of_the_bone_sends_no_transform_from_the_scripts() {
     let mut app = start();
     let bone = posed_bone(&mut app);
