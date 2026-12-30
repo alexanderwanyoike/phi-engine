@@ -434,6 +434,7 @@ mod tests {
             SceneCommand::SpawnEntity(SpawnEntityArgs {
                 name: Some("hero".into()),
                 tag: Some("player".into()),
+                parent: None,
                 x: 1.0,
                 y: 2.0,
                 z: 0.5,
@@ -453,6 +454,7 @@ mod tests {
             SceneCommand::SpawnMesh3D(SpawnMesh3DArgs {
                 name: Some("crystal".into()),
                 tag: Some("prop".into()),
+                parent: None,
                 position: [0.0, 2.0, 0.0],
                 scale: [1.0, 1.5, 1.0],
                 shape: MeshShape3D::Pyramid,

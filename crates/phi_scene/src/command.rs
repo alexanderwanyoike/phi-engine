@@ -14,10 +14,10 @@ use crate::{
     particles_command, physics_command, physics_dimension, set_parent, set_world_position_2d,
     set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body,
     BurstParticlesArgs, CharacterBody, Collider2D, Collider3D, Environment, EnvironmentPatch,
-    JointFile, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields, PlayAnimationArgs,
-    ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
-    SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
-    Tonemap, WorldPosition,
+    HierarchyError, JointFile, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields,
+    PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs,
+    SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
+    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,6 +26,9 @@ pub struct SpawnEntityArgs {
     pub name: Option<String>,
     #[serde(default)]
     pub tag: Option<String>,
+    /// The transform is local to it.
+    #[serde(default)]
+    pub parent: Option<u64>,
     #[serde(default)]
     pub x: f32,
     #[serde(default)]
@@ -54,6 +57,9 @@ pub struct SpawnMesh3DArgs {
     pub name: Option<String>,
     #[serde(default)]
     pub tag: Option<String>,
+    /// The transform is local to it.
+    #[serde(default)]
+    pub parent: Option<u64>,
     #[serde(default)]
     pub position: [f32; 3],
     #[serde(default = "default_scale3")]
@@ -529,7 +535,7 @@ pub fn apply_scene_command(
                 ..Default::default()
             };
             sprite.validate()?;
-            let entity = world.spawn();
+            let entity = spawn_under(world, args.parent)?;
             if let Some(name) = args.name {
                 world.insert_component(entity, Name(name));
             }
@@ -551,7 +557,7 @@ pub fn apply_scene_command(
             })
         }
         SceneCommand::SpawnMesh3D(args) => {
-            let entity = world.spawn();
+            let entity = spawn_under(world, args.parent)?;
             if let Some(name) = args.name {
                 world.insert_component(entity, Name(name));
             }
@@ -927,6 +933,17 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Camera3DUpdated(file))
         }
     }
+}
+
+/// Checks the parent before the spawn, so that a refused command makes no entity.
+fn spawn_under(world: &mut World, parent: Option<u64>) -> Result<Entity, HierarchyError> {
+    let parent = parent.map(Entity::from_u64);
+    if let Some(gone) = parent.filter(|&parent| !world.is_alive(parent)) {
+        return Err(HierarchyError::ParentNotFound(gone.to_u64()));
+    }
+    let entity = world.spawn();
+    set_parent(world, entity, parent, KeepTransform::Local)?;
+    Ok(entity)
 }
 
 fn is_limp(strength: &f32) -> bool {

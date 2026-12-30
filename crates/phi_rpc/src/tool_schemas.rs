@@ -41,6 +41,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "properties": {
                     "name": { "type": "string" },
                     "tag": { "type": "string" },
+                    "parent": { "type": "integer", "description": "The ID of the parent. The transform is then local to it. Without it, the entity is a root." },
                     "x": { "type": "number" },
                     "y": { "type": "number" },
                     "z": { "type": "number" },
@@ -63,6 +64,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "properties": {
                     "name": { "type": "string" },
                     "tag": { "type": "string" },
+                    "parent": { "type": "integer", "description": "The ID of the parent. The transform is then local to it. Without it, the entity is a root." },
                     "position": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
                     "scale": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
                     "shape": { "type": "string", "enum": ["cube", "sphere", "plane", "cylinder", "pyramid"] },
