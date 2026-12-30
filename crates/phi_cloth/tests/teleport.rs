@@ -229,3 +229,38 @@ fn cloth_that_sleeps_is_at_the_new_place_in_the_step_of_the_teleport() {
         "the cloth is {gap} from its place on the model"
     );
 }
+
+fn ragdoll(world: &mut World, command: Value) {
+    let command: SceneCommand = serde_json::from_value(command).unwrap();
+    apply_scene_command(world, command).unwrap();
+}
+
+fn assert_no_speed_after(mut app: App, case: &str) {
+    app.step_frames(1, DT);
+    let after = particles(&app.world);
+    app.step_frames(1, DT);
+    let speed = largest_move(&after, &particles(&app.world)) / DT;
+    assert!(speed < 1.0, "{case}: a particle moves at {speed}");
+}
+
+#[test]
+fn a_ragdoll_that_starts_or_stops_in_the_phase_of_a_teleport_takes_its_cloth_along() {
+    let mut app = hero_app(true, |_| {});
+    let id = named(&app.world, "Body").to_u64();
+    app.step_frames(60, DT);
+    ragdoll(&mut app.world, json!({ "type": "start_ragdoll", "id": id }));
+    teleport(&mut app.world, Vec3::new(100.0, 0.0, 0.0), 0.0);
+    assert_no_speed_after(app, "a start");
+
+    let mut app = hero_app(true, |_| {});
+    let id = named(&app.world, "Body").to_u64();
+    app.step_frames(60, DT);
+    ragdoll(&mut app.world, json!({ "type": "start_ragdoll", "id": id }));
+    app.step_frames(30, DT);
+    ragdoll(
+        &mut app.world,
+        json!({ "type": "stop_ragdoll", "id": id, "blend": 0.2 }),
+    );
+    teleport(&mut app.world, Vec3::new(100.0, 0.0, 0.0), 0.0);
+    assert_no_speed_after(app, "a stop");
+}
