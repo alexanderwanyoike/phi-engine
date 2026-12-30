@@ -22,18 +22,18 @@ A piece of cloth is a list of bones of the model, in rows. Row 0 is at the colla
 
 <<< ../../tests/guides/cloth/prefabs/runner.pfb{json}
 
-Each tail of this model has 5 rows of 3 bones, and 2 rows are pinned. A tail of a game character can have 31 rows of 3 bones. Each piece has a stiffness, a damping and a mass with good defaults. [The cloth list](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/ARCHITECTURE.md#the-cloth-list) gives each field and its default.
+Each tail of this model has 5 rows of 3 bones, and 2 rows are pinned. A tail of a game character can have 31 rows of 3 bones. Each piece has a stretch stiffness, a bend stiffness, a damping and a mass with good defaults. [The cloth list](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/ARCHITECTURE.md#the-cloth-list) gives each field and its default.
 
 ## What touches what
 
 A contact needs the mask of each side to have a layer of the other side:
 
-| Pair                                     | Masks                                                                 | Contact           |
-| ---------------------------------------- | --------------------------------------------------------------------- | ----------------- |
-| Tail and torso                           | The mask of the tail has `parts`, and the mask of the rig has `cloth` | Yes               |
-| Tail and tail                            | The mask of each tail has `cloth`                                     | Yes               |
-| Part and part                            | The mask of the rig does not have `parts`                             | No                |
-| Tail and the character body of its model | Cloth never touches it                                                | No, with no layer |
+| Pair                                     | Masks                                                                 | Contact                       |
+| ---------------------------------------- | --------------------------------------------------------------------- | ----------------------------- |
+| Tail and torso                           | The mask of the tail has `parts`, and the mask of the rig has `cloth` | Yes                           |
+| Tail and tail                            | The mask of each tail has `cloth`                                     | Yes                           |
+| Part and part                            | The mask of the rig does not have `parts`                             | No                            |
+| Tail and the character body of its model | Cloth never touches it                                                | No, with all layers and masks |
 
 A load error tells you when a mask of a piece names the layer of the parts and the mask of the rig has no layer of the piece.
 
@@ -41,11 +41,11 @@ Keep the free rows outside each part that the cloth touches. Free rows inside a 
 
 ## Characters far from the camera
 
-The contact of two tails costs the most time. For a character far from the camera, give the tails `"mask": ["parts"]`. The tails then touch the torso and not each other. On a laptop with an Intel Core i5-11400H, a fixed step of a scene with one character and two tails of 93 bones each took 2.4 ms when the tails touched each other, 1.9 ms with the cheaper mask and 0.8 ms with no cloth (release build, with no window).
+For a character far from the camera, remove `cloth` from the mask of the tails. The tails then touch the torso and not each other, and the contact of the two tails is a large part of the cost of cloth. On a laptop with an Intel Core i5-11400H, a fixed step of a scene with one character and two tails of 93 bones each took 2.4 ms when the tails touched each other, 1.9 ms with the mask `["world", "parts"]` on the tails and 0.8 ms with no cloth (release build, with no window).
 
 ## Look at the debug lines first
 
-If a grid looks wrong, turn on the debug view with `debug_view = true` under `[physics]` in `phi.toml`. It draws each edge of each grid. The edges of the pinned rows are light yellow green, and the edges of the free rows are dark yellow green. A wrong `columns` with the same number of bones, such as 31 in place of 3, passes the checks. The light lines then go in a zigzag over the top of the piece, and not only along its pinned rows.
+If a grid looks wrong, turn on the debug view with `debug_view = true` under `[physics]` in `phi.toml`. It draws each edge of each piece of cloth that runs. The edges of the pinned rows are light yellow green, and the edges of the free rows are dark yellow green. A wrong `columns` with the same number of bones, such as 5 in place of 3 for the tails of this page, passes the checks. The light lines then go over the wrong bones, and not only along the pinned rows.
 
 ## Run, stop and go back
 

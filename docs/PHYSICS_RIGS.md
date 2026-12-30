@@ -106,7 +106,7 @@ The load, the spawn of a prefab and the agent tools check the field with the mod
 
 ### Cloth
 
-A piece of cloth is a grid of bones of the model in the `cloth` list of the rig. Row 0 is at the collar, and `bones[row * columns + column]` is the bone of that row and column. The first `pinned_rows` rows follow the model, and the other rows are free. [The cloth list](ARCHITECTURE.md#the-cloth-list) gives each field and its default. In this rig, the tails touch the torso and each other:
+A piece of cloth is a grid of bones of the model in the `cloth` list of the rig. Row 0 is at the collar, and `bones[row * columns + column]` is the bone of that row and column. The first `pinned_rows` rows follow the model, and the other rows are free. [The cloth list](ARCHITECTURE.md#the-cloth-list) gives each field and its default. In this rig, the tail touches the part on `Spine02`, and a second tail with the same `layers` and `mask` touches it:
 
 ```json
 {
@@ -134,11 +134,11 @@ A piece of cloth is a grid of bones of the model in the `cloth` list of the rig.
 | Tail and torso | The mask of the tail has `parts`, and the mask of the rig has `cloth` | Yes |
 | Tail and tail | The mask of each tail has `cloth` | Yes |
 | Part and part | The mask of the rig does not have `parts` | No |
-| Tail and the character body of its model | Cloth never touches it | No, with no layer |
+| Tail and the character body of its model | Cloth never touches it | No, with all layers and masks |
 
 The example shows two rows. A tail of a game character can have 31 rows of 3 bones.
 
-The contact of two tails costs the most time. For a character far from the camera, give the tails `"mask": ["parts"]`. The tails then touch the torso and not each other. On a laptop with an Intel Core i5-11400H, a fixed step of a scene with one character and two tails of 93 bones each took 2.4 ms when the tails touched each other, 1.9 ms with this mask and 0.8 ms with no cloth (release build, with no window).
+For a character far from the camera, remove `cloth` from the mask of the tails. The tails then touch the torso and not each other, and the contact of the two tails is a large part of the cost of cloth. On a laptop with an Intel Core i5-11400H, a fixed step of a scene with one character and two tails of 93 bones each took 2.4 ms when the tails touched each other, 1.9 ms with the mask `["world", "parts"]` on the tails and 0.8 ms with no cloth (release build, with no window).
 
 A still piece of cloth sleeps. At a very small model scale, a still piece can sleep in the air before it hangs, because the sleep speed of physics does not change with the scale.
 
