@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { GameState } from './replayRecording';
-import { expect, test } from './fixtures';
+import { expect, openTestPage, test } from './fixtures';
+import { playSteps, serveModelFixture, type ModelFixture } from './modelFixture';
 import { playProject, withSilentAudio } from './steppedProject';
 
 const replays = [
@@ -30,4 +31,29 @@ for (const { folder, title } of replays) {
       expect(actual).toEqual(withSilentAudio(expected));
     });
   }
+}
+
+const cloth: ModelFixture = {
+  build: join(import.meta.dirname, 'page/cloth-build'),
+  folder: join(import.meta.dirname, 'fixtures/cloth'),
+  asset: 'assets/models/cloth.glb',
+  scene: 'scenes/main.scn',
+};
+
+/** The recording of the desktop has the state of each 30th step, as `cloth_replay.rs` writes it. */
+const CLOTH_EACH = 30;
+
+for (const backend of ['standard', 'basic'] as const) {
+  test(`cloth_replay: two tails that touch give the exact desktop recording on ${backend}`, async ({
+    page,
+  }) => {
+    const expected = (await readFile(join(cloth.folder, 'recording.jsonl'), 'utf8'))
+      .trimEnd()
+      .split('\n')
+      .map((line) => JSON.parse(line) as GameState);
+    const files = await serveModelFixture(page, cloth);
+    await openTestPage(page, { hooks: true, backend });
+    const actual = await playSteps(page, files, expected.length * CLOTH_EACH, CLOTH_EACH);
+    expect(actual).toEqual(withSilentAudio(expected));
+  });
 }
