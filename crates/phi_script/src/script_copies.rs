@@ -224,8 +224,7 @@ impl ScriptCopies {
     /// because `refresh` replaces the copies only after a successful step.
     ///
     /// The 3D transform of a bone that a Rust system poses goes into `reads` and not into an
-    /// update. When the bone stops being posed, its transform is an update also with no change,
-    /// because the scripts can have an older read.
+    /// update, with the rules of ADR 0018 for a bone that stops being posed or is removed.
     pub(crate) fn updates<'w>(
         &self,
         world: &'w World,
@@ -247,7 +246,6 @@ impl ScriptCopies {
                 .copied()
                 .filter(|&entity| world.is_alive(entity))
             else {
-                // A script can keep the transform of a removed bone, so it reads the last pose.
                 if let Some(transform) = copy.transform3d.filter(|_| self.on_demand.contains(&id)) {
                     changes.reads.insert(id, transform);
                 }

@@ -498,7 +498,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
    * the runtime reports each error after cleanup.
    */
   [internal.markEntityDestroyed](): string[] {
-    // A transform that a script keeps has the last pose of the entity after it is removed.
+    // The read of a removed bone in ADR 0018.
     this[internal.readOnDemand]();
     this.alive = false;
     const errors: string[] = [];
