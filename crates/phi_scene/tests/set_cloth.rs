@@ -433,3 +433,36 @@ fn a_new_mask_of_the_rig_restarts_each_piece_with_no_mask_of_its_own() {
     assert_eq!(piece(&world, 0).restart, tail_a.restart + 1);
     assert_eq!(piece(&world, 1), kept, "a piece with its own mask keeps it");
 }
+
+#[test]
+fn a_piece_that_stays_takes_the_fields_of_the_new_file() {
+    let mut world = world();
+    let tuned = json!({ "cloth": "tail_a", "enabled": false, "set": { "damping": 8 } });
+    set_cloth(&mut world, "Body", tuned).unwrap();
+    let before = piece(&world, 0);
+    let mut own = tail("tail_a", 'A');
+    own["layers"] = json!(["cloth"]);
+    own["mask"] = json!(["world"]);
+
+    // The rig gets new layers and a new mask, and the piece gets the old ones as its own.
+    let rig = json!({ "layers": ["parts"], "mask": ["world", "parts"], "cloth": [own] });
+    set_rig_file(&mut world, rig).unwrap();
+    let kept = piece(&world, 0);
+    assert_eq!(kept.file.layers, Some(vec!["cloth".into()]));
+    assert_eq!(kept.file.mask, Some(vec!["world".into()]));
+    assert_eq!(
+        (&kept.bones, &kept.patch, state(&kept)),
+        (&before.bones, &before.patch, state(&before)),
+        "the piece stays"
+    );
+
+    // The piece loses its own layers and mask, and the rig has the same ones again.
+    set_rig(&mut world, vec![tail("tail_a", 'A')]).unwrap();
+    let kept = piece(&world, 0);
+    assert_eq!((&kept.file.layers, &kept.file.mask), (&None, &None));
+    assert_eq!(
+        (&kept.bones, &kept.patch, state(&kept)),
+        (&before.bones, &before.patch, state(&before)),
+        "the piece stays"
+    );
+}
