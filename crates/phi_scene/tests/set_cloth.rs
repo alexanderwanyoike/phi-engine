@@ -388,6 +388,13 @@ fn a_new_rig_restarts_each_piece_that_it_changes_and_keeps_the_others() {
     assert_eq!(new_b.patch, ClothPatch::default(), "its set() values go");
     assert_eq!(state(&new_b), (false, tail_b.tune, tail_b.restart + 1));
     assert_eq!(new_b.bones, tail_b.bones);
+    for &bone in &new_b.bones[FREE..] {
+        let pose = world.get_component::<ClipPose>(bone);
+        assert!(
+            pose.is_none(),
+            "the clip owns the bones of a piece that is off"
+        );
+    }
 }
 
 #[test]
