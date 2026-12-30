@@ -19,6 +19,8 @@ const guideSidebar = [
   { text: 'Keep the settings of the player', link: '/guide/settings' },
   { text: 'Make the gamepad vibrate', link: '/guide/vibration' },
   { text: 'Add 2D physics', link: '/guide/2d-physics' },
+  { text: 'Add ragdolls and joints', link: '/guide/ragdolls' },
+  { text: 'Add cloth', link: '/guide/cloth' },
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },
   { text: 'Add particle effects', link: '/guide/particles' },
   { text: 'Add skies and materials', link: '/guide/skies-and-materials' },

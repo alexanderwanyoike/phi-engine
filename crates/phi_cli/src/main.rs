@@ -14,6 +14,7 @@ mod asset_inspect;
 mod asset_report_text;
 mod audio_rpc;
 mod capture_rpc;
+mod cloth_rpc;
 mod display_rpc;
 mod flag;
 mod flag_error;
@@ -22,6 +23,7 @@ mod new_project_error;
 mod package_name;
 mod particle_rpc;
 mod physics_rpc;
+mod ragdoll_rpc;
 mod rig_make;
 mod rpc_args;
 mod rpc_flag;
@@ -113,6 +115,9 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tset-character-body <id> '<json>|null' | set-joint <id> '<json>|null'\n\
      \tapply-impulse <id> --impulse <x,y[,z]> [--at <x,y[,z]>] | physics\n\
      \tset-physics [--gravity <x,y,z>] [--gravity-2d <x,y>] [--interpolation <on|off>] [--debug-view <on|off>]\n\
+     \tragdoll <id> | start-ragdoll <id> [--strength <0 to 1>] [--from <bone>]\n\
+     \tstop-ragdoll <id> [--blend <s>] | set-rig <id> '<json>'\n\
+     \tcloth <id> | set-cloth <id> <piece> [--set '<json>'] [--enabled <true|false>] [--reset]\n\
      \taudio-state | audio-play <path> [--bus <name>] [--volume <v>] [--loop] [--fade-in <s>]\n\
      \taudio-stop <id> [--fade <s>] | audio-sound-volume <id> <v> [--seconds <s>] | audio-volume <v>\n\
      \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]\n\

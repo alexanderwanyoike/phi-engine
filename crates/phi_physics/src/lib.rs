@@ -3,11 +3,13 @@
 // `dim2` and `dim3` load the same shared files on purpose. Each gives them its own module `dim`.
 #![allow(clippy::duplicate_mod)]
 
+mod cloth_edge;
 mod collider_kind;
 mod dim2;
 mod dim3;
 #[cfg(test)]
 mod joint_mirror_tests;
+mod physics_counts;
 mod physics_settings;
 
 pub use dim2::{
@@ -25,4 +27,5 @@ pub use dim3::{
     RayHit as RayHit3D, RayQuery as RayQuery3D, ShapeCastQuery as ShapeCastQuery3D,
     ShapeOverlapQuery as ShapeOverlapQuery3D, SlideCollision as SlideCollision3D,
 };
+pub use physics_counts::PhysicsCounts;
 pub use physics_settings::PhysicsSettings;

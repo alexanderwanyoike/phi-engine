@@ -4,7 +4,13 @@ use phi_core::World;
 use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacementNode};
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
-use crate::{AnimatorState, BonePathId, EntityNode, PrefabDocument, SceneError, SceneNode};
+use crate::{
+    AnimatorState, BonePathId, ClothEnabled, EntityNode, ModelPath, PhysicsRigFile, PrefabDocument,
+    PrefabRig, PrefabRigPart, SceneError, SceneNode,
+};
+
+/// The expanded index and the bone of each part of one rig, in the order of the rig file.
+type RigNodes<'a> = Vec<(usize, &'a str)>;
 
 /// One entity of the prefab, after all ready model nodes have been expanded.
 pub struct ExpandedPrefabNode {
@@ -12,6 +18,8 @@ pub struct ExpandedPrefabNode {
     pub entity: EntityNode,
     pub animator: Option<AnimatorState>,
     pub animator_targets: Vec<BonePathId>,
+    /// The rig of a model node with a `physics_rig`.
+    pub rig: Option<PrefabRig>,
 }
 
 impl PrefabDocument {
@@ -45,6 +53,7 @@ impl PrefabDocument {
         let mut expanded = Vec::new();
         let mut indices = Vec::new();
         let mut parts = Vec::new();
+        let mut rigs: Vec<(usize, &ModelPath, &PhysicsRigFile)> = Vec::new();
         for node in self.nodes() {
             let parent_index = node.parent_index.map(|index| indices[index]);
             let start = expanded.len();
@@ -56,6 +65,7 @@ impl PrefabDocument {
                         entity: flat_entity(entity),
                         animator: None,
                         animator_targets: Vec::new(),
+                        rig: None,
                     });
                 }
                 SceneNode::Model(instance) => {
@@ -64,10 +74,11 @@ impl PrefabDocument {
                         instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
                     let nodes = model_placement_nodes(prepared, instance, layer);
                     if let Some(rig) = &instance.physics_rig {
+                        rigs.push((start, &instance.model, rig));
                         // An unknown bone gives its error when a script spawns the prefab.
                         parts.extend(rig.parts.iter().filter_map(|part| {
                             let bone = first_bone(&nodes, &part.bone)?;
-                            Some((start + bone, rig, part))
+                            Some((start, start + bone, rig, part))
                         }));
                     }
                     for node in nodes {
@@ -85,19 +96,50 @@ impl PrefabDocument {
                             } else {
                                 Vec::new()
                             },
+                            rig: None,
                         });
                     }
                 }
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
         }
-        for (index, rig, part) in parts {
+        for &(_, index, rig, part) in &parts {
             let entity = &mut expanded[index].entity;
             entity.body = Some(rig.part_body());
             entity.collider3d = Some(rig.part_collider(part));
             entity.joint = part.joint.clone();
         }
-        Ok(attach_expanded(expanded, &attachments, &indices))
+        let (mut expanded, new_index) = attach_expanded(expanded, &attachments, &indices);
+        let cloth_on = world.get_resource::<ClothEnabled>().is_some();
+        for (start, path, rig_file) in rigs {
+            let model = new_index[start];
+            let rig: RigNodes = parts
+                .iter()
+                .filter(|(found, ..)| *found == start)
+                .map(|&(_, part, _, file)| (new_index[part], file.bone.as_str()))
+                .collect();
+            let parts = rig
+                .iter()
+                .map(|&(node, bone)| PrefabRigPart {
+                    node,
+                    bone: bone.to_owned(),
+                    above: part_above(&expanded, &rig, node, model),
+                })
+                .collect();
+            let cloth = cloth_on.then(|| {
+                rig_file
+                    .cloth
+                    .iter()
+                    .map(|piece| piece.name.clone())
+                    .collect()
+            });
+            expanded[model].rig = Some(PrefabRig {
+                model: path.clone(),
+                parts,
+                cloth,
+            });
+        }
+        Ok(expanded)
     }
 }
 
@@ -124,6 +166,7 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
         name: entity.name.clone(),
         tag: entity.tag.clone(),
         view_layer: entity.view_layer.clone(),
+        hidden: entity.hidden,
         transform2d: entity.transform2d,
         texture_camera2d: entity.texture_camera2d.clone(),
         sprite2d: entity.sprite2d.clone(),
@@ -146,14 +189,33 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
     }
 }
 
+/// The index in `rig` of the nearest part above the node `part`, below the node `model`.
+fn part_above(
+    nodes: &[ExpandedPrefabNode],
+    rig: &[(usize, &str)],
+    part: usize,
+    model: usize,
+) -> Option<usize> {
+    let mut node = nodes[part].parent_index?;
+    while node != model {
+        if let Some(index) = rig.iter().position(|&(found, _)| found == node) {
+            return Some(index);
+        }
+        node = nodes[node].parent_index?;
+    }
+    None
+}
+
+/// Gives the nodes in their final order, and the new index of each old index.
 fn attach_expanded(
     mut nodes: Vec<ExpandedPrefabNode>,
     attachments: &PreparedAttachments,
     starts: &[usize],
-) -> Vec<ExpandedPrefabNode> {
+) -> (Vec<ExpandedPrefabNode>, Vec<usize>) {
     let pairs: Vec<_> = attachments.expanded_pairs(starts).collect();
     if pairs.is_empty() {
-        return nodes;
+        let identity = (0..nodes.len()).collect();
+        return (nodes, identity);
     }
     let mut children = vec![Vec::new(); nodes.len()];
     for (index, node) in nodes.iter().enumerate() {
@@ -177,12 +239,14 @@ fn attach_expanded(
     // Use the final child order so the script mirror and native descendants share IDs.
     let mut old_nodes: Vec<_> = nodes.into_iter().map(Some).collect();
     let mut ordered = Vec::with_capacity(old_nodes.len());
+    let mut new_index = vec![0; old_nodes.len()];
     let mut pending = vec![(0, None)];
     while let Some((index, parent)) = pending.pop() {
         let mut node = old_nodes[index]
             .take()
             .expect("each expanded entity has one parent");
         node.parent_index = parent;
+        new_index[index] = ordered.len();
         let parent_index = Some(ordered.len());
         pending.extend(
             children[index]
@@ -192,5 +256,5 @@ fn attach_expanded(
         );
         ordered.push(node);
     }
-    ordered
+    (ordered, new_index)
 }

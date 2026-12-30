@@ -2,9 +2,11 @@ use serde_json::{json, Value};
 
 use crate::animation_tool_schemas::animation_tool_definitions;
 use crate::audio_tool_schemas::audio_tool_definitions;
+use crate::cloth_tool_schemas::cloth_tool_definitions;
 use crate::display_tool_schemas::display_tool_definitions;
 use crate::particle_tool_schemas::particle_tool_definitions;
 use crate::physics_tool_schemas::physics_tool_definitions;
+use crate::ragdoll_tool_schemas::ragdoll_tool_definitions;
 use crate::save_tool_schemas::save_tool_definitions;
 use crate::settings_tool_schemas::settings_tool_definitions;
 use crate::vibration_tool_schemas::vibration_tool_definitions;
@@ -128,7 +130,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_update_entity",
             "rpcMethod": "scene.update",
-            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, HDR emissive glow, or the material of its 3D mesh.",
+            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, hidden tree, HDR emissive glow, or the material of its 3D mesh.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -146,6 +148,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
                     "shape_half_size": { "type": "number", "exclusiveMinimum": 0, "description": "The half size of the shape at a scale of 1." },
                     "visible": { "type": "boolean" },
+                    "hidden": { "type": "boolean", "description": "true takes the entity and all entities below it out of the picture. Physics, scripts, animation and sound go on." },
                     "material": material_patch_schema()
                 }
             }
@@ -181,7 +184,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "prefab_export_json",
             "rpcMethod": "prefab.export",
-            "description": "Export a prefab file with the live animation markers of the model members of one of its instances. The other fields stay as they are in the file.",
+            "description": "Export a prefab file with the live animation markers and the changed physics rigs of the model members of one of its instances. The other fields stay as they are in the file.",
             "inputSchema": {
                 "type": "object",
                 "required": ["path", "id"],
@@ -373,6 +376,8 @@ pub(crate) fn raw_tool_definitions() -> Value {
             .into_iter()
             .chain(particle_tool_definitions())
             .chain(physics_tool_definitions())
+            .chain(ragdoll_tool_definitions())
+            .chain(cloth_tool_definitions())
             .chain(audio_tool_definitions())
             .chain(save_tool_definitions())
             .chain(settings_tool_definitions())

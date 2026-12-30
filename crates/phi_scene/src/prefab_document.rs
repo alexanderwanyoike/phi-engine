@@ -145,6 +145,45 @@ impl PrefabDocument {
         &self.root
     }
 
+    /// Takes the `physics_rig` of each model node of `saved` at the same JSON path and with the
+    /// same model. Gives `true` if a rig changed.
+    pub(crate) fn take_rigs_from(&mut self, saved: &PrefabDocument) -> bool {
+        let rigs: Vec<(String, &ModelInstanceNode)> = saved
+            .nodes()
+            .into_iter()
+            .filter_map(|node| match node.node {
+                SceneNode::Model(instance) => Some((node.path, instance)),
+                SceneNode::Entity(_) | SceneNode::Prefab(_) => None,
+            })
+            .collect();
+        let mut changed = false;
+        let mut pending = vec![(&mut self.root, "root".to_owned())];
+        while let Some((node, path)) = pending.pop() {
+            match node {
+                SceneNode::Entity(entity) => pending.extend(
+                    entity
+                        .children
+                        .iter_mut()
+                        .enumerate()
+                        .map(|(i, child)| (child, format!("{path}.children[{i}]"))),
+                ),
+                SceneNode::Model(instance) => {
+                    let new = rigs
+                        .iter()
+                        .find(|(found, saved)| *found == path && saved.model == instance.model)
+                        .and_then(|(_, saved)| saved.physics_rig.as_ref());
+                    if let Some(new) = new.filter(|new| instance.physics_rig.as_ref() != Some(new))
+                    {
+                        instance.physics_rig = Some(new.clone());
+                        changed = true;
+                    }
+                }
+                SceneNode::Prefab(_) => {}
+            }
+        }
+        changed
+    }
+
     /// The model placements of the prefab tree.
     pub fn model_instances(&self) -> Vec<&ModelInstanceNode> {
         SceneNode::model_instances(std::slice::from_ref(&self.root))

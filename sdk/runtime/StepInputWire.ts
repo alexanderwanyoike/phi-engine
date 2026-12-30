@@ -9,6 +9,7 @@ import type {
   MarkerEventWire,
 } from './AnimationWire';
 import type { ParticlesUpdateWire, ParticlesWire } from './ParticlesWire';
+import type { PrefabRigWire, RigUpdateWire } from './RigWire';
 import { type WirePhysicsData } from './PhysicsWire';
 import type { WireInterpolatedPose2D, WireInterpolatedPose3D } from './InterpolationHistory';
 import type { AssetStateWire } from './AssetStateWire';
@@ -35,6 +36,7 @@ export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderD
 
 export type WirePrefabNode = Omit<WireEntity, 'id' | 'parent'> & {
   parent_index: number | null;
+  rig?: PrefabRigWire;
 };
 export interface WireBodyPose2D {
   id: number;
@@ -92,10 +94,14 @@ export interface StepInputWire {
   animator_updates: AnimatorUpdateWire[];
   /** The particles of the known entities whose particles changed. */
   particles_updates: ParticlesUpdateWire[];
+  /** The rigs that changed since the scripts accepted them. Rust leaves out an empty list. */
+  rig_updates?: RigUpdateWire[];
   world_links: { id: number; use_local: boolean }[];
   local_transforms: WireTransformUpdate[];
   /** The components that other tools changed after the scripts last had them. */
   entity_updates: WireEntityUpdate[];
+  /** The entities whose 3D transform the scripts read on demand in this phase. Rust leaves out an empty list. */
+  local_reads?: number[];
   stale_tree: boolean;
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];

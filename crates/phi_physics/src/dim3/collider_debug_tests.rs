@@ -64,3 +64,19 @@ fn a_3d_character_and_a_3d_sensor_have_their_own_colours() {
         assert!(colours.iter().all(|colour| *colour == kind.colour()));
     }
 }
+
+/// Unlike Godot, a hidden tree keeps its debug lines, because it still collides.
+#[test]
+fn a_hidden_collider_keeps_its_debug_lines() {
+    let mut world = World::new();
+    world.insert_resource(PhysicsSettings {
+        debug_view: true,
+        ..Default::default()
+    });
+    let entity = world.spawn();
+    world.insert_component(entity, Transform3D::default());
+    world.insert_component(entity, Collider3D::default());
+    world.insert_component(entity, phi_scene::Hidden);
+    phi_scene::propagate_transforms(&mut world);
+    assert!(!collect(&world).unwrap().lines_3d.is_empty());
+}

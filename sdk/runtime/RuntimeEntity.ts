@@ -11,6 +11,10 @@ import type { ParticlesBus } from '../particles/ParticlesBus';
 import { isParticlesKey, type ParticlesKey } from '../particles/ParticlesKey';
 import type { AnimatorWire } from './AnimationWire';
 import type { ParticlesWire } from './ParticlesWire';
+import type { RigWire } from './RigWire';
+import { PhysicsRig } from '../physics/PhysicsRig';
+import type { RigHost } from '../physics/RigHost';
+import { isPhysicsRigKey, type PhysicsRigKey } from '../physics/PhysicsRigKey';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
@@ -114,6 +118,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   private particles: Particles | null = null;
 
+  private rig: PhysicsRig | null = null;
+
+  /** A part of a rig that a start made free of the clip, up to the end of its blend. */
+  [internal.startedRigPart] = false;
+
   private readonly componentNames = new WeakMap<Component, string>();
 
   private alive = true;
@@ -127,6 +136,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
   private usesWorldSnapshot = false;
 
   private snapshotPhase = -1;
+
+  /** The phase of the last on-demand read of the 3D transform. */
+  private localPhase = -1;
 
   private phaseWorld2d: WorldTransform2D | undefined;
 
@@ -173,6 +185,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
         `entity.transform3d needs a Transform3D, such as new Transform3D({ x: 1 }). It got ${describeTransformValue(value)}.`,
       );
     }
+    this[internal.readOnDemand]();
     const owner = value instanceof Transform3D ? value[internal.transformOwner] : undefined;
     const own = owner === null || owner === this ? value : new Transform3D(value);
     this.#transform3d = adopt(this, this.#transform3d, own);
@@ -181,6 +194,12 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   [internal.markChanged](): void {
     this.world[internal.markEntityChanged](this);
+  }
+
+  [internal.readOnDemand](): void {
+    if (this.localPhase === this.world.phase) return;
+    this.localPhase = this.world.phase;
+    this.world[internal.readLocalTransform](this);
   }
 
   get isAlive(): boolean {
@@ -327,6 +346,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
     else this.animator = Animator[internal.createAnimator](this, state, bus, this.world);
   }
 
+  [internal.syncRig](state: RigWire, host: RigHost): void {
+    if (this.rig) this.rig[internal.updateRig](state);
+    else this.rig = PhysicsRig[internal.createRig](this.id, state, host);
+  }
+
   [internal.syncParticles](state: ParticlesWire | null, bus: ParticlesBus): void {
     if (!state) this.particles = null;
     else if (this.particles) this.particles[internal.updateParticles](state);
@@ -337,13 +361,22 @@ export class RuntimeEntity implements Entity, TransformOwner {
     type: AnimatorKey<M, L>,
   ): Animator<M, L> | null;
   get<E extends EffectPath>(type: ParticlesKey<E>): Particles<E> | null;
+  get<M extends ModelPath>(type: PhysicsRigKey<M>): PhysicsRig<M> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
-  get(type: EngineDataClass<EngineData> | AnimatorKey<string> | ParticlesKey<string>): unknown {
+  get(
+    type:
+      | EngineDataClass<EngineData>
+      | AnimatorKey<string>
+      | ParticlesKey<string>
+      | PhysicsRigKey<string>,
+  ): unknown {
     if (typeof type !== 'function') {
       if (isParticlesKey(type)) return this.#particlesOf(type);
+      if (isPhysicsRigKey(type)) return this.#rigOf(type);
       if (!type || type[internal.animatorKey] !== true) {
         throw new TypeError(
-          'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+          'get() needs a data class, Animator.of(model), Particles.of(effect) or ' +
+            'PhysicsRig.of(model).',
         );
       }
       const { animator } = this;
@@ -360,6 +393,14 @@ export class RuntimeEntity implements Entity, TransformOwner {
     // The script can change the data at any time, so flush compares it from now on.
     if (data) this.world[internal.watchEntity](this);
     return data;
+  }
+
+  #rigOf(key: PhysicsRigKey<string>): PhysicsRig | null {
+    const { rig } = this;
+    if (!rig || rig.model === key.model) return rig;
+    throw new Error(
+      `get(PhysicsRig.of('${key.model}')) found the PhysicsRig of ${String(rig.model)}.`,
+    );
   }
 
   #particlesOf(key: ParticlesKey<string>): Particles | null {
@@ -457,6 +498,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
    * the runtime reports each error after cleanup.
    */
   [internal.markEntityDestroyed](): string[] {
+    // The read of a removed bone in ADR 0018.
+    this[internal.readOnDemand]();
     this.alive = false;
     const errors: string[] = [];
     for (const comp of this.components) {

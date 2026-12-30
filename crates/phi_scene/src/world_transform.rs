@@ -16,23 +16,28 @@ mod world_position;
 pub use global_transform_2d::{GlobalTransform2D, SingularParentTransform2D};
 pub use global_transform_3d::{GlobalTransform3D, SingularParentTransform3D};
 pub use mirror::{mirrored_angle, mirrored_rotation};
-pub(crate) use pose_below::{pose_below_2d, pose_below_3d};
+pub use pose_below::pose_below_3d;
+pub(crate) use pose_below::{pose_below_2d, pose_below_3d_from, pose_below_3d_with};
 pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosition};
 
 use local_transform::LocalTransform;
 use phi_core::{Entity, Time, Transform2D, Transform3D, World};
 
+use crate::hidden::{clear_hidden_markers, HiddenInTree};
 use crate::hierarchy::{ancestors, live_children, live_parent, HierarchyError};
+use crate::{visible_in_tree_now, Hidden};
 
 /// Writes the `GlobalTransform3D` of each entity with a `Transform3D` and the
 /// `GlobalTransform2D` of each entity with a `Transform2D`. The cached transforms use the
 /// render poses of interpolated bodies. For simulation reads, use `world_transform_3d` or
 /// `world_transform_2d`. The chain of an entity stops at
 /// the first ancestor without a transform of the same kind, or that is not alive.
+/// The same walk writes `HiddenInTree`, but only while an entity has `Hidden`.
 pub fn propagate_transforms(world: &mut World) {
     let fraction = render_fraction(world);
-    propagate::<Transform3D>(world, fraction);
-    propagate::<Transform2D>(world, fraction);
+    let hiding = clear_hidden_markers(world);
+    propagate::<Transform3D>(world, fraction, hiding);
+    propagate::<Transform2D>(world, fraction, hiding);
 }
 
 /// The authoritative world transform of `entity` now, from its local transform and those of
@@ -178,7 +183,7 @@ fn world_signs<L: LocalTransform>(world: &World, entity: Entity) -> L::Signs {
         .fold(L::NO_MIRROR, |signs, local| signs * local.scale_signs())
 }
 
-fn propagate<L: LocalTransform>(world: &mut World, fraction: f32) {
+fn propagate<L: LocalTransform>(world: &mut World, fraction: f32, hiding: bool) {
     let stale: Vec<_> = world
         .query::<L::Global>()
         .into_iter()
@@ -198,14 +203,20 @@ fn propagate<L: LocalTransform>(world: &mut World, fraction: f32) {
         .collect();
     let mut stack = Vec::new();
     for (root, local) in roots {
-        stack.push((root, L::Global::from(local)));
-        while let Some((entity, global)) = stack.pop() {
+        let hidden = hiding && !visible_in_tree_now(world, root);
+        stack.push((root, L::Global::from(local), hidden));
+        while let Some((entity, global, hidden)) = stack.pop() {
             world.insert_component(entity, global);
+            if hidden {
+                world.insert_component(entity, HiddenInTree);
+            }
             stack.extend(live_children(world, entity).filter_map(|child| {
                 let local = world.get_component::<L>(child)?;
+                let hidden = hidden || (hiding && world.get_component::<Hidden>(child).is_some());
                 Some((
                     child,
                     local.for_render(world, child, fraction).under(&global),
+                    hidden,
                 ))
             }));
         }

@@ -3,8 +3,8 @@ use std::time::Duration;
 use phi_core::{App, Plugin, Stage, Time, World};
 use phi_scene::ScenePlugin;
 
-use crate::extract::extract_frame;
-use crate::{DisplayControl, FrameDesc, FrameStatsOverlay, MaterialStates};
+use crate::extract::{extract_frame, Extract};
+use crate::{DisplayControl, FrameStatsOverlay, MaterialStates};
 
 /// Adds the extract step, a `PostUpdate` system that writes the `FrameDesc` resource of each
 /// frame. Add it after the plugins whose `PostUpdate` systems change what the frame shows,
@@ -19,9 +19,9 @@ impl Plugin for RenderPlugin {
 
     fn build(&self, app: &mut App) {
         let extract = if app.registered_plugins().contains(&ScenePlugin.name()) {
-            FrameDesc::extract_propagated
+            Extract::PROPAGATED
         } else {
-            FrameDesc::extract
+            Extract::NOW
         };
         app.insert_resource(FrameStatsOverlay::default())
             .insert_resource(MaterialStates::default())

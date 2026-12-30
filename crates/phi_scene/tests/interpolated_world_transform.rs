@@ -158,3 +158,27 @@ fn a_2d_body_that_starts_to_turn_is_shown_on_the_short_way() {
         }
     }
 }
+
+#[test]
+fn a_bone_with_a_clip_pose_and_no_body_draws_between_its_last_two_poses() {
+    let mut world = World::new();
+    let parent = spawn_with(&mut world, Transform3D::from_xyz(10.0, 0.0, 0.0));
+    let current = Transform3D::from_xyz(4.0, 0.0, 0.0);
+    let bone = spawn_with(&mut world, current);
+    attach(&mut world, bone, parent);
+    world.insert_component(bone, phi_scene::ClipPose(Transform3D::default()));
+    let mut pose = InterpolatedPose3D::new(Transform3D::from_xyz(2.0, 0.0, 0.0));
+    pose.advance(current, true);
+    world.insert_component(bone, pose);
+    let mut time = phi_core::Time::default();
+    time.accumulator = time.fixed_dt * 0.5;
+    world.insert_resource(time);
+
+    let drawn = render_world_transform_3d(&world, bone)
+        .unwrap()
+        .0
+        .translation
+        .x;
+    assert!((drawn - 13.0).abs() < 1.0e-5, "{drawn}");
+    assert!(!has_interpolated_body_3d(&world, bone));
+}

@@ -16,7 +16,7 @@ use phi_input::{
 use phi_render::DisplayControl;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
-    SceneCommand, SceneError, SceneLibrary, WorldPosition,
+    SceneCommand, SceneError, SceneLibrary, SetClothArgs, WorldPosition,
 };
 use phi_ui::{UiTree, UiViewport};
 use std::collections::{HashMap, HashSet};
@@ -230,19 +230,75 @@ pub fn apply_runtime_commands(
                 None => errors.push(CommandError::UnknownInterpolationBody(id)),
             },
             RuntimeCommand::ApplyImpulse { id, impulse, at } => errors.extend(
-                apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse {
+                apply_to_entity(
+                    world,
+                    js_to_world,
                     id,
-                    impulse: Vec3::from_array(impulse),
-                    at: at.map(Vec3::from_array),
-                })
+                    CommandError::UnknownImpulseBody,
+                    |id| SceneCommand::ApplyImpulse {
+                        id,
+                        impulse: Vec3::from_array(impulse),
+                        at: at.map(Vec3::from_array),
+                    },
+                )
                 .err(),
             ),
             RuntimeCommand::ApplyImpulse2D { id, impulse, at } => errors.extend(
-                apply_impulse(world, js_to_world, id, |id| SceneCommand::ApplyImpulse2D {
+                apply_to_entity(
+                    world,
+                    js_to_world,
                     id,
-                    impulse: Vec2::from_array(impulse),
-                    at: at.map(Vec2::from_array),
-                })
+                    CommandError::UnknownImpulseBody,
+                    |id| SceneCommand::ApplyImpulse2D {
+                        id,
+                        impulse: Vec2::from_array(impulse),
+                        at: at.map(Vec2::from_array),
+                    },
+                )
+                .err(),
+            ),
+            RuntimeCommand::StartRagdoll { id, from, strength } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownRigModel,
+                    |id| SceneCommand::StartRagdoll { id, from, strength },
+                )
+                .err(),
+            ),
+            RuntimeCommand::StopRagdoll { id, blend } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownRigModel,
+                    |id| SceneCommand::StopRagdoll { id, blend },
+                )
+                .err(),
+            ),
+            RuntimeCommand::SetCloth {
+                id,
+                cloth,
+                enabled,
+                set,
+                reset,
+            } => errors.extend(
+                apply_to_entity(
+                    world,
+                    js_to_world,
+                    id,
+                    CommandError::UnknownClothModel,
+                    |id| {
+                        SceneCommand::SetCloth(Box::new(SetClothArgs {
+                            id,
+                            cloth,
+                            enabled,
+                            set,
+                            reset,
+                        }))
+                    },
+                )
                 .err(),
             ),
             RuntimeCommand::Despawn { id } => {
@@ -549,15 +605,15 @@ pub fn apply_runtime_commands(
     errors
 }
 
-fn apply_impulse(
+/// A scene command on the entity of the script id `id`, or the error `unknown`.
+fn apply_to_entity(
     world: &mut World,
     js_to_world: &HashMap<i64, Entity>,
     id: i64,
+    unknown: fn(i64) -> CommandError,
     command: impl FnOnce(u64) -> SceneCommand,
 ) -> Result<(), CommandError> {
-    let entity = js_to_world
-        .get(&id)
-        .ok_or(CommandError::UnknownImpulseBody(id))?;
+    let entity = js_to_world.get(&id).ok_or(unknown(id))?;
     apply_scene_command(world, command(entity.to_u64()))?;
     Ok(())
 }

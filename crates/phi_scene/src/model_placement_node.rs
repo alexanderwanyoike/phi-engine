@@ -55,10 +55,6 @@ pub(crate) fn model_placement_nodes(
     }];
     let mut indices = Vec::new();
     let mut skin_bindings = Vec::new();
-    let visible_mesh = |mut mesh: Mesh3D| {
-        mesh.visible = !instance.hidden;
-        mesh
-    };
     for (node, primitives) in prepared.nodes() {
         let parent_index = node.parent.map_or(0, |index| indices[index]);
         let index = expanded.len();
@@ -70,7 +66,7 @@ pub(crate) fn model_placement_nodes(
             tag: None,
             transform: node.transform,
             mesh: match primitives {
-                [mesh] => Some(visible_mesh(*mesh)),
+                [mesh] => Some(*mesh),
                 _ => None,
             },
             view_layer: if primitives.len() == 1 { layer } else { None },
@@ -91,7 +87,7 @@ pub(crate) fn model_placement_nodes(
                     name: Some(format!("{}.primitive{primitive}", node.name)),
                     tag: None,
                     transform: Transform3D::default(),
-                    mesh: Some(visible_mesh(mesh)),
+                    mesh: Some(mesh),
                     view_layer: layer,
                     skin: None,
                     animation_path: None,

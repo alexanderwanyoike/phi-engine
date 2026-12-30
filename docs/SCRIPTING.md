@@ -766,7 +766,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
-| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Joint2D`, `Joint3D`, `Physics`, `Physics2D` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
+| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Joint2D`, `Joint3D`, `Physics`, `Physics2D`, `PhysicsRig`, `ClothPiece` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`, and the rig types `ClothName`, `ClothPatch`, `PhysicsRigKey`, `RagdollState`, `StartRagdollOptions` and `StopRagdollOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
 | `phi-engine/settings` | `Settings`, `Display` and the types `SettingsSaveState`, `SettingsService`, `DisplayService`, `DisplayChange`, `DisplayMode`, `DisplayMonitor`, `DisplayPatch`, `DisplaySize`, `DisplayState`, `DisplaySupport` and `WindowMode` |
@@ -927,7 +927,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names, the bone names of animated models, the emitter names of effects and the kind of each material (`mesh`, `screen` or `sky`). A material file that is not valid stops the names with the file and the JSON path of the error. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
+Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names, the bone names of animated models, the markers and the cloth names of the model placements, the emitter names of effects and the kind of each material (`mesh`, `screen` or `sky`). A material file that is not valid stops the names with the file and the JSON path of the error. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -983,6 +983,9 @@ declare module "phi-engine/game" {
         "step": "Walk";
       };
     };
+    cloth: {
+      "assets/models/hero.glb": "scarf";
+    };
     emitters: {
       "assets/effects/wraith-ink.vfx": "plume" | "trail";
     };
@@ -1008,7 +1011,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `markers` map has one entry per placed model with markers. Each marker name maps to the clips that have it, from the `markers` and `clip_files` of the `animator` field of all scene and prefab placements of the model. It uses an empty record if no placement has markers. A scene or prefab file that does not parse stops `phi types` with the file and the JSON path, and the names watch logs one warning and keeps the last names file. When two placements give one marker of a clip other times, `phi types` writes the file and gives a warning, such as `assets/models/characters/harrow.glb: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.` The `fonts` list has each path of `[ui] fonts` in `phi.toml`, in sorted order, also before the file is there. A change to `phi.toml` updates the list while the game runs. The `audioBuses` list has each bus of `[audio.buses]` in `phi.toml`, in sorted order, and a change to `phi.toml` also updates it. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `markers` map has one entry per placed model with markers. Each marker name maps to the clips that have it, from the `markers` and `clip_files` of the `animator` field of all scene and prefab placements of the model. It uses an empty record if no placement has markers. The `cloth` map has one entry per placed model with a `physics_rig` that has a `cloth` list. It has the piece names of all scene and prefab placements of the model, so a model in two prefabs has the names of both. It uses an empty record if no rig has cloth. A scene or prefab file that does not parse stops `phi types` with the file and the JSON path, and the names watch logs one warning and keeps the last names file. When two placements give one marker of a clip other times, `phi types` writes the file and gives a warning, such as `assets/models/characters/harrow.glb: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.` The `fonts` list has each path of `[ui] fonts` in `phi.toml`, in sorted order, also before the file is there. A change to `phi.toml` updates the list while the game runs. The `audioBuses` list has each bus of `[audio.buses]` in `phi.toml`, in sorted order, and a change to `phi.toml` also updates it. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -1018,6 +1021,7 @@ The SDK calls take these names as types, so TypeScript finds a wrong name before
 | `AxisName` | `phi-engine/input` | `axes` | `Input.axis()`, `Input.vector()` |
 | `ScenePath` | `phi-engine/scene` | `scenes` | `Scene.change()` |
 | `LayerName` | `phi-engine/physics` | `layers` | The collider layers and masks in `this.scene.spawn()` |
+| `ClothName<M>` | `phi-engine/physics` | `cloth` | `rig.cloth(name)` of a `PhysicsRig` of model `M` |
 
 ```ts
 import { Input, Press } from "phi-engine/input";
@@ -1919,6 +1923,10 @@ The `spawn` command takes `particles`, with the fields of the `particles` of a s
 
 `particles_updates` in the step data has `{ id, particles }` for each known entity whose particles changed since the last step that the scripts accepted. `particles` is `null` when the entity no longer has `Particles`. A new entity gets no update, because its data has its particles. A failed step sends the same updates again.
 
+`rig_updates` in the step data has `{ id, rig }` for each model with a physics rig whose rig changed since the scripts accepted it. Rust leaves the field out when it is empty. `rig` has `model` (the model path), `state` (`off`, `limp`, `powered` or `blending`), `settled` (`phi_ragdoll::is_settled`), `parts`, in the order of the rig file, and `cloth`. Each part has the script `id` of its bone, `bone`, `above` (the index of the nearest part above it, or `null`), `started` (the part is free of the clip, also in a blend) and `kind`, the `Body.kind` of the part. The state is `off` with no started part, `blending` when a part blends back, `powered` when a part is powered, and else `limp`. A failed step sends all rigs again. The step after a `start_ragdoll` or `stop_ragdoll` sends the rig of its model again, also after a refused one. `cloth` is `null` while the cloth plugin is off. Else it has `name` and `enabled` of each piece, in the order of the `cloth` list of the rig. The model node of a prefab has `rig` with `model`, its `parts`, with `node` (the index of the node of the bone), `bone` and `above`, and `cloth`, also for a rig with only cloth. The rig of a new prefab is `off`, with kinematic parts and each piece on. The scripts send `set_cloth` with `id` (the model), `cloth` (the name of the piece) and one of `enabled`, `set` (a `ClothPatch` with the names of Rust, such as `stretch_stiffness`) or `reset: true`, and it goes through `SceneCommand::SetCloth`. The step after a `set_cloth` sends the rig of its model again, also after a refused one. A `set_cloth` of an entity that is gone gives `the scripts cannot change the cloth of unknown entity 12`. The SDK puts the kind of each part on its `Body3D` with no edit command, and a started part can reset its interpolation, as in Rust. `startRagdoll()` and `stopRagdoll()` of [`PhysicsRig`](#ragdolls) change the kinds of the parts in the same way, and send the op.
+
+Scripts send `start_ragdoll` with `id`, `from` (a bone name or `null`) and `strength`, and `stop_ragdoll` with `id` and `blend`. Each command makes one `SceneCommand::StartRagdoll` or `StopRagdoll`, so a script and an agent get the same checks and messages. A script ID that is not a known entity gives `the scripts cannot start or stop the ragdoll of unknown entity 12`. A failed script phase does not send its rig commands again.
+
 Scripts send `set_particles`, `clear_particles`, `set_particle_emitter` and `burst_particles`. They take the arguments of the RPC methods `particles.set`, `particles.clear`, `particles.set_emitter` and `particles.burst` (see [MCP_SPEC.md](MCP_SPEC.md)), with the script ID in `id`. Each command makes one `SceneCommand`. So a script and an agent get the same checks and messages. `set_particles` with `playing: true` plays a finished effect from the start. A stopped effect is finished when all its particles died, so a stop and then a play after that time also start the cycle again, with the bursts at time 0, the prewarm and the duration. A refused command does not stop the other commands of the phase, and a failed script phase does not send its particles commands again.
 
 ### Render view data
@@ -2026,6 +2034,8 @@ export class Lift extends Component {
 }
 ```
 
+The cloth of a model goes with its followed body in a teleport, with its shape and no speed. The followed body is the first dynamic body or character body at the anchor of the piece or above it, past the kinematic and fixed bodies. With no such body, it is the nearest body at the anchor or above it. A character that respawns thus keeps its scarf on its shoulders, also when its ragdoll starts or stops in the same phase. A model with no body at its anchor or above it, such as a flag on a pole with no body that a script moves, cannot teleport its cloth. The script must turn the piece off and on in the same phase with [`ClothPiece.enabled`](#cloth), so that the piece starts again from its rest shape at the new place.
+
 ### Joints
 
 A joint holds the body of an entity to the nearest body above it. Give it in the blueprint of a new entity. This drone has a panel on a hinge at the left edge of the panel:
@@ -2080,6 +2090,127 @@ The anchor and the axis are in the space of the entity. The angles are in degree
 - **A physics rig.** The rig owns the joints of its parts. If a script changes one, the error names the `physics_rig` field of the model.
 
 [Joints](ARCHITECTURE.md#joints) in ARCHITECTURE.md tells how physics uses them.
+
+### Ragdolls
+
+[PHYSICS_RIGS.md](PHYSICS_RIGS.md) has the fields of a rig and the rules for a game.
+
+A model with a `physics_rig` has hit boxes on its bones (see [Physics rigs](ARCHITECTURE.md#physics-rigs)). `PhysicsRig` of `phi-engine/physics` starts and stops its ragdoll. Make a key with `PhysicsRig.of(model)` and get the rig from the model entity with `entity.get(key)`. The call gives `null` if the entity has no rig, and an error if its model is another model, as `Animator.of()` does. This enemy is powered for a short time after a hit, and goes limp after a lethal hit:
+
+```ts
+import type { Vector3 } from "phi-engine/math";
+import { Physics, PhysicsRig, type RayHit } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export const HarrowRig = PhysicsRig.of("assets/models/characters/harrow.glb");
+
+export class HarrowHits extends Component {
+  private recover = 0;
+
+  hit(hit: RayHit, push: Vector3, lethal: boolean): void {
+    const rig = this.entity.findChild("Body")?.get(HarrowRig);
+    if (!rig) return;
+    if (lethal) {
+      rig.startRagdoll();
+      this.recover = 0; // Or the dead enemy gets up again.
+    } else {
+      rig.startRagdoll({ strength: 0.6 });
+      this.recover = 0.4;
+    }
+    Physics.applyImpulse(hit.entity, push, hit.point);
+  }
+
+  override onFixedUpdate(dt: number): void {
+    if (this.recover <= 0) return;
+    this.recover -= dt;
+    if (this.recover <= 0) this.entity.findChild("Body")?.get(HarrowRig)?.stopRagdoll({ blend: 0.3 });
+  }
+}
+```
+
+- `startRagdoll({ strength, from })` makes the parts free of the clip. `strength` is from 0 (limp, the default) to 1 (stiff), so the parts follow the clip with a spring. `from` starts only the part on that bone and the parts below it. A second start adds the parts that have not started and sets the strength on all started parts.
+- The started parts are `dynamic` in `Body3D.kind` at once, so `Physics.applyImpulse()` on a part in the same phase moves it. This change is no edit of the part.
+- `stopRagdoll({ blend })` blends the started parts back to the clip in `blend` seconds (default 0.2). A stop of a rig that is off changes nothing.
+- `ragdoll` is `'off'`, `'limp'`, `'powered'` or `'blending'`, and `settled` is `true` when the rig is limp or powered and each started part sleeps. Both give the state at the start of the script phase, so a start shows in the next phase. A part on a moving lift never sleeps, so a game that removes bodies also needs a timer.
+- If the step of a start or a stop throws, Rust does not get the command, and the next phase has the rig and the kinds of its parts as Rust has them.
+
+| Call | Error |
+| :--- | :--- |
+| `startRagdoll({ strength: 2 })` | `RangeError: PhysicsRig.startRagdoll needs a strength from 0 to 1. It got 2.` |
+| `startRagdoll({ from })`, a bone with no part | `RangeError: The rig of assets/models/characters/harrow.glb has no part on neck. It has Hips, Spine02, Head.` |
+| `startRagdoll()`, a part below another with no joint | `Error: The part Head has no joint, so this rig cannot start a ragdoll. Add a joint to its part in physics_rig.` |
+| `stopRagdoll({ blend: -1 })` | `RangeError: PhysicsRig.stopRagdoll needs a finite blend time of 0 or more seconds. It got -1.` |
+
+A wrong call throws and changes nothing.
+
+### Cloth
+
+[The cloth list](ARCHITECTURE.md#the-cloth-list) has the fields of a piece of cloth.
+
+`rig.cloth(name)` of a [`PhysicsRig`](#ragdolls) gives the piece with that name from the `cloth` list of the rig, as a `ClothPiece` of `phi-engine/physics`. Get the rig with `entity.get(PhysicsRig.of(model))` on the model entity. A rig with only cloth works with only `cloth = true` in `[plugins]` of `phi.toml`. Each call of the rig checks its own plugin, so Rust refuses `startRagdoll()` of that rig with the error of the ragdoll plugin. TypeScript checks the name. `ClothName<M>` from `phi types` has the piece names of model `M`, so a misspelt name is a TypeScript error. A JavaScript game has no names file, so it gets the error of the call.
+
+A respawn needs no cloth call. The cloth goes with the body of the character in the teleport (see [Teleport a Body](#teleport-a-body)):
+
+```ts
+import type { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+export class Respawn extends Component {
+  moveTo(at: Vector3): void {
+    this.transform3d.position = at;
+    Physics.resetPhysicsInterpolation(this.entity);
+  }
+}
+```
+
+A cutscene turns the tail of the hero off, so the tail follows the clip, and turns it on again at the end:
+
+```ts
+import { PhysicsRig } from 'phi-engine/physics';
+
+export const HeroRig = PhysicsRig.of('assets/models/hero.glb');
+```
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+import { HeroRig } from './HeroRig';
+
+export class Cutscene extends Component {
+  begin(): void {
+    const tail = this.entity.findChild('Body')?.get(HeroRig)?.cloth('tail_a');
+    if (tail) tail.enabled = false;
+  }
+
+  end(): void {
+    const tail = this.entity.findChild('Body')?.get(HeroRig)?.cloth('tail_a');
+    if (tail) tail.enabled = true;
+  }
+}
+```
+
+- `enabled` turns the piece off and on. A piece that is off has no soft body, and its bones follow the clip. A piece that comes on starts again from its rest shape at the current place of the model. Each write sends a change, also a write of the same value. So `enabled = false` and then `enabled = true` in one phase start the piece again at the new place, for example after a teleport of a model with no body.
+- `set(patch)` changes the values of the piece and keeps its particles where they are. `ClothPatch` has `stretchStiffness` and `bendStiffness` (above 0 up to 1), `damping` (0 or more), `mass` (above 0, in kilograms, for the whole piece) and `mask` (the layers of `phi.toml` that the piece collides with). A value that is not in the patch keeps its current value. The values stay until `reset()`, also while the piece is off. An empty patch changes nothing.
+- `reset()` gives the piece the values of the rig file again.
+- `enabled` gives the state at the start of the script phase, as the getters of `Animator` do. So a write shows in the next phase.
+- A change goes to Rust at the end of the script phase. A piece of a prefab that a script spawns in the same phase also takes the change.
+
+| Call | Error |
+| :--- | :--- |
+| `rig.cloth('tail_c')` | `RangeError: The rig of assets/models/hero.glb has no cloth tail_c. Did you mean tail_a?` |
+| `rig.cloth('cape')` | `RangeError: The rig of assets/models/hero.glb has no cloth cape. It has tail_a, tail_b.` |
+| `rig.cloth('tail_a')`, a rig with no cloth list | `RangeError: The rig of assets/models/hero.glb has no cloth tail_a. Give its model placement a physics_rig with a cloth list.` |
+| `set({ stretchStiffness: 0 })` | `RangeError: ClothPiece.set needs a stretchStiffness above 0 up to 1. It got 0.` |
+| `set({ damping: NaN })` | `RangeError: ClothPiece.set needs a damping of 0 or more. It got NaN.` |
+| `set({ mass: 0 })` | `RangeError: ClothPiece.set needs a mass above 0 in kilograms. It got 0.` |
+| `set({ stiffnes: 1 })` | `TypeError: ClothPiece.set does not know the option 'stiffnes'. Did you mean 'stretchStiffness'?` |
+| `set({ mass: '1' })` | `TypeError: ClothPiece.set needs mass as a number. It got string.` The same form for `null`. |
+| `set({ mask: ['wrold'] })` | `RangeError: ClothPiece.set has an unknown layer wrold. Did you mean world?` |
+| `piece.enabled = 1` | `TypeError: ClothPiece.enabled needs a boolean. It got number.` |
+| `rig.cloth('tail_a')` with the cloth plugin off | `Error: PhysicsRig.cloth needs the cloth plugin. Set cloth = true in [plugins] of phi.toml.` |
+
+A wrong call throws and changes nothing.
 
 ### Character movement
 
@@ -2375,6 +2506,8 @@ Rust keeps a copy of the shared data that the scripts last had ([ADR 0018](adr/0
 - If a script sets its old value again, the scripts send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, x is 0 in Rust.
 
 Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed`. A render part also gives all render data of the entity, and a physics part gives all physics data. A body pose is not a change, because the scripts get it in `body_poses` or `body_poses_2d`. A NaN value in a render or physics part is not equal to itself, so Rust sends that part again in each phase until the value changes.
+
+Protocol 49 gives the 3D transform of some bones only when a script reads it. Such a bone has a `ClipPose` and no body, as a free bone of cloth has ([ADR 0018](adr/0018-show-tool-changes-to-scripts.md)). Its transform is not in `entity_updates`. `local_reads` lists these entities in each phase, and Rust leaves out an empty list. The first read or write of a field of the `Transform3D` of such an entity in a phase calls `__phiLocalTransform(id)`, which gives the transform at the start of the phase as JSON, or `null`. The value replaces the script value with the rule of `entity_updates`, so a script change that Rust does not have yet stays. A `Transform3D` that a script keeps from an earlier phase also gets the value. A new `Transform3D` for such an entity and the compare of the flush read first, so the flush sends only the changes of the scripts. When Rust stops posing the bone, it sends the transform in `entity_updates`, also if the transform did not change. A bone that Rust removed, and each bone at the end of a scene, gives the transform of the last successful step, and the runtime reads it before it removes the entity.
 
 The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera, view layer, body, collider or character body, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values. When another tool changes the dimension of an entity, `get(Type)` gives a new body or character body of the other class. The kept object of the old class then keeps its old values, as after a removal.
 

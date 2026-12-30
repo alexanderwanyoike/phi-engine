@@ -58,7 +58,8 @@ fn child_that_ends_during_a_write() {
     };
     let end_after = |step: &str| {
         if end == step {
-            std::process::abort();
+            // An exit runs no destructors. An abort would leave a core file for the crash traces of CI.
+            std::process::exit(1);
         }
     };
     let folder = SaveFolder::new(&game_folder(Path::new(&folder), GAME));

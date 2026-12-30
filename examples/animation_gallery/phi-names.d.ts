@@ -43,6 +43,7 @@ declare module "phi-engine/game" {
         "step": "Walk";
       };
     };
+    cloth: Record<never, never>;
     emitters: {
       "assets/effects/hit-sparks.vfx": "sparks";
     };

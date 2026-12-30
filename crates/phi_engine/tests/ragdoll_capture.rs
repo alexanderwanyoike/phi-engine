@@ -1,4 +1,5 @@
-//! A walking character falls as a limp ragdoll in the picture, with no jump at the start.
+//! A walking character falls as a limp ragdoll in the picture, with no jump at the start, and
+//! blends back to its walk with no jump at the stop.
 
 #[path = "../../phi_scene/tests/gltf_fixture/block_character.rs"]
 mod block_character;
@@ -167,13 +168,17 @@ fn render(app: &mut App) -> Vec<u8> {
     })
 }
 
-fn head_height(app: &App) -> f32 {
-    let head = named(app, "Head");
-    world_transform_3d(&app.world, head)
+fn world_position(app: &App, name: &str) -> phi_core::Vec3 {
+    let entity = named(app, name);
+    world_transform_3d(&app.world, entity)
         .unwrap()
         .0
         .translation
-        .y
+        .into()
+}
+
+fn head_height(app: &App) -> f32 {
+    world_position(app, "Head").y
 }
 
 fn differing_pixels(first: &[u8], second: &[u8]) -> usize {
@@ -245,3 +250,199 @@ fn a_walking_character_falls_as_a_limp_ragdoll_with_no_jump() {
         "the head falls from {standing} to {fallen}"
     );
 }
+
+/// The steps of the fall before the stop, and of the blend back.
+const FALL_STEPS: u32 = 60;
+const BLEND_STEPS: u32 = 30;
+
+#[test]
+fn a_limp_ragdoll_blends_back_to_its_walk_with_no_jump() {
+    let mut app = build();
+    let id = named(&app, "Body").to_u64();
+    command(
+        &mut app,
+        json!({ "type": "play_animation", "id": id, "clip": "Walk", "loop": true }),
+    );
+    step(&mut app, WALK_STEPS);
+    let walking = render(&mut app);
+    step(&mut app, 1);
+    let walked = differing_pixels(&walking, &render(&mut app));
+    let standing = head_height(&app);
+    command(&mut app, json!({ "type": "start_ragdoll", "id": id }));
+    step(&mut app, FALL_STEPS);
+    let lying = render(&mut app);
+    let fallen = head_height(&app);
+    // A game moves the character to the hips, and then stops the ragdoll.
+    let (hips, hero) = (world_position(&app, "Hips"), named(&app, "Hero").to_u64());
+    let feet = world_position(&app, "Hero").y;
+    command(
+        &mut app,
+        json!({ "type": "set_world_position", "id": hero, "position": [hips.x, feet, hips.z] }),
+    );
+    command(
+        &mut app,
+        json!({ "type": "stop_ragdoll", "id": id, "blend": BLEND_STEPS as f32 * DT }),
+    );
+    step(&mut app, 1);
+    let stopped = render(&mut app);
+    step(&mut app, BLEND_STEPS / 2);
+    let blending = render(&mut app);
+    step(&mut app, BLEND_STEPS);
+    let up = render(&mut app);
+    if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
+        let pictures = [&lying, &stopped, &blending, &up];
+        let mut row = image::RgbaImage::new(WIDTH * 4, HEIGHT);
+        for (index, picture) in pictures.into_iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("ragdoll-blend.png")).unwrap();
+    }
+
+    let moved = differing_pixels(&lying, &stopped);
+    let rose = differing_pixels(&lying, &up);
+    // The first of 30 blend steps changes no more pixels than two steps of the walk.
+    assert!(
+        moved <= 2 * walked,
+        "{moved} pixels change at the stop, and {walked} in a step of the walk"
+    );
+    assert!(rose > 4 * walked, "{rose} pixels change in the blend");
+    let up_height = head_height(&app);
+    assert!(
+        fallen < standing - 0.8,
+        "the head falls from {standing} to {fallen}"
+    );
+    assert!(
+        (up_height - standing).abs() < 0.05,
+        "the head gets back to {up_height} and not to {standing}"
+    );
+}
+
+/// The pictures of the step before the start, 20 steps after it and one second after it, and the
+/// world positions of the leg blocks and the head then.
+struct FromRun {
+    pictures: [Vec<u8>; 3],
+    legs: [phi_core::Vec3; 2],
+    head: phi_core::Vec3,
+}
+
+fn run_from(start: bool) -> FromRun {
+    let mut app = build();
+    let id = named(&app, "Body").to_u64();
+    command(
+        &mut app,
+        json!({ "type": "play_animation", "id": id, "clip": "Walk", "loop": true }),
+    );
+    step(&mut app, WALK_STEPS);
+    let before = render(&mut app);
+    if start {
+        command(
+            &mut app,
+            json!({ "type": "start_ragdoll", "id": id, "from": "Spine" }),
+        );
+    }
+    step(&mut app, 20);
+    let falling = render(&mut app);
+    step(&mut app, 40);
+    let later = render(&mut app);
+    FromRun {
+        pictures: [before, falling, later],
+        legs: [
+            world_position(&app, "LegLeft"),
+            world_position(&app, "LegRight"),
+        ],
+        head: world_position(&app, "Head"),
+    }
+}
+
+#[test]
+fn a_start_from_the_spine_lets_the_upper_body_fall_while_the_legs_walk() {
+    let (limp, plain) = (run_from(true), run_from(false));
+    if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
+        let mut row = image::RgbaImage::new(WIDTH * 3, HEIGHT);
+        for (index, picture) in limp.pictures.iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("ragdoll-from.png")).unwrap();
+    }
+    assert_eq!(limp.legs, plain.legs, "the legs walk on the clip");
+    // The upper body slumps over the hips that walk on.
+    let apart = limp.head.distance(plain.head);
+    assert!(apart > 0.2, "the head stays {apart} m from its clip");
+}
+
+/// The pictures at the hit, 4 steps after it and one second after it, and the world positions of
+/// the left hand and the head then.
+struct HitRun {
+    pictures: [Vec<u8>; 3],
+    hands: [phi_core::Vec3; 3],
+    heads: [phi_core::Vec3; 3],
+}
+
+fn run_hit(hit: bool) -> HitRun {
+    let mut app = build();
+    let id = named(&app, "Body").to_u64();
+    command(
+        &mut app,
+        json!({ "type": "play_animation", "id": id, "clip": "Walk", "loop": true }),
+    );
+    step(&mut app, WALK_STEPS);
+    command(
+        &mut app,
+        json!({ "type": "start_ragdoll", "id": id, "strength": 0.5 }),
+    );
+    step(&mut app, 20);
+    let hand = |app: &App| {
+        let arm = world_transform_3d(&app.world, named(app, "ArmLeft")).unwrap();
+        arm.0.transform_point3(phi_core::Vec3::new(0.0, -0.66, 0.0))
+    };
+    let mut pictures = Vec::new();
+    let (mut hands, mut heads) = (Vec::new(), Vec::new());
+    for steps in [0, 4, 60] {
+        if steps == 4 && hit {
+            let arm = named(&app, "ArmLeft").to_u64();
+            command(
+                &mut app,
+                json!({ "type": "apply_impulse", "id": arm, "impulse": [0, 0, 30] }),
+            );
+        }
+        step(&mut app, steps);
+        pictures.push(render(&mut app));
+        hands.push(hand(&app));
+        heads.push(world_position(&app, "Head"));
+    }
+    HitRun {
+        pictures: pictures.try_into().unwrap(),
+        hands: hands.try_into().unwrap(),
+        heads: heads.try_into().unwrap(),
+    }
+}
+
+#[test]
+fn a_hit_on_a_powered_arm_turns_it_while_the_model_walks_on() {
+    let (hit, plain) = (run_hit(true), run_hit(false));
+    if let Some(dir) = std::env::var_os("PHI_RAGDOLL_CAPTURE_DIR") {
+        let mut row = image::RgbaImage::new(WIDTH * 3, HEIGHT);
+        for (index, picture) in hit.pictures.iter().enumerate() {
+            let picture = image::RgbaImage::from_raw(WIDTH, HEIGHT, picture.clone()).unwrap();
+            image::imageops::replace(&mut row, &picture, i64::from(WIDTH) * index as i64, 0);
+        }
+        row.save(Path::new(&dir).join("ragdoll-powered-hit.png"))
+            .unwrap();
+    }
+    let swung = hit.hands[1].distance(plain.hands[1]);
+    assert!(swung > 0.1, "the hit moves the hand only {swung} m");
+    let back = hit.hands[2].distance(plain.hands[2]);
+    assert!(
+        back < 0.05,
+        "the hand is {back} m from its walk one second later"
+    );
+    for index in 0..3 {
+        let drop = plain.heads[index].y - hit.heads[index].y;
+        assert!(drop.abs() < 0.05, "the head drops {drop} m");
+    }
+}
+
+#[path = "ragdoll_capture/powered_lean.rs"]
+mod powered_lean;

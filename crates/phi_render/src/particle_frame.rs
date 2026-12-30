@@ -1,5 +1,5 @@
 use phi_asset::{AssetPath, AssetServer};
-use phi_core::World;
+use phi_core::{Entity, World};
 use phi_scene::{
     LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleEffect, ParticleInstance,
     ParticlePlace, ParticleQuadKind, Particles,
@@ -12,7 +12,8 @@ use crate::{draw_order_2d, Camera3DDesc, Msaa};
 #[derive(Debug, Clone, Default)]
 pub struct ParticleFrame {
     pub draws: ParticleDraws,
-    /// The view layer bit of the entity of each draw, in the order of `draws.draws`.
+    /// The view layer bit of the entity of each draw, in the order of `draws.draws`. A draw of a
+    /// hidden tree has the bit 0, which is on no mask, so a capture can show it again later.
     pub layer_bits: Vec<u32>,
     /// True when an entity uses a loaded effect with an emitter that has soft edges. It does
     /// not change when emitters go on or off the screen, so the depth targets that soft edges
@@ -29,6 +30,7 @@ impl ParticleFrame {
         draws: ParticleDraws,
         camera: &Camera3DDesc,
         msaa: Msaa,
+        visible: fn(&World, Entity) -> bool,
     ) -> Self {
         let (soft_effects, soft_effect_paths) = soft_effects(world, msaa != Msaa::Off);
         Self {
@@ -36,7 +38,7 @@ impl ParticleFrame {
             soft_effect_paths,
             ..Self::default()
         }
-        .with_draws(world, draws, camera)
+        .with_draws(world, draws, camera, visible)
     }
 
     pub(crate) fn with_draws(
@@ -44,18 +46,28 @@ impl ParticleFrame {
         world: &World,
         mut draws: ParticleDraws,
         camera: &Camera3DDesc,
+        visible: fn(&World, Entity) -> bool,
     ) -> Self {
         sort_alpha_far_to_near(&mut draws, camera);
-        let layer_bits = draws
+        Self { draws, ..self }.with_layer_bits(world, visible)
+    }
+
+    /// Reads the view layer and the visibility of each draw from the world again.
+    pub(crate) fn with_layer_bits(
+        self,
+        world: &World,
+        visible: fn(&World, Entity) -> bool,
+    ) -> Self {
+        let layer_bits = self
+            .draws
             .draws
             .iter()
-            .map(|draw| layer_bit(world, draw.entity))
+            .map(|draw| match visible(world, draw.entity) {
+                true => layer_bit(world, draw.entity),
+                false => 0,
+            })
             .collect();
-        Self {
-            draws,
-            layer_bits,
-            ..self
-        }
+        Self { layer_bits, ..self }
     }
 
     /// The 3D draws on the view layers of the camera with the view depth of their emitter

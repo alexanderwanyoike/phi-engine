@@ -11,22 +11,25 @@ use super::compound_colliders::collect_parts;
 use super::dim::rapier::dynamics::RigidBody;
 use super::dim::rapier::parry::partitioning::Bvh;
 use super::dim::{
-    self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, Collider, InterpolatedPose,
-    PhysicsTeleport, RapierWorld, Vect,
+    self, has_interpolated_body, rapier_math, BodyImpulses, BodyPoses, ClothSync, Collider,
+    InterpolatedPose, PhysicsTeleport, RapierWorld, Vect,
 };
+use super::drives::{Drives, ThisStep};
 use super::event_collector::EventCollector;
 use super::excepted_pairs::ExceptedPairs;
 use super::joints::Joints;
 use super::refused_mix::RefusedMix;
 use super::teleports::Teleports;
-use crate::PhysicsSettings;
+use crate::{PhysicsCounts, PhysicsSettings};
 
 #[derive(Default)]
 pub struct PhysicsWorld {
     pub(super) rapier: RapierWorld,
     pub(super) bodies: BTreeMap<u32, PhysicsBody>,
     joints: Joints,
+    drives: Drives,
     excepted_pairs: ExceptedPairs,
+    pub(super) cloth: ClothSync,
     scene_revision: SceneRevision,
     events: EventCollector,
     query_bvh: Option<Bvh>,
@@ -148,8 +151,10 @@ impl PhysicsWorld {
                 }
             }
         }
-        self.excepted_pairs
+        let changed = self
+            .excepted_pairs
             .sync(world, &self.bodies, &mut self.rapier);
+        self.cloth.wake_models(&changed, &mut self.rapier);
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
@@ -173,6 +178,14 @@ impl PhysicsWorld {
         self.sync(world, KinematicSync::Move);
         update_joint_rests(world);
         self.joints.sync(world, &self.bodies, &mut self.rapier);
+        let this_step = ThisStep {
+            dt: world.resource_or_default::<Time>().fixed_dt,
+            gravity: dim::gravity(world.resource_or_default::<PhysicsSettings>()),
+        };
+        self.drives
+            .sync(world, &self.bodies, &mut self.rapier, this_step);
+        self.cloth
+            .sync(world, &self.query_layers, &self.bodies, &mut self.rapier);
         for body in self.bodies.values_mut() {
             body.is_placed = false;
         }
@@ -215,23 +228,26 @@ impl PhysicsWorld {
             .query::<InterpolatedPose>()
             .into_iter()
             .filter_map(|(entity, _)| {
-                (!self.bodies.get(&entity.index).is_some_and(|body| {
+                let moves = self.bodies.get(&entity.index).is_some_and(|body| {
                     body.entity == entity
                         && body.is_moving()
                         && has_interpolated_body(world, entity)
-                }))
-                .then_some(entity)
+                });
+                (!moves && !dim::has_owned_pose_history(world, entity)).then_some(entity)
             })
             .collect();
         for entity in stale {
             world.remove_component::<InterpolatedPose>(entity);
         }
         let mut events = Vec::new();
-        if !self.bodies.is_empty() || self.events.has_known_colliders() {
+        if !self.bodies.is_empty()
+            || self.events.has_known_colliders()
+            || self.cloth.has_soft_bodies()
+        {
             let settings = world.resource_or_default::<PhysicsSettings>().clone();
-            self.set_gravity(dim::gravity(&settings));
+            self.set_gravity(this_step.gravity);
             let parameters = &mut self.rapier.integration_parameters;
-            parameters.dt = world.resource_or_default::<Time>().fixed_dt;
+            parameters.dt = this_step.dt;
             parameters.normalized_max_corrective_velocity = dim::MAX_CORRECTION_SPEED;
             events = self
                 .events
@@ -257,6 +273,7 @@ impl PhysicsWorld {
                 }
             }
             poses.0.sort_unstable_by_key(|pose| pose.entity.index);
+            self.cloth.write_back(world, &self.bodies, &self.rapier);
             for body in self.bodies.values_mut() {
                 if body.is_moving() && has_interpolated_body(world, body.entity) {
                     let mut interpolation = world
@@ -301,7 +318,8 @@ impl PhysicsWorld {
             .collect()
     }
 
-    /// Rapier does not apply a new gravity to a body that sleeps, so a change wakes the bodies.
+    /// Rapier does not apply a new gravity to a body or a soft body that sleeps, so a change wakes
+    /// them.
     fn set_gravity(&mut self, gravity: Vect) {
         if self.last_gravity.is_some_and(|last| last != gravity) {
             for body in self.bodies.values() {
@@ -309,9 +327,32 @@ impl PhysicsWorld {
                     self.rapier.bodies[body.handle].wake_up(true);
                 }
             }
+            self.cloth.wake_up(&mut self.rapier);
         }
         self.last_gravity = Some(gravity);
         self.rapier.gravity = rapier_math::vector(gravity);
+    }
+
+    /// The body is dynamic in Rapier and sleeps, as the last sync left it. Rapier also lets a
+    /// kinematic body with no speed sleep, and the change to dynamic wakes the body, so it sleeps
+    /// again only after its steps as a dynamic body.
+    pub fn is_settled(&self, entity: Entity) -> bool {
+        self.body(entity)
+            .is_some_and(|body| body.is_dynamic() && body.is_sleeping())
+    }
+
+    /// For tests and diagnostics.
+    pub fn counts(&self) -> PhysicsCounts {
+        PhysicsCounts {
+            bodies: self.rapier.bodies.len(),
+            colliders: self.rapier.colliders.len(),
+            joints: self.rapier.impulse_joints().count(),
+        }
+    }
+
+    /// For tests and diagnostics: the particles of cloth attached to a body.
+    pub fn cloth_attachments(&self) -> usize {
+        self.cloth.attachments(&self.rapier)
     }
 
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
@@ -332,7 +373,9 @@ impl PhysicsWorld {
             self.rapier = RapierWorld::default();
             self.bodies.clear();
             self.joints = Joints::default();
+            self.drives = Drives::default();
             self.excepted_pairs = ExceptedPairs::default();
+            self.cloth.clear();
             self.events = EventCollector::default();
             self.query_bvh = None;
         }

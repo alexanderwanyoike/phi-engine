@@ -1,4 +1,5 @@
 //! After a start, physics is the one writer of each bone with a part, and the clip of the others.
+//! In a blend back, the ragdoll writes the parts before the physics step.
 
 mod support;
 
@@ -6,7 +7,7 @@ use phi_core::Transform3D;
 use phi_scene::ClipPose;
 use support::figure_scene::{ball, model, PARTS, SPINE};
 use support::probes::probes;
-use support::ragdoll_app::{app, named, start, Script, DT};
+use support::ragdoll_app::{app, named, start, stop, Script, DT};
 
 /// The step of the start, in the key span from 0.25 to 0.5 seconds of the clip.
 const START: u32 = 20;
@@ -68,5 +69,38 @@ fn the_clip_pose_of_a_limp_part_follows_the_clip() {
             .get_component::<Transform3D>(named(&plain.world, bone))
             .copied();
         assert_eq!(clip.map(|clip| clip.0), pose, "{bone}");
+    }
+}
+
+#[test]
+fn a_part_that_blends_has_the_ragdoll_as_its_one_writer() {
+    const STOP: u32 = 30;
+    // The blend of 0.1 seconds ends in the 6th step.
+    const END: u32 = STOP + 5;
+    let mut script = Script::default();
+    script.fixed.insert(START, vec![start()]);
+    script.fixed.insert(STOP, vec![stop(0.1)]);
+    let mut app = app(vec![model([0.0; 3], 1.0, ball())], script, "Sway", 0.0);
+    app.step_frames(STEPS, DT);
+    let probes = probes(&app);
+    for step in STOP..=END {
+        let index = step as usize - 1;
+        for part in PARTS {
+            let before = probes.after_script[index].bones[part].local;
+            let blended = probes.after_clip[index].bones[part].local;
+            let stepped = probes.after_step[index].bones[part].local;
+            assert_ne!(
+                blended, before,
+                "step {step}: the blend does not write {part}"
+            );
+            assert_eq!(stepped, blended, "step {step}: physics writes {part}");
+        }
+    }
+    for part in PARTS {
+        let entity = named(&app.world, part);
+        assert!(
+            app.world.get_component::<ClipPose>(entity).is_none(),
+            "{part}"
+        );
     }
 }

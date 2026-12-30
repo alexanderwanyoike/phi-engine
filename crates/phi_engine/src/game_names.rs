@@ -2,10 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
-use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of};
+use phi_scene::{
+    effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of, ModelInstanceNode,
+};
 use phi_ui::UiAction;
 
 use crate::marker_names::MarkerNames;
+use crate::placement_files::PlacementFiles;
 use crate::project::{ProjectError, ProjectManifest};
 use crate::project_sources::ProjectSources;
 
@@ -37,6 +40,8 @@ pub struct GameNames {
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
     markers: MarkerNames,
+    /// The cloth names of the `physics_rig` of each placed model, from all its placements.
+    cloth: BTreeMap<String, BTreeSet<String>>,
     emitters: BTreeMap<String, BTreeSet<String>>,
     /// The kind of each material: `mesh`, `screen` or `sky`.
     materials: BTreeMap<String, String>,
@@ -77,6 +82,8 @@ impl GameNames {
         read_asset: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
     ) -> Result<Self, ProjectError> {
         let input = &manifest.input;
+        let placements = PlacementFiles::read(scenes, prefabs)?;
+        let placements = placements.placements();
         let mut names = Self {
             actions: input
                 .actions
@@ -106,7 +113,8 @@ impl GameNames {
             effects: BTreeSet::new(),
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
-            markers: MarkerNames::read(scenes, prefabs)?,
+            markers: MarkerNames::collect(placements.iter().copied()),
+            cloth: cloth_names(&placements),
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
             cube_maps: BTreeSet::new(),
@@ -204,6 +212,11 @@ impl GameNames {
             .map(|(model, names)| (model, names.iter()));
         push_name_map(&mut text, "bones", bones);
         self.markers.push_typescript(&mut text);
+        let cloth = self
+            .cloth
+            .iter()
+            .map(|(model, names)| (model, names.iter()));
+        push_name_map(&mut text, "cloth", cloth);
         let emitters = self
             .emitters
             .iter()
@@ -220,6 +233,21 @@ impl GameNames {
         text.push_str(FOOTER);
         text
     }
+}
+
+fn cloth_names(placements: &[(&str, &ModelInstanceNode)]) -> BTreeMap<String, BTreeSet<String>> {
+    let mut models: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (_, placement) in placements {
+        let Some(rig) = &placement.physics_rig else {
+            continue;
+        };
+        if rig.cloth.is_empty() {
+            continue;
+        }
+        let names = models.entry(placement.model.to_string()).or_default();
+        names.extend(rig.cloth.iter().map(|piece| piece.name.clone()));
+    }
+    models
 }
 
 /// Writes `kind` as a union of `names`, or `never` when there are none.
@@ -370,6 +398,52 @@ mod tests {
         .unwrap();
         assert!(
             text.contains("      \"assets/models/hero.glb\": {\n        \"contact\": \"Punch\" | \"Run\";\n      };\n"),
+            "{text}"
+        );
+    }
+
+    /// A prefab file with one placement of the hero model with a rig with these pieces of cloth.
+    fn cloth_prefab(pieces: &[&str]) -> String {
+        let cloth: Vec<serde_json::Value> = pieces
+            .iter()
+            .map(|name| {
+                serde_json::json!({ "name": name, "bones": ["A_0_0", "A_0_1"], "columns": 2, "pinned_rows": 1 })
+            })
+            .collect();
+        let rig = serde_json::json!({ "layers": [], "mask": [], "cloth": cloth });
+        format!(r#"{{ "version": 25, "root": {{ "model": "{HERO}", "physics_rig": {rig} }} }}"#)
+    }
+
+    #[test]
+    fn a_model_in_two_prefabs_has_the_cloth_names_of_both() {
+        let first = cloth_prefab(&["tail_a"]);
+        let second = cloth_prefab(&["tail_a", "cape"]);
+        let text = placement_names(
+            &[],
+            &[("prefabs/a.pfb", &first), ("prefabs/b.pfb", &second)],
+        )
+        .unwrap();
+        assert!(
+            text.contains(&format!(
+                "    cloth: {{\n      \"{HERO}\": \"cape\" | \"tail_a\";\n    }};\n"
+            )),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_placement_with_no_rig_or_no_cloth_gives_no_cloth_names() {
+        let scene = hero_scene("{}");
+        let prefab = format!(
+            r#"{{ "version": 25, "root": {{ "model": "{HERO}", "physics_rig": {{ "layers": [], "mask": [], "parts": [] }} }} }}"#
+        );
+        let text = placement_names(
+            &[("scenes/main.scn", &scene)],
+            &[("prefabs/a.pfb", &prefab)],
+        )
+        .unwrap();
+        assert!(
+            text.contains("    cloth: Record<never, never>;\n"),
             "{text}"
         );
     }
@@ -708,6 +782,7 @@ declare module "phi-engine/game" {
     clips: Record<never, never>;
     bones: Record<never, never>;
     markers: Record<never, never>;
+    cloth: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
     cubeMaps: never;

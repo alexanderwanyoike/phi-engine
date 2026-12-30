@@ -48,6 +48,7 @@ declare module "phi-engine/game" {
     clips: Record<never, never>;
     bones: Record<never, never>;
     markers: Record<never, never>;
+    cloth: Record<never, never>;
     emitters: {
       "assets/effects/lamp-sparks.vfx": "embers";
     };

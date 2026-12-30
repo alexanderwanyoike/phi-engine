@@ -26,6 +26,7 @@ mod display_call_error;
 mod display_calls;
 mod entity_write;
 mod image_sizes;
+mod local_reads;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
@@ -74,6 +75,7 @@ mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;
 mod wire_render_data;
+mod wire_rig;
 mod wire_saves;
 mod wire_sprite2d;
 mod wire_texture_link;

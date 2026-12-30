@@ -73,7 +73,7 @@ class PlayErrors extends Component {
     expectError(
       () => body.get({ model } as unknown as ReturnType<typeof Animator.of>),
       TypeError,
-      'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+      'get() needs a data class, Animator.of(model), Particles.of(effect) or PhysicsRig.of(model).',
     );
     expectError(
       () => animator.play('Run', { speed: null as unknown as number }),

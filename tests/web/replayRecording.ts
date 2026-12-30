@@ -55,3 +55,10 @@ export const readJumpBufferRecording = (): Promise<Recording> => readRecording('
 
 export const readPlatformer2dRecording = (): Promise<Recording> =>
   readRecording('platformer-2d.jsonl');
+
+/** The desktop states of a fixture folder, one JSON state on each line of `recording.jsonl`. */
+export const readStates = async (folder: string): Promise<GameState[]> =>
+  (await readFile(join(folder, 'recording.jsonl'), 'utf8'))
+    .trimEnd()
+    .split('\n')
+    .map((line) => JSON.parse(line) as GameState);

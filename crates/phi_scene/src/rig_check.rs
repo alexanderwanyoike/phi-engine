@@ -6,7 +6,10 @@ use phi_names::nearest_name;
 use crate::model_placement_node::{first_bone, model_placement_nodes, ModelPlacementNode};
 use crate::physics::{rig_field, RIG_FIELD};
 use crate::prepared_models::PreparedModel;
-use crate::{CollisionLayerNames, ModelInstanceNode, RagdollsEnabled, ScenePhysicsError};
+use crate::rig_cloth_check::check_cloth_bones;
+use crate::{
+    ClothEnabled, CollisionLayerNames, ModelInstanceNode, RagdollsEnabled, ScenePhysicsError,
+};
 
 /// Checks the `physics_rig` field of the placement at `path` with its loaded model, before any
 /// entity of the scene or prefab exists.
@@ -26,6 +29,13 @@ pub(crate) fn check_rig(
             "ragdolls are off. Set ragdoll = true in [plugins] of phi.toml.",
         ));
     }
+    if !rig.cloth.is_empty() && world.get_resource::<ClothEnabled>().is_none() {
+        return Err(ScenePhysicsError::new(
+            path,
+            rig_field("cloth"),
+            "cloth is off. Set cloth = true in [plugins] of phi.toml.",
+        ));
+    }
     let default_layers = CollisionLayerNames::default();
     let layers = world
         .get_resource::<CollisionLayerNames>()
@@ -36,17 +46,7 @@ pub(crate) fn check_rig(
     let mut bones = Vec::with_capacity(rig.parts.len());
     for (index, part) in rig.parts.iter().enumerate() {
         let field = rig_field(format_args!("parts[{index}].bone"));
-        let Some(bone) = first_bone(&nodes, &part.bone) else {
-            let message = format!(
-                "{} has no bone {}.{}",
-                instance.model,
-                part.bone,
-                nearest_bone(&nodes, &part.bone)
-                    .map(|name| format!(" Did you mean {name}?"))
-                    .unwrap_or_default()
-            );
-            return Err(ScenePhysicsError::new(path, field, message));
-        };
+        let bone = find_bone(instance, &nodes, &part.bone, path, &field)?;
         if let Some(other) = parts.insert(bone, index) {
             let message = format!("{} already has the part parts[{other}]", part.bone);
             return Err(ScenePhysicsError::new(path, field, message));
@@ -69,7 +69,27 @@ pub(crate) fn check_rig(
             ));
         }
     }
-    Ok(())
+    check_cloth_bones(instance, rig, &nodes, &parts, path)
+}
+
+/// The index of the bone `name`, or the error of the field with the nearest bone name.
+pub(crate) fn find_bone(
+    instance: &ModelInstanceNode,
+    nodes: &[ModelPlacementNode],
+    name: &str,
+    path: &str,
+    field: &str,
+) -> Result<usize, ScenePhysicsError> {
+    first_bone(nodes, name).ok_or_else(|| {
+        let message = format!(
+            "{} has no bone {name}.{}",
+            instance.model,
+            nearest_bone(nodes, name)
+                .map(|nearest| format!(" Did you mean {nearest}?"))
+                .unwrap_or_default()
+        );
+        ScenePhysicsError::new(path, field, message)
+    })
 }
 
 fn nearest_bone<'a>(nodes: &'a [ModelPlacementNode], name: &str) -> Option<&'a str> {

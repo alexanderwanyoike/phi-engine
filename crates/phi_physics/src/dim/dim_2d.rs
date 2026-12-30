@@ -7,8 +7,14 @@ use rapier2d::math::Vector;
 
 use crate::PhysicsSettings;
 
+#[path = "dim_2d/cloth_lines.rs"]
+mod cloth_lines;
+#[path = "dim_2d/cloth_sync.rs"]
+mod cloth_sync;
 #[path = "dim_2d/compound_transforms.rs"]
 mod compound_transforms;
+#[path = "dim_2d/drive_data.rs"]
+mod drive_data;
 #[path = "dim_2d/joint_data.rs"]
 mod joint_data;
 #[path = "dim_2d/joint_in_world.rs"]
@@ -20,8 +26,15 @@ pub(crate) mod rapier_math;
 #[path = "dim_2d/shapes.rs"]
 mod shapes;
 
+pub(crate) use cloth_lines::add_cloth_lines;
+pub(crate) use cloth_sync::ClothSync;
 pub(crate) use compound_transforms::{body_stretch, own_transform, relative_transform};
-pub(crate) use joint_data::{joined_pose, limit_unit, locked_frame, own_frame, rapier_joint};
+pub(crate) use drive_data::{
+    carried, drive_joint, drive_lift, drive_spin, own_mass_bits, weight_turn, world_pose,
+};
+pub(crate) use joint_data::{
+    joined_pose, limit_unit, locked_frame, own_frame, rapier_joint, widened,
+};
 pub(crate) use joint_in_world::{centre, joint_in_world};
 pub(crate) use parent_space::ParentSpace;
 pub(crate) use phi_core::{Transform2D as Transform, Vec2 as Vect};
@@ -103,4 +116,9 @@ pub(crate) fn add_line(lines: &mut DebugLines, start: Vector, end: Vector, color
         end: Vect::from_array(end.to_array()),
         color,
     });
+}
+
+/// 2D has no clip poses, so no system other than the physics writes a pose history.
+pub(crate) fn has_owned_pose_history(_: &phi_core::World, _: phi_core::Entity) -> bool {
+    false
 }
