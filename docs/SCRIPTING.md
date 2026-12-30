@@ -766,7 +766,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
-| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Joint2D`, `Joint3D`, `Physics`, `Physics2D`, `PhysicsRig` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`, and the rig types `PhysicsRigKey`, `RagdollState`, `StartRagdollOptions` and `StopRagdollOptions` |
+| `phi-engine/physics` | `Body2D`, `Body3D`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Joint2D`, `Joint3D`, `Physics`, `Physics2D`, `PhysicsRig`, `ClothPiece` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`, and the rig types `ClothPatch`, `PhysicsRigKey`, `RagdollState`, `StartRagdollOptions` and `StopRagdollOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
 | `phi-engine/settings` | `Settings`, `Display` and the types `SettingsSaveState`, `SettingsService`, `DisplayService`, `DisplayChange`, `DisplayMode`, `DisplayMonitor`, `DisplayPatch`, `DisplaySize`, `DisplayState`, `DisplaySupport` and `WindowMode` |
@@ -1919,7 +1919,7 @@ The `spawn` command takes `particles`, with the fields of the `particles` of a s
 
 `particles_updates` in the step data has `{ id, particles }` for each known entity whose particles changed since the last step that the scripts accepted. `particles` is `null` when the entity no longer has `Particles`. A new entity gets no update, because its data has its particles. A failed step sends the same updates again.
 
-`rig_updates` in the step data has `{ id, rig }` for each model with a physics rig whose rig changed since the scripts accepted it. Rust leaves the field out when it is empty. `rig` has `model` (the model path), `state` (`off`, `limp`, `powered` or `blending`), `settled` (`phi_ragdoll::is_settled`) and `parts`, in the order of the rig file. Each part has the script `id` of its bone, `bone`, `above` (the index of the nearest part above it, or `null`), `started` (the part is free of the clip, also in a blend) and `kind`, the `Body.kind` of the part. The state is `off` with no started part, `blending` when a part blends back, `powered` when a part is powered, and else `limp`. A failed step sends all rigs again. The step after a `start_ragdoll` or `stop_ragdoll` sends the rig of its model again, also after a refused one. The model node of a prefab has `rig` with `model` and its `parts`, with `node` (the index of the node of the bone), `bone` and `above`. The rig of a new prefab is `off`, with kinematic parts. The SDK puts the kind of each part on its `Body3D` with no edit command, and a started part can reset its interpolation, as in Rust. `startRagdoll()` and `stopRagdoll()` of [`PhysicsRig`](#ragdolls) change the kinds of the parts in the same way, and send the op.
+`rig_updates` in the step data has `{ id, rig }` for each model with a physics rig whose rig changed since the scripts accepted it. Rust leaves the field out when it is empty. `rig` has `model` (the model path), `state` (`off`, `limp`, `powered` or `blending`), `settled` (`phi_ragdoll::is_settled`), `parts`, in the order of the rig file, and `cloth`. Each part has the script `id` of its bone, `bone`, `above` (the index of the nearest part above it, or `null`), `started` (the part is free of the clip, also in a blend) and `kind`, the `Body.kind` of the part. The state is `off` with no started part, `blending` when a part blends back, `powered` when a part is powered, and else `limp`. A failed step sends all rigs again. The step after a `start_ragdoll` or `stop_ragdoll` sends the rig of its model again, also after a refused one. `cloth` is `null` while the cloth plugin is off. Else it has `name` and `enabled` of each piece, in the order of the `cloth` list of the rig. The model node of a prefab has `rig` with `model`, its `parts`, with `node` (the index of the node of the bone), `bone` and `above`, and `cloth`, also for a rig with only cloth. The rig of a new prefab is `off`, with kinematic parts and each piece on. The scripts send `set_cloth` with `id` (the model), `cloth` (the name of the piece) and one of `enabled`, `set` (a `ClothPatch` with the names of Rust, such as `stretch_stiffness`) or `reset: true`, and it goes through `SceneCommand::SetCloth`. The step after a `set_cloth` sends the rig of its model again, also after a refused one. The SDK puts the kind of each part on its `Body3D` with no edit command, and a started part can reset its interpolation, as in Rust. `startRagdoll()` and `stopRagdoll()` of [`PhysicsRig`](#ragdolls) change the kinds of the parts in the same way, and send the op.
 
 Scripts send `start_ragdoll` with `id`, `from` (a bone name or `null`) and `strength`, and `stop_ragdoll` with `id` and `blend`. Each command makes one `SceneCommand::StartRagdoll` or `StopRagdoll`, so a script and an agent get the same checks and messages. A script ID that is not a known entity gives `the scripts cannot start or stop the ragdoll of unknown entity 12`. A failed script phase does not send its rig commands again.
 
@@ -2030,7 +2030,7 @@ export class Lift extends Component {
 }
 ```
 
-The cloth of a model goes with its followed body in a teleport, with its shape and no speed. The followed body is the first dynamic body or character body at the anchor of the piece or above it, past the kinematic and fixed bodies. With no such body, it is the nearest body at the anchor or above it. A character that respawns thus keeps its scarf on its shoulders, also when its ragdoll starts or stops in the same phase. A model with no body at its anchor or above it, such as a flag on a pole with no body that a script moves, cannot teleport its cloth. The script must turn the piece off and on in the same phase, so that the piece starts again from its rest shape at the new place. The script API of cloth pieces is not available yet.
+The cloth of a model goes with its followed body in a teleport, with its shape and no speed. The followed body is the first dynamic body or character body at the anchor of the piece or above it, past the kinematic and fixed bodies. With no such body, it is the nearest body at the anchor or above it. A character that respawns thus keeps its scarf on its shoulders, also when its ragdoll starts or stops in the same phase. A model with no body at its anchor or above it, such as a flag on a pole with no body that a script moves, cannot teleport its cloth. The script must turn the piece off and on in the same phase with [`ClothPiece.enabled`](#cloth), so that the piece starts again from its rest shape at the new place.
 
 ### Joints
 
@@ -2136,6 +2136,74 @@ export class HarrowHits extends Component {
 | `startRagdoll({ from })`, a bone with no part | `RangeError: The rig of assets/models/characters/harrow.glb has no part on neck. It has Hips, Spine02, Head.` |
 | `startRagdoll()`, a part below another with no joint | `Error: The part Head has no joint, so this rig cannot start a ragdoll. Add a joint to its part in physics_rig.` |
 | `stopRagdoll({ blend: -1 })` | `RangeError: PhysicsRig.stopRagdoll needs a finite blend time of 0 or more seconds. It got -1.` |
+
+A wrong call throws and changes nothing.
+
+### Cloth
+
+[PHYSICS_RIGS.md](PHYSICS_RIGS.md) has the fields of a piece of cloth and the rules for a game.
+
+`rig.cloth(name)` of a [`PhysicsRig`](#ragdolls) gives the piece with that name from the `cloth` list of the rig, as a `ClothPiece` of `phi-engine/physics`. Get the rig with `entity.get(PhysicsRig.of(model))` on the model entity. A rig with only cloth works with only `cloth = true` in `[plugins]` of `phi.toml`. Each call of the rig checks its own plugin, so `startRagdoll()` of that rig gives the error of the ragdoll plugin.
+
+A respawn needs no cloth call. The cloth goes with the body of the character in the teleport (see [Teleport a Body](#teleport-a-body)):
+
+```ts
+import type { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+export class Respawn extends Component {
+  moveTo(at: Vector3): void {
+    this.transform3d.position = at;
+    Physics.resetPhysicsInterpolation(this.entity);
+  }
+}
+```
+
+A cutscene turns the tail of the hero off, so the tail follows the clip, and turns it on again at the end:
+
+```ts
+import { PhysicsRig } from 'phi-engine/physics';
+
+export const HeroRig = PhysicsRig.of('assets/models/hero.glb');
+```
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+import { HeroRig } from './HeroRig';
+
+export class Cutscene extends Component {
+  begin(): void {
+    const tail = this.entity.findChild('Body')?.get(HeroRig)?.cloth('tail_a');
+    if (tail) tail.enabled = false;
+  }
+
+  end(): void {
+    const tail = this.entity.findChild('Body')?.get(HeroRig)?.cloth('tail_a');
+    if (tail) tail.enabled = true;
+  }
+}
+```
+
+- `enabled` turns the piece off and on. A piece that is off has no soft body, and its bones follow the clip. A piece that comes on starts again from its rest shape at the current place of the model. Each write sends a change, also a write of the same value. So `enabled = false` and then `enabled = true` in one phase start the piece again at the new place, for example after a teleport of a model with no body.
+- `set(patch)` changes the values of the piece and keeps its particles where they are. `ClothPatch` has `stretchStiffness` and `bendStiffness` (above 0 up to 1), `damping` (0 or more), `mass` (above 0, in kilograms, for the whole piece) and `mask` (the layers of `phi.toml` that the piece collides with). A value that is not in the patch keeps its current value. The values stay until `reset()`, also while the piece is off. An empty patch changes nothing.
+- `reset()` gives the piece the values of the rig file again.
+- `enabled` gives the state at the start of the script phase, as the getters of `Animator` do. So a write shows in the next phase.
+- A change goes to Rust at the end of the script phase. A piece of a prefab that a script spawns in the same phase also takes the change.
+
+| Call | Error |
+| :--- | :--- |
+| `rig.cloth('tail_c')` | `RangeError: The rig of assets/models/hero.glb has no cloth tail_c. Did you mean tail_a?` |
+| `rig.cloth('cape')` | `RangeError: The rig of assets/models/hero.glb has no cloth cape. It has tail_a, tail_b.` |
+| `set({ stretchStiffness: 0 })` | `RangeError: ClothPiece.set needs a stretchStiffness above 0 up to 1. It got 0.` |
+| `set({ damping: NaN })` | `RangeError: ClothPiece.set needs a damping of 0 or more. It got NaN.` |
+| `set({ mass: 0 })` | `RangeError: ClothPiece.set needs a mass above 0 in kilograms. It got 0.` |
+| `set({ stiffnes: 1 })` | `TypeError: ClothPiece.set does not know the option 'stiffnes'. Did you mean 'stretchStiffness'?` |
+| `set({ mass: '1' })` | `TypeError: ClothPiece.set needs mass as a number. It got string.` The same form for `null`. |
+| `set({ mask: ['wrold'] })` | `RangeError: ClothPiece.set has an unknown layer wrold. Did you mean world?` |
+| `piece.enabled = 1` | `TypeError: ClothPiece.enabled needs a boolean. It got number.` |
+| `rig.cloth()` with the cloth plugin off | `Error: PhysicsRig.cloth needs the cloth plugin. Set cloth = true in [plugins] of phi.toml.` |
 
 A wrong call throws and changes nothing.
 
