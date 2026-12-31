@@ -12,6 +12,8 @@ use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 #[path = "tool_changes/failed_steps.rs"]
 mod failed_steps;
+#[path = "tool_changes/parent_changes.rs"]
+mod parent_changes;
 
 fn start() -> App {
     let mut app = App::new();

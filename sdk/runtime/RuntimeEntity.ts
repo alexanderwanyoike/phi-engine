@@ -69,6 +69,9 @@ function isEngineCoordinate(value: number): boolean {
   return Number.isFinite(value) && Number.isFinite(Math.fround(value));
 }
 
+/** The child that comes after each child of one parent. */
+export type NextChild = Map<RuntimeEntity | null | undefined, RuntimeEntity>;
+
 /** An entity with the engine members that the runtime uses and game code does not see. */
 export class RuntimeEntity implements Entity, TransformOwner {
   public readonly id: number;
@@ -340,7 +343,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this[internal.setEntityParent](parent);
   }
 
-  [internal.setEntityParent](parent: RuntimeEntity | null, index?: number): void {
+  [internal.setEntityParent](parent: RuntimeEntity | null): void {
     // A retry can contain newer Rust links than the script originally checked.
     for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
       if (ancestor === this) return;
@@ -351,17 +354,21 @@ export class RuntimeEntity implements Entity, TransformOwner {
     }
     this.parentEntity = parent;
     if (this.parentEntity) {
-      const siblings = this.parentEntity.childEntities;
-      if (index === undefined || index >= siblings.size) {
-        siblings.add(this);
-      } else {
-        const children = [...siblings];
-        children.splice(index, 0, this);
-        siblings.clear();
-        for (const child of children) siblings.add(child);
-      }
+      this.parentEntity.childEntities.add(this);
       this.parentEntity.childList = undefined;
     }
+  }
+
+  /** Puts each child of `next` directly after its key. The key `null` gives the first child. */
+  [internal.orderChildren](next: NextChild): void {
+    const children = [...this.childEntities];
+    this.childEntities.clear();
+    for (const start of [next.get(null), ...children]) {
+      for (let child = start; child && !this.childEntities.has(child); child = next.get(child)) {
+        this.childEntities.add(child);
+      }
+    }
+    this.childList = undefined;
   }
 
   [internal.syncAnimator](state: AnimatorWire, bus: AnimationBus): void {

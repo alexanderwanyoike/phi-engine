@@ -111,9 +111,8 @@ pub struct StepPayload<'a> {
     /// The entities whose 3D transform the scripts read on demand in this phase.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) local_reads: Vec<i64>,
-    pub(crate) stale_tree: bool,
     pub(crate) removed_ids: &'a [i64],
-    pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
+    pub(crate) parent_updates: &'a [crate::script_tree::ParentUpdate],
     pub body_poses: Vec<WireBodyPose3D>,
     pub body_poses_2d: Vec<WireBodyPose2D>,
     #[serde(skip_serializing_if = "Vec::is_empty")]

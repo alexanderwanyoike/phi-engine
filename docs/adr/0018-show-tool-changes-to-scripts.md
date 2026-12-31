@@ -31,12 +31,20 @@ A bone with a `ClipPose` and no body, such as a free bone of cloth, has a new 3D
 
 The other bones that a clip moves still go in `entity_updates`. A script can write them, and a clip writes their `Transform3D` and not a `ClipPose`, so the same rule does not find them.
 
+### Parent changes (2026-12-31)
+
+At first, the scripts kept their old link when another tool changed a parent. So `entity.parent`, `entity.children` and `entity.isVisibleInTree` were wrong. Now `ScriptTree` keeps the child list of each parent as the copy, with the rules above. It compares the lists and not only the parents, because `set_parent` also moves a child to the end of its own parent.
+
+- An update gives the parent and the child before the entity. It does not give an index, because the scripts can still have a removed child, or have a spawn that Rust does not have yet.
+- A script change that Rust does not have yet stays. If it would make a cycle with the tool change, Rust refuses it.
+- After a failed step, the scripts join their own changes with those of Rust, and the result can be different from the tree in Rust. So Rust sends the links of the next good step one more time.
+
 ## Consequences
 
 - The scripts see a tool change by the next phase, and a script that sets its old value again sends it.
 - In each phase, Rust reads two times the transforms, sprites, meshes, texture cameras, view layers, lights, bodies, colliders and character bodies of each entity that the scripts have. It reads them once to compare and once to refresh the copy after the step. Only the changed entities go on the wire.
 - Animated bones and other entities that a Rust system moves go to the scripts while they move. A bone with a `ClipPose` and no body goes on demand, so a script that does not read it costs nothing.
-- Protocol 36 covers the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies. Body poses stay in `body_poses` and `body_poses_2d`.
+- Protocol 36 covers the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies. Body poses stay in `body_poses` and `body_poses_2d`. Protocol 51 covers the parent changes, in `parent_updates`.
 - Rust still does not correct a script value that it refused. The exception is the 3D transform of a posed bone that Rust removes or that is at the end of a scene.
 
 ## Sources

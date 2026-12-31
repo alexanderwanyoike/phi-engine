@@ -227,7 +227,7 @@ fn an_external_removal_of_a_script_owned_tree_retires_its_script_copies() {
 }
 
 #[test]
-fn destroying_a_tree_with_stale_script_links_keeps_the_real_survivors() {
+fn destroying_a_tree_after_a_tool_parent_change_keeps_the_real_survivors() {
     let (mut app, counter) = start("DestroyStaleTree");
     app.tick(0.0);
     let named = |name: &str| {

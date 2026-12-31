@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::{Entity, EntityHashMap, Transform2D, Transform3D, World};
-use phi_scene::{ChildOf, Children, WorldPosition};
-use serde::Serialize;
+use phi_scene::{ChildOf, WorldPosition};
 
+use crate::script_tree::{ParentUpdate, ScriptTree};
 use crate::wire_transforms::{TransformUpdate, WireTransforms, WorldLink, WorldPose};
 use crate::world_reads::WorldReads;
 
@@ -11,8 +11,7 @@ use crate::world_reads::WorldReads;
 pub(crate) struct TransformSync {
     retained_world: HashMap<i64, WorldPose>,
     pending_local: BTreeMap<i64, WireTransforms>,
-    script_parents: HashMap<i64, i64>,
-    rejected_parents: BTreeMap<i64, ParentUpdate>,
+    tree: ScriptTree,
     unaccepted_world: HashSet<i64>,
     removed_ids: Vec<i64>,
 }
@@ -22,17 +21,8 @@ pub(crate) struct PhaseTransforms {
     pub(crate) world_updates: Vec<WorldLink>,
     pub(crate) local_updates: Vec<TransformUpdate>,
     pub(crate) parent_updates: Vec<ParentUpdate>,
-    pub(crate) stale_tree: bool,
     pub(crate) removed_ids: Vec<i64>,
     pub(crate) reads: WorldReads,
-    new_parents: HashMap<i64, i64>,
-}
-
-#[derive(Clone, Copy, Debug, Serialize)]
-pub(crate) struct ParentUpdate {
-    id: i64,
-    parent: Option<i64>,
-    parent_index: Option<usize>,
 }
 
 #[cfg(test)]
@@ -59,42 +49,11 @@ impl TransformSync {
         last_accepted_id: i64,
     ) -> PhaseTransforms {
         let mut world_values = HashMap::new();
-        let mut new_parents = HashMap::new();
-        let mut stale_tree = false;
         for (entity, link) in world.query::<ChildOf>() {
-            let parent = link.parent();
-            if !world.is_alive(parent) {
-                continue;
-            }
-            let Some(&id) = world_to_js.get(&entity) else {
-                continue;
-            };
-            world_values.insert(id, WorldPose::capture(world, entity));
-            if let Some(&parent_id) = world_to_js.get(&parent) {
-                if id > last_accepted_id {
-                    new_parents.insert(id, parent_id);
-                } else if self.script_parents.get(&id) != Some(&parent_id) {
-                    stale_tree = true;
+            if world.is_alive(link.parent()) {
+                if let Some(&id) = world_to_js.get(&entity) {
+                    world_values.insert(id, WorldPose::capture(world, entity));
                 }
-            }
-        }
-        // External reparenting preserves the script link while its old parent is alive.
-        for (&id, &parent_id) in &self.script_parents {
-            if !script_knows_parent(world, js_to_world, parent_id)
-                || self.rejected_parents.contains_key(&id)
-            {
-                continue;
-            }
-            if let Some(&entity) = js_to_world
-                .get(&id)
-                .filter(|&&entity| world.is_alive(entity))
-            {
-                if world.get_component::<ChildOf>(entity).is_none() {
-                    stale_tree = true;
-                }
-                world_values
-                    .entry(id)
-                    .or_insert_with(|| WorldPose::capture(world, entity));
             }
         }
 
@@ -123,9 +82,7 @@ impl TransformSync {
             .collect();
         let mut retiring = HashMap::new();
         for id in roots {
-            if self.script_parents.contains_key(&id) {
-                retiring.insert(id, WorldPose::capture(world, js_to_world[&id]));
-            }
+            retiring.insert(id, WorldPose::capture(world, js_to_world[&id]));
             world_updates.push(WorldLink {
                 id,
                 use_local: true,
@@ -143,30 +100,17 @@ impl TransformSync {
             })
             .map(|(&id, &transforms)| TransformUpdate { id, transforms })
             .collect();
-        let mut parent_updates: Vec<_> = self.rejected_parents.values().copied().collect();
-        for update in &mut parent_updates {
-            if let Some(&entity) = js_to_world
-                .get(&update.id)
-                .filter(|&&entity| world.is_alive(entity))
-            {
-                let actual_parent = world.get_component::<ChildOf>(entity).map(ChildOf::parent);
-                update.parent = actual_parent.and_then(|parent| world_to_js.get(&parent).copied());
-                update.parent_index =
-                    actual_parent.and_then(|parent| sibling_index(world, parent, entity));
-            }
-        }
-        parent_updates.sort_by_key(|update| (update.parent, update.parent_index));
         PhaseTransforms {
             world_updates,
             local_updates,
-            parent_updates,
-            stale_tree,
+            parent_updates: self
+                .tree
+                .updates(world, world_to_js, js_to_world, last_accepted_id),
             removed_ids: self.removed_ids.clone(),
             reads: WorldReads {
                 children: world_values,
                 retiring,
             },
-            new_parents,
         }
     }
 
@@ -188,28 +132,11 @@ impl TransformSync {
         }
     }
 
-    pub(crate) fn accept(
-        &mut self,
-        world: &World,
-        js_to_world: &HashMap<i64, Entity>,
-        phase: PhaseTransforms,
-    ) {
-        self.script_parents.retain(|id, &mut parent_id| {
-            phase.reads.children.contains_key(id)
-                && script_knows_parent(world, js_to_world, parent_id)
-        });
-        self.script_parents.extend(phase.new_parents);
-        for update in phase.parent_updates {
-            if let Some(parent) = update.parent {
-                self.script_parents.insert(update.id, parent);
-            } else {
-                self.script_parents.remove(&update.id);
-            }
-        }
+    pub(crate) fn accept(&mut self, phase: PhaseTransforms) {
         self.retained_world = phase.reads.children;
         self.unaccepted_world.clear();
         self.pending_local.clear();
-        self.rejected_parents.clear();
+        self.tree.accept(phase.parent_updates);
         self.removed_ids.clear();
     }
 
@@ -219,26 +146,25 @@ impl TransformSync {
         // The script host can fail before or after applying any of these deltas.
         self.unaccepted_world
             .extend(phase.world_updates.into_iter().map(|update| update.id));
+        self.tree.retry(phase.parent_updates);
+    }
+
+    pub(crate) fn refresh_tree(&mut self, world: &World) {
+        self.tree.refresh(world);
     }
 
     pub(crate) fn reparented(
         &mut self,
         world: &World,
+        world_to_js: &EntityHashMap<i64>,
         entity: Entity,
         id: i64,
         parent: Option<i64>,
         keep_world: bool,
     ) {
-        self.rejected_parents.remove(&id);
-        match parent {
-            Some(parent) => {
-                self.script_parents.insert(id, parent);
-            }
-            None => {
-                if self.script_parents.remove(&id).is_some() {
-                    self.unaccepted_world.insert(id);
-                }
-            }
+        self.tree.changed(world, world_to_js, id, entity);
+        if parent.is_none() {
+            self.unaccepted_world.insert(id);
         }
         if keep_world {
             let local = WireTransforms {
@@ -252,22 +178,11 @@ impl TransformSync {
     pub(crate) fn reject_parent(
         &mut self,
         world: &World,
-        js_to_world: &HashMap<i64, Entity>,
+        world_to_js: &EntityHashMap<i64>,
         entity: Entity,
         id: i64,
     ) {
-        let parent = self.script_parents.get(&id).copied();
-        let parent_index = parent
-            .and_then(|parent| js_to_world.get(&parent))
-            .and_then(|&parent| sibling_index(world, parent, entity));
-        self.rejected_parents.insert(
-            id,
-            ParentUpdate {
-                id,
-                parent,
-                parent_index,
-            },
-        );
+        self.tree.refused(world, world_to_js, id, entity);
     }
 
     pub(crate) fn removed(&mut self, id: i64) {
@@ -293,20 +208,6 @@ impl TransformSync {
     }
 }
 
-fn sibling_index(world: &World, parent: Entity, entity: Entity) -> Option<usize> {
-    world
-        .get_component::<Children>(parent)?
-        .as_slice()
-        .iter()
-        .position(|&child| child == entity)
-}
-
-fn script_knows_parent(world: &World, js_to_world: &HashMap<i64, Entity>, id: i64) -> bool {
-    js_to_world
-        .get(&id)
-        .is_some_and(|&entity| world.is_alive(entity))
-}
-
 #[cfg(test)]
 mod tests {
     use phi_scene::{propagate_transforms, set_parent, KeepTransform};
@@ -329,7 +230,7 @@ mod tests {
         let entities = HashMap::from([(1, root), (2, child), (3, sibling)]);
         let mut sync = TransformSync::default();
         propagate_transforms(&mut world);
-        sync.accept(&world, &entities, sync.prepare(&world, &ids, &entities, 0));
+        sync.accept(sync.prepare(&world, &ids, &entities, 0));
 
         world.insert_component(child, Transform2D::from_xy(2.0, 0.0));
         propagate_transforms(&mut world);
@@ -359,7 +260,7 @@ mod tests {
             first.world_updates.is_empty(),
             "new children use the parent link"
         );
-        sync.accept(&world, &entities, first);
+        sync.accept(first);
         assert!(sync
             .prepare(&world, &ids, &entities, 2)
             .world_updates
@@ -372,7 +273,7 @@ mod tests {
             assert!(phase.world_updates.is_empty());
             assert_eq!(phase.world_value(2).transform2d.unwrap().x, 10.0);
         }
-        sync.accept(&world, &entities, sync.prepare(&world, &ids, &entities, 2));
+        sync.accept(sync.prepare(&world, &ids, &entities, 2));
         assert!(sync
             .prepare(&world, &ids, &entities, 2)
             .world_updates

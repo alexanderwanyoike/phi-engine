@@ -169,7 +169,6 @@ pub fn apply_runtime_commands(
                         errors.push(error.into());
                         continue;
                     }
-                    transforms.reparented(world, entity, local_id, parent, false);
                 }
                 // A joint needs the body above it, so it comes after the parent.
                 if joint.is_some() {
@@ -186,9 +185,7 @@ pub fn apply_runtime_commands(
                 script_spawned.push(entity);
             }
             RuntimeCommand::SpawnPrefab(command) => {
-                if let Err(error) =
-                    command.apply(world, js_to_world, world_to_js, script_spawned, transforms)
-                {
+                if let Err(error) = command.apply(world, js_to_world, world_to_js, script_spawned) {
                     errors.push(error);
                 }
             }
@@ -348,9 +345,11 @@ pub fn apply_runtime_commands(
                     };
                     apply_scene_command(world, command).map_err(CommandError::from)
                 }) {
-                    Ok(_) => transforms.reparented(world, entity, id, parent, keep_world),
+                    Ok(_) => {
+                        transforms.reparented(world, world_to_js, entity, id, parent, keep_world)
+                    }
                     Err(error) => {
-                        transforms.reject_parent(world, js_to_world, entity, id);
+                        transforms.reject_parent(world, world_to_js, entity, id);
                         errors.push(error);
                     }
                 }
