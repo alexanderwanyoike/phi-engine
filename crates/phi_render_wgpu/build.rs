@@ -23,6 +23,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "ui_shapes",
             "ui_image",
             "ui_scene",
+            "ui_reduced_text",
         ]
         .into_iter()
         .chain((!full).then_some("background2d"))
