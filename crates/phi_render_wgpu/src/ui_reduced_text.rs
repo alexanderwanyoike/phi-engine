@@ -105,6 +105,13 @@ impl ReducedText {
         }
     }
 
+    /// The pictures of the texts of this frame.
+    #[cfg(test)]
+    pub(crate) fn picture_views(&self) -> Vec<wgpu::TextureView> {
+        let ready = self.parts.iter().filter(|part| part.ready);
+        ready.map(|part| part.picture.view.clone()).collect()
+    }
+
     pub(crate) fn clear(&mut self) {
         for part in &mut self.parts {
             part.ready = false;

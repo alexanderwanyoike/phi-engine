@@ -724,6 +724,62 @@ mod tests {
     }
 
     #[test]
+    fn only_a_text_with_smaller_glyph_images_has_a_picture_and_keeps_it_until_the_size_changes() {
+        use phi_ui::{SizeToken, TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            &EngineShaders::STANDARD,
+        );
+        let label = ElementId(2);
+        let color = UiColor::hex(0xffffff);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers.push(DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            bloom: false,
+            graphics: Vec::new(),
+            texts: vec![UiTextArea {
+                element: label,
+                rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
+                color,
+                outline: None,
+                emissive: 1.0,
+            }],
+        });
+        let mut pictures = |text: &mut UiText, content: &str, size| {
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    font: None,
+                    content: content.to_owned(),
+                    size: TextSize::Token(SizeToken::Body),
+                    color,
+                    outline: None,
+                    emissive: 1.0,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
+                .expect("text preparation");
+            text.reduced[0].picture_views()
+        };
+
+        assert!(pictures(&mut text, "Ready", (160, 100)).is_empty());
+        text.largest_line = 10.0;
+        let first = pictures(&mut text, "Go", (160, 100));
+        assert_eq!(first.len(), 1);
+        assert_eq!(pictures(&mut text, "Stop", (160, 100)), first);
+        assert_ne!(pictures(&mut text, "Stop", (320, 200)), first);
+    }
+
+    #[test]
     fn a_hidden_layer_does_not_prepare_the_same_visible_glyphs_again() {
         use phi_ui::{
             Element, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiDrawList,

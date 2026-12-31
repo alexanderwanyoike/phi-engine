@@ -15,7 +15,7 @@ pub(crate) struct ReducedPicturePass {
 pub(crate) struct ReducedPicture {
     /// The size of the target, not of the picture.
     pub(crate) target_size: (u32, u32),
-    view: wgpu::TextureView,
+    pub(crate) view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
 }
 
