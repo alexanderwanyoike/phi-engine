@@ -37,6 +37,7 @@ At first, the scripts kept their old link when another tool changed a parent. So
 
 - An update gives the parent and the child before the entity. It does not give an index, because the scripts can still have a removed child, or have a spawn that Rust does not have yet.
 - A script change that Rust does not have yet stays. If it would make a cycle with the tool change, Rust refuses it.
+- After a failed step, the scripts join their own changes with those of Rust, and the result can be different from the tree in Rust. So Rust sends the links of the next good step one more time.
 
 ## Consequences
 
