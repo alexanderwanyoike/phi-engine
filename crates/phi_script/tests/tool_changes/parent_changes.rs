@@ -80,11 +80,12 @@ impl Game {
         transform(&mut self.app, self.reporter).rotation == 1.0
     }
 
-    /// A script that puts 1 under the entity with the name `parent` on a signal.
-    fn add_mover(&mut self, parent: u32, throws: bool) -> Entity {
+    /// A script that puts `child` under `parent` on a signal.
+    fn add_mover(&mut self, child: u32, parent: u32, throws: bool) -> Entity {
         let mover = add_scripted(&mut self.app, "ParentOnSignal");
         let scripts = self.app.world.get_component_mut::<ScriptComponents>(mover);
         scripts.unwrap().0[0].props.extend([
+            ("child".to_owned(), child.to_string().into()),
             ("parent".to_owned(), parent.to_string().into()),
             ("throws".to_owned(), throws.into()),
         ]);
@@ -188,7 +189,7 @@ fn a_child_of_a_hidden_parent_is_not_visible_in_its_tree() {
 fn a_script_parent_change_in_the_same_step_stays() {
     let mut game = Game::start();
     let other = add_named(&mut game.app, 7, None);
-    let mover = game.add_mover(7, false);
+    let mover = game.add_mover(1, 7, false);
 
     game.put(1, Some(game.wagon));
     transform(&mut game.app, mover).z = 1.0;
@@ -219,7 +220,7 @@ fn a_change_that_goes_back_after_a_failed_step_reaches_the_scripts() {
 fn a_script_parent_change_from_a_failed_step_stays_after_a_tool_change() {
     let mut game = Game::start();
     add_named(&mut game.app, 7, None);
-    let mover = game.add_mover(7, true);
+    let mover = game.add_mover(1, 7, true);
     game.failed_step(mover);
 
     game.put(1, Some(game.wagon));
@@ -230,7 +231,7 @@ fn a_script_parent_change_from_a_failed_step_stays_after_a_tool_change() {
 #[test]
 fn a_script_parent_change_that_would_make_a_cycle_does_not_stop_a_tool_change() {
     let mut game = Game::start();
-    let mover = game.add_mover(9, true);
+    let mover = game.add_mover(1, 9, true);
     game.failed_step(mover);
 
     let lamp = game.named(1);
@@ -239,6 +240,24 @@ fn a_script_parent_change_that_would_make_a_cycle_does_not_stop_a_tool_change() 
     // Rust refuses the change of the script, so the scripts get the parent in Rust again.
     assert_eq!(game.step(), seen(123, 4, 8));
     assert_eq!(game.parent(9), Some(lamp));
+}
+
+#[test]
+fn a_script_parent_that_a_tool_removes_does_not_stop_another_script_change() {
+    let mut game = Game::start();
+    game.put(1, None);
+    game.put(2, None);
+    game.put(9, Some(game.cart));
+    let first = game.add_mover(2, 9, false);
+    let second = game.add_mover(1, 2, true);
+    transform(&mut game.app, first).z = 1.0;
+    game.failed_step(second);
+
+    let lamp = game.named(1);
+    game.put(8, Some(lamp));
+    despawn_tree(&mut game.app.world, game.wagon);
+    assert_eq!(game.step(), seen(3, 0, 2));
+    assert_eq!(game.step(), seen(3, 0, 2));
 }
 
 #[test]
