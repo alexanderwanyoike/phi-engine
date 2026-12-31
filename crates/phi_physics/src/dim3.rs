@@ -28,6 +28,8 @@ mod excepted_pairs;
 mod flat_face;
 #[path = "shared/floating.rs"]
 mod floating;
+#[path = "shared/ground_contacts.rs"]
+mod ground_contacts;
 #[path = "shared/joined_dimension.rs"]
 mod joined_dimension;
 #[path = "shared/joint_lines.rs"]
