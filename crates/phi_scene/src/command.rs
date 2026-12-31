@@ -294,6 +294,7 @@ pub enum SceneCommand {
         keep_world: bool,
         /// Physics takes the jump of the entity and the tree below it as a teleport. A script marks
         /// it itself, as for `SetWorldPosition`.
+        #[serde(default)]
         teleport: bool,
     },
     SetWorldPosition {
@@ -301,6 +302,7 @@ pub enum SceneCommand {
         position: WorldPosition,
         /// Resets the physics interpolation of a body, as `UpdateEntity` does. A script does this
         /// itself, because its move can also be a motion.
+        #[serde(default)]
         teleport: bool,
     },
     SetPostProcess(PostProcessPatch),
