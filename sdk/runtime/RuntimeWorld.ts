@@ -81,8 +81,6 @@ export class RuntimeWorld implements EntityWorld, RigHost {
 
   private readonly destroying = new Set<RuntimeEntity>();
 
-  staleTree = false;
-
   readonly markers = new MarkerCallbacks();
 
   #caller: Component | null = null;
@@ -357,7 +355,7 @@ export class RuntimeWorld implements EntityWorld, RigHost {
     if (!entity.isAlive || this.destroying.has(entity) || this.deferredDestructions.has(entity))
       return;
     this.pendingTreeCommands.push({ op: 'despawn', id: entity.id });
-    if (this.staleTree || this.pendingTreeCommands.some((command) => command.op === 'set_parent')) {
+    if (this.pendingTreeCommands.some((command) => command.op === 'set_parent')) {
       this.deferredDestructions.add(entity);
       return;
     }

@@ -358,7 +358,6 @@ impl ScriptSession {
                 local_transforms: &transforms.local_updates,
                 entity_updates: changes.updates,
                 local_reads: changes.reads.ids(),
-                stale_tree: transforms.stale_tree,
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
                 dead_ids: &self.dead_ids,
@@ -433,7 +432,7 @@ impl ScriptSession {
         self.saves.accept(saves_revision);
         self.display.accept(context.display);
         if phase != ScriptPhase::EndScene {
-            self.transforms.accept(world, &self.js_to_world, transforms);
+            self.transforms.accept(transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
             if let Some(snapshot) = prefab_snapshot {
                 self.prefab_snapshots.accept(snapshot);
@@ -470,6 +469,7 @@ impl ScriptSession {
         );
         self.dead_ids.sort_unstable();
         if phase != ScriptPhase::EndScene {
+            self.transforms.refresh_tree(world);
             self.copies
                 .refresh(world, &self.world_to_js, &context.local_reads);
             if let Some(mut change) = world.remove_resource::<SceneChange>() {

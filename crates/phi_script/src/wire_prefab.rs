@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::bridge::{script_parent, WireRenderData, WireScriptAttachment};
 use crate::command_error::CommandError;
-use crate::transform_sync::TransformSync;
 use crate::wire_animation::WireAnimatorData;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_rig::WireCloth;
@@ -123,7 +122,6 @@ impl SpawnPrefabCommand {
         js_to_world: &mut HashMap<i64, Entity>,
         world_to_js: &mut EntityHashMap<i64>,
         script_spawned: &mut Vec<Entity>,
-        transforms: &mut TransformSync,
     ) -> Result<(), CommandError> {
         let library = world
             .get_resource::<PrefabLibrary>()
@@ -166,14 +164,9 @@ impl SpawnPrefabCommand {
         let entities = std::iter::once(root).chain(descendants(world, root));
         for (index, entity) in entities.enumerate() {
             let local_id = self.local_ids[index];
-            let parent_id = nodes[index]
-                .parent_index
-                .map(|index| self.local_ids[index])
-                .or(self.parent);
             js_to_world.insert(local_id, entity);
             world_to_js.insert(entity, local_id);
             script_spawned.push(entity);
-            transforms.reparented(world, entity, local_id, parent_id, false);
         }
         Ok(())
     }

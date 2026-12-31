@@ -106,8 +106,6 @@ export class PhiRuntime {
   /** The ids that the world of Rust has. Rust sends only the changes, so the runtime keeps the set. */
   private readonly rustIds = new Set<number>();
 
-  private readonly appliedParentUpdates = new Set<number>();
-
   private readonly appliedLocalTransforms = new Set<number>();
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
@@ -202,19 +200,21 @@ export class PhiRuntime {
     }
   }
 
+  /**
+   * Clears each link that changes in this step, and each link of a script that Rust does not have
+   * yet, because an old link can make a cycle with a new one.
+   */
+  private clearChangedLinks(updates: StepInputWire['parent_updates']): void {
+    const pending = this.world.pendingTreeCommands.filter(({ op }) => op === 'set_parent');
+    for (const { id } of [...updates, ...pending]) {
+      this.sync.entities.get(id)?.[setEntityParent](null);
+    }
+  }
+
   private syncPhaseTransforms(payload: StepInputWire): void {
-    const parentUpdates = payload.parent_updates.filter(
-      ({ id }) => !this.appliedParentUpdates.has(id),
-    );
-    for (const { id } of parentUpdates) this.sync.entities.get(id)?.[setEntityParent](null);
-    for (const update of parentUpdates) {
-      const entity = this.sync.entities.get(update.id);
-      if (entity) {
-        const parent =
-          update.parent === null ? null : (this.sync.entities.get(update.parent) ?? null);
-        entity[setEntityParent](parent, update.parent_index ?? undefined);
-        this.appliedParentUpdates.add(update.id);
-      }
+    const entityOf = (id: number | null) => (id === null ? null : this.sync.entities.get(id));
+    for (const { id, parent, after } of payload.parent_updates) {
+      entityOf(id)?.[setEntityParent](entityOf(parent) ?? null, entityOf(after));
     }
     for (const update of payload.world_links) {
       const entity = this.sync.entities.get(update.id);
@@ -461,7 +461,6 @@ export class PhiRuntime {
     this.sync.finishStep(payload.last_step_failed);
     if (!payload.last_step_failed) {
       this.appliedLocalTransforms.clear();
-      this.appliedParentUpdates.clear();
       for (const command of this.world.pendingSpawns) {
         for (const id of spawnIds(command)) {
           if (this.sync.entities.has(id)) this.world.acceptedLocalIds.add(id);
@@ -482,10 +481,10 @@ export class PhiRuntime {
       return commandText(this.output.pendingCommands);
     }
     if (payload.prefabs) this.world.prefabs = new Map(Object.entries(payload.prefabs));
-    this.world.staleTree = payload.stale_tree;
     this.applyAnimatorUpdates(payload.animator_updates);
     this.applyParticlesUpdates(payload.particles_updates);
     this.removeRejectedSpawns(payload.rejected_spawns);
+    this.clearChangedLinks(payload.parent_updates);
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);
     for (const message of this.sync.applyRustChanges(payload.entity_updates)) {

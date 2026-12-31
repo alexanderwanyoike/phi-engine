@@ -340,7 +340,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this[internal.setEntityParent](parent);
   }
 
-  [internal.setEntityParent](parent: RuntimeEntity | null, index?: number): void {
+  /** Puts the entity after the child `after`, or first for `null`. With no `after`, it goes last. */
+  [internal.setEntityParent](parent: RuntimeEntity | null, after?: RuntimeEntity | null): void {
     // A retry can contain newer Rust links than the script originally checked.
     for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
       if (ancestor === this) return;
@@ -352,11 +353,11 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this.parentEntity = parent;
     if (this.parentEntity) {
       const siblings = this.parentEntity.childEntities;
-      if (index === undefined || index >= siblings.size) {
+      if (after === undefined || (after && !siblings.has(after))) {
         siblings.add(this);
       } else {
         const children = [...siblings];
-        children.splice(index, 0, this);
+        children.splice(after ? children.indexOf(after) + 1 : 0, 0, this);
         siblings.clear();
         for (const child of children) siblings.add(child);
       }
