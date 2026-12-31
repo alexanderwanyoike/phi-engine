@@ -143,6 +143,23 @@ fn a_change_with_new_and_removed_siblings_keeps_the_child_order() {
 }
 
 #[test]
+fn many_changes_in_one_step_keep_the_child_order_of_both_parents() {
+    let mut game = Game::start();
+    for name in 5..=6 {
+        add_named(&mut game.app, name, None);
+    }
+    game.step();
+
+    for name in [4, 5, 3] {
+        game.put(name, Some(game.cart));
+    }
+    for name in [6, 2] {
+        game.put(name, Some(game.wagon));
+    }
+    assert_eq!(game.step(), seen(1453, 62, 8));
+}
+
+#[test]
 fn a_new_entity_can_be_the_new_parent() {
     let mut game = Game::start();
     let new = add_named(&mut game.app, 7, Some(game.wagon));
