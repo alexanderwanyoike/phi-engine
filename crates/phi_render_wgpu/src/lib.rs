@@ -70,6 +70,7 @@ mod ui_image_pass;
 mod ui_images;
 mod ui_outline_glyphs;
 mod ui_pass;
+mod ui_reduced_picture;
 mod ui_reduced_text;
 mod ui_scene_pass;
 mod ui_screen_uniform;

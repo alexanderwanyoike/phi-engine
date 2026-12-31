@@ -105,7 +105,13 @@ pub(crate) fn draw_texts_into(
     use phi_ui::{FontPath, TextProps, TextSize, UiRect};
 
     let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
-    let mut text = UiText::new(&device, &queue, &Cache::new(&device), target.format);
+    let mut text = UiText::new(
+        &device,
+        &queue,
+        &Cache::new(&device),
+        target.format,
+        &crate::engine_shaders::EngineShaders::STANDARD,
+    );
     let color = UiColor::hex(0xffffff);
     let mut ui = UiFrameDesc::default();
     let mut drawn = Vec::new();

@@ -34,6 +34,7 @@ fn largest_title_fits_the_atlas_of_webgl2(font: Option<&str>) {
         &queue,
         &Cache::new(&device),
         wgpu::TextureFormat::Rgba8UnormSrgb,
+        &crate::engine_shaders::EngineShaders::STANDARD,
     );
     let size = (3840, 2160);
     let viewport = UiViewport {

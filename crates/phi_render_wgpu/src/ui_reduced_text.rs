@@ -4,10 +4,11 @@ use glyphon::{
 };
 
 use crate::ui_outline_glyphs::OutlineGlyphs;
+use crate::ui_reduced_picture::{ReducedPicture, ReducedPicturePass};
 use crate::ui_text::new_text_renderer;
 
 /// The texts of one layer whose glyph images are smaller than their pixels on the screen. Each
-/// divisor has its own renderer, and a viewport at the target size divided by it.
+/// divisor has its own renderer, and a picture and a viewport at the target size divided by it.
 #[derive(Default)]
 pub(crate) struct ReducedText {
     parts: Vec<ReducedPart>,
@@ -17,6 +18,7 @@ struct ReducedPart {
     divisor: u32,
     viewport: Viewport,
     renderer: TextRenderer,
+    picture: ReducedPicture,
     /// Whether the last prepare of the layer gave texts with this divisor.
     ready: bool,
 }
@@ -30,6 +32,7 @@ pub(crate) struct GlyphTools<'a> {
     pub(crate) fonts: &'a mut FontSystem,
     pub(crate) swash: &'a mut SwashCache,
     pub(crate) outlines: &'a OutlineGlyphs,
+    pub(crate) pictures: &'a ReducedPicturePass,
 }
 
 impl ReducedText {
@@ -50,12 +53,16 @@ impl ReducedText {
                         divisor,
                         viewport: Viewport::new(tools.device, tools.cache),
                         renderer: new_text_renderer(tools.atlas, tools.device),
+                        picture: tools.pictures.picture(tools.device, size, divisor),
                         ready: false,
                     });
                     self.parts.len() - 1
                 }
             };
             let part = &mut self.parts[index];
+            if part.picture.target_size != size {
+                part.picture = tools.pictures.picture(tools.device, size, divisor);
+            }
             part.viewport
                 .update(tools.queue, reduced_resolution(size, divisor));
             let outlines = tools.outlines;
@@ -74,15 +81,28 @@ impl ReducedText {
         Ok(())
     }
 
-    pub(crate) fn render(
+    pub(crate) fn has_text(&self) -> bool {
+        self.parts.iter().any(|part| part.ready)
+    }
+
+    /// Draws the texts into their pictures.
+    pub(crate) fn draw_pictures(
         &self,
         atlas: &TextAtlas,
-        rpass: &mut wgpu::RenderPass<'_>,
+        encoder: &mut wgpu::CommandEncoder,
     ) -> Result<(), RenderError> {
         for part in self.parts.iter().filter(|part| part.ready) {
-            part.renderer.render(atlas, &part.viewport, rpass)?;
+            let mut rpass = part.picture.begin(encoder);
+            part.renderer.render(atlas, &part.viewport, &mut rpass)?;
         }
         Ok(())
+    }
+
+    /// Puts the pictures on the target of `rpass`.
+    pub(crate) fn render(&self, pictures: &ReducedPicturePass, rpass: &mut wgpu::RenderPass<'_>) {
+        for part in self.parts.iter().filter(|part| part.ready) {
+            pictures.draw(&part.picture, rpass);
+        }
     }
 
     pub(crate) fn clear(&mut self) {
