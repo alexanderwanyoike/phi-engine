@@ -1,5 +1,6 @@
-// Puts the picture of the reduced texts of one layer on the target at the size of the text. The
-// colour of the picture is already multiplied by its alpha.
+// Puts the picture of the reduced texts of one layer on the target at the size of the text. Glyphon
+// blends the texts over a transparent picture, so the colour of the picture is already multiplied
+// by its alpha.
 
 struct Placement {
     // The part of the picture that the target shows.
