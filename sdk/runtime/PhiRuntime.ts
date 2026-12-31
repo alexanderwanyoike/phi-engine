@@ -234,11 +234,11 @@ export class PhiRuntime {
     }
   }
 
-  private restorePendingParents(excluded?: ReadonlySet<number>): void {
+  private restorePendingParents(excluded: ReadonlySet<number>): void {
     for (const command of this.world.pendingTreeCommands) {
       if (
         command.op === 'set_parent' &&
-        (command.parent === null || !excluded?.has(command.parent))
+        (command.parent === null || !excluded.has(command.parent))
       ) {
         const entity = this.sync.entities.get(command.id);
         const parent = command.parent === null ? null : this.sync.entities.get(command.parent);
@@ -491,7 +491,10 @@ export class PhiRuntime {
       this.output.pendingCommands.push({ op: 'lifecycle_error', message });
     }
     this.applyRigUpdates(payload.rig_updates);
-    if (payload.last_step_failed) this.restorePendingParents();
+    if (payload.last_step_failed) {
+      // A link to an entity that leaves in this step can make a cycle with a new one.
+      this.restorePendingParents(new Set([...payload.removed_ids, ...payload.dead_ids]));
+    }
     try {
       this.removeMissingEntities(payload.removed_ids, payload.dead_ids);
     } finally {
