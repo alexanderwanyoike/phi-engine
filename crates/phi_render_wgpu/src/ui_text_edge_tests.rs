@@ -67,8 +67,8 @@ fn draw(format: wgpu::TextureFormat, one_layer: bool, texts: &[LayerText]) -> Ve
 fn left_edges(pixels: &[[f32; 4]]) -> Vec<f32> {
     let rows: Vec<_> = pixels.chunks_exact(WINDOW.0 as usize).collect();
     let has_ink = |row: &&[[f32; 4]]| row.iter().any(|pixel| pixel[3] > 0.5);
-    let first = rows.iter().position(|row| has_ink(row)).expect("ink");
-    let last = rows.iter().rposition(|row| has_ink(row)).expect("ink");
+    let first = rows.iter().position(has_ink).expect("ink");
+    let last = rows.iter().rposition(has_ink).expect("ink");
     let quarter = (last - first) / 4;
     rows[first + quarter..last - quarter]
         .iter()
