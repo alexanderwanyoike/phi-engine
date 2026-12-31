@@ -289,6 +289,35 @@ fn a_script_parent_change_that_would_make_a_cycle_does_not_stop_a_tool_change() 
 }
 
 #[test]
+fn a_script_change_that_only_rust_accepts_after_a_failed_step_reaches_the_scripts() {
+    let mut game = Game::start();
+    let first = game.add_mover(8, 9, false);
+    let second = game.add_mover(1, 2, true);
+    game.step();
+    transform(&mut game.app, first).z = 1.0;
+    game.failed_step(second);
+
+    game.put(9, Some(game.named(1)));
+    game.step();
+    assert_eq!(game.parent(8), None);
+    assert_eq!(game.step(), seen(23, 4, 2));
+}
+
+#[test]
+fn a_tool_change_next_to_a_script_change_from_a_failed_step_keeps_the_child_order() {
+    let mut game = Game::start();
+    let mover = game.add_mover(1, 9, true);
+    game.step();
+    game.failed_step(mover);
+
+    game.put(4, Some(game.cart));
+    game.put(2, Some(game.wagon));
+    game.put(3, Some(game.cart));
+    game.step();
+    assert_eq!(game.step(), seen(43, 21, 9));
+}
+
+#[test]
 fn a_script_parent_that_a_tool_removes_does_not_stop_another_script_change() {
     let mut game = Game::start();
     game.put(1, None);
