@@ -3,7 +3,8 @@
 use phi_ui::{AreaOutline, UiColor};
 
 use crate::ui_text_test_capture::{
-    draw_texts_into, viewport_4k_text_scale_2, webgl2_device, LayerText, TextTarget, EXO_PATH,
+    draw_texts_into, viewport_4k_text_scale_2, webgl2_device, LayerText, TextFrames, TextTarget,
+    EXO_PATH,
 };
 
 /// A part of the 4K window that WebGL2 can hold at its own size. The title has the divisor 3,
@@ -162,4 +163,71 @@ fn a_title_with_smaller_glyph_images_puts_its_colour_times_its_coverage_in_an_em
         .filter(|pixel| (pixel[0] - pixel[3]).abs() > 0.01)
         .count();
     assert_eq!(wrong, 0, "the colour of white text is its coverage");
+}
+
+#[test]
+fn a_new_title_in_the_next_frame_replaces_the_picture_of_the_title_before_it() {
+    let target = target(wgpu::TextureFormat::Rgba8UnormSrgb, false);
+    let mut frames = TextFrames::new(webgl2_device(), target.format);
+    let next = |frames: &mut TextFrames, content: &str| {
+        let text = LayerText {
+            content: content.to_owned(),
+            ..title()
+        };
+        let (_, pixels, prepared) = frames.draw(&[text], viewport_4k_text_scale_2(), &target);
+        prepared.expect("the title prepares");
+        pixels
+    };
+    let mut new_frames = TextFrames::new(webgl2_device(), target.format);
+    let expected = next(&mut new_frames, "O");
+
+    assert!(next(&mut frames, "W") != expected);
+    assert!(next(&mut frames, "O") == expected, "the first frame of O");
+    assert!(next(&mut frames, "O") == expected, "the next frame of O");
+}
+
+#[test]
+fn a_title_with_smaller_glyph_images_keeps_its_pixels_before_a_layer_that_fills_the_atlas() {
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let alone = draw(format, false, &[title()]);
+    let full = LayerText {
+        content: ('!'..='~').chain('À'..='ſ').collect(),
+        height: 40.0,
+        ..title()
+    };
+    // These glyphs are too large for the free space of the full atlas, so they take the space of
+    // glyphs that no layer uses.
+    let after = LayerText {
+        content: "MW@ Paused 1234567890".to_owned(),
+        height: 52.0,
+        corner: (0.0, 860.0),
+        ..title()
+    };
+    let (_, pixels, prepared) = draw_texts_into(
+        webgl2_device(),
+        &[title(), full, after],
+        viewport_4k_text_scale_2(),
+        &target(format, false),
+    );
+    assert!(
+        matches!(
+            prepared,
+            Err(crate::ui_text_error::UiTextError::Prepare(
+                glyphon::PrepareError::AtlasFull
+            ))
+        ),
+        "the second layer has more glyphs than the atlas holds: {prepared:?}"
+    );
+
+    let pixels = channels(format, &pixels);
+    let (title_rows, rows_after) = pixels.split_at(WINDOW.0 as usize * 940);
+    assert!(title_rows.iter().any(|pixel| pixel[3] > 0.99));
+    assert!(
+        rows_after.iter().any(|pixel| pixel[3] > 0.99),
+        "the last layer draws"
+    );
+    assert!(
+        title_rows == &alone[..title_rows.len()],
+        "the title has the same pixels with the full layer after it"
+    );
 }
