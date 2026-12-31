@@ -10,6 +10,7 @@ import { KeepSpriteWhite } from "./KeepSpriteWhite";
 import { LightReporter } from "./LightReporter";
 import { MeshReporter } from "./MeshReporter";
 import { MoveAndBreakOnSignal } from "./MoveAndBreakOnSignal";
+import { ParentOnSignal } from "./ParentOnSignal";
 import { RecolourAndThrowOnSignal } from "./RecolourAndThrowOnSignal";
 import { RecolourOnSignal } from "./RecolourOnSignal";
 import { SendTextOnSignal } from "./SendTextOnSignal";
@@ -20,6 +21,7 @@ import { SpriteReporter } from "./SpriteReporter";
 import { TargetReporter } from "./TargetReporter";
 import { TargetValuesReporter } from "./TargetValuesReporter";
 import { ThrowOnSignal } from "./ThrowOnSignal";
+import { TreeReporter } from "./TreeReporter";
 
 registerComponents({
   Body3dReporter,
@@ -33,6 +35,7 @@ registerComponents({
   LightReporter,
   MeshReporter,
   MoveAndBreakOnSignal,
+  ParentOnSignal,
   RecolourAndThrowOnSignal,
   RecolourOnSignal,
   SendTextOnSignal,
@@ -43,4 +46,5 @@ registerComponents({
   TargetReporter,
   TargetValuesReporter,
   ThrowOnSignal,
+  TreeReporter,
 });

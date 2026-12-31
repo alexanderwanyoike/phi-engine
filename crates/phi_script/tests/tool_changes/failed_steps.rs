@@ -8,7 +8,7 @@ use super::*;
 
 /// These fail the step in a hook, in the comparison of the flush, and in Rust after the scripts
 /// ended the step.
-const BREAKERS: [&str; 3] = [
+pub(super) const BREAKERS: [&str; 3] = [
     "ThrowOnSignal",
     "BreakComparisonOnSignal",
     "SendTextOnSignal",
