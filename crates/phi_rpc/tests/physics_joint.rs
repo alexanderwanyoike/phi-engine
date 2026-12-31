@@ -10,7 +10,7 @@ mod project;
 use agent::Agent;
 use phi_core::World;
 use phi_rpc::INVALID_PARAMS;
-use phi_scene::{load_scene_into_world, SceneDocument};
+use phi_scene::{load_scene_into_world, BodyPoses2D, BodyPoses3D, SceneDocument};
 use serde_json::{json, Value};
 
 const METHOD: &str = "physics.set_joint";
@@ -47,6 +47,19 @@ impl Game {
         let entities = scene["entities"].as_array().unwrap();
         let panel = entities.iter().find(|entity| entity["id"] == self.panel);
         panel.unwrap().clone()
+    }
+
+    /// The panel is the only dynamic body.
+    fn panel_speed(&self) -> f32 {
+        let world = &self.agent.app.world;
+        match self.dimension {
+            "2d" => world.get_resource::<BodyPoses2D>().unwrap().0[0]
+                .linear_velocity
+                .length(),
+            _ => world.get_resource::<BodyPoses3D>().unwrap().0[0]
+                .linear_velocity
+                .length(),
+        }
     }
 
     /// The joint in the exported file, which must load again.
@@ -137,6 +150,37 @@ fn a_panel_hangs_on_its_joint_and_falls_when_the_joint_breaks() {
         let fallen = height(&mut game);
         assert!(fallen < -3.0, "{dimension}: {fallen}");
         assert_eq!(game.exported()["enabled"], false);
+    }
+}
+
+/// Without a teleport, the joint pulls the panel over the 100 metres at a high speed. The second
+/// jump moves the entity above the drone, which has no body.
+#[test]
+fn a_panel_goes_with_a_drone_that_jumps_to_a_new_parent() {
+    for dimension in DIMENSIONS {
+        let mut game = Game::new(dimension);
+        game.set(json!({ "kind": "fixed" }));
+        game.agent.app.step_frames(10, 1.0 / 60.0);
+        let (spawn, far) = match dimension {
+            "2d" => ("scene.spawn", json!({ "x": 100 })),
+            _ => ("scene.spawn3d", json!({ "position": [100, 0, 0] })),
+        };
+        let mut moved = json!(game.drone);
+        for expected in [100.5, 200.5] {
+            let parent = game.agent.call(spawn, far.clone())["id"].clone();
+            let params = json!({ "id": moved, "parent": parent, "keep_world": false });
+            game.agent.call("scene.set_parent", params);
+            for _ in 0..10 {
+                game.agent.app.step_frames(1, 1.0 / 60.0);
+                let panel = game.panel();
+                let x = &panel[format!("world_transform{dimension}")]["position"][0];
+                let x = x.as_f64().unwrap();
+                assert!((x - expected).abs() < 0.01, "{dimension}: {x}");
+                let speed = game.panel_speed();
+                assert!(speed < 1.0, "{dimension}: {speed}");
+            }
+            moved = parent;
+        }
     }
 }
 

@@ -8,7 +8,7 @@ use crate::rpc_line::RpcLine;
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, cloth_rpc, display_rpc, particle_rpc, physics_rpc,
     ragdoll_rpc,
-    rpc_params::{entity_id, on_off},
+    rpc_params::{entity_id, on_off, true_false},
     rpc_request_error::RpcRequestError,
     saves_rpc, settings_rpc, vibration_rpc,
 };
@@ -27,6 +27,7 @@ fn rpc_request(
     Ok(match cmd {
         "state" if arg.is_none() => ("engine.state", json!({})),
         "list" if arg.is_none() => ("scene.list", json!({})),
+        "tree" if arg.is_none() => ("scene.tree", json!({})),
         "export" if arg.is_none() => ("scene.export", json!({})),
         "bloom" => {
             let bloom = number(cmd, "a finite number, such as 0.5", arg)?;
@@ -108,6 +109,8 @@ fn wrong_number(command: &str, needs: &'static str, arg: Option<&str>) -> RpcReq
 pub(crate) const RPC_COMMANDS: &[&str] = &[
     "state",
     "list",
+    "tree",
+    "set-parent",
     "export",
     "export-prefab",
     "bloom",
@@ -221,6 +224,7 @@ pub(crate) fn rpc_command(
         "sky" => sky_request(line),
         "sky-light" => sky_light_request(line),
         "mesh-material" => mesh_material_request(line),
+        "set-parent" => set_parent_request(line),
         "export-prefab" => export_prefab_request(line),
         _ => rpc_request(command, &line.read(command, &[])?.values()),
     }
@@ -266,6 +270,22 @@ fn mesh_material_request(
         "scene.update",
         json!({ "id": entity_id(id)?, "material": json_map(patch)? }),
     ))
+}
+
+const KEEP_WORLD: RpcFlag = RpcFlag::value("--keep-world", "keep_world", true_false);
+
+/// `phi rpc set-parent <id> <parent-id or none> [--keep-world <true|false>]`.
+fn set_parent_request(
+    line: &mut RpcLine,
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    let args = line.read("set-parent", &[KEEP_WORLD])?;
+    let (id, parent) = match args.values()[..] {
+        [id, "none"] => (id, None),
+        [id, parent] => (id, Some(entity_id(parent)?)),
+        _ => return Err(RpcRequestError::InvalidArguments),
+    };
+    let fields = json!({ "id": entity_id(id)?, "parent": parent });
+    Ok(("scene.set_parent", args.params(fields)))
 }
 
 /// `phi rpc export-prefab <path> <id>`.
