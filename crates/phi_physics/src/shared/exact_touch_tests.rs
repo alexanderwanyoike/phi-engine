@@ -1,7 +1,7 @@
 //! A character that touches a surface at a distance of 0, or whose core does. The normal of parry
 //! has no meaning there. The core of a capsule is its segment, and that of a sphere its center.
 
-use super::character_scene::tilt;
+use super::character_scene::{box_shape, tilt};
 use super::dim::{rotate, Vect};
 use super::platform_scene::{Gravity, Ride, EACH_GRAVITY, HALF_HEIGHT, MARGIN};
 use super::wide_floor_tests::{reach, shapes};
@@ -58,6 +58,24 @@ fn a_touch_of_a_steep_surface_is_not_a_floor() {
                     );
                 }
             }
+        }
+    }
+}
+
+/// The side of the box is at the side of the floor, and its foot is a little below the top.
+#[test]
+fn a_box_that_touches_the_side_of_a_ledge_has_no_floor() {
+    for x in near(4.0 + 0.25) {
+        for below in [0.001, 0.003, 0.0045] {
+            let mut ride = Ride::with_no_platform();
+            ride.wall(Vect::ZERO, 4.0, HALF_HEIGHT);
+            let mut rider = ride.rider(&box_shape(0.25, HALF_HEIGHT), Gravity::Never, x);
+            ride.transform(rider.entity).position.y = 2.0 * HALF_HEIGHT - below;
+            ride.move_rider(&mut rider);
+            assert_eq!(
+                rider.movement.floor_normal, None,
+                "a box at {x} that is {below} below the ledge has a floor"
+            );
         }
     }
 }
