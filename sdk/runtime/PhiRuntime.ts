@@ -7,7 +7,7 @@ import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentConstructor } from '../scene/Component';
 import { withCleanupErrors } from './scriptErrors';
 import type { DataKey } from './EntityValues';
-import { RuntimeEntity } from './RuntimeEntity';
+import { RuntimeEntity, type NextChild } from './RuntimeEntity';
 import { Quaternion } from '../math/Quaternion';
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
@@ -21,6 +21,7 @@ import {
   engineData,
   physicsRotation,
   physicsVelocity,
+  orderChildren,
   setEntityParent,
   setUseWorldSnapshot,
   syncAnimator,
@@ -213,9 +214,17 @@ export class PhiRuntime {
 
   private syncPhaseTransforms(payload: StepInputWire): void {
     const entityOf = (id: number | null) => (id === null ? null : this.sync.entities.get(id));
-    for (const { id, parent, after } of payload.parent_updates) {
-      entityOf(id)?.[setEntityParent](entityOf(parent) ?? null, entityOf(after));
+    const moved = new Map<RuntimeEntity, NextChild>();
+    for (const update of payload.parent_updates) {
+      const entity = entityOf(update.id);
+      const parent = entityOf(update.parent) ?? null;
+      entity?.[setEntityParent](parent);
+      if (entity && parent && entity.parent === parent) {
+        if (!moved.has(parent)) moved.set(parent, new Map());
+        moved.get(parent)?.set(entityOf(update.after), entity);
+      }
     }
+    for (const [parent, next] of moved) parent[orderChildren](next);
     for (const update of payload.world_links) {
       const entity = this.sync.entities.get(update.id);
       if (entity) entity[setUseWorldSnapshot](!update.use_local || entity.parent !== null);

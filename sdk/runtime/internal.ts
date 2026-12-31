@@ -8,6 +8,8 @@ export const removeUi = Symbol('removeUi');
 
 export const setEntityParent = Symbol('setEntityParent');
 
+export const orderChildren = Symbol('orderChildren');
+
 export const answer = Symbol('answer');
 
 export const setUseWorldSnapshot = Symbol('setUseWorldSnapshot');
