@@ -1,9 +1,10 @@
 //! A character that touches a surface at a distance of 0, or whose core does. The normal of parry
 //! has no meaning there. The core of a capsule is its segment, and that of a sphere its center.
 
-use super::dim::Vect;
-use super::platform_scene::{Ride, EACH_GRAVITY, HALF_HEIGHT, MARGIN};
-use super::wide_floor_tests::shapes;
+use super::character_scene::tilt;
+use super::dim::{rotate, Vect};
+use super::platform_scene::{Gravity, Ride, EACH_GRAVITY, HALF_HEIGHT, MARGIN};
+use super::wide_floor_tests::{reach, shapes};
 
 /// Each float value near `value`.
 fn near(value: f32) -> impl Iterator<Item = f32> {
@@ -30,6 +31,30 @@ fn a_character_that_cannot_move_up_has_a_floor_at_each_touch() {
                             "{shape:?} with gravity {gravity:?} at ({x}, {y}) has no floor"
                         );
                     }
+                }
+            }
+        }
+    }
+}
+
+/// The angles are a wall and slopes that are steeper than the largest floor angle of 45 degrees.
+#[test]
+fn a_touch_of_a_steep_surface_is_not_a_floor() {
+    for shape in shapes() {
+        for angle in [50.0_f32, 60.0, 80.0, 90.0].map(f32::to_radians) {
+            for angle in [angle, -angle] {
+                let normal = rotate(tilt(angle), Vect::Y);
+                for distance in near(HALF_HEIGHT + reach(&shape, normal)) {
+                    let mut ride = Ride::with_no_platform();
+                    let steep = ride.wall(Vect::ZERO, 4.0, HALF_HEIGHT);
+                    ride.transform(steep).rotation = tilt(angle);
+                    let mut rider = ride.rider(&shape, Gravity::Never, 0.0);
+                    ride.transform(rider.entity).position = normal * distance;
+                    ride.move_rider(&mut rider);
+                    assert_eq!(
+                        rider.movement.floor_normal, None,
+                        "{shape:?} at {distance} from a surface at {angle} rad has a floor"
+                    );
                 }
             }
         }
