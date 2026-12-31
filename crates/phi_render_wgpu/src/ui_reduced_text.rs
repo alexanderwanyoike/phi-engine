@@ -109,7 +109,7 @@ impl ReducedText {
     #[cfg(test)]
     pub(crate) fn picture_views(&self) -> Vec<wgpu::TextureView> {
         let ready = self.parts.iter().filter(|part| part.ready);
-        ready.map(|part| part.picture.view.clone()).collect()
+        ready.map(|part| part.picture.view().clone()).collect()
     }
 
     pub(crate) fn clear(&mut self) {

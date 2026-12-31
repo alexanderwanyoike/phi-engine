@@ -15,7 +15,7 @@ pub(crate) struct ReducedPicturePass {
 pub(crate) struct ReducedPicture {
     /// The size of the target, not of the picture.
     pub(crate) target_size: (u32, u32),
-    pub(crate) view: wgpu::TextureView,
+    view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
 }
 
@@ -136,6 +136,11 @@ impl ReducedPicturePass {
 }
 
 impl ReducedPicture {
+    #[cfg(test)]
+    pub(crate) fn view(&self) -> &wgpu::TextureView {
+        &self.view
+    }
+
     /// A pass that clears the picture, for the draw of its texts.
     pub(crate) fn begin<'a>(&self, encoder: &'a mut wgpu::CommandEncoder) -> wgpu::RenderPass<'a> {
         encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
