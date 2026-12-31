@@ -216,6 +216,8 @@ mod sun_projection_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ui_text_atlas_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
+mod ui_text_edge_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod ui_text_test_capture;
 
 #[cfg(test)]
