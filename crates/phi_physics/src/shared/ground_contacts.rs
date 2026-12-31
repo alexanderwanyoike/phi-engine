@@ -5,14 +5,14 @@ use super::dim::rapier::math::{Pose, Real};
 use super::dim::rapier::parry::query::{
     DefaultQueryDispatcher, PersistentQueryDispatcher, Unsupported,
 };
+use super::margin_cast::NORMAL_DISTANCE;
 
 /// Parry gives a normal with no meaning, or no contact, if the cores of two shapes are nearer than
 /// about 2e-6.
 const CORE_TOUCH: Real = 1.0e-5;
 /// The normal of a floor that the character touches comes from this height above its place. The
-/// margin of Godot (MIT) and the touch in `margin_cast.rs` also keep the query away from a
-/// distance of 0.
-const LIFT: Real = 0.005;
+/// margin of Godot (MIT) also keeps its query away from a distance of 0.
+const LIFT: Real = NORMAL_DISTANCE;
 
 /// The contacts of `shape` at `pose`, as the first shape, with `collider`.
 ///

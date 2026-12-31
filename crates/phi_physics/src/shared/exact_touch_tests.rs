@@ -1,5 +1,5 @@
-//! A character that touches a surface at a distance of 0, or whose core does. The normal of parry
-//! has no meaning there. The core of a capsule is its segment, and that of a sphere its center.
+//! A character that touches a surface at a distance of 0, or whose core does. The core of a capsule
+//! is its segment, and that of a sphere its center.
 
 use super::character_scene::{box_shape, tilt};
 use super::dim::{rotate, Vect};
