@@ -16,19 +16,20 @@ fn near(value: f32) -> impl Iterator<Item = f32> {
 fn a_character_that_cannot_move_up_has_a_floor_at_each_touch() {
     for shape in shapes() {
         for gravity in EACH_GRAVITY {
-            for half_width in [0.7, 4.0] {
+            for (half_width, place) in [(0.7, 0.0), (4.0, 0.0), (200.0, 137.3), (1000.0, 710.7)] {
                 for (depth, x) in [(0.0, 0.0), (0.25, 0.0), (0.25, 0.0411), (0.5, 0.0)] {
+                    let x = place + x;
                     for y in near(2.0 * HALF_HEIGHT - depth) {
                         let mut ride = Ride::with_no_platform();
                         ride.wall(Vect::ZERO, half_width, HALF_HEIGHT);
                         let ceiling = y + HALF_HEIGHT + MARGIN;
-                        ride.wall(Vect::Y * (ceiling + 0.05), 3.0, 0.05);
+                        ride.wall(Vect::X * x + Vect::Y * (ceiling + 0.05), 3.0, 0.05);
                         let mut rider = ride.rider(&shape, gravity, x);
                         ride.transform(rider.entity).position.y = y;
                         ride.move_rider(&mut rider);
                         assert!(
                             rider.is_on_floor(),
-                            "{shape:?} with gravity {gravity:?} at ({x}, {y}) has no floor"
+                            "{shape:?} with gravity {gravity:?} at ({x}, {y}) on a floor of {half_width} has no floor"
                         );
                     }
                 }
