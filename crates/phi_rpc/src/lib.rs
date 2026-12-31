@@ -48,6 +48,8 @@ mod settings_tool_schemas;
 mod token;
 mod tool_registry;
 mod tool_schemas;
+mod tree;
+mod tree_tool_schemas;
 mod typed_params;
 mod ui;
 mod vibrate_params;

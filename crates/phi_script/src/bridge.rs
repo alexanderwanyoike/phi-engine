@@ -162,6 +162,7 @@ pub fn apply_runtime_commands(
                         id: entity.to_u64(),
                         parent: Some(parent_entity.to_u64()),
                         keep_world: false,
+                        teleport: false,
                     };
                     if let Err(error) = apply_scene_command(world, command) {
                         world.despawn(entity);
@@ -340,6 +341,7 @@ pub fn apply_runtime_commands(
                         id: entity.to_u64(),
                         parent: parent_entity.map(Entity::to_u64),
                         keep_world,
+                        teleport: false,
                     };
                     apply_scene_command(world, command).map_err(CommandError::from)
                 }) {
@@ -373,6 +375,7 @@ pub fn apply_runtime_commands(
                 let command = SceneCommand::SetWorldPosition {
                     id: entity.to_u64(),
                     position,
+                    teleport: false,
                 };
                 match apply_scene_command(world, command) {
                     Ok(_) => transforms.moved(world, entity, id, position),

@@ -333,9 +333,7 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use sky::{Sky, SkyFile};
 pub use sky_light_file::SkyLightFile;
 pub use sky_state::SkyState;
-pub use snapshot::{
-    snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
-};
+pub use snapshot::{snapshot_entities, snapshot_tree, EntitySnapshot, TreeSnapshot};
 pub use stop_animation_args::StopAnimationArgs;
 pub use texture_camera::TextureCameraError;
 pub use texture_camera_2d::{TextureCamera2D, TextureCamera2DFile};
@@ -436,6 +434,7 @@ mod tests {
             SceneCommand::SpawnEntity(SpawnEntityArgs {
                 name: Some("hero".into()),
                 tag: Some("player".into()),
+                parent: None,
                 x: 1.0,
                 y: 2.0,
                 z: 0.5,
@@ -455,6 +454,7 @@ mod tests {
             SceneCommand::SpawnMesh3D(SpawnMesh3DArgs {
                 name: Some("crystal".into()),
                 tag: Some("prop".into()),
+                parent: None,
                 position: [0.0, 2.0, 0.0],
                 scale: [1.0, 1.5, 1.0],
                 shape: MeshShape3D::Pyramid,

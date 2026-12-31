@@ -95,7 +95,11 @@ fn teleport(app: &mut ParticleApp, entity: Entity) {
     let id = entity.to_u64();
     apply_scene_command(
         &mut app.app.world,
-        SceneCommand::SetWorldPosition { id, position },
+        SceneCommand::SetWorldPosition {
+            id,
+            position,
+            teleport: false,
+        },
     )
     .unwrap();
 }
@@ -334,6 +338,7 @@ fn set_parent_with_the_local_transform_resets_the_path() {
         id: app.entity.to_u64(),
         parent: Some(parent.to_u64()),
         keep_world: false,
+        teleport: false,
     };
     apply_scene_command(&mut app.app.world, command).unwrap();
     app.step(1, STEP);

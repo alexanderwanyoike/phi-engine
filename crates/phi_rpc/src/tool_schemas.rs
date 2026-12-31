@@ -9,6 +9,7 @@ use crate::physics_tool_schemas::physics_tool_definitions;
 use crate::ragdoll_tool_schemas::ragdoll_tool_definitions;
 use crate::save_tool_schemas::save_tool_definitions;
 use crate::settings_tool_schemas::settings_tool_definitions;
+use crate::tree_tool_schemas::tree_tool_definitions;
 use crate::vibration_tool_schemas::vibration_tool_definitions;
 
 pub(crate) fn raw_tool_definitions() -> Value {
@@ -22,13 +23,13 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_list_entities",
             "rpcMethod": "scene.list",
-            "description": "List all 2D and 3D entities in the live scene.",
+            "description": "List all 2D and 3D entities in the live scene. Each entity has its parent and children IDs, hidden, the prefab file of an instance root, its local transform and its world transform of this moment.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "scene_get_tree",
             "rpcMethod": "scene.tree",
-            "description": "List live entities and their parent and child IDs in child order.",
+            "description": "List the root IDs and the entities of scene_list_entities, with parent and child IDs in child order.",
             "inputSchema": { "type": "object", "required": [], "properties": {} }
         },
         {
@@ -40,6 +41,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "properties": {
                     "name": { "type": "string" },
                     "tag": { "type": "string" },
+                    "parent": { "type": "integer", "description": "The ID of the parent. The transform is then local to it. Without it, the entity is a root." },
                     "x": { "type": "number" },
                     "y": { "type": "number" },
                     "z": { "type": "number" },
@@ -62,6 +64,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "properties": {
                     "name": { "type": "string" },
                     "tag": { "type": "string" },
+                    "parent": { "type": "integer", "description": "The ID of the parent. The transform is then local to it. Without it, the entity is a root." },
                     "position": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
                     "scale": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
                     "shape": { "type": "string", "enum": ["cube", "sphere", "plane", "cylinder", "pyramid"] },
@@ -372,8 +375,9 @@ pub(crate) fn raw_tool_definitions() -> Value {
         + 1;
     tools_list.splice(
         after_tree..after_tree,
-        animation_tool_definitions()
+        tree_tool_definitions()
             .into_iter()
+            .chain(animation_tool_definitions())
             .chain(particle_tool_definitions())
             .chain(physics_tool_definitions())
             .chain(ragdoll_tool_definitions())
