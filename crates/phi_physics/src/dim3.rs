@@ -93,6 +93,9 @@ mod dimension_tests;
 #[cfg(test)]
 mod event_tests;
 #[cfg(test)]
+#[path = "shared/exact_touch_tests.rs"]
+mod exact_touch_tests;
+#[cfg(test)]
 #[path = "shared/excepted_character_tests.rs"]
 mod excepted_character_tests;
 #[cfg(test)]
