@@ -157,6 +157,21 @@ fn a_child_that_leaves_a_removed_parent_gets_its_new_parent() {
 }
 
 #[test]
+fn an_old_link_to_a_removed_parent_does_not_stop_a_new_link() {
+    let mut game = Game::start();
+    let lamp = game.named(1);
+    game.put(1, None);
+    game.put(8, Some(lamp));
+    game.put(9, Some(game.cart));
+    assert_eq!(game.step(), seen(239, 4, 0));
+
+    game.put(9, None);
+    despawn_tree(&mut game.app.world, game.cart);
+    game.put(1, Some(game.wagon));
+    assert_eq!(game.step(), seen(0, 41, 9));
+}
+
+#[test]
 fn a_child_of_a_hidden_parent_is_not_visible_in_its_tree() {
     let mut game = Game::start();
     game.app.world.insert_component(game.wagon, Hidden);
