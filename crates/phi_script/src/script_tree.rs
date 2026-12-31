@@ -98,8 +98,7 @@ impl ScriptTree {
                 }
             }
         }
-        // When the parent is gone, the scripts clear the links after its onDestroy().
-        for (&parent, copy) in self.children.iter().filter(|(&e, _)| world.is_alive(e)) {
+        for (&parent, copy) in &self.children {
             let children = world.get_component::<Children>(parent);
             if children.is_none_or(|children| children.as_slice() != copy) {
                 let roots = copy.iter().copied();
