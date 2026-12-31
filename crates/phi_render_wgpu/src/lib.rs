@@ -215,6 +215,8 @@ mod sun_cascade_tests;
 mod sun_projection_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ui_text_atlas_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod ui_text_test_capture;
 
 #[cfg(test)]
 mod point_shadow_tests;
