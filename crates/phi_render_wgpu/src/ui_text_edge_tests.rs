@@ -1,5 +1,7 @@
 //! The edges of interface text whose glyph images are smaller than their pixels on the screen.
 
+use phi_ui::{AreaOutline, UiColor};
+
 use crate::ui_text_test_capture::{
     draw_texts_into, viewport_4k_text_scale_2, webgl2_device, LayerText, TextTarget, EXO_PATH,
 };
@@ -93,4 +95,71 @@ fn the_edge_of_a_title_with_smaller_glyph_images_has_no_steps() {
             moves.len()
         );
     }
+}
+
+/// The outlined label, in red, over the thick strokes of the title or away from it.
+fn label(corner: (f32, f32)) -> LayerText {
+    LayerText {
+        content: "HHHHHHHH".to_owned(),
+        font: None,
+        height: 40.0,
+        corner,
+        outline: Some(AreaOutline {
+            width: 8.0,
+            color: UiColor::hex(0xff0000),
+        }),
+    }
+}
+
+/// The pixels that are mostly red, and that the title alone covers fully.
+fn red_pixels_on_the_title(pixels: &[[f32; 4]], title: &[[f32; 4]]) -> usize {
+    let both = pixels.iter().zip(title);
+    both.filter(|(pixel, title)| title[3] > 0.99 && pixel[0] > 0.9 && pixel[1] < 0.1)
+        .count()
+}
+
+#[test]
+fn a_title_with_smaller_glyph_images_covers_only_the_texts_before_it_and_of_its_layer() {
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let on_the_title = (100.0, 500.0);
+    let alone = draw(format, false, &[title()]);
+    let red = |one_layer, texts: &[LayerText]| {
+        red_pixels_on_the_title(&draw(format, one_layer, texts), &alone)
+    };
+    let above = red(false, &[title(), label(on_the_title)]);
+    assert!(
+        above > 1000,
+        "a later layer has {above} pixels on the title"
+    );
+    assert_eq!(red(false, &[label(on_the_title), title()]), 0);
+    assert_eq!(red(true, &[title(), label(on_the_title)]), 0);
+}
+
+#[test]
+fn a_text_with_glyph_images_at_its_size_has_the_same_pixels_next_to_a_title_with_smaller_ones() {
+    let beside = (1100.0, 500.0);
+    for format in FORMATS {
+        let alone = draw(format, true, &[label(beside)]);
+        let next_to_title = draw(format, true, &[label(beside), title()]);
+        let right_side = |pixels: &[[f32; 4]]| -> Vec<[f32; 4]> {
+            let rows = pixels.chunks_exact(WINDOW.0 as usize);
+            rows.flat_map(|row| row[1080..].to_vec()).collect()
+        };
+        assert!(right_side(&alone).iter().any(|pixel| pixel[3] > 0.99));
+        assert!(
+            right_side(&alone) == right_side(&next_to_title),
+            "{format:?}"
+        );
+    }
+}
+
+#[test]
+fn a_title_with_smaller_glyph_images_puts_its_colour_times_its_coverage_in_an_empty_picture() {
+    // The emissive steps of `UiScenePass` add this colour to the scene.
+    let pixels = draw(wgpu::TextureFormat::Rgba16Float, false, &[title()]);
+    let wrong = pixels
+        .iter()
+        .filter(|pixel| (pixel[0] - pixel[3]).abs() > 0.01)
+        .count();
+    assert_eq!(wrong, 0, "the colour of white text is its coverage");
 }
