@@ -28,6 +28,8 @@ mod excepted_pairs;
 mod flat_face;
 #[path = "shared/floating.rs"]
 mod floating;
+#[path = "shared/ground_contacts.rs"]
+mod ground_contacts;
 #[path = "shared/joined_dimension.rs"]
 mod joined_dimension;
 #[path = "shared/joint_lines.rs"]
@@ -92,6 +94,9 @@ mod contact_scene;
 mod dimension_tests;
 #[cfg(test)]
 mod event_tests;
+#[cfg(test)]
+#[path = "shared/exact_touch_tests.rs"]
+mod exact_touch_tests;
 #[cfg(test)]
 #[path = "shared/excepted_character_tests.rs"]
 mod excepted_character_tests;
