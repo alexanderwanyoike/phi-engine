@@ -234,6 +234,14 @@ export class PhiRuntime {
     }
   }
 
+  /** Rust gets all spawns before the parent changes, so each moved child comes after the spawns. */
+  private orderMovedChildren(): void {
+    for (const command of this.world.pendingTreeCommands) {
+      const entity = command.op === 'set_parent' ? this.sync.entities.get(command.id) : undefined;
+      entity?.[setEntityParent](entity.parent);
+    }
+  }
+
   private restorePendingParents(excluded: ReadonlySet<number>): void {
     for (const command of this.world.pendingTreeCommands) {
       if (
@@ -467,6 +475,7 @@ export class PhiRuntime {
         }
       }
       this.world.deferredDestructions.clear();
+      this.orderMovedChildren();
       this.world.pendingSpawns = [];
       this.world.pendingTreeCommands = [];
     }
