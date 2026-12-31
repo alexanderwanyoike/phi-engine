@@ -345,7 +345,9 @@ pub fn apply_runtime_commands(
                     };
                     apply_scene_command(world, command).map_err(CommandError::from)
                 }) {
-                    Ok(_) => transforms.reparented(world, entity, id, parent, keep_world),
+                    Ok(_) => {
+                        transforms.reparented(world, world_to_js, entity, id, parent, keep_world)
+                    }
                     Err(error) => {
                         transforms.reject_parent(world, world_to_js, entity, id);
                         errors.push(error);

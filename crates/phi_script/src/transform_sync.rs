@@ -136,7 +136,7 @@ impl TransformSync {
         self.retained_world = phase.reads.children;
         self.unaccepted_world.clear();
         self.pending_local.clear();
-        self.tree.accept();
+        self.tree.accept(phase.parent_updates);
         self.removed_ids.clear();
     }
 
@@ -156,12 +156,13 @@ impl TransformSync {
     pub(crate) fn reparented(
         &mut self,
         world: &World,
+        world_to_js: &EntityHashMap<i64>,
         entity: Entity,
         id: i64,
         parent: Option<i64>,
         keep_world: bool,
     ) {
-        self.tree.changed(id);
+        self.tree.changed(world, world_to_js, id, entity);
         if parent.is_none() {
             self.unaccepted_world.insert(id);
         }

@@ -41,8 +41,11 @@ impl ParentUpdate {
 pub(crate) struct ScriptTree {
     children: EntityHashMap<Vec<Entity>>,
     /// The links that the scripts can have wrong: those of the parent changes that Rust refused,
-    /// and those that a failed step sent.
+    /// and those of a failed step and of its retry.
     unaccepted: BTreeMap<i64, ParentUpdate>,
+    /// The step before failed. The scripts then join their pending changes with those of Rust, and
+    /// the result can be different from the world. So the links of this step go one more time.
+    retrying: bool,
 }
 
 impl ScriptTree {
@@ -108,17 +111,35 @@ impl ScriptTree {
         moved
     }
 
-    pub(crate) fn accept(&mut self) {
+    pub(crate) fn accept(&mut self, sent: Vec<ParentUpdate>) {
         self.unaccepted.clear();
+        if self.retrying {
+            self.keep(sent);
+        }
     }
 
     pub(crate) fn retry(&mut self, sent: Vec<ParentUpdate>) {
+        self.retrying = true;
+        self.keep(sent);
+    }
+
+    fn keep(&mut self, sent: Vec<ParentUpdate>) {
         self.unaccepted
             .extend(sent.into_iter().map(|update| (update.id, update)));
     }
 
-    pub(crate) fn changed(&mut self, id: i64) {
-        self.unaccepted.remove(&id);
+    pub(crate) fn changed(
+        &mut self,
+        world: &World,
+        world_to_js: &EntityHashMap<i64>,
+        id: i64,
+        entity: Entity,
+    ) {
+        if self.retrying {
+            self.refused(world, world_to_js, id, entity);
+        } else {
+            self.unaccepted.remove(&id);
+        }
     }
 
     pub(crate) fn refused(
@@ -133,8 +154,9 @@ impl ScriptTree {
     }
 
     /// After a successful step and its commands, the scripts have the tree of the world, apart from
-    /// the changes that Rust refused.
+    /// the unaccepted links.
     pub(crate) fn refresh(&mut self, world: &World) {
+        self.retrying = false;
         self.children.clear();
         let children = world.query::<Children>().into_iter();
         self.children
