@@ -429,12 +429,14 @@ fn screen(s: ScreenInput) -> vec4<f32> { return vec4<f32>(s.size / 4.,0.,1.); }
             };
             let before = count();
             let make_text_pass = || {
-                crate::ui_text::UiText::new(
+                let mut atlas = glyphon::TextAtlas::new(
                     &renderer.device,
                     &renderer.queue,
                     &glyphon::Cache::new(&renderer.device),
                     wgpu::TextureFormat::Rgba8UnormSrgb,
-                )
+                );
+                let text = crate::ui_text::new_text_renderer(&mut atlas, &renderer.device);
+                (atlas, text)
             };
             let new_text_pass = make_text_pass();
             assert_eq!(count() - before, 1, "Glyphon made a new pipeline");
