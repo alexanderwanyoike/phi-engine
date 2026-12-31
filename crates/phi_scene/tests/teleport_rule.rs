@@ -116,3 +116,19 @@ fn each_other_child_gives_an_error_that_names_the_bodies_that_can_teleport() {
         }
     }
 }
+
+#[test]
+fn a_command_that_does_not_name_a_teleport_is_a_motion() {
+    for command in [
+        json!({ "type": "set_parent", "id": 1, "parent": null, "keep_world": false }),
+        json!({ "type": "set_world_position", "id": 1, "position": [1, 2] }),
+    ] {
+        let command: SceneCommand = serde_json::from_value(command).unwrap();
+        let (SceneCommand::SetParent { teleport, .. }
+        | SceneCommand::SetWorldPosition { teleport, .. }) = command
+        else {
+            panic!("{command:?}");
+        };
+        assert!(!teleport);
+    }
+}
