@@ -38,6 +38,10 @@ pub(super) fn ground_contacts(
             .map(|()| manifolds)
     };
     let manifolds = contacts_at(pose)?;
+    // Two boxes have a correct normal at each distance, and a lift can turn a wall into a floor.
+    if shape.as_cuboid().is_some() && collider.shape().as_cuboid().is_some() {
+        return Ok(manifolds);
+    }
     let radius = core_radius(shape) + core_radius(collider.shape());
     let mut points = manifolds
         .iter()
