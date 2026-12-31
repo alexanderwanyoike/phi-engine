@@ -80,17 +80,18 @@ impl Game {
         transform(&mut self.app, self.reporter).rotation == 1.0
     }
 
-    /// A script that puts `child` under `parent` on a signal.
+    /// A script that puts `child` under `parent` on a signal, and then throws or not.
     fn add_mover(&mut self, child: u32, parent: u32, throws: bool) -> Entity {
         let mover = add_scripted(&mut self.app, "ParentOnSignal");
-        let scripts = self.app.world.get_component_mut::<ScriptComponents>(mover);
-        scripts.unwrap().0[0].props.extend([
-            ("child".to_owned(), child.to_string().into()),
-            ("parent".to_owned(), parent.to_string().into()),
-            ("throws".to_owned(), throws.into()),
-        ]);
-        self.step();
+        self.set_prop(mover, "child", child.to_string().into());
+        self.set_prop(mover, "parent", parent.to_string().into());
+        self.set_prop(mover, "throws", throws.into());
         mover
+    }
+
+    fn set_prop(&mut self, mover: Entity, name: &str, value: serde_json::Value) {
+        let scripts = self.app.world.get_component_mut::<ScriptComponents>(mover);
+        scripts.unwrap().0[0].props.insert(name.to_owned(), value);
     }
 }
 
@@ -190,6 +191,7 @@ fn a_script_parent_change_in_the_same_step_stays() {
     let mut game = Game::start();
     let other = add_named(&mut game.app, 7, None);
     let mover = game.add_mover(1, 7, false);
+    game.step();
 
     game.put(1, Some(game.wagon));
     transform(&mut game.app, mover).z = 1.0;
@@ -197,6 +199,31 @@ fn a_script_parent_change_in_the_same_step_stays() {
 
     assert_eq!(game.step(), seen(23, 4, 7));
     assert_eq!(game.parent(1), Some(other));
+}
+
+#[test]
+fn a_spawn_after_a_script_parent_change_keeps_the_child_order_of_rust() {
+    let mut game = Game::start();
+    let mover = game.add_mover(1, 9, false);
+    game.set_prop(mover, "spawned", "5".into());
+    game.step();
+    transform(&mut game.app, mover).z = 1.0;
+    game.step();
+
+    game.put(2, Some(game.wagon));
+    assert_eq!(game.step(), seen(3, 4512, 9));
+}
+
+#[test]
+fn a_tool_change_after_a_script_parent_change_stays() {
+    let mut game = Game::start();
+    let mover = game.add_mover(1, 9, false);
+    game.step();
+    transform(&mut game.app, mover).z = 1.0;
+    game.step();
+
+    game.put(1, Some(game.cart));
+    assert_eq!(game.step(), seen(231, 4, 8));
 }
 
 #[test]
@@ -221,6 +248,7 @@ fn a_script_parent_change_from_a_failed_step_stays_after_a_tool_change() {
     let mut game = Game::start();
     add_named(&mut game.app, 7, None);
     let mover = game.add_mover(1, 7, true);
+    game.step();
     game.failed_step(mover);
 
     game.put(1, Some(game.wagon));
@@ -232,6 +260,7 @@ fn a_script_parent_change_from_a_failed_step_stays_after_a_tool_change() {
 fn a_script_parent_change_that_would_make_a_cycle_does_not_stop_a_tool_change() {
     let mut game = Game::start();
     let mover = game.add_mover(1, 9, true);
+    game.step();
     game.failed_step(mover);
 
     let lamp = game.named(1);
@@ -250,6 +279,7 @@ fn a_script_parent_that_a_tool_removes_does_not_stop_another_script_change() {
     game.put(9, Some(game.cart));
     let first = game.add_mover(2, 9, false);
     let second = game.add_mover(1, 2, true);
+    game.step();
     transform(&mut game.app, first).z = 1.0;
     game.failed_step(second);
 
