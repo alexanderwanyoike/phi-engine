@@ -76,7 +76,7 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 
 In a transform constructor, blueprint or prefab override, use `position` and `scale` vectors or the corresponding scalar fields. Do not mix vector and scalar forms for the same position or scale.
 
-Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name. Use `entity.setParent(parent)` to change the link while keeping the world transform. `entity.destroy()` removes the tree. If a parent change is pending or another tool changed the tree, the destruction hooks run in the next phase, when Rust confirms the removed entities.
+Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name. Use `entity.setParent(parent)` to change the link while keeping the world transform. `entity.destroy()` removes the tree. If a parent change of a script is pending, the destruction hooks run in the next phase, when Rust confirms the removed entities.
 
 Set `entity.visible = false` to take the entity and all the entities below it out of the picture. `entity.isVisibleInTree` is `false` when the entity or an entity above it is hidden. `visible` of `Sprite2D` and `Mesh3D` hides only that shape.
 
