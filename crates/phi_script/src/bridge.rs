@@ -15,8 +15,8 @@ use phi_input::{
 };
 use phi_render::DisplayControl;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
-    SceneCommand, SceneError, SceneLibrary, SetClothArgs, WorldPosition,
+    apply_scene_command, descendants, despawn_tree, set_hidden, ComponentFile, PhysicsFields,
+    PostProcessPatch, SceneCommand, SceneError, SceneLibrary, SetClothArgs, WorldPosition,
 };
 use phi_ui::{UiTree, UiViewport};
 use std::collections::{HashMap, HashSet};
@@ -103,6 +103,7 @@ pub fn apply_runtime_commands(
                 parent,
                 name,
                 tag,
+                hidden,
                 transform2d,
                 transform3d,
                 render,
@@ -143,6 +144,9 @@ pub fn apply_runtime_commands(
                     world.despawn(entity);
                     continue;
                 }
+                if hidden {
+                    set_hidden(world, entity, true);
+                }
                 if let Some(raw) = particles {
                     if let Err(error) = crate::particle_commands::spawn(world, entity, raw) {
                         world.despawn(entity);
@@ -158,13 +162,13 @@ pub fn apply_runtime_commands(
                         id: entity.to_u64(),
                         parent: Some(parent_entity.to_u64()),
                         keep_world: false,
+                        teleport: false,
                     };
                     if let Err(error) = apply_scene_command(world, command) {
                         world.despawn(entity);
                         errors.push(error.into());
                         continue;
                     }
-                    transforms.reparented(world, entity, local_id, parent, false);
                 }
                 // A joint needs the body above it, so it comes after the parent.
                 if joint.is_some() {
@@ -181,14 +185,13 @@ pub fn apply_runtime_commands(
                 script_spawned.push(entity);
             }
             RuntimeCommand::SpawnPrefab(command) => {
-                if let Err(error) =
-                    command.apply(world, js_to_world, world_to_js, script_spawned, transforms)
-                {
+                if let Err(error) = command.apply(world, js_to_world, world_to_js, script_spawned) {
                     errors.push(error);
                 }
             }
             RuntimeCommand::SyncEntity {
                 id,
+                hidden,
                 transform2d,
                 transform3d,
                 render,
@@ -196,6 +199,11 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
+                        // The scripts send `hidden` once, so a refused value of this command
+                        // must not lose it.
+                        if let Some(hidden) = hidden {
+                            set_hidden(world, entity, hidden);
+                        }
                         let write = EntityWrite {
                             transform2d,
                             transform3d,
@@ -333,12 +341,15 @@ pub fn apply_runtime_commands(
                         id: entity.to_u64(),
                         parent: parent_entity.map(Entity::to_u64),
                         keep_world,
+                        teleport: false,
                     };
                     apply_scene_command(world, command).map_err(CommandError::from)
                 }) {
-                    Ok(_) => transforms.reparented(world, entity, id, parent, keep_world),
+                    Ok(_) => {
+                        transforms.reparented(world, world_to_js, entity, id, parent, keep_world)
+                    }
                     Err(error) => {
-                        transforms.reject_parent(world, js_to_world, entity, id);
+                        transforms.reject_parent(world, world_to_js, entity, id);
                         errors.push(error);
                     }
                 }
@@ -366,6 +377,7 @@ pub fn apply_runtime_commands(
                 let command = SceneCommand::SetWorldPosition {
                     id: entity.to_u64(),
                     position,
+                    teleport: false,
                 };
                 match apply_scene_command(world, command) {
                     Ok(_) => transforms.moved(world, entity, id, position),

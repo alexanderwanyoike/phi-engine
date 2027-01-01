@@ -20,6 +20,7 @@ fn wire_entity(id: i64, parent: Option<i64>, name: &str) -> WireEntity<'_> {
         parent,
         name: Some(name),
         tag: None,
+        hidden: false,
         animator: None,
         particles: None,
         transform2d: None,
@@ -80,7 +81,6 @@ fn step(
         local_transforms: &[],
         entity_updates: Vec::new(),
         local_reads: Vec::new(),
-        stale_tree: false,
         removed_ids: &[],
         parent_updates: &[],
         body_poses: Vec::new(),
@@ -154,7 +154,6 @@ fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
         ModelInstance {
             view_layer: None,
             path: path.clone(),
-            hidden: false,
         },
     );
     world.insert_component(root, Animator::new(path.clone()));

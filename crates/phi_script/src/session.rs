@@ -291,6 +291,7 @@ impl ScriptSession {
                 &self.world_to_js,
                 &self.accepted_particles,
                 self.last_accepted_id,
+                self.last_step_failed,
             );
             let changes = if phase == ScriptPhase::EndScene {
                 CopyChanges {
@@ -357,7 +358,6 @@ impl ScriptSession {
                 local_transforms: &transforms.local_updates,
                 entity_updates: changes.updates,
                 local_reads: changes.reads.ids(),
-                stale_tree: transforms.stale_tree,
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
                 dead_ids: &self.dead_ids,
@@ -392,6 +392,11 @@ impl ScriptSession {
                 .host
                 .calls()
                 .with_context(context, || self.host.step(&payload));
+            if result.is_err() {
+                self.copies.retry(world, &context.js_to_world, &payload);
+                self.last_body_poses
+                    .forget(&payload.body_poses_2d, &payload.body_poses);
+            }
             transforms.reads = std::mem::take(&mut context.world_reads);
             (result, context, transforms)
         };
@@ -404,6 +409,10 @@ impl ScriptSession {
             Ok(cmds) => cmds,
             Err(error) => {
                 self.transforms.retry(transforms);
+                // The next step then tells the scripts when an entity loses its particles.
+                for (entity, particles) in particles_snapshot.current {
+                    self.accepted_particles.entry(entity).or_insert(particles);
+                }
                 self.keep_saves_of_failed_step(world);
                 return Err(error);
             }
@@ -423,7 +432,7 @@ impl ScriptSession {
         self.saves.accept(saves_revision);
         self.display.accept(context.display);
         if phase != ScriptPhase::EndScene {
-            self.transforms.accept(world, &self.js_to_world, transforms);
+            self.transforms.accept(transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
             if let Some(snapshot) = prefab_snapshot {
                 self.prefab_snapshots.accept(snapshot);
@@ -460,6 +469,7 @@ impl ScriptSession {
         );
         self.dead_ids.sort_unstable();
         if phase != ScriptPhase::EndScene {
+            self.transforms.refresh_tree(world);
             self.copies
                 .refresh(world, &self.world_to_js, &context.local_reads);
             if let Some(mut change) = world.remove_resource::<SceneChange>() {

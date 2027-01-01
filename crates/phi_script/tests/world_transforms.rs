@@ -137,7 +137,7 @@ fn assert_step_failed(app: &App, message: &str) {
 }
 
 #[test]
-fn rust_reparenting_changes_world_reads_even_when_the_script_link_stays_fixed() {
+fn a_tool_parent_change_changes_the_script_link_and_the_world_reads() {
     let (mut app, reader, child) = start(
         "ObserveExternalTree",
         Transform2D::from_xy(5.0, 0.0),
@@ -146,20 +146,20 @@ fn rust_reparenting_changes_world_reads_even_when_the_script_link_stays_fixed() 
     let parent = app.world.spawn();
     app.world
         .insert_component(parent, Transform2D::from_xy(20.0, 0.0));
+    let seen = |app: &App| {
+        let reader = app.world.get_component::<Transform2D>(reader).unwrap();
+        (reader.position.y, reader.z)
+    };
     app.tick(0.0);
+    assert_eq!(seen(&app), (1.0, 7.0));
+
     set_parent(&mut app.world, child, None, KeepTransform::World).unwrap();
     app.tick(0.0);
-    assert_eq!(
-        app.world.get_component::<Transform2D>(reader).unwrap().z,
-        7.0
-    );
+    assert_eq!(seen(&app), (0.0, 7.0));
 
     set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
     app.tick(0.0);
-    assert_eq!(
-        app.world.get_component::<Transform2D>(reader).unwrap().z,
-        27.0
-    );
+    assert_eq!(seen(&app), (2.0, 27.0));
 }
 
 #[test]

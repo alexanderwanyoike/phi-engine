@@ -6,8 +6,10 @@ use glyphon::{
 };
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
+use crate::engine_shaders::EngineShaders;
 use crate::ui_draw_set::{UiDrawSet, UiSetLayer};
 use crate::ui_outline_glyphs::{IdsUsed, OutlineGlyphs};
+use crate::ui_reduced_picture::ReducedPicturePass;
 use crate::ui_reduced_text::{reduced_resolution, GlyphTools, ReducedText};
 use crate::ui_text_error::UiTextError;
 
@@ -103,6 +105,7 @@ pub(crate) struct UiText {
     largest_line: f32,
     /// The reduced texts of each layer.
     reduced: Vec<ReducedText>,
+    reduced_pictures: ReducedPicturePass,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
     previous: Option<PreparedText>,
@@ -121,6 +124,7 @@ impl UiText {
         queue: &wgpu::Queue,
         cache: &Cache,
         output_format: wgpu::TextureFormat,
+        shaders: &EngineShaders,
     ) -> Self {
         let mut atlas = TextAtlas::new(device, queue, cache, output_format);
         // Glyphon creates its pipeline lazily. Prime its cache before the first frame.
@@ -135,6 +139,7 @@ impl UiText {
             renderers: vec![first_renderer],
             largest_line: device.limits().max_texture_dimension_2d as f32 / LINES_ACROSS_THE_ATLAS,
             reduced: vec![ReducedText::default()],
+            reduced_pictures: ReducedPicturePass::new(device, shaders, output_format),
             ready: Vec::new(),
             previous: None,
             needs_trim: false,
@@ -199,8 +204,8 @@ impl UiText {
     /// the atlas, or whose outline glyphs need more ids than a new atlas has, draws no text, and
     /// the other layers still draw. A text area that has no shaped text in the frame does not
     /// draw, and the other text areas still draw. A text with lines taller than the largest line
-    /// puts smaller glyph images in the atlas, and its quads scale them up to the size of the
-    /// text.
+    /// puts smaller glyph images in the atlas, and draws into a picture that `render` scales up
+    /// to the size of the text.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -264,10 +269,40 @@ impl UiText {
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
         }
+        if let Err(error) = self.draw_reduced_pictures(device, queue) {
+            self.invalidate();
+            result = result.and(Err(error.into()));
+        }
         if result.is_ok() {
             self.previous = Some(PreparedText { size, layers });
         }
         result
+    }
+
+    /// Draws the reduced texts of each ready layer into their pictures, after the last change of
+    /// the atlas in this prepare.
+    fn draw_reduced_pictures(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<(), glyphon::RenderError> {
+        let layers = self.reduced.iter().zip(&self.ready);
+        let mut texts = layers
+            .filter(|(reduced, ready)| **ready && reduced.has_text())
+            .map(|(reduced, _)| reduced)
+            .peekable();
+        if texts.peek().is_none() {
+            return Ok(());
+        }
+        // The pictures stay for the next frames, so they do not wait for the encoder of a frame.
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("phi_ui_reduced_text"),
+        });
+        for reduced in texts {
+            reduced.draw_pictures(&self.atlas, &mut encoder)?;
+        }
+        queue.submit([encoder.finish()]);
+        Ok(())
     }
 
     /// Prepares the texts of one layer with its renderer, and the reduced texts with a
@@ -324,6 +359,7 @@ impl UiText {
             fonts: fonts.system_mut(),
             swash: &mut self.swash,
             outlines: glyph_outlines,
+            pictures: &self.reduced_pictures,
         };
         self.reduced[index].prepare(&mut tools, reduced, size)?;
         Ok(())
@@ -351,7 +387,7 @@ impl UiText {
         }
         // Each renderer is one draw, so a reduced text covers the normal texts of its layer
         // where they overlap, whatever their order in the layer.
-        self.reduced[layer].render(&self.atlas, rpass)?;
+        self.reduced[layer].render(&self.reduced_pictures, rpass);
         Ok(())
     }
 
@@ -422,7 +458,7 @@ mod tests {
     use phi_ui::{DrawLayer, ElementId};
 
     #[test]
-    fn warming_text_creates_one_pipeline_and_new_layers_reuse_it() {
+    fn warming_text_creates_its_pipelines_and_new_layers_reuse_them() {
         let (device, queue) = device();
         let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
         assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
@@ -432,8 +468,13 @@ mod tests {
             &queue,
             &Cache::new(&device),
             wgpu::TextureFormat::Rgba8UnormSrgb,
+            &EngineShaders::STANDARD,
         );
-        assert_eq!(live_pipelines(), 1, "warm-up creates the text pipeline");
+        assert_eq!(
+            live_pipelines(),
+            2,
+            "warm-up creates the text pipeline and the pipeline of reduced texts"
+        );
 
         let mut ui = UiFrameDesc::default();
         ui.draw_list.layers = (0..3)
@@ -458,7 +499,7 @@ mod tests {
             3,
             "two additional layers get renderers"
         );
-        assert_eq!(live_pipelines(), 1, "all layers use the warmed pipeline");
+        assert_eq!(live_pipelines(), 2, "all layers use the warmed pipelines");
     }
 
     fn device() -> (wgpu::Device, wgpu::Queue) {
@@ -485,6 +526,7 @@ mod tests {
             &queue,
             &Cache::new(&device),
             wgpu::TextureFormat::Rgba8UnormSrgb,
+            &EngineShaders::STANDARD,
         );
         text.outlines = OutlineGlyphs::with_limit(2);
         let label = ElementId(2);
@@ -553,6 +595,7 @@ mod tests {
             &queue,
             &Cache::new(&device),
             wgpu::TextureFormat::Rgba8UnormSrgb,
+            &EngineShaders::STANDARD,
         );
         text.outlines = OutlineGlyphs::with_limit(2);
         let white = UiColor::hex(0xffffff);
@@ -612,6 +655,7 @@ mod tests {
             &queue,
             &Cache::new(&device),
             wgpu::TextureFormat::Rgba8UnormSrgb,
+            &EngineShaders::STANDARD,
         );
         let mut ui = UiFrameDesc::default();
         let label = ElementId(2);
@@ -680,6 +724,62 @@ mod tests {
     }
 
     #[test]
+    fn only_a_text_with_smaller_glyph_images_has_a_picture_and_keeps_it_until_the_size_changes() {
+        use phi_ui::{SizeToken, TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            &EngineShaders::STANDARD,
+        );
+        let label = ElementId(2);
+        let color = UiColor::hex(0xffffff);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers.push(DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            bloom: false,
+            graphics: Vec::new(),
+            texts: vec![UiTextArea {
+                element: label,
+                rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
+                color,
+                outline: None,
+                emissive: 1.0,
+            }],
+        });
+        let mut pictures = |text: &mut UiText, content: &str, size| {
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    font: None,
+                    content: content.to_owned(),
+                    size: TextSize::Token(SizeToken::Body),
+                    color,
+                    outline: None,
+                    emissive: 1.0,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
+                .expect("text preparation");
+            text.reduced[0].picture_views()
+        };
+
+        assert!(pictures(&mut text, "Ready", (160, 100)).is_empty());
+        text.largest_line = 10.0;
+        let first = pictures(&mut text, "Go", (160, 100));
+        assert_eq!(first.len(), 1);
+        assert_eq!(pictures(&mut text, "Stop", (160, 100)), first);
+        assert_ne!(pictures(&mut text, "Stop", (320, 200)), first);
+    }
+
+    #[test]
     fn a_hidden_layer_does_not_prepare_the_same_visible_glyphs_again() {
         use phi_ui::{
             Element, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiDrawList,
@@ -693,6 +793,7 @@ mod tests {
             &queue,
             &Cache::new(&device),
             wgpu::TextureFormat::Rgba8UnormSrgb,
+            &EngineShaders::STANDARD,
         );
         let mut tree = UiTree::new();
         let mut layout = UiLayout::default();

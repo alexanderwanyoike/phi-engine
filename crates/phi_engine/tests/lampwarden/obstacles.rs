@@ -1,5 +1,5 @@
-//! The warden and the Glooms walk around the walls, the crates, the barrels, the planters and the
-//! bases of the hearth and the lamps.
+//! The warden and the Glooms walk around the walls, the crates, the planters and the bases of the
+//! hearth and the lamps.
 
 use phi_core::{Transform3D, Vec2, Vec3};
 

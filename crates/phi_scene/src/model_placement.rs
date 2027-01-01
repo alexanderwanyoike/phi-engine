@@ -137,8 +137,10 @@ pub(crate) fn spawn_prepared_model(
         ModelInstance {
             path: instance.model.clone(),
             view_layer: layer,
-            hidden: instance.hidden,
         },
     );
+    if instance.hidden {
+        world.insert_component(spawned[0], crate::Hidden);
+    }
     spawned
 }

@@ -17,7 +17,7 @@ use crate::wire_vibration::WireVibration;
 use crate::wire_viewport::WireViewport;
 use phi_core::{Entity, EntityHashMap, Name, PauseReason, Tag, Transform2D, Transform3D, World};
 use phi_input::InputSnapshot;
-use phi_scene::{ancestors, descendants, SceneError, ScriptComponents};
+use phi_scene::{ancestors, descendants, Hidden, SceneError, ScriptComponents};
 use phi_storage::SettingsState;
 use phi_ui::UiEvent;
 use serde::Serialize;
@@ -36,6 +36,8 @@ pub struct WireEntity<'a> {
     pub parent: Option<i64>,
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animator: Option<WireAnimatorData>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -109,9 +111,8 @@ pub struct StepPayload<'a> {
     /// The entities whose 3D transform the scripts read on demand in this phase.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) local_reads: Vec<i64>,
-    pub(crate) stale_tree: bool,
     pub(crate) removed_ids: &'a [i64],
-    pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
+    pub(crate) parent_updates: &'a [crate::script_tree::ParentUpdate],
     pub body_poses: Vec<WireBodyPose3D>,
     pub body_poses_2d: Vec<WireBodyPose2D>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -188,6 +189,7 @@ pub fn serialize_world_entities<'a>(
             parent,
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
+            hidden: world.get_component::<Hidden>(entity).is_some(),
             animator: WireAnimatorData::read_new(world, entity)?,
             particles: WireParticles::read(world, entity),
             transform2d,

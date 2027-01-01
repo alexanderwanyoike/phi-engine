@@ -52,6 +52,7 @@ mod script_saves;
 mod script_settings;
 mod script_sounds;
 mod script_source;
+mod script_tree;
 mod script_ui;
 mod session;
 mod sound_paths;

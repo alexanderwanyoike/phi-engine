@@ -92,9 +92,13 @@ fn scenes() -> BTreeMap<String, String> {
 }
 
 fn prefabs() -> BTreeMap<String, String> {
-    ["prefabs/hearth.pfb", "prefabs/lamp-stand.pfb"]
-        .map(|path| (path.to_owned(), read(path)))
-        .into()
+    [
+        "prefabs/barrel.pfb",
+        "prefabs/hearth.pfb",
+        "prefabs/lamp-stand.pfb",
+    ]
+    .map(|path| (path.to_owned(), read(path)))
+    .into()
 }
 
 #[test]

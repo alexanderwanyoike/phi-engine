@@ -25,6 +25,17 @@ export interface Entity {
   readonly id: number;
   name: string;
   tag: string;
+  /**
+   * Set it to false to take this entity and all the entities below it out of the picture. Their
+   * scripts, physics, animation and sound go on. `visible` of `Sprite2D` and `Mesh3D` hides only
+   * that shape.
+   */
+  visible: boolean;
+  /**
+   * False when `visible` of this entity or of an entity above it is false. A write or a `setParent`
+   * earlier in the same phase counts.
+   */
+  readonly isVisibleInTree: boolean;
   transform2d: Transform2D;
   transform3d: Transform3D;
   readonly isAlive: boolean;

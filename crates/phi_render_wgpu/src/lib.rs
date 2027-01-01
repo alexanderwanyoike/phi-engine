@@ -70,6 +70,7 @@ mod ui_image_pass;
 mod ui_images;
 mod ui_outline_glyphs;
 mod ui_pass;
+mod ui_reduced_picture;
 mod ui_reduced_text;
 mod ui_scene_pass;
 mod ui_screen_uniform;
@@ -215,6 +216,10 @@ mod sun_cascade_tests;
 mod sun_projection_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ui_text_atlas_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod ui_text_edge_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod ui_text_test_capture;
 
 #[cfg(test)]
 mod point_shadow_tests;

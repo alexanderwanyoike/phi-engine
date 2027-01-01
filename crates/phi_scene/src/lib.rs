@@ -52,6 +52,7 @@ mod game_shader_source;
 mod gltf_bone_names;
 mod gltf_clip_names;
 mod gltf_loader;
+mod hidden;
 mod hierarchy;
 mod image_asset;
 mod image_loader;
@@ -220,6 +221,7 @@ pub use game_shader_source::GameShaderSource;
 pub use gltf_bone_names::gltf_bone_names;
 pub use gltf_clip_names::{gltf_clip_names, GltfClipNamesError};
 pub use gltf_loader::{inspect_gltf, inspect_gltf_with_reader, GltfLoader};
+pub use hidden::{set_hidden, visible_in_tree, visible_in_tree_now, Hidden};
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform, TransformKind,
@@ -331,9 +333,7 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use sky::{Sky, SkyFile};
 pub use sky_light_file::SkyLightFile;
 pub use sky_state::SkyState;
-pub use snapshot::{
-    snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
-};
+pub use snapshot::{snapshot_entities, snapshot_tree, EntitySnapshot, TreeSnapshot};
 pub use stop_animation_args::StopAnimationArgs;
 pub use texture_camera::TextureCameraError;
 pub use texture_camera_2d::{TextureCamera2D, TextureCamera2DFile};
@@ -434,6 +434,7 @@ mod tests {
             SceneCommand::SpawnEntity(SpawnEntityArgs {
                 name: Some("hero".into()),
                 tag: Some("player".into()),
+                parent: None,
                 x: 1.0,
                 y: 2.0,
                 z: 0.5,
@@ -453,6 +454,7 @@ mod tests {
             SceneCommand::SpawnMesh3D(SpawnMesh3DArgs {
                 name: Some("crystal".into()),
                 tag: Some("prop".into()),
+                parent: None,
                 position: [0.0, 2.0, 0.0],
                 scale: [1.0, 1.5, 1.0],
                 shape: MeshShape3D::Pyramid,

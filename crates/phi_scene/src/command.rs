@@ -14,10 +14,11 @@ use crate::{
     particles_command, physics_command, physics_dimension, set_parent, set_world_position_2d,
     set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body,
     BurstParticlesArgs, CharacterBody, Collider2D, Collider3D, Environment, EnvironmentPatch,
-    JointFile, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields, PlayAnimationArgs,
-    ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
-    SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
-    Tonemap, WorldPosition,
+    HierarchyError, JointFile, KeepTransform, MaterialPatch, PhysicsDimension, PhysicsFields,
+    PhysicsTeleport2D, PhysicsTeleport3D, PlayAnimationArgs, ScenePhysicsError,
+    SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs, SetParticlesArgs,
+    SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap,
+    WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,6 +27,9 @@ pub struct SpawnEntityArgs {
     pub name: Option<String>,
     #[serde(default)]
     pub tag: Option<String>,
+    /// The transform is local to it.
+    #[serde(default)]
+    pub parent: Option<u64>,
     #[serde(default)]
     pub x: f32,
     #[serde(default)]
@@ -54,6 +58,9 @@ pub struct SpawnMesh3DArgs {
     pub name: Option<String>,
     #[serde(default)]
     pub tag: Option<String>,
+    /// The transform is local to it.
+    #[serde(default)]
+    pub parent: Option<u64>,
     #[serde(default)]
     pub position: [f32; 3],
     #[serde(default = "default_scale3")]
@@ -119,6 +126,8 @@ pub struct UpdateEntityArgs {
     pub shape_half_size: Option<f32>,
     #[serde(default)]
     pub visible: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<MaterialPatch>,
 }
@@ -283,10 +292,18 @@ pub enum SceneCommand {
         id: u64,
         parent: Option<u64>,
         keep_world: bool,
+        /// Physics takes the jump of the entity and the tree below it as a teleport. A script marks
+        /// it itself, as for `SetWorldPosition`.
+        #[serde(default)]
+        teleport: bool,
     },
     SetWorldPosition {
         id: u64,
         position: WorldPosition,
+        /// Resets the physics interpolation of a body, as `UpdateEntity` does. A script does this
+        /// itself, because its move can also be a motion.
+        #[serde(default)]
+        teleport: bool,
     },
     SetPostProcess(PostProcessPatch),
     SetEnvironment(EnvironmentPatch),
@@ -524,7 +541,7 @@ pub fn apply_scene_command(
                 ..Default::default()
             };
             sprite.validate()?;
-            let entity = world.spawn();
+            let entity = spawn_under(world, args.parent)?;
             if let Some(name) = args.name {
                 world.insert_component(entity, Name(name));
             }
@@ -546,7 +563,7 @@ pub fn apply_scene_command(
             })
         }
         SceneCommand::SpawnMesh3D(args) => {
-            let entity = world.spawn();
+            let entity = spawn_under(world, args.parent)?;
             if let Some(name) = args.name {
                 world.insert_component(entity, Name(name));
             }
@@ -695,6 +712,9 @@ pub fn apply_scene_command(
             if pose_changed_3d {
                 crate::physics::reset_interpolation_3d(world, entity);
             }
+            if let Some(hidden) = args.hidden {
+                crate::set_hidden(world, entity, hidden);
+            }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
                 if let Some(c) = args.color {
                     sprite.color = Color::rgba(c[0], c[1], c[2], c[3]);
@@ -781,29 +801,42 @@ pub fn apply_scene_command(
             id,
             parent,
             keep_world,
+            teleport,
         } => {
+            let entity = Entity::from_u64(id);
             let keep = if keep_world {
                 KeepTransform::World
             } else {
                 KeepTransform::Local
             };
-            set_parent(
-                world,
-                Entity::from_u64(id),
-                parent.map(Entity::from_u64),
-                keep,
-            )?;
+            set_parent(world, entity, parent.map(Entity::from_u64), keep)?;
+            if teleport {
+                if world.get_component::<Transform2D>(entity).is_some() {
+                    world.insert_component(entity, PhysicsTeleport2D);
+                }
+                if world.get_component::<Transform3D>(entity).is_some() {
+                    world.insert_component(entity, PhysicsTeleport3D);
+                }
+            }
             // The local transform under a new parent is a jump of the world pose.
             if !keep_world {
-                crate::particles::reset_particle_paths(world, Entity::from_u64(id));
+                crate::particles::reset_particle_paths(world, entity);
             }
             Ok(SceneCommandResult::Updated { id })
         }
-        SceneCommand::SetWorldPosition { id, position } => {
+        SceneCommand::SetWorldPosition {
+            id,
+            position,
+            teleport,
+        } => {
             let entity = Entity::from_u64(id);
             match position {
                 WorldPosition::TwoD(position) => set_world_position_2d(world, entity, position)?,
                 WorldPosition::ThreeD(position) => set_world_position_3d(world, entity, position)?,
+            }
+            if teleport {
+                crate::physics::reset_interpolation_2d(world, entity);
+                crate::physics::reset_interpolation_3d(world, entity);
             }
             crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
@@ -911,6 +944,17 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Camera3DUpdated(file))
         }
     }
+}
+
+/// Checks the parent before the spawn, so that a refused command makes no entity.
+fn spawn_under(world: &mut World, parent: Option<u64>) -> Result<Entity, HierarchyError> {
+    let parent = parent.map(Entity::from_u64);
+    if let Some(gone) = parent.filter(|&parent| !world.is_alive(parent)) {
+        return Err(HierarchyError::ParentNotFound(gone.to_u64()));
+    }
+    let entity = world.spawn();
+    set_parent(world, entity, parent, KeepTransform::Local)?;
+    Ok(entity)
 }
 
 fn is_limp(strength: &f32) -> bool {

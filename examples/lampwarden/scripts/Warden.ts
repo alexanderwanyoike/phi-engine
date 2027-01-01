@@ -6,6 +6,7 @@ import { findComponent } from './findComponent';
 import { GRAVITY } from './gravity';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
+import { pushBodies } from './pushBodies';
 
 /** The character that the player controls. */
 export class Warden extends Component {
@@ -18,6 +19,9 @@ export class Warden extends Component {
 
   /** How quickly the warden reaches a new speed. */
   public response = 12;
+
+  /** The force on a barrel in the way, in newtons. */
+  public pushForce = 250;
 
   private body!: CharacterBody3D;
 
@@ -67,8 +71,11 @@ export class Warden extends Component {
     const fall = this.body.velocity.y - GRAVITY * dt;
     this.body.velocity = new Vector3(this.velocity.x, fall, this.velocity.y);
     this.body.moveAndSlide();
+    const pushed = pushBodies(this.body, this.pushForce, dt);
     // A wall takes away the part of the velocity into it, so a push cannot hold the warden there.
-    this.velocity = new Vector2(this.body.velocity.x, this.body.velocity.z);
+    // A barrel takes away only the speed that it does not have.
+    const { x, z } = this.body.velocity.add(pushed);
+    this.velocity = new Vector2(x, z);
 
     if (isMoving) {
       this.transform3d.setEuler(new Euler(0, Math.atan2(direction.x, direction.y), 0));

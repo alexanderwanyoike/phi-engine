@@ -113,7 +113,7 @@ impl UiSitePass {
             screen_buf,
             screen_bg,
             shape_buf: Self::create_shape_buf(device, FIRST_CAPACITY),
-            text: UiText::new(device, queue, cache, format),
+            text: UiText::new(device, queue, cache, format, shaders),
             images: UiImagePass::new(device, shaders, format, &screen_bgl, images),
         }
     }

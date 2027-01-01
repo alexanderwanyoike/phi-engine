@@ -28,13 +28,9 @@ export class DestroyStaleTree extends Component {
 
   override onUpdate(): void {
     this.updates += 1;
-    if (this.updates === 2) this.scene.findByName('old')?.destroy();
-    if (
-      this.updates === 3 &&
-      this.scene.findByName('survivor')?.isAlive &&
-      !this.scene.findByName('new child')
-    ) {
-      this.transform2d.z = 1;
-    }
+    if (this.updates !== 2) return;
+    this.scene.findByName('old')?.destroy();
+    const isDestroyedAtOnce = this.transform2d.x === 23 && !this.scene.findByName('new child');
+    if (isDestroyedAtOnce && this.scene.findByName('survivor')?.isAlive) this.transform2d.z = 1;
   }
 }

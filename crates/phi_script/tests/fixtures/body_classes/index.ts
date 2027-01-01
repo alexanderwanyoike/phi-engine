@@ -1,7 +1,6 @@
 import { registerComponents } from 'phi-engine/scene';
 import { BodyClassReporter } from './BodyClassReporter';
 import { HeldBody } from './HeldBody';
-import { OldBodyName } from './OldBodyName';
 import { PlacePrefabs } from './PlacePrefabs';
 import { SpawnBodies } from './SpawnBodies';
 
@@ -11,4 +10,4 @@ declare module 'phi-engine/game' {
   }
 }
 
-registerComponents({ BodyClassReporter, HeldBody, OldBodyName, PlacePrefabs, SpawnBodies });
+registerComponents({ BodyClassReporter, HeldBody, PlacePrefabs, SpawnBodies });

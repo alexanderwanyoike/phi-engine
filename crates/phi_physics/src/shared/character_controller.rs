@@ -11,10 +11,10 @@ use super::dim::rapier::geometry::{ColliderHandle, ContactManifold, Shape, Shape
 use super::dim::rapier::math::{Pose, Real, Vector};
 use super::dim::rapier::parry::bounding_volume::BoundingVolume;
 use super::dim::rapier::parry::query::details::ShapeCastOptions;
-use super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::dim::rapier::pipeline::{QueryFilterFlags, QueryPipeline};
 use super::dim::rapier::utils;
 use super::dim::{angle_with_no_sign, horizontal_tangent_dir};
+use super::ground_contacts::ground_contacts;
 use super::margin_cast::{cast_to_margin, cast_with_margin};
 use super::push_out::push_out;
 
@@ -337,25 +337,13 @@ impl KinematicCharacterController {
     ) -> bool {
         let prediction = self.predict_ground();
 
-        // TODO: allow custom dispatchers.
-        let dispatcher = DefaultQueryDispatcher;
-
-        let mut manifolds: Vec<ContactManifold> = vec![];
         let character_aabb = character_shape
             .compute_aabb(character_pos)
             .loosened(prediction);
 
         for (_, collider) in queries.intersect_aabb_conservative(character_aabb) {
-            manifolds.clear();
-            let pos12 = character_pos.inv_mul(collider.position());
-            let _ = dispatcher.contact_manifolds(
-                &pos12,
-                character_shape,
-                collider.shape(),
-                prediction,
-                &mut manifolds,
-                &mut None,
-            );
+            let manifolds = ground_contacts(character_shape, character_pos, collider, prediction)
+                .unwrap_or_default();
 
             for m in &manifolds {
                 if self.is_grounded_at_contact_manifold(m, character_pos) {

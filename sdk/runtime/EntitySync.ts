@@ -53,6 +53,7 @@ export function serializeSpawn(
     parent: e.parent?.id ?? null,
     name: e.name || null,
     tag: e.tag || null,
+    ...(e.visible ? {} : { hidden: true }),
     ...serializeEntity(e, layers),
     ...(particles ? { particles } : {}),
   };
@@ -98,14 +99,18 @@ export class EntitySync {
     this.pendingKeys.clear();
   }
 
-  /** Adds the entity in the creation order, and marks it so that flush compares it once. */
-  addEntity(entity: RuntimeEntity): void {
+  /**
+   * Adds the entity in the creation order, and marks it so that flush compares it once with
+   * `values`, the values that Rust has.
+   */
+  addEntity(entity: RuntimeEntity, values: EntityValues): void {
     const replaced = this.entities.get(entity.id);
     // A Map keeps the place of a key that it already has.
     const order = replaced ? this.creationOrder.get(replaced) : undefined;
     this.creationOrder.set(entity, order ?? this.nextCreationOrder);
     if (order === undefined) this.nextCreationOrder += 1;
     this.entities.set(entity.id, entity);
+    this.sharedValues.set(entity.id, values);
     this.changedEntities.add(entity);
     if (entity.components.length > 0) this.insertScripted(entity);
   }
@@ -154,6 +159,7 @@ export class EntitySync {
         commands.push({
           op: 'sync_entity',
           id: e.id,
+          ...(this.pendingKeys.get(e)?.has('hidden') ? { hidden: !e.visible } : {}),
           ...serializeEntity(e, layers, change),
         });
       }
@@ -186,6 +192,7 @@ export class EntitySync {
       transform2d: twoD ? update.transform2d : undefined,
       transform3d: threeD ? update.transform3d : undefined,
     });
+    if (accepted.includes('hidden')) entity.visible = !update.hidden;
     if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
     if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
     const kept = applyRenderChanges(entity, update, accepted, refused);
@@ -200,7 +207,7 @@ export class EntitySync {
   }
 
   /** A script change of the key that Rust does not have yet stays, so the Rust value does not. */
-  private takesRustValue(entity: RuntimeEntity, key: DataKey): boolean {
+  takesRustValue(entity: RuntimeEntity, key: DataKey): boolean {
     const values = this.sharedValues.get(entity.id);
     return (
       this.pendingKeys.get(entity)?.has(key) !== true &&
@@ -262,11 +269,8 @@ export class EntitySync {
 
   /** Finds out if an entity changed since the last call, and stores its current values. */
   private changes(e: RuntimeEntity, layers: readonly string[]): EntityChange {
-    let values = this.sharedValues.get(e.id);
-    if (!values) {
-      values = new EntityValues();
-      this.sharedValues.set(e.id, values);
-    }
+    const values = this.sharedValues.get(e.id);
+    if (!values) throw new Error(`Entity ${e.id} has no shared values.`);
     const change = values.update(e, layers);
     if (change) {
       const sent = this.pendingKeys.get(e);

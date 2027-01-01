@@ -471,6 +471,9 @@ fn apply_root_changes(world: &mut World, root: Entity, instance: &PrefabInstance
     if let Some(tag) = &instance.tag {
         world.insert_component(root, Tag(tag.clone()));
     }
+    if let Some(hidden) = instance.hidden {
+        crate::set_hidden(world, root, hidden);
+    }
     if let Some(patch) = instance.transform2d.filter(|patch| !patch.is_empty()) {
         let original = world
             .get_component::<Transform2D>(root)

@@ -23,9 +23,9 @@ const FADE_IN: f32 = 2.1;
 
 /// A sound in the mixer.
 #[derive(Debug)]
-struct MixedSound {
-    id: SoundId,
-    path: String,
+pub struct MixedSound {
+    pub id: SoundId,
+    pub path: String,
     bus: Option<String>,
     looped: bool,
 }
@@ -38,7 +38,7 @@ struct PlayedFile {
 }
 
 /// Each sound in the mixer, in ID order.
-fn sounds(world: &World) -> Vec<MixedSound> {
+pub fn sounds(world: &World) -> Vec<MixedSound> {
     let mixer = world.get_resource::<AudioMixer>().unwrap();
     let server = world.get_resource::<AssetServer>().unwrap();
     mixer

@@ -24,6 +24,8 @@ import type { Transform3D, Transform3DOptions } from './Transform3D';
 export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   name?: string;
   tag?: string;
+  /** `Entity.visible` of the new entity. The default is true. */
+  visible?: boolean;
   parent?: Entity;
   children?: readonly EntityBlueprintInput[];
   transform2d?: Transform2DOptions;

@@ -158,9 +158,3 @@ fn a_held_body_of_the_old_class_ignores_a_change_that_comes_with_the_new_dimensi
     body.linear_damping = 0.5;
     assert_eq!(report(&mut app, reporter), Vec2::new(0.0, 0.5));
 }
-
-#[test]
-fn the_old_name_of_the_3d_body_still_works() {
-    let (mut app, reporter) = start("OldBodyName");
-    assert_eq!(report(&mut app, reporter).x, 1.0);
-}

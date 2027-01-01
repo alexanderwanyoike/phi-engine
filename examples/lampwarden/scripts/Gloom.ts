@@ -11,6 +11,7 @@ import { GRAVITY } from './gravity';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
 import { PULSES } from './pulses';
+import { pushBodies } from './pushBodies';
 import { SafeLights } from './SafeLights';
 import { Warden } from './Warden';
 
@@ -31,6 +32,9 @@ export class Gloom extends Component {
   public knockback = 9;
 
   public secondsToRest = 2.6;
+
+  /** The force on a barrel in the way, in newtons. */
+  public pushForce = 250;
 
   private home = new Vector2();
 
@@ -94,6 +98,7 @@ export class Gloom extends Component {
     const fall = this.character.velocity.y - GRAVITY * dt;
     this.character.velocity = new Vector3(direction.x * this.speed, fall, direction.y * this.speed);
     this.character.moveAndSlide();
+    pushBodies(this.character, this.pushForce, dt);
     if (direction.lengthSquared() > 0.01) {
       this.transform3d.setEuler(new Euler(0, Math.atan2(direction.x, direction.y), 0));
     }

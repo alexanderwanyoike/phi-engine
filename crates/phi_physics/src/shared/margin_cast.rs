@@ -20,7 +20,7 @@ use super::near_part::{NearPartDispatcher, Way};
 /// Two shapes that are nearer than this touch.
 const TOUCH_DISTANCE: Real = 0.001;
 /// The way from the start to the place that gives the normal of a touch.
-const NORMAL_DISTANCE: Real = 0.005;
+pub(super) const NORMAL_DISTANCE: Real = 0.005;
 
 /// The approach stops at this distance from the margin.
 const APPROACH_TOLERANCE: Real = 1.0e-4;

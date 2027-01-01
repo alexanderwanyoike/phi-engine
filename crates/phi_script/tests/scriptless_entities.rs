@@ -68,9 +68,10 @@ fn entities_without_scripts_do_not_slow_the_hook_pass() {
             )
         });
     // When the hook pass copied the component list of each entity, the ratio was below 1.6.
-    // A change that makes hookless components cheaper also lowers it.
+    // A change that makes hookless components cheaper also lowers it. Without that fault the ratio is
+    // about 3 on a developer computer, but it can be a little below 2 in CI.
     assert!(
-        2.0 * plain.as_secs_f64() <= scripted.as_secs_f64(),
+        1.8 * plain.as_secs_f64() <= scripted.as_secs_f64(),
         "{ENTITIES} entities took {plain:?} with no script and {scripted:?} with a script that has no hooks"
     );
 }

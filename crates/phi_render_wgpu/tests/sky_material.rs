@@ -12,6 +12,8 @@ use phi_scene::{
 };
 use serde_json::{json, Value};
 
+#[path = "sky_material/last_good.rs"]
+mod last_good;
 #[path = "support/sky_world.rs"]
 mod sky_world;
 #[path = "sky_material/texture_views.rs"]

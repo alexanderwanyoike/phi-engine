@@ -7,7 +7,7 @@ import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentConstructor } from '../scene/Component';
 import { withCleanupErrors } from './scriptErrors';
 import type { DataKey } from './EntityValues';
-import { RuntimeEntity } from './RuntimeEntity';
+import { RuntimeEntity, type NextChild } from './RuntimeEntity';
 import { Quaternion } from '../math/Quaternion';
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
@@ -21,6 +21,7 @@ import {
   engineData,
   physicsRotation,
   physicsVelocity,
+  orderChildren,
   setEntityParent,
   setUseWorldSnapshot,
   syncAnimator,
@@ -106,8 +107,6 @@ export class PhiRuntime {
   /** The ids that the world of Rust has. Rust sends only the changes, so the runtime keeps the set. */
   private readonly rustIds = new Set<number>();
 
-  private readonly appliedParentUpdates = new Set<number>();
-
   private readonly appliedLocalTransforms = new Set<number>();
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
@@ -156,17 +155,10 @@ export class PhiRuntime {
     }
   }
 
-  private applyBodyPoses(poses: WireBodyPose3D[]): void {
+  private applyBodyPoses(poses: WireBodyPose3D[], lastStepFailed: boolean): void {
     for (const pose of poses) {
       const entity = this.sync.entities.get(pose.id);
       if (entity) {
-        const [x, y, z] = pose.position;
-        if (!entity.hasTransform3d) entity.transform3d = new Transform3D();
-        entity.hasTransform3d = true;
-        entity.transform3d.x = x;
-        entity.transform3d.y = y;
-        entity.transform3d.z = z;
-        entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
         const { body } = entity[engineData];
         if (body instanceof Body3D) {
           body[physicsVelocity](
@@ -174,43 +166,65 @@ export class PhiRuntime {
             new Vector3(...pose.angular_velocity),
           );
         }
+      }
+      // A script move from the failed step is newer than the pose, and Rust does not have it yet.
+      if (entity && (!lastStepFailed || this.sync.takesRustValue(entity, 'transform3d'))) {
+        const [x, y, z] = pose.position;
+        if (!entity.hasTransform3d) entity.transform3d = new Transform3D();
+        entity.hasTransform3d = true;
+        entity.transform3d.x = x;
+        entity.transform3d.y = y;
+        entity.transform3d.z = z;
+        entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
         this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
       }
     }
   }
 
-  private applyBodyPoses2d(poses: WireBodyPose2D[]): void {
+  private applyBodyPoses2d(poses: WireBodyPose2D[], lastStepFailed: boolean): void {
     for (const pose of poses) {
       const entity = this.sync.entities.get(pose.id);
       if (entity) {
+        const { body } = entity[engineData];
+        if (body instanceof Body2D) {
+          body[physicsVelocity](new Vector2(...pose.linear_velocity), pose.angular_velocity);
+        }
+      }
+      if (entity && (!lastStepFailed || this.sync.takesRustValue(entity, 'transform2d'))) {
         const [x, y] = pose.position;
         entity.hasTransform2d = true;
         entity.transform2d.x = x;
         entity.transform2d.y = y;
         entity.transform2d.rotation = pose.rotation;
-        const { body } = entity[engineData];
-        if (body instanceof Body2D) {
-          body[physicsVelocity](new Vector2(...pose.linear_velocity), pose.angular_velocity);
-        }
         this.sync.sharedValues.get(pose.id)?.acceptPhysicsPose2d(entity);
       }
     }
   }
 
+  /**
+   * Clears each link that changes in this step, and each link of a script that Rust does not have
+   * yet, because an old link can make a cycle with a new one.
+   */
+  private clearChangedLinks(updates: StepInputWire['parent_updates']): void {
+    const pending = this.world.pendingTreeCommands.filter(({ op }) => op === 'set_parent');
+    for (const { id } of [...updates, ...pending]) {
+      this.sync.entities.get(id)?.[setEntityParent](null);
+    }
+  }
+
   private syncPhaseTransforms(payload: StepInputWire): void {
-    const parentUpdates = payload.parent_updates.filter(
-      ({ id }) => !this.appliedParentUpdates.has(id),
-    );
-    for (const { id } of parentUpdates) this.sync.entities.get(id)?.[setEntityParent](null);
-    for (const update of parentUpdates) {
-      const entity = this.sync.entities.get(update.id);
-      if (entity) {
-        const parent =
-          update.parent === null ? null : (this.sync.entities.get(update.parent) ?? null);
-        entity[setEntityParent](parent, update.parent_index ?? undefined);
-        this.appliedParentUpdates.add(update.id);
+    const entityOf = (id: number | null) => (id === null ? null : this.sync.entities.get(id));
+    const moved = new Map<RuntimeEntity, NextChild>();
+    for (const update of payload.parent_updates) {
+      const entity = entityOf(update.id);
+      const parent = entityOf(update.parent) ?? null;
+      entity?.[setEntityParent](parent);
+      if (entity && parent && entity.parent === parent) {
+        if (!moved.has(parent)) moved.set(parent, new Map());
+        moved.get(parent)?.set(entityOf(update.after), entity);
       }
     }
+    for (const [parent, next] of moved) parent[orderChildren](next);
     for (const update of payload.world_links) {
       const entity = this.sync.entities.get(update.id);
       if (entity) entity[setUseWorldSnapshot](!update.use_local || entity.parent !== null);
@@ -229,11 +243,19 @@ export class PhiRuntime {
     }
   }
 
-  private restorePendingParents(excluded?: ReadonlySet<number>): void {
+  /** Rust gets all spawns before the parent changes, so each moved child comes after the spawns. */
+  private orderMovedChildren(): void {
+    for (const command of this.world.pendingTreeCommands) {
+      const entity = command.op === 'set_parent' ? this.sync.entities.get(command.id) : undefined;
+      entity?.[setEntityParent](entity.parent);
+    }
+  }
+
+  private restorePendingParents(excluded: ReadonlySet<number>): void {
     for (const command of this.world.pendingTreeCommands) {
       if (
         command.op === 'set_parent' &&
-        (command.parent === null || !excluded?.has(command.parent))
+        (command.parent === null || !excluded.has(command.parent))
       ) {
         const entity = this.sync.entities.get(command.id);
         const parent = command.parent === null ? null : this.sync.entities.get(command.parent);
@@ -456,13 +478,13 @@ export class PhiRuntime {
     this.sync.finishStep(payload.last_step_failed);
     if (!payload.last_step_failed) {
       this.appliedLocalTransforms.clear();
-      this.appliedParentUpdates.clear();
       for (const command of this.world.pendingSpawns) {
         for (const id of spawnIds(command)) {
           if (this.sync.entities.has(id)) this.world.acceptedLocalIds.add(id);
         }
       }
       this.world.deferredDestructions.clear();
+      this.orderMovedChildren();
       this.world.pendingSpawns = [];
       this.world.pendingTreeCommands = [];
     }
@@ -477,17 +499,20 @@ export class PhiRuntime {
       return commandText(this.output.pendingCommands);
     }
     if (payload.prefabs) this.world.prefabs = new Map(Object.entries(payload.prefabs));
-    this.world.staleTree = payload.stale_tree;
     this.applyAnimatorUpdates(payload.animator_updates);
     this.applyParticlesUpdates(payload.particles_updates);
     this.removeRejectedSpawns(payload.rejected_spawns);
+    this.clearChangedLinks(payload.parent_updates);
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);
     for (const message of this.sync.applyRustChanges(payload.entity_updates)) {
       this.output.pendingCommands.push({ op: 'lifecycle_error', message });
     }
     this.applyRigUpdates(payload.rig_updates);
-    if (payload.last_step_failed) this.restorePendingParents();
+    if (payload.last_step_failed) {
+      // A link to an entity that leaves in this step can make a cycle with a new one.
+      this.restorePendingParents(new Set([...payload.removed_ids, ...payload.dead_ids]));
+    }
     try {
       this.removeMissingEntities(payload.removed_ids, payload.dead_ids);
     } finally {
@@ -500,8 +525,8 @@ export class PhiRuntime {
       }
     }
 
-    this.applyBodyPoses(payload.body_poses);
-    this.applyBodyPoses2d(payload.body_poses_2d);
+    this.applyBodyPoses(payload.body_poses, payload.last_step_failed);
+    this.applyBodyPoses2d(payload.body_poses_2d, payload.last_step_failed);
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.

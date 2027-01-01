@@ -19,6 +19,7 @@ import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
+import { checkVisible } from './checkVisible';
 import { describeTransformValue } from './transformCoordinates';
 import { readWorld, worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
 import type { Body2D } from '../physics/Body2D';
@@ -68,6 +69,9 @@ function isEngineCoordinate(value: number): boolean {
   return Number.isFinite(value) && Number.isFinite(Math.fround(value));
 }
 
+/** The child that comes after each child of one parent. */
+export type NextChild = Map<RuntimeEntity | null | undefined, RuntimeEntity>;
+
 /** An entity with the engine members that the runtime uses and game code does not see. */
 export class RuntimeEntity implements Entity, TransformOwner {
   public readonly id: number;
@@ -75,6 +79,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
   public name: string;
 
   public tag: string;
+
+  #visible = true;
 
   public hasTransform2d: boolean;
 
@@ -155,6 +161,26 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this.hasTransform2d = false;
     this.#transform3d = adopt(this, null, new Transform3D());
     this.hasTransform3d = false;
+  }
+
+  get visible(): boolean {
+    return this.#visible;
+  }
+
+  set visible(value: boolean) {
+    checkVisible(value, 'entity.visible');
+    if (!this.isAlive) {
+      throw new Error(
+        `entity.visible: entity ${this.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
+      );
+    }
+    if (value === this.#visible) return;
+    this.#visible = value;
+    this[internal.markChanged]();
+  }
+
+  get isVisibleInTree(): boolean {
+    return this.#visible && (this.parentEntity?.isVisibleInTree ?? true);
   }
 
   get transform2d(): Transform2D {
@@ -317,7 +343,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this[internal.setEntityParent](parent);
   }
 
-  [internal.setEntityParent](parent: RuntimeEntity | null, index?: number): void {
+  [internal.setEntityParent](parent: RuntimeEntity | null): void {
     // A retry can contain newer Rust links than the script originally checked.
     for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
       if (ancestor === this) return;
@@ -328,17 +354,21 @@ export class RuntimeEntity implements Entity, TransformOwner {
     }
     this.parentEntity = parent;
     if (this.parentEntity) {
-      const siblings = this.parentEntity.childEntities;
-      if (index === undefined || index >= siblings.size) {
-        siblings.add(this);
-      } else {
-        const children = [...siblings];
-        children.splice(index, 0, this);
-        siblings.clear();
-        for (const child of children) siblings.add(child);
-      }
+      this.parentEntity.childEntities.add(this);
       this.parentEntity.childList = undefined;
     }
+  }
+
+  /** Puts each child of `next` directly after its key. The key `null` gives the first child. */
+  [internal.orderChildren](next: NextChild): void {
+    const children = [...this.childEntities];
+    this.childEntities.clear();
+    for (const start of [next.get(null), ...children]) {
+      for (let child = start; child && !this.childEntities.has(child); child = next.get(child)) {
+        this.childEntities.add(child);
+      }
+    }
+    this.childList = undefined;
   }
 
   [internal.syncAnimator](state: AnimatorWire, bus: AnimationBus): void {

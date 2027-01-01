@@ -9,16 +9,14 @@ use super::super::character_move::{
     CharacterMove, CharacterMoveError, CharacterMovement, SlideCollision,
 };
 use super::super::dim::rapier::dynamics::RigidBodyHandle;
-use super::super::dim::rapier::geometry::{
-    Collider, ColliderHandle, ContactManifold, Shape, ShapeCastHit,
-};
+use super::super::dim::rapier::geometry::{Collider, ColliderHandle, Shape, ShapeCastHit};
 use super::super::dim::rapier::math::{Pose, Vector};
 use super::super::dim::rapier::parry::bounding_volume::BoundingVolume;
-use super::super::dim::rapier::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
 use super::super::dim::rapier::pipeline::{QueryFilter, QueryPipeline};
 use super::super::dim::{is_valid_rotation, rapier_math, Rot, Transform, Vect};
 use super::super::flat_face::exact_normals;
 use super::super::floating::move_floating;
+use super::super::ground_contacts::ground_contacts;
 use super::super::push_out::push_out;
 use super::PhysicsWorld;
 
@@ -327,25 +325,14 @@ fn find_floor_contact(
     let bounds = shape.compute_aabb(pose).loosened(prediction);
     let mut colliders: Vec<_> = pipeline.intersect_aabb_conservative(bounds).collect();
     colliders.sort_by_key(|(_, collider)| Entity::from_u64(collider.user_data as u64).index);
-    let mut manifolds: Vec<ContactManifold> = Vec::new();
     let mut floor = None::<FloorContact>;
     let mut walls = Walls::default();
     for (handle, collider) in colliders {
-        manifolds.clear();
-        DefaultQueryDispatcher
-            .contact_manifolds(
-                &pose.inv_mul(collider.position()),
-                shape,
-                collider.shape(),
-                prediction,
-                &mut manifolds,
-                &mut None,
-            )
-            .map_err(|_| {
-                CharacterMoveError::UnsupportedGroundContact(Entity::from_u64(
-                    collider.user_data as u64,
-                ))
-            })?;
+        let manifolds = ground_contacts(shape, pose, collider, prediction).map_err(|_| {
+            CharacterMoveError::UnsupportedGroundContact(Entity::from_u64(
+                collider.user_data as u64,
+            ))
+        })?;
         for manifold in &manifolds {
             // The collider is first. On a nearly level floor, the foot of the character is also a
             // face near this normal.

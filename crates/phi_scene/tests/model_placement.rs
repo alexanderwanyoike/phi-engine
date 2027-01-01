@@ -65,7 +65,7 @@ fn a_model_scene_node_places_its_gltf_tree_under_one_root() {
 #[test]
 fn model_nodes_keep_the_local_transforms_and_primitive_materials() {
     use phi_core::{Transform3D, Vec3};
-    use phi_scene::{AlphaMode, Mesh3D, ModelInstance};
+    use phi_scene::{AlphaMode, Hidden, Mesh3D, ModelInstance};
 
     let scene: SceneDocument = serde_json::from_value(json!({
         "version": 15,
@@ -109,8 +109,10 @@ fn model_nodes_keep_the_local_transforms_and_primitive_materials() {
             .scale,
         Vec3::splat(2.0)
     );
+    // `hidden` hides the tree of the root. Each mesh keeps its own `visible`.
+    assert!(world.get_component::<Hidden>(entities[0]).is_some());
     let body = world.get_component::<Mesh3D>(entities[1]).unwrap();
-    assert!(!body.visible);
+    assert!(body.visible);
     assert_eq!(body.material.alpha_mode, AlphaMode::Mask);
     assert_eq!(body.material.alpha_cutoff, 0.25);
     assert_eq!(body.material.albedo.to_array(), [0.2, 0.4, 0.6, 0.8]);
@@ -126,7 +128,7 @@ fn model_nodes_keep_the_local_transforms_and_primitive_materials() {
             format!("Arm.primitive{index}")
         );
         let mesh = world.get_component::<Mesh3D>(entity).unwrap();
-        assert!(!mesh.visible);
+        assert!(mesh.visible);
         assert_eq!(mesh.material.metallic, 1.0);
         assert_eq!(mesh.material.roughness, 1.0);
         assert_eq!(mesh.material.emissive_strength, 1.0);

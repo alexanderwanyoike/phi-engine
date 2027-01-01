@@ -33,7 +33,7 @@ fn start(test: &str, script: &str) -> (App, Entity) {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test);
     std::fs::create_dir_all(&folder).unwrap();
     let entry = folder.join("index.js");
-    let script = format!("globalThis.__phiProtocolVersion = 49;\n{script}");
+    let script = format!("globalThis.__phiProtocolVersion = 51;\n{script}");
     std::fs::write(&entry, script).unwrap();
     let reader = MemoryReader::default();
     let sparks = json!({ "emitters": [{ "name": "sparks", "lifetime": 1, "rate": 8 }] });
@@ -153,6 +153,75 @@ const commands = (payload) => [{{
             update(sparks_state(false, true, true, 3)),
             update(Value::Null),
         ]
+    );
+}
+
+fn set_playing(app: &mut App, gate: Entity, playing: bool) {
+    app.world
+        .get_component_mut::<Particles>(gate)
+        .unwrap()
+        .playing = playing;
+}
+
+/// A script that reports the particles updates of each update phase and throws in one of them.
+fn report_after_a_failed_step(failed: u32) -> String {
+    format!(
+        "{GATE_STEP}
+const commands = (payload) => {{
+  if (step === {failed}) throw new Error('The test asked for one error.');
+  return [{{ op: 'spawn', local_id: -step, name: JSON.stringify(
+    payload.particles_updates.map(({{ particles }}) => particles)) }}];
+}};"
+    )
+}
+
+#[test]
+fn particles_that_go_back_after_a_failed_step_reach_the_scripts() {
+    let (mut app, gate) = start("particles_go_back", &report_after_a_failed_step(2));
+    app.tick(0.0);
+    set_playing(&mut app, gate, false);
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the step did not fail");
+    set_playing(&mut app, gate, true);
+    app.tick(0.0);
+    app.tick(0.0);
+
+    assert_eq!(
+        reports(&app),
+        [
+            json!([]),
+            json!([sparks_state(true, false, true, 0)]),
+            json!([])
+        ]
+    );
+}
+
+#[test]
+fn particles_that_a_tool_adds_and_removes_during_failed_steps_leave_the_scripts() {
+    let (mut app, gate) = start("particles_removed", &report_after_a_failed_step(2));
+    let particles = particles(&app, gate).clone();
+    app.world.remove_component::<Particles>(gate);
+    app.tick(0.0);
+    app.world.insert_component(gate, particles);
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the step did not fail");
+    app.world.remove_component::<Particles>(gate);
+    app.tick(0.0);
+
+    assert_eq!(reports(&app), [json!([]), json!([null])]);
+}
+
+#[test]
+fn a_change_to_the_particles_of_an_entity_whose_first_step_failed_reaches_the_scripts() {
+    let (mut app, gate) = start("particles_first_step", &report_after_a_failed_step(1));
+    app.tick(0.0);
+    assert!(last_error(&app).is_some(), "the step did not fail");
+    set_playing(&mut app, gate, false);
+    app.tick(0.0);
+
+    assert_eq!(
+        reports(&app),
+        [json!([sparks_state(false, false, true, 0)])]
     );
 }
 

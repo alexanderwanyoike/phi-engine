@@ -29,6 +29,7 @@ export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderD
   parent: number | null;
   name: string | null;
   tag: string | null;
+  hidden?: true;
   animator?: AnimatorWire;
   particles?: ParticlesWire;
   scripts?: { component: string; props: Record<string, unknown> }[];
@@ -102,9 +103,12 @@ export interface StepInputWire {
   entity_updates: WireEntityUpdate[];
   /** The entities whose 3D transform the scripts read on demand in this phase. Rust leaves out an empty list. */
   local_reads?: number[];
-  stale_tree: boolean;
   removed_ids: number[];
-  parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
+  /**
+   * The links that the scripts do not have, or can have wrong. `after` is the child before the
+   * entity, or `null` for a root and for the first child.
+   */
+  parent_updates: { id: number; parent: number | null; after: number | null }[];
   body_poses: WireBodyPose3D[];
   body_poses_2d: WireBodyPose2D[];
   physics_events?: WirePhysicsEvent[];

@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::bridge::{script_parent, WireRenderData, WireScriptAttachment};
 use crate::command_error::CommandError;
-use crate::transform_sync::TransformSync;
 use crate::wire_animation::WireAnimatorData;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_rig::WireCloth;
@@ -22,6 +21,8 @@ pub(crate) struct WirePrefabNode<'a> {
     parent_index: Option<usize>,
     name: Option<&'a str>,
     tag: Option<&'a str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    hidden: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     animator: Option<WireAnimatorData>,
     /// The parts of the rig of a model node, so a script that spawns the prefab can start it in
@@ -61,6 +62,7 @@ impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
             parent_index: node.parent_index,
             name: entity.name.as_deref(),
             tag: entity.tag.as_deref(),
+            hidden: entity.hidden,
             animator: node
                 .animator
                 .as_ref()
@@ -104,6 +106,7 @@ pub struct SpawnPrefabCommand {
     parent: Option<i64>,
     name: Option<String>,
     tag: Option<String>,
+    hidden: Option<bool>,
     transform2d: Option<WireTransform2D>,
     transform3d: Option<WireTransform3D>,
 }
@@ -119,7 +122,6 @@ impl SpawnPrefabCommand {
         js_to_world: &mut HashMap<i64, Entity>,
         world_to_js: &mut EntityHashMap<i64>,
         script_spawned: &mut Vec<Entity>,
-        transforms: &mut TransformSync,
     ) -> Result<(), CommandError> {
         let library = world
             .get_resource::<PrefabLibrary>()
@@ -144,6 +146,7 @@ impl SpawnPrefabCommand {
             prefab: self.path,
             name: self.name,
             tag: self.tag,
+            hidden: self.hidden,
             transform2d: self.transform2d.map(|value| Transform2DOverride {
                 position: Some(Vec2::new(value.x, value.y)),
                 rotation: Some(value.rotation),
@@ -161,14 +164,9 @@ impl SpawnPrefabCommand {
         let entities = std::iter::once(root).chain(descendants(world, root));
         for (index, entity) in entities.enumerate() {
             let local_id = self.local_ids[index];
-            let parent_id = nodes[index]
-                .parent_index
-                .map(|index| self.local_ids[index])
-                .or(self.parent);
             js_to_world.insert(local_id, entity);
             world_to_js.insert(entity, local_id);
             script_spawned.push(entity);
-            transforms.reparented(world, entity, local_id, parent_id, false);
         }
         Ok(())
     }

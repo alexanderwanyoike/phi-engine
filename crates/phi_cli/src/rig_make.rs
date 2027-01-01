@@ -7,6 +7,7 @@ mod made_rig;
 mod model_node;
 mod model_source;
 mod part_shape;
+mod skin_radii;
 
 use std::fs;
 use std::path::{Path, PathBuf};
