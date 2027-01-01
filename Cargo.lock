@@ -2749,7 +2749,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phi_animation"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "glam 0.29.3",
  "gltf-json",
@@ -2764,7 +2764,7 @@ dependencies = [
 
 [[package]]
 name = "phi_asset"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "libc",
  "phi_core",
@@ -2774,7 +2774,7 @@ dependencies = [
 
 [[package]]
 name = "phi_audio"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "hound",
  "kira",
@@ -2792,7 +2792,7 @@ dependencies = [
 
 [[package]]
 name = "phi_cli"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "flate2",
  "glam 0.29.3",
@@ -2816,7 +2816,7 @@ dependencies = [
 
 [[package]]
 name = "phi_cloth"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "glam 0.29.3",
  "gltf-json",
@@ -2831,7 +2831,7 @@ dependencies = [
 
 [[package]]
 name = "phi_core"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "glam 0.29.3",
  "serde",
@@ -2840,7 +2840,7 @@ dependencies = [
 
 [[package]]
 name = "phi_engine"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "etcetera",
  "glam 0.29.3",
@@ -2892,7 +2892,7 @@ dependencies = [
 
 [[package]]
 name = "phi_input"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "gilrs",
  "glam 0.29.3",
@@ -2907,7 +2907,7 @@ dependencies = [
 
 [[package]]
 name = "phi_json"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2917,7 +2917,7 @@ dependencies = [
 
 [[package]]
 name = "phi_mcp"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "glam 0.29.3",
  "phi_core",
@@ -2935,14 +2935,14 @@ dependencies = [
 
 [[package]]
 name = "phi_names"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "strsim",
 ]
 
 [[package]]
 name = "phi_net"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "phi_core",
  "serde",
@@ -2953,7 +2953,7 @@ dependencies = [
 
 [[package]]
 name = "phi_particles"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "glam 0.29.3",
  "libm",
@@ -2967,7 +2967,7 @@ dependencies = [
 
 [[package]]
 name = "phi_physics"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "libm",
  "phi_core",
@@ -2983,7 +2983,7 @@ dependencies = [
 
 [[package]]
 name = "phi_ragdoll"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "gltf-json",
  "phi_animation",
@@ -2997,7 +2997,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "bytemuck",
  "cosmic-text",
@@ -3017,7 +3017,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render_cpu"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "cosmic-text",
  "glam 0.29.3",
@@ -3040,7 +3040,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render_wgpu"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "bytemuck",
  "glam 0.29.3",
@@ -3072,7 +3072,7 @@ dependencies = [
 
 [[package]]
 name = "phi_rpc"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "getrandom 0.4.3",
  "glam 0.29.3",
@@ -3108,7 +3108,7 @@ dependencies = [
 
 [[package]]
 name = "phi_scene"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "base64",
  "bevy_mikktspace",
@@ -3135,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "phi_script"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "glam 0.29.3",
  "gltf-json",
@@ -3165,7 +3165,7 @@ dependencies = [
 
 [[package]]
 name = "phi_storage"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "phi_core",
  "phi_json",
@@ -3181,7 +3181,7 @@ dependencies = [
 
 [[package]]
 name = "phi_test_log"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "phi_ui"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "cosmic-text",
  "phi_core",
@@ -3207,7 +3207,7 @@ dependencies = [
 
 [[package]]
 name = "phi_web"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "image",
  "js-sys",
